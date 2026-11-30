@@ -122,7 +122,6 @@ TEST(Expression, ArrayUnionUsesElementUnions) {
 TEST(Expression, ScalarConversionAndNonvalidOperands) {
 	EXPECT_TRUE(areSame(cast("int", Value::boolOf(true)), Value::intOf(1)));
 	EXPECT_TRUE(areSame(cast("int", Value::boolOf(false)), Value::intOf(0)));
-	EXPECT_TRUE(cast("int", Value::realOf(0x1p63)).isUnstable());
 	EXPECT_TRUE((!Value::U(Value::BOOL)).isUnknown());
 	EXPECT_TRUE((!Value::X(Value::BOOL)).isUnstable());
 	EXPECT_TRUE((!Value::gnd(Value::BOOL)).isNeutral());

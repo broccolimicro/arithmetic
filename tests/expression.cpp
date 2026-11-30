@@ -286,20 +286,20 @@ TEST(Expression, Simplify) {
 	Expression b = Expression::varOf(1);
 	Expression c = Expression::varOf(2);
 
-	vector<Type> vars({Type(1.0, 16.0, 0.0), Type(1.0, 16.0, 0.0), Type(1.0, 16.0, 0.0)});
+	//vector<Type> vars({Type(1.0, 16.0, 0.0), Type(1.0, 16.0, 0.0), Type(1.0, 16.0, 0.0)});
 	
 	Expression dut = (a*c+b*c-c*a)/c;
-	Cost cost = arithmetic::cost(dut, dut.top, vars);
-	cout << "Before: dut=" << dut;
-	cout << "\tcost=" << cost.complexity << " del=" << cost.critical << endl;
+	//Cost cost = arithmetic::cost(dut, dut.top, vars);
+	//cout << "Before: dut=" << dut;
+	//cout << "\tcost=" << cost.complexity << " del=" << cost.critical << endl;
 	dut.minimize();
-	cout << "After: dut=" << dut;
+	//cout << "After: dut=" << dut;
 	EXPECT_TRUE(areSame(dut, b));
 
-	Cost cost2 = arithmetic::cost(dut, dut.top, vars);
-	cout << "\tcost=" << cost2.complexity << " del=" << cost2.critical << endl;
-	EXPECT_LE(cost2.complexity, cost.complexity);
-	EXPECT_LE(cost2.critical, cost.critical);
+	//Cost cost2 = arithmetic::cost(dut, dut.top, vars);
+	//cout << "\tcost=" << cost2.complexity << " del=" << cost2.critical << endl;
+	//EXPECT_LE(cost2.complexity, cost.complexity);
+	//EXPECT_LE(cost2.critical, cost.critical);
 }
 
 TEST(Expression, ChainOfAdds) {

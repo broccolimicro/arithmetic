@@ -25,7 +25,13 @@ Type::~Type() {
 SignatureTemplate::SignatureTemplate(std::string name, std::vector<Expression> params, std::vector<Expression> bounds) : name(name), params(params), bounds(bounds) {
 }
 
-SignatureTemplate::SignatureTemplate(Signature sig) {
+SignatureTemplate::SignatureTemplate(Signature sig) : name(sig.name) {
+	for (const auto &param : sig.params) {
+		params.push_back(arithmetic::Expression(param));
+	}
+	for (const auto &bound : sig.bounds) {
+		bounds.push_back(arithmetic::Expression(bound));
+	}
 }
 
 SignatureTemplate::~SignatureTemplate() {
@@ -40,9 +46,9 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 		Value sz = arithmetic::evaluate(bound, bound.top, values, types, caller).val;
 		if (sz.type != Value::INT) {
 			error("", "type expected integer for array bound", __FILE__, __LINE__);
-			result.params.push_back(-1);
+			result.bounds.push_back(-1);
 		} else {
-			result.params.push_back(sz.ival);
+			result.bounds.push_back(sz.ival);
 		}
 	}
 	return result;
@@ -51,16 +57,28 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 InstanceTemplate::InstanceTemplate(std::string name, SignatureTemplate type, Expression defaultValue) : name(name), type(type), defaultValue(defaultValue) {
 }
 
+InstanceTemplate::InstanceTemplate(Instance inst) : name(inst.name), type(inst.type), defaultValue(inst.defaultValue) {
+}
+
 InstanceTemplate::~InstanceTemplate() {
 }
 
 Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {
 	return Instance(name,
 		type.evaluate(values, types, caller),
-		arithmetic::evaluate(defaultValue, defaultValue.top, values, types, caller).val);
+		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluate(defaultValue, defaultValue.top, values, types, caller).val);
 }
 
 TypeTemplate::TypeTemplate(std::string name, std::vector<InstanceTemplate> params, std::vector<InstanceTemplate> members) : name(name), params(params), members(members) {
+}
+
+TypeTemplate::TypeTemplate(Type type) : name(type.name) {
+	for (const auto &param : type.params) {
+		params.push_back(InstanceTemplate(param));
+	}
+	for (const auto &member : type.members) {
+		members.push_back(InstanceTemplate(member));
+	}
 }
 
 TypeTemplate::~TypeTemplate() {

@@ -37,6 +37,40 @@ SignatureTemplate::SignatureTemplate(Signature sig) : name(sig.name) {
 SignatureTemplate::~SignatureTemplate() {
 }
 
+bool SignatureTemplate::isConst() const {
+	for (const auto &param : params) {
+		if (not param.isConstant()) {
+			return false;
+		}
+	}
+	for (const auto &bound : bounds) {
+		if (not bound.isConstant()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+Signature SignatureTemplate::evaluateConst() const {
+	Signature result(name);
+	for (const auto &param : this->params) {
+		result.params.push_back(arithmetic::evaluateConstExpr(param, param.top));
+	}
+	for (const auto &bound : this->bounds) {
+		Value sz = arithmetic::evaluateConstExpr(bound, bound.top);
+		if (sz.type != Value::INT or not sz.isValid()) {
+			error("", "type expected integer for array bound", __FILE__, __LINE__);
+			result.bounds.push_back(-1);
+		} else if (sz.ival < std::numeric_limits<int>::min() or sz.ival > std::numeric_limits<int>::max()) {
+			error("", "array bound out of range", __FILE__, __LINE__);
+			result.bounds.push_back(-1);
+		} else {
+			result.bounds.push_back(sz.ival);
+		}
+	}
+	return result;
+}
+
 Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller) const {
 	Signature result(name);
 	for (const auto &param : this->params) {
@@ -66,6 +100,16 @@ InstanceTemplate::InstanceTemplate(Instance inst) : name(inst.name), type(inst.t
 InstanceTemplate::~InstanceTemplate() {
 }
 
+bool InstanceTemplate::isConst() const {
+	return type.isConst() and defaultValue.isConstant();
+}
+
+Instance InstanceTemplate::evaluateConst() const {
+	return Instance(name,
+		type.evaluateConst(),
+		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluateConstExpr(defaultValue, defaultValue.top));
+}
+
 Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {
 	return Instance(name,
 		type.evaluate(values, types, caller),
@@ -85,6 +129,32 @@ TypeTemplate::TypeTemplate(Type type) : name(type.name) {
 }
 
 TypeTemplate::~TypeTemplate() {
+}
+
+bool TypeTemplate::isConst() const {
+	for (const auto &param : this->params) {
+		if (not param.isConst()) {
+			return false;
+		}
+	}
+	for (const auto &member : this->members) {
+		if (not member.isConst()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+Type TypeTemplate::evaluateConst() const {
+	Type result(name);
+	for (const auto &param : this->params) {
+		result.params.push_back(param.evaluateConst());
+	}
+	for (const auto &member : this->members) {
+		result.members.push_back(member.evaluateConst());
+	}
+	return result;
+
 }
 
 Type TypeTemplate::evaluate(State values, TypeSet types, Caller caller) const {

@@ -1,9 +1,14 @@
 #include "expression.h"
 
+#include <common/message.h>
 #include <sstream>
 
 namespace arithmetic
 {
+
+uint64_t lowBitMask(size_t width) {
+	return width == std::numeric_limits<uint64_t>::digits ? std::numeric_limits<uint64_t>::max() : (uint64_t(1) << width) - 1;
+}
 
 Slice::Slice() {
 	this->from = 0;
@@ -18,7 +23,7 @@ bool Slice::isSlice() const {
 }
 
 bool Slice::index(size_t index) {
-	if (to < from + index) {
+	if (index >= to - from) {
 		printf("error: index %zu out of bounds for array of size %zu\n", index, to-from);
 		return false;
 	}
@@ -40,7 +45,7 @@ bool Slice::member(size_t index) {
 }
 
 bool Slice::slice(size_t from, size_t to) {
-	if (this->to < this->from + to) {
+	if (from >= to or to > this->to - this->from or (not isSlice() and to == this->to)) {
 		printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", from, to, this->to-this->from);
 		return false;
 	}
@@ -160,7 +165,7 @@ bool Value::isTrue() const {
 	if (type == WIRE) {
 		return isValid();
 	}
-	Value v = boolOf(*this);
+	Value v = arithmetic::boolOf(*this);
 	return v.isValid() and v.bval;
 }
 
@@ -197,6 +202,13 @@ Value Value::X(Value::ValType type) {
 	Value v;
 	v.state = StateType::UNSTABLE;
 	v.type = type;
+	if (type == BOOL) {
+		v.bval = false;
+	} else if (type == INT) {
+		v.ival = 0;
+	} else if (type == REAL) {
+		v.rval = 0.0;
+	}
 	return v;
 }
 
@@ -204,6 +216,13 @@ Value Value::U(Value::ValType type) {
 	Value v;
 	v.state = StateType::UNKNOWN;
 	v.type = type;
+	if (type == BOOL) {
+		v.bval = false;
+	} else if (type == INT) {
+		v.ival = 0;
+	} else if (type == REAL) {
+		v.rval = 0.0;
+	}
 	return v;
 }
 
@@ -211,6 +230,13 @@ Value Value::gnd(Value::ValType type) {
 	Value v;
 	v.state = StateType::NEUTRAL;
 	v.type = type;
+	if (type == BOOL) {
+		v.bval = false;
+	} else if (type == INT) {
+		v.ival = 0;
+	} else if (type == REAL) {
+		v.rval = 0.0;
+	}
 	return v;
 }
 
@@ -327,12 +353,12 @@ void Value::set(Slice slice, Value v, bool define) {
 		} else if (not slice.memb[i] and dst->type != Value::ARRAY) {
 			printf("internal:%s:%d: index operator expected array or int type\n", __FILE__, __LINE__);
 			return;
-		} else if (slice.idx[i] >= v.arr.size()) {
+		} else if (slice.idx[i] >= dst->arr.size()) {
 			if (define) {
 				dst->arr.resize(slice.idx[i]+1);
 				dst = &dst->arr[slice.idx[i]];
 			} else {
-				printf("error: index %zu out of bounds for array of size %zu\n", slice.idx[i], v.arr.size());
+				printf("error: index %zu out of bounds for array of size %zu\n", slice.idx[i], dst->arr.size());
 				return;
 			}
 		} else {
@@ -342,7 +368,7 @@ void Value::set(Slice slice, Value v, bool define) {
 
 	Slice accum;
 	for (; i < (int)slice.idx.size() and dst->type == Value::INT; i++) {
-		if (not accum.slice(slice.idx[i], slice.idx[i]+1)) {
+		if (slice.memb[i] or slice.idx[i] >= std::numeric_limits<uint64_t>::digits or not accum.slice(slice.idx[i], slice.idx[i]+1)) {
 			return;
 		}
 	}
@@ -357,26 +383,46 @@ void Value::set(Slice slice, Value v, bool define) {
 		}
 
 		if (dst->type == Value::ARRAY) {
-			if (slice.to >= v.arr.size()) {
+			if (v.type != Value::ARRAY or v.arr.size() != slice.to - slice.from) {
+				printf("error: array slice assignment requires an array of matching length\n");
+				return;
+			}
+			if (slice.to > dst->arr.size()) {
 				if (define) {
-					dst->arr.resize(slice.to+1);
+					dst->arr.resize(slice.to);
 				} else {
-					printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", slice.from, slice.to, v.arr.size());
+					printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", slice.from, slice.to, dst->arr.size());
 					return;
 				}
 			}
 			for (size_t j = slice.from; j != slice.to; j++) {
-				dst->arr[j] = index(v, Value::intOf(j));
+				dst->arr[j] = v.arr[j-slice.from];
 			}
 		} else if (dst->type == Value::INT) {
 			if (v.type != Value::INT) {
 				printf("error: cannot assign a non-integer value to an integer bitslice\n");
 				return;
 			}
-			int64_t mask = ((1l<<(slice.to-slice.from))-1l);
-			dst->ival = (dst->ival & ~(mask << slice.from)) | ((v.ival & mask) << slice.from);
+			if (accum.to > std::numeric_limits<uint64_t>::digits) {
+				printf("error: integer bitslice exceeds %zu bits\n", std::numeric_limits<uint64_t>::digits);
+				return;
+			}
+			if (accum.from == 0 and accum.to == std::numeric_limits<uint64_t>::digits) {
+				*dst = v;
+				return;
+			}
+			if (not v.isValid()) {
+				dst->state = v.state;
+				return;
+			}
+			if (not dst->isValid()) {
+				return;
+			}
+			uint64_t mask = lowBitMask(accum.to-accum.from) << accum.from;
+			dst->ival = (uint64_t(dst->ival) & ~mask) | ((uint64_t(v.ival) << accum.from) & mask);
+		} else {
+			printf("internal:%s:%d: slice operator expected array or integer type\n", __FILE__, __LINE__);
 		}
-		printf("internal:%s:%d: slice operator expected array or integer type\n", __FILE__, __LINE__);
 		return;
 	// TODO(edward.bingham) we should really do typechecking here
 	} else {// if (dst->type == v.type or (dst->isUndef() and define)) {
@@ -400,15 +446,21 @@ Value Value::get(Slice slice) const {
 		} else if (not slice.memb[i] and curr.type != Value::ARRAY and curr.type != Value::INT) {
 			printf("internal:%s:%d: index operator expected array or int type\n", __FILE__, __LINE__);
 			return Value::X();
+		} else if (curr.type == Value::INT) {
+			if (slice.idx[i] >= std::numeric_limits<uint64_t>::digits) {
+				return Value::undef();
+			}
+			if (curr.isValid()) {
+				curr.ival = (curr.ival >> slice.idx[i]) & 1;
+			}
 		} else if (slice.idx[i] >= curr.arr.size()) {
 			if (not curr.isUnknown()) {
 				printf("error: index %zu out of bounds for array of size %zu\n", slice.idx[i], curr.arr.size());
 			}
 			return Value::undef();
-		} else if (curr.type == Value::INT) {
-			curr.ival = (curr.ival >> slice.idx[i]) & 1;
 		} else {
-			curr = curr.arr[slice.idx[i]];
+			Value item = curr.arr[slice.idx[i]];
+			curr = item;
 		}
 	}
 
@@ -416,7 +468,7 @@ Value Value::get(Slice slice) const {
 		if (curr.isUndef()) {
 			return Value::undef();
 		} else if (curr.type == Value::ARRAY) {
-			if (slice.from >= slice.to or slice.to >= curr.arr.size()) {
+			if (slice.from >= slice.to or slice.to > curr.arr.size()) {
 				if (not curr.isUnknown()) {
 					printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", slice.from, slice.to, curr.arr.size());
 				}
@@ -424,7 +476,12 @@ Value Value::get(Slice slice) const {
 			}
 			curr.arr = vector<Value>(curr.arr.begin()+slice.from, curr.arr.begin()+slice.to);
 		} else if (curr.type == Value::INT) {
-			curr.ival = (curr.ival >> slice.from) & ((1<<slice.to)-1);
+			if (slice.from >= slice.to or slice.to > std::numeric_limits<uint64_t>::digits) {
+				return Value::undef();
+			}
+			if (curr.isValid()) {
+				curr.ival = (curr.ival >> slice.from) & lowBitMask(slice.to-slice.from);
+			}
 		} else {
 			printf("internal:%s:%d: expected array or integer type\n", __FILE__, __LINE__);
 			return Value::X();
@@ -669,9 +726,13 @@ Value operator!(Value v) {
 }
 
 Value operator-(Value v) {
-	if (v.type == Value::WIRE) {
+	if (v.type == Value::WIRE or ((v.type == Value::INT or v.type == Value::REAL) and not v.isValid())) {
 		return v;
 	} else if (v.type == Value::INT) {
+		if (v.ival == std::numeric_limits<int64_t>::min()) {
+			error("", "integer negation overflow", __FILE__, __LINE__);
+			return Value::X(Value::INT);
+		}
 		v.ival = -v.ival;
 		return v;
 	} else if (v.type == Value::REAL) {
@@ -685,7 +746,9 @@ Value operator-(Value v) {
 // Inverse
 Value inv(Value v) {
 	v = realOf(v);
-	v.rval = 1.0/v.rval;
+	if (v.isValid()) {
+		v.rval = 1.0/v.rval;
+	}
 	return v;
 }
 
@@ -751,8 +814,9 @@ Value operator<<(Value v0, Value v1) {
 	} else if (v0.isUnknown() or v1.isUnknown()) {
 		return Value::U(v0.type);
 	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::INT and v1.type == Value::INT) {
-			return Value::intOf(v0.ival << v1.ival);
+		if (v0.type == Value::INT and v1.type == Value::INT
+			and v1.ival >= 0 and uint64_t(v1.ival) < std::numeric_limits<uint64_t>::digits) {
+			return Value::intOf(uint64_t(v0.ival) << v1.ival);
 		}
 	}
 	printf("error: 'operator<<' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
@@ -767,7 +831,8 @@ Value operator>>(Value v0, Value v1) {
 	} else if (v0.isUnknown() or v1.isUnknown()) {
 		return Value::U(v0.type);
 	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::INT and v1.type == Value::INT) {
+		if (v0.type == Value::INT and v1.type == Value::INT
+			and v1.ival >= 0 and uint64_t(v1.ival) < std::numeric_limits<uint64_t>::digits) {
 			return Value::intOf(v0.ival >> v1.ival);
 		}
 	}
@@ -796,6 +861,11 @@ Value operator+(Value v0, Value v1) {
 		if (v0.type == Value::STRING and v1.type == Value::STRING) {
 			return Value::stringOf(v0.sval + v1.sval);
 		} else if (v0.type == Value::INT and v1.type == Value::INT) {
+			if ((v1.ival > 0 and v0.ival > std::numeric_limits<int64_t>::max()-v1.ival)
+				or (v1.ival < 0 and v0.ival < std::numeric_limits<int64_t>::min()-v1.ival)) {
+				error("", "integer addition overflow", __FILE__, __LINE__);
+				return Value::X(Value::INT);
+			}
 			return Value::intOf(v0.ival + v1.ival);
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
 			return Value::realOf(v0.rval + v1.rval);
@@ -820,6 +890,11 @@ Value operator-(Value v0, Value v1) {
 		return Value::U(v0.type);
 	} else if (v0.isValid() and v1.isValid()) {
 		if (v0.type == Value::INT and v1.type == Value::INT) {
+			if ((v1.ival > 0 and v0.ival < std::numeric_limits<int64_t>::min()+v1.ival)
+				or (v1.ival < 0 and v0.ival > std::numeric_limits<int64_t>::max()+v1.ival)) {
+				error("", "integer subtraction overflow", __FILE__, __LINE__);
+				return Value::X(Value::INT);
+			}
 			return Value::intOf(v0.ival - v1.ival);
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
 			return Value::realOf(v0.rval - v1.rval);
@@ -844,6 +919,12 @@ Value operator*(Value v0, Value v1) {
 		return Value::U(v0.type);
 	} else if (v0.isValid() and v1.isValid()) {
 		if (v0.type == Value::INT and v1.type == Value::INT) {
+			if ((v0.ival > 0 and (v1.ival > std::numeric_limits<int64_t>::max()/v0.ival or v1.ival < std::numeric_limits<int64_t>::min()/v0.ival))
+				or (v0.ival < 0 and ((v1.ival > 0 and v0.ival < std::numeric_limits<int64_t>::min()/v1.ival)
+					or (v1.ival < 0 and v0.ival < std::numeric_limits<int64_t>::max()/v1.ival)))) {
+				error("", "integer multiplication overflow", __FILE__, __LINE__);
+				return Value::X(Value::INT);
+			}
 			return Value::intOf(v0.ival * v1.ival);
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
 			return Value::realOf(v0.rval * v1.rval);
@@ -868,14 +949,20 @@ Value operator/(Value v0, Value v1) {
 		return Value::U(v0.type);
 	} else if (v0.isValid() and v1.isValid()) {
 		if (v0.type == Value::INT and v1.type == Value::INT) {
-			if (v1.ival == 0) { 
-				throw std::runtime_error("error: attempted to divide by 0\n"); 
-			} 
+			if (v1.ival == 0) {
+				error("", "attempted to divide by 0", __FILE__, __LINE__);
+				return Value::X(Value::INT);
+			}
+			if (v1.ival == -1 and v0.ival == std::numeric_limits<int64_t>::min()) {
+				error("", "integer division overflow", __FILE__, __LINE__);
+				return Value::X(Value::INT);
+			}
 			return Value::intOf(v0.ival / v1.ival);
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
-			if (v1.rval == 0.0) { 
-				throw std::runtime_error("error: attempted to divide by 0.0\n"); 
-			} 
+			if (v1.rval == 0.0) {
+				error("", "attempted to divide by 0.0", __FILE__, __LINE__);
+				return Value::X(Value::REAL);
+			}
 			return Value::realOf(v0.rval / v1.rval);
 		}
 	}
@@ -898,9 +985,13 @@ Value operator%(Value v0, Value v1) {
 		return Value::U(v0.type);
 	} else if (v0.isValid() and v1.isValid()) {
 		if (v0.type == Value::INT and v1.type == Value::INT) {
-			if (v1.ival == 0) { 
-				throw std::runtime_error("error: attempted to mod by 0\n"); 
-			} 
+			if (v1.ival == 0) {
+				error("", "attempted to mod by 0", __FILE__, __LINE__);
+				return Value::X(Value::INT);
+			}
+			if (v1.ival == -1) {
+				return Value::intOf(0);
+			}
 			return Value::intOf(v0.ival % v1.ival);
 		}
 	}
@@ -1141,7 +1232,7 @@ Value intOf(Value v) {
 	} else if (v.type == Value::REAL) {
 		return Value::intOf((int64_t)v.rval);
 	} else if (v.type == Value::BOOL) {
-		return Value::intOf((int64_t)v.ival);
+		return Value::intOf((int64_t)v.bval);
 	}
 	printf("error: cast to 'int' not defined for '%s'\n", v.ctypeName());
 	return Value::X(Value::INT);
@@ -1192,7 +1283,12 @@ Value index(Value v, Value i) {
 		printf("error: index %ld out of bounds for array of size %zu\n", (long)i.ival, v.arr.size());
 		return Value::X();
 	} else if (v.type == Value::INT and i.type == Value::INT) {
-		v.ival = (v.ival >> i.ival) & 1;
+		if (i.ival < 0 or uint64_t(i.ival) >= std::numeric_limits<uint64_t>::digits) {
+			return Value::X(Value::INT);
+		}
+		if (v.isValid()) {
+			v.ival = (v.ival >> i.ival) & 1;
+		}
 		return v;
 	}
 	printf("error: 'operator[]' not defined for '%s' and '%s'\n", v.ctypeName(), i.ctypeName());
@@ -1208,7 +1304,8 @@ ValRef index(ValRef v, Value i) {
 		return Value::U();
 	} else if (v.val.type == Value::ARRAY and i.type == Value::INT) {
 		if (i.ival >= 0 and i.ival < (int)v.val.arr.size()) {
-			v.val = v.val.arr[i.ival];
+			Value item = v.val.arr[i.ival];
+			v.val = item;
 			if (not v.ref.isUndef()) {
 				v.ref.slice.index((size_t)i.ival);
 			}
@@ -1217,7 +1314,10 @@ ValRef index(ValRef v, Value i) {
 		printf("error: index %ld out of bounds for array of size %zu\n", (long)i.ival, v.val.arr.size());
 		return Value::X();
 	}  else if (v.val.type == Value::INT and i.type == Value::INT) {
-		v.val.ival = (v.val.ival >> i.ival) & 1;
+		v.val = index(v.val, i);
+		if (i.ival < 0 or uint64_t(i.ival) >= std::numeric_limits<uint64_t>::digits) {
+			return v.val;
+		}
 		if (not v.ref.isUndef()) {
 			v.ref.slice.index((size_t)i.ival);
 		}
@@ -1242,7 +1342,12 @@ Value index(Value v, Value f, Value t) {
 		printf("error: range [%ld, %ld) out of bounds for array of size %zu\n", (long)f.ival, (long)t.ival, v.arr.size());
 		return Value::X(Value::ARRAY);
 	} else if (v.type == Value::INT and f.type == Value::INT and t.type == Value::INT) {
-		v.ival = (v.ival >> f.ival) & ((1 << (t.ival - f.ival))-1);
+		if (f.ival < 0 or f.ival >= t.ival or uint64_t(t.ival) > std::numeric_limits<uint64_t>::digits) {
+			return Value::X(Value::INT);
+		}
+		if (v.isValid()) {
+			v.ival = (v.ival >> f.ival) & lowBitMask(t.ival-f.ival);
+		}
 		return v;
 	}
 	printf("error: 'operator[]' not defined for '%s', '%s', and '%s'\n", v.ctypeName(), f.ctypeName(), t.ctypeName());
@@ -1267,7 +1372,10 @@ ValRef index(ValRef v, Value f, Value t) {
 		printf("error: range [%ld, %ld) out of bounds for array of size %zu\n", (long)f.ival, (long)t.ival, v.val.arr.size());
 		return Value::X(Value::ARRAY);
 	} else if (v.val.type == Value::INT and f.type == Value::INT and t.type == Value::INT) {
-		v.val.ival = (v.val.ival >> f.ival) & ((1 << (t.ival - f.ival))-1);
+		v.val = index(v.val, f, t);
+		if (f.ival < 0 or f.ival >= t.ival or uint64_t(t.ival) > std::numeric_limits<uint64_t>::digits) {
+			return v.val;
+		}
 		if (not v.ref.isUndef()) {
 			v.ref.slice.slice((size_t)f.ival, (size_t)t.ival);
 		}
@@ -1278,7 +1386,7 @@ ValRef index(ValRef v, Value f, Value t) {
 }
 
 Value member(Value v0, Value v1, TypeSet types) {
-	if (v0.type == Value::STRUCT and v1.type == Value::STRING) {
+	if (v0.type == Value::STRUCT and (v1.type == Value::STRING or v1.type == Value::LABEL) and not types.empty()) {
 		int idx = types.memberIndex(v0.sval, v1.sval);
 		if (idx >= 0 and idx < (int)v0.arr.size()) {
 			return v0.arr[idx];
@@ -1291,10 +1399,11 @@ Value member(Value v0, Value v1, TypeSet types) {
 }
 
 ValRef member(ValRef v0, Value v1, TypeSet types) {
-	if (v0.val.type == Value::STRUCT and v1.type == Value::STRING) {
+	if (v0.val.type == Value::STRUCT and (v1.type == Value::STRING or v1.type == Value::LABEL) and not types.empty()) {
 		int idx = types.memberIndex(v0.val.sval, v1.sval);
 		if (idx >= 0 and idx < (int)v0.val.arr.size()) {
-			v0.val = v0.val.arr[idx];
+			Value item = v0.val.arr[idx];
+			v0.val = item;
 			if (not v0.ref.isUndef()) {
 				v0.ref.slice.member((size_t)idx);
 			}
@@ -1349,7 +1458,7 @@ Value unionOf(Value v0, Value v1) {
 		or (v0.type == Value::STRUCT and v1.type == Value::STRUCT and v0.sval == v1.sval))
 		and v0.arr.size() == v1.arr.size()) {
 		for (int i = 0; i < (int)v0.arr.size(); i++) {
-			v0.arr[i] = intersect(v0.arr[i], v1.arr[i]);
+			v0.arr[i] = unionOf(v0.arr[i], v1.arr[i]);
 		}
 		return v0;
 	}

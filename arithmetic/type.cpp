@@ -44,8 +44,11 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 	}
 	for (const auto &bound : this->bounds) {
 		Value sz = arithmetic::evaluate(bound, bound.top, values, types, caller).val;
-		if (sz.type != Value::INT) {
+		if (sz.type != Value::INT or not sz.isValid()) {
 			error("", "type expected integer for array bound", __FILE__, __LINE__);
+			result.bounds.push_back(-1);
+		} else if (sz.ival < std::numeric_limits<int>::min() or sz.ival > std::numeric_limits<int>::max()) {
+			error("", "array bound out of range", __FILE__, __LINE__);
 			result.bounds.push_back(-1);
 		} else {
 			result.bounds.push_back(sz.ival);

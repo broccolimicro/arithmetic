@@ -3,10 +3,167 @@
 #include <arithmetic/algorithm.h>
 #include <arithmetic/expression.h>
 #include <common/mapping.h>
+#include <common/message.h>
 #include <common/text.h>
 
 using namespace arithmetic;
 using namespace std;
+
+TEST(Expression, ArraySliceReadAndWrite) {
+	Value array = Value::arrOf({10, 20, 30, 40});
+	Expression slice(Operation::INDEX, vector<Operand>{Operand::varOf(0), Operand::intOf(1), Operand::intOf(4)});
+	State values(0, array);
+	ValRef selected = evaluate(slice, slice.top, values);
+	ASSERT_FALSE(selected.ref.isUndef());
+	EXPECT_TRUE(areSame(selected.val, Value::arrOf({20, 30, 40})));
+	EXPECT_TRUE(areSame(values.get(selected.ref), selected.val));
+	values.set(selected.ref, Value::arrOf({21, 31, 41}));
+	EXPECT_TRUE(areSame(values.get(0), Value::arrOf({10, 21, 31, 41})));
+
+	Value constant = Operation::evaluateConstExpr(Operation::INDEX, {array, 1, 4});
+	EXPECT_TRUE(areSame(constant, selected.val));
+	EXPECT_FALSE(selected.ref.slice.index(3));
+}
+
+TEST(Expression, IntegerSlicesUseBothBounds) {
+	State values(0, Value::intOf(-1));
+	Reference slice(0);
+	ASSERT_TRUE(slice.slice.slice(16, 64));
+	EXPECT_TRUE(areSame(values.get(slice), Value::intOf(0xffffffffffff)));
+	values.set(slice, Value::intOf(0));
+	EXPECT_TRUE(areSame(values.get(0), Value::intOf(0xffff)));
+
+	Reference bit(0);
+	ASSERT_TRUE(bit.slice.index(63));
+	values.set(bit, Value::intOf(1));
+	EXPECT_TRUE(areSame(values.get(bit), Value::intOf(1)));
+	EXPECT_TRUE(areSame(index(Value::intOf(-1), 0, 64), Value::intOf(-1)));
+	EXPECT_TRUE(index(Value::intOf(1), 64).isUnstable());
+}
+
+TEST(Expression, MemberSelectionPreservesNestedReferences) {
+	struct BundleTypes {
+		int memberIndex(string type, string name) const {
+			return type == "Bundle" and name == "field" ? 0 : -1;
+		}
+	} types;
+
+	Value bundle = Value::structOf("Bundle", {Value::arrOf({11, 22}), Value::intOf(33)});
+	State values(0, bundle);
+	Expression field = member(Expression::varOf(0), "field");
+	field.push(Operation::INDEX, {field.top, Operand::intOf(1)});
+	ValRef selected = evaluate(field, field.top, values, types);
+	ASSERT_FALSE(selected.ref.isUndef());
+	EXPECT_TRUE(areSame(selected.val, Value::intOf(22)));
+	EXPECT_TRUE(areSame(values.get(selected.ref), selected.val));
+	values.set(selected.ref, Value::intOf(44));
+	EXPECT_TRUE(areSame(values.get(0), Value::structOf("Bundle", {Value::arrOf({11, 44}), Value::intOf(33)})));
+	Value constant = Operation::evaluateConstExpr(Operation::MEMBER, {bundle, Value::labelOf("field")}, types);
+	EXPECT_TRUE(areSame(constant, Value::arrOf({11, 22})));
+}
+
+TEST(Expression, PopMemberUpdatesRootOnlyOnSuccess) {
+	Expression field = member(Expression::varOf(2), "field");
+	field.push(Operation::IDENTITY, {field.top});
+	Expression name = field.popMember();
+	ASSERT_TRUE(name.top.isConst());
+	EXPECT_EQ(name.top.cnst.sval, "field");
+	EXPECT_TRUE(field.top == Operand::varOf(2));
+
+	Expression identity(Operation::IDENTITY, vector<Operand>{Operand::varOf(2)});
+	Operand root = identity.top;
+	EXPECT_TRUE(identity.popMember().isUndef());
+	EXPECT_TRUE(identity.top == root);
+	EXPECT_NE(identity.getExpr(root.index), nullptr);
+
+	Expression malformed(Operation::MEMBER, vector<Operand>{Operand::varOf(2)});
+	root = malformed.top;
+	EXPECT_TRUE(malformed.popMember().isUndef());
+	EXPECT_TRUE(malformed.top == root);
+	EXPECT_NE(malformed.getExpr(root.index), nullptr);
+}
+
+TEST(Expression, EmptyOperatorsReturnUnstable) {
+	EXPECT_TRUE(Operation::evaluate(Operation::CALL, {}).val.isUnstable());
+	EXPECT_TRUE(Operation::evaluate(Operation::ADD, {}).val.isUnstable());
+	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::STRUCT, {}).isUnstable());
+	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::TERNARY, {}).isUnstable());
+	EXPECT_EQ(Operation::evaluate(Operation::ARRAY, {}).val.type, Value::ARRAY);
+	Expression emptyArray(Operation::ARRAY, vector<Operand>());
+	EXPECT_EQ(lvalueBase(emptyArray, emptyArray.top), std::numeric_limits<size_t>::max());
+}
+
+TEST(Expression, OperatorsValidateOperandCounts) {
+	for (auto func : {Operation::NEGATIVE, Operation::EQUAL, Operation::SHIFT_LEFT,
+		Operation::INTDIV, Operation::INTMOD}) {
+		SCOPED_TRACE(func);
+		EXPECT_TRUE(Operation::evaluate(func, {Value(8), Value(2), Value(1)}).val.isUnstable());
+		EXPECT_TRUE(Operation::evaluateConstExpr(func, {8, 2, 1}).isUnstable());
+	}
+	EXPECT_TRUE(Operation::evaluate(Operation::NEGATIVE, {Value(8), Value(2)}).val.isUnstable());
+	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::NEGATIVE, {8, 2}).isUnstable());
+	for (auto func : {Operation::TERNARY, Operation::INDEX}) {
+		SCOPED_TRACE(func);
+		EXPECT_TRUE(Operation::evaluate(func, {Value(1), Value(2), Value(3), Value(4)}).val.isUnstable());
+		EXPECT_TRUE(Operation::evaluateConstExpr(func, {1, 2, 3, 4}).isUnstable());
+	}
+	EXPECT_TRUE(areSame(Operation::evaluate(Operation::INTDIV, {Value(8)}).val, Value(8)));
+	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::ADD, {1, 2, 3}), Value(6)));
+	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::TERNARY, {true, 2}), Value(2)));
+}
+
+TEST(Expression, ArrayUnionUsesElementUnions) {
+	Value merged = unionOf(Value::arrOf({Value::X(Value::INT), 2}), Value::arrOf({1, 3}));
+	ASSERT_EQ(merged.arr.size(), 2u);
+	EXPECT_TRUE(areSame(merged.arr[0], Value::intOf(1)));
+	EXPECT_TRUE(merged.arr[1].isUnknown());
+}
+
+TEST(Expression, ScalarConversionAndNonvalidOperands) {
+	EXPECT_TRUE(areSame(cast("int", Value::boolOf(true)), Value::intOf(1)));
+	EXPECT_TRUE(areSame(cast("int", Value::boolOf(false)), Value::intOf(0)));
+	EXPECT_TRUE(cast("int", Value::realOf(0x1p63)).isUnstable());
+	EXPECT_TRUE((!Value::U(Value::BOOL)).isUnknown());
+	EXPECT_TRUE((!Value::X(Value::BOOL)).isUnstable());
+	EXPECT_TRUE((!Value::gnd(Value::BOOL)).isNeutral());
+	EXPECT_TRUE((-Value::gnd(Value::INT)).isNeutral());
+	EXPECT_TRUE(inv(Value::X(Value::REAL)).isUnstable());
+	EXPECT_TRUE((Value::intOf(1) << Value::intOf(64)).isUnstable());
+	EXPECT_TRUE((Value::intOf(1) >> Value::intOf(-1)).isUnstable());
+}
+
+TEST(Expression, ArithmeticErrorsReportDiagnostics) {
+	ASSERT_TRUE(is_clean());
+	auto expectError = [](Value result, Value::ValType type = Value::INT) {
+		bool reported = not is_clean();
+		if (reported) {
+			flag_errors(-1);
+		}
+		EXPECT_TRUE(reported);
+		EXPECT_EQ(result.type, type);
+		EXPECT_TRUE(result.isUnstable());
+	};
+	Value minimum = Value::intOf(std::numeric_limits<int64_t>::min());
+	Value maximum = Value::intOf(std::numeric_limits<int64_t>::max());
+	expectError(-minimum);
+	expectError(minimum + Value::intOf(-1));
+	expectError(Operation::evaluateConstExpr(Operation::ADD, {maximum, 1}));
+	expectError(minimum - Value::intOf(1));
+	expectError(maximum - Value::intOf(-1));
+	expectError(minimum * Value::intOf(-1));
+	expectError(Value::intOf(-1) * minimum);
+	expectError(maximum * Value::intOf(2));
+	expectError(Value::intOf(2) * minimum);
+	expectError(minimum / Value::intOf(-1));
+	expectError(Value::intOf(1) / Value::intOf(0));
+	expectError(Value::realOf(1) / Value::realOf(0), Value::REAL);
+	expectError(Value::intOf(1) % Value::intOf(0));
+	EXPECT_TRUE(areSame(minimum * Value::intOf(1), minimum));
+	EXPECT_TRUE(areSame(minimum * Value::intOf(0), Value::intOf(0)));
+	EXPECT_TRUE(areSame(Value::intOf(-2) * Value::intOf(-3), Value::intOf(6)));
+	EXPECT_TRUE(areSame(minimum % Value::intOf(-1), Value::intOf(0)));
+	EXPECT_TRUE(is_clean());
+}
 
 TEST(Expression, OperandWireOr) {
 	Expression x = Expression::varOf(0);

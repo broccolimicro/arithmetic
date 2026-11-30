@@ -154,7 +154,7 @@ bool verifyRulesFormat(ConstOperationSet ops, Operand top, bool msg=true);
 Operand extract(OperationSet expr, size_t from, vector<size_t> operands);
 Expression subExpr(ConstOperationSet e0, Operand top);
 bool isMember(ConstOperationSet e0, Operand top);
-Expression popMember(OperationSet e0, Operand top);
+Expression popMember(OperationSet e0, Operand &top);
 void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Expression> to);
 Expression replaceUnknown(Expression from, Operand value);
 void substituteConst(OperationSet expr, Expression to);

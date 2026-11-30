@@ -53,6 +53,21 @@ TEST(ArithmeticType, ReportsNonIntegerArrayBound) {
 	EXPECT_TRUE(signature.params.empty());
 }
 
+TEST(ArithmeticType, RejectsNonvalidAndUnrepresentableArrayBounds) {
+	for (const Expression &bound : {Expression::U(Value::INT),
+		Expression::intOf(int64_t(std::numeric_limits<int>::max()) + 1)}) {
+		SignatureTemplate declaration("wire", {}, {bound});
+		ASSERT_TRUE(is_clean());
+		Signature signature = declaration.evaluate(State(), TypeSet(), Caller());
+		const bool reportedError = !is_clean();
+		if (reportedError) {
+			flag_errors(-1);
+		}
+		EXPECT_TRUE(reportedError);
+		EXPECT_EQ(signature.bounds, (std::vector<int>{-1}));
+	}
+}
+
 TEST(ArithmeticType, ConvertsConcreteSignatureToTemplate) {
 	Signature original("buffer", {Value::intOf(12), Value::boolOf(true)}, {3, 5});
 

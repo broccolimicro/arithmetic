@@ -520,6 +520,10 @@ size_t lvalueBase(ConstOperationSet ops, Operand top, TypeSet types) {
 			return std::numeric_limits<size_t>::max();
 		}
 
+		if (op->operands.empty()) {
+			printf("error:%s:%d: expected lvalue\n", __FILE__, __LINE__);
+			return std::numeric_limits<size_t>::max();
+		}
 		curr = op->operands[0];
 	}
 
@@ -615,42 +619,37 @@ bool isMember(ConstOperationSet e0, Operand top) {
 	return false;
 }
 
-Expression popMember(OperationSet e0, Operand top) {
+Expression popMember(OperationSet e0, Operand &top) {
+	Operand curr = top;
+	vector<size_t> remove;
 	while (true) {
-		if (not top.isExpr()) {
+		if (not curr.isExpr()) {
 			return Expression();
 		}
 
-		const Operation *op = e0.getExpr(top.index);
+		const Operation *op = e0.getExpr(curr.index);
 		if (op == nullptr) {
 			return Expression();
 		}
 
 		if (op->func == Operation::MEMBER) {
-			Expression result;
-			if (op->operands.size() == 2u) {
-				result = subExpr(e0, op->operands[1]);
+			if (op->operands.size() != 2u) {
+				return Expression();
 			}
 
-			size_t prev = top.index;
-			if (not op->operands.empty()) {
-				top = op->operands[0];
-			} else {
-				top = Operand::undef();
+			Expression result = subExpr(e0, op->operands[1]);
+			top = op->operands[0];
+			for (size_t index : remove) {
+				e0.eraseExpr(index);
 			}
-			e0.eraseExpr(prev);
+			e0.eraseExpr(curr.index);
 			return result;
-		} else if (op->func != Operation::IDENTITY) {
+		} else if (op->func != Operation::IDENTITY or op->operands.empty()) {
 			return Expression();
 		}
 
-		size_t prev = top.index;
-		if (not op->operands.empty()) {
-			top = op->operands[0];
-		} else {
-			top = Operand::undef();
-		}
-		e0.eraseExpr(prev);
+		remove.push_back(curr.index);
+		curr = op->operands[0];
 	}
 	return Expression();
 }

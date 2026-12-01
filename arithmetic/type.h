@@ -37,7 +37,7 @@ struct Type {
 };
 
 struct SignatureTemplate {
-	SignatureTemplate(std::string name, std::vector<Expression> params=std::vector<Expression>(), std::vector<Expression> bounds=std::vector<Expression>());
+	SignatureTemplate(std::string name="", std::vector<Expression> params=std::vector<Expression>(), std::vector<Expression> bounds=std::vector<Expression>());
 	SignatureTemplate(Signature sig);
 	~SignatureTemplate();
 
@@ -51,7 +51,7 @@ struct SignatureTemplate {
 };
 
 struct InstanceTemplate {
-	InstanceTemplate(std::string name, SignatureTemplate type, Expression defaultValue=Expression::undef());
+	InstanceTemplate(std::string name="", SignatureTemplate type=SignatureTemplate(), Expression defaultValue=Expression::undef());
 	InstanceTemplate(Instance inst);
 	~InstanceTemplate();
 
@@ -65,7 +65,7 @@ struct InstanceTemplate {
 };
 
 struct TypeTemplate {
-	TypeTemplate(std::string name, std::vector<InstanceTemplate> params=std::vector<InstanceTemplate>(), std::vector<InstanceTemplate> members=std::vector<InstanceTemplate>());
+	TypeTemplate(std::string name="", std::vector<InstanceTemplate> params=std::vector<InstanceTemplate>(), std::vector<InstanceTemplate> members=std::vector<InstanceTemplate>());
 	TypeTemplate(Type type);
 	~TypeTemplate();
 

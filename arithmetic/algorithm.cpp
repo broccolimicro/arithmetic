@@ -482,7 +482,7 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 	return exprs[prev];
 }
 
-Value evaluateConstExpr(ConstOperationSet ops, Operand top) {
+Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types) {
 	if (not top.isExpr()) {
 		return top.getConst();
 	}
@@ -493,7 +493,7 @@ Value evaluateConstExpr(ConstOperationSet ops, Operand top) {
 		if (i->exprIndex >= exprs.size()) {
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
-		exprs[i->exprIndex] = i->evaluateConstExpr(exprs);
+		exprs[i->exprIndex] = i->evaluateConstExpr(exprs, types);
 		prev = i->exprIndex;
 	}
 

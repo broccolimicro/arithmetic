@@ -8,6 +8,26 @@ using namespace arithmetic;
 
 namespace {
 
+TEST(TemplateConstness, ChecksSignatureAndOnlySuppliedDefaults) {
+	SignatureTemplate fixed = fixedSignature(8);
+	SignatureTemplate dependent = fixedSignature(Expression::varOf(0));
+	Expression literal = Expression::intOf(1);
+	Expression variable = Expression::varOf(1);
+
+	EXPECT_TRUE(InstanceTemplate("x", fixed).isConst());
+	EXPECT_TRUE(InstanceTemplate("x", fixed, literal).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", fixed, variable).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", dependent).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", dependent, literal).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", dependent, variable).isConst());
+}
+
+TEST(TemplateConstness, BuiltinsWithRequiredParametersAreConstant) {
+	EXPECT_TRUE(fixedType().isConst());
+	EXPECT_TRUE(ufixedType().isConst());
+	EXPECT_TRUE(chanType().isConst());
+}
+
 TEST(Identity, ComparesResolvedKindAndIndex) {
 	for (auto make : {Value::typeOf, Value::termOf}) {
 		Value a = make("a", 0);

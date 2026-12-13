@@ -118,9 +118,10 @@ Suggested implementation order
     including arguments, bounds and defaults. Defer operations awaiting
     bindings or a registry. Diagnose failed lookups separately.
 
+[x] Ignore omitted defaults when checking InstanceTemplate::isConst.
+
 [ ] Distinguish independence from runtime inputs, resolved names and
-    readiness to evaluate. An omitted default currently makes
-    InstanceTemplate::isConst fail. Classify CALL and MEMBER_CALL
+    readiness to evaluate. Classify CALL and MEMBER_CALL
     consistently, accounting for host support for constant calls.
 
 [ ] Establish parameter binding. Check arity and argument types, bind

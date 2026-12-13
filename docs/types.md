@@ -263,10 +263,10 @@ empty signature without adding that diagnostic. Both continue to process
 bounds.
 
 `isConst()` inspects expressions without performing lookup. A signature
-checks every argument and bound. An instance also checks its default with
-`Expression::isConstant()`. An omitted default is an undefined expression,
-which fails that check even though `evaluateConst` can preserve the omitted
-default. A type checks all parameter and member instances.
+checks every argument and bound. An instance requires a constant signature
+and checks `Expression::isConstant()` only when a default is supplied.
+A type checks all parameter and member instances. For example, `fixedType()`
+is constant even though callers must supply its width.
 
 ### Bound validation
 

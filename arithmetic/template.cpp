@@ -103,7 +103,7 @@ InstanceTemplate::~InstanceTemplate() {
 }
 
 bool InstanceTemplate::isConst() const {
-	return type.isConst() and defaultValue.isConstant();
+	return type.isConst() and (defaultValue.isUndef() or defaultValue.isConstant());
 }
 
 Instance InstanceTemplate::evaluateConst(TypeSet types) const {

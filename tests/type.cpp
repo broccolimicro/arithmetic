@@ -8,6 +8,71 @@ using namespace arithmetic;
 
 namespace {
 
+TEST(Identity, ComparesResolvedKindAndIndex) {
+	for (auto make : {Value::typeOf, Value::termOf}) {
+		Value a = make("a", 0);
+		Value alias = make("alias", 0);
+		Value other = make("a", 1);
+		EXPECT_TRUE(areSame(a, a));
+		EXPECT_TRUE(areSame(a, alias));
+		EXPECT_EQ(order(a, alias), 0);
+		EXPECT_FALSE(areSame(a, other));
+		EXPECT_LT(order(a, other), 0);
+		EXPECT_GT(order(other, a), 0);
+		EXPECT_FALSE(areSame(Value::U(), a));
+		EXPECT_FALSE(areSame(a, Value::U()));
+	}
+	Value type = Value::typeOf("a", 0);
+	Value term = Value::termOf("a", 0);
+	EXPECT_FALSE(areSame(type, term));
+	EXPECT_NE(order(type, term), 0);
+	EXPECT_EQ(order(type, term), -order(term, type));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, ReportsUnresolvedComparisons) {
+	for (Value unresolved : {Value::typeOf("T"), Value::termOf("f")}) {
+		for (Value other : {unresolved, Value::typeOf("T", 0), Value::termOf("f", 0)}) {
+			for (bool reverse : {false, true}) {
+				Value a = reverse ? other : unresolved;
+				Value b = reverse ? unresolved : other;
+				ASSERT_TRUE(is_clean());
+				EXPECT_FALSE(areSame(a, b));
+				EXPECT_FALSE(is_clean());
+				flag_internal(-1);
+				ASSERT_TRUE(is_clean());
+				order(a, b);
+				EXPECT_FALSE(is_clean());
+				flag_internal(-1);
+				ASSERT_TRUE(is_clean());
+			}
+		}
+	}
+}
+
+TEST(Identity, DefersOnlyUnresolvedDuplicates) {
+	for (Value pending : {Value::typeOf("T"), Value::termOf("f"), Value::arrOf({Value::typeOf("T")})}) {
+		Expression expr;
+		expr.push(Operation::INVOKE, {pending, Operand::varOf(0)});
+		Operand first = expr.top;
+		expr.push(Operation::INVOKE, {pending, Operand::varOf(0)});
+		Operand second = expr.top;
+		EXPECT_NE(first.index, second.index);
+		expr.push(Operation::INVOKE, {Value::typeOf("T", 0), Operand::varOf(0)});
+		Operand resolved = expr.top;
+		Operand alias = expr.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("alias", 0), Operand::varOf(0)}));
+		expr.push(Operation::ARRAY, {first, second, resolved, alias});
+		expr.tidy();
+		ASSERT_TRUE(expr.top.isExpr());
+		auto root = expr.getExpr(expr.top.index);
+		ASSERT_EQ(root->operands.size(), 4u);
+		EXPECT_NE(root->operands[0].index, root->operands[1].index);
+		EXPECT_EQ(root->operands[2].index, root->operands[3].index);
+		EXPECT_EQ(expr.exprIndex().size(), 4u);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
 void expectInteger(const Value &value, int64_t expected) {
 	ASSERT_EQ(value.type, Value::INT);
 	EXPECT_EQ(value.ival, expected);

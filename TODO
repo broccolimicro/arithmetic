@@ -98,13 +98,13 @@ Suggested implementation order
 [x] Restore the build and update the tests for the current TypeSet and
     Signature interfaces (B01-B03). Member evaluation uses resolved labels.
 
-[ ] Fix identity before relying on duplicate elimination in tidy.
-    Unresolved TYPE and TERM values compare by index, so fixed and bool
-    can compare equal when both IDs are -1. Compare unresolved names and
-    resolved IDs within their respective namespaces. Define comparisons
-    between resolved and unresolved values. Review equality and ordering
-    together. Labels currently ignore member indices and structures
-    ignore type identity when comparing contents.
+[x] Compare resolved TYPE and TERM values by kind and registry ID.
+    Diagnose unresolved comparisons in areSame and order. Skip duplicate
+    elimination for unresolved operands in Expression::push and tidy.
+
+[ ] Check declared structure identity before comparing member values.
+    Keep member label indices as cached layout information. Establish
+    how anonymous structure identity is represented.
 
 [ ] Complete constant folding for template invocations. Operation::tidy
     skips structured operators and the outer tidy only evaluates a single

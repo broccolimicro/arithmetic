@@ -201,12 +201,14 @@ vector<Operand> Expression::append(vector<Expression> arg) {
 
 Expression &Expression::push(int func, vector<Operand> args) {
 	// add to operations list if doesn't exist
-	Operation arg(func, args);	
-	vector<Operand> idx = exprIndex();
-	for (auto i = idx.begin(); i != idx.end(); i++) {
-		if (*getExpr(i->index) == arg) {
-			top = *i;
-			return *this;
+	Operation arg(func, args);
+	if (not arg.hasUnresolvedIdentity()) {
+		for (Operand index : exprIndex()) {
+			auto candidate = getExpr(index.index);
+			if (candidate->func == arg.func and not candidate->hasUnresolvedIdentity() and *candidate == arg) {
+				top = index;
+				return *this;
+			}
 		}
 	}
 	top = pushExpr(arg);

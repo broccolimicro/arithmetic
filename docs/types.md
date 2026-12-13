@@ -98,10 +98,15 @@ Reconsider those operations once their identities are known.
 
 ### Implementation status
 
-Today, [value comparison](../arithmetic/value.cpp) can equate unresolved
-IDs and compare structures by contents alone. [Graph cleanup](../arithmetic/algorithm.cpp)
-does not yet guard those comparisons or provide the final-pass flag.
-Folding parameterized invocations and automatic member lookup are pending.
+[`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type
+and term comparisons. After a diagnostic they return false and zero,
+respectively, for recovery. Discard those results. `Expression::push` and
+[`tidy`](../arithmetic/algorithm.cpp) exclude operations with unresolved
+constant operands from duplicate elimination, including identifiers
+nested in aggregate constants.
+
+Structure comparison still uses contents alone. The final-pass flag,
+invocation folding and automatic member lookup are pending.
 See [the type-system tasks](../TODO) and the current
 [`invoke` failure behavior](#resolving-an-existing-value).
 

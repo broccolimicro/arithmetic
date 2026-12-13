@@ -755,7 +755,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 	// equivalent.
 
 	Mapping<Operand> result(Operand::undef(), true);
-	vector<size_t> keep;
+	vector<size_t> candidates;
 	vector<size_t> refcount;
 
 	// cout << ::to_string(exprMap) << " " << exprMapIsDirty << endl;
@@ -796,6 +796,8 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		}
 		// cout << "replaced: " << curr << endl;
 
+		// Only resolved operations may participate on either side of a comparison.
+		bool comparable = not curr.hasUnresolvedIdentity();
 		if (curr.operands.size() == 1u and curr.operands[0].isConst()) {
 			// cout << "found const " << curr.op() << " = " << curr << endl;
 			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}, types).val);
@@ -804,12 +806,10 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 			// replace reflexive expressions
 			// cout << "found reflex " << curr.op() << " = " << curr.operands[0] << endl;
 			step.set(curr.op(), curr.operands[0]);
-		} else {
-			// replace identical operations
-			for (auto k = keep.begin(); k != keep.end(); k++) {
-				if (curr == *expr.getExpr(*k)) {
-					// cout << "found duplicate " << curr.op() << " = " << Operand::exprOf(*k) << endl;
-					step.set(curr.op(), Operand::exprOf(*k));
+		} else if (comparable) {
+			for (size_t candidate : candidates) {
+				if (curr == *expr.getExpr(candidate)) {
+					step.set(curr.op(), Operand::exprOf(candidate));
 					break;
 				}
 			}
@@ -818,7 +818,9 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		result *= step;
 		if (step.mapsTo(curr.op())) {
 			expr.setExpr(curr);
-			keep.push_back(curr.exprIndex);
+			if (comparable) {
+				candidates.push_back(curr.exprIndex);
+			}
 		}
 	}
 

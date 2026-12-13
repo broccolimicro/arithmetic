@@ -642,11 +642,29 @@ ostream &operator<<(ostream &os, ValRef lval) {
 	return os;
 }
 
+bool Value::isUnresolvedIdentity() const {
+	return (type == TYPE or type == TERM) and index < 0;
+}
+
+static bool checkIdentities(const Value &a, const Value &b) {
+	if (not a.isUnresolvedIdentity() and not b.isUnresolvedIdentity()) {
+		return true;
+	}
+	const Value &v = a.isUnresolvedIdentity() ? a : b;
+	internal("", "comparison involving unresolved " + string(v.type == Value::TYPE ? "type" : "term")
+		+ " '" + v.sval + "'", __FILE__, __LINE__);
+	return false;
+}
+
 bool areSame(Value v0, Value v1) {
+	if (not checkIdentities(v0, v1)) {
+		return false;
+	}
+	if (v0.type == Value::TYPE or v0.type == Value::TERM or v1.type == Value::TYPE or v1.type == Value::TERM) {
+		return v0.type == v1.type and v0.index == v1.index;
+	}
 	if ((v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval == v1.sval)
-		or (v0.type == Value::TYPE and v1.type == Value::TYPE and v0.index == v1.index)
-		or (v0.type == Value::TERM and v1.type == Value::TERM and v0.index == v1.index)
-		or (v0.type != Value::LABEL and v0.type != Value::TYPE and v0.type != Value::TERM
+		or (v0.type != Value::LABEL
 			and (v0.state == v1.state and (not v0.isValid()
 		or (v0.type == Value::WIRE and v1.type == Value::WIRE)
 		or (v0.type == Value::BOOL and v1.type == Value::BOOL and v0.bval == v1.bval)
@@ -672,10 +690,17 @@ bool areSame(Value v0, Value v1) {
 }
 
 int order(Value v0, Value v1) {
+	if (not checkIdentities(v0, v1)) {
+		return 0;
+	}
 	if (v0.type < v1.type) {
 		return -1;
 	} else if (v0.type > v1.type) {
 		return 1;
+	}
+
+	if (v0.type == Value::TYPE or v0.type == Value::TERM) {
+		return (v0.index > v1.index) - (v0.index < v1.index);
 	}
 
 	if (v0.state < v1.state) {
@@ -690,8 +715,6 @@ int order(Value v0, Value v1) {
 			or (v0.type == Value::REAL and v1.type == Value::REAL and v0.rval < v1.rval)
 			or (v0.type == Value::STRING and v1.type == Value::STRING and v0.sval < v1.sval)
 			or (v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval < v1.sval)
-			or (v0.type == Value::TYPE and v1.type == Value::TYPE and v0.index < v1.index)
-			or (v0.type == Value::TERM and v1.type == Value::TERM and v0.index < v1.index)
 		) {
 			return -1;
 		} else if ((v0.type == Value::BOOL and v1.type == Value::BOOL and v0.bval > v1.bval)
@@ -699,8 +722,6 @@ int order(Value v0, Value v1) {
 			or (v0.type == Value::REAL and v1.type == Value::REAL and v0.rval > v1.rval)
 			or (v0.type == Value::STRING and v1.type == Value::STRING and v0.sval > v1.sval)
 			or (v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval > v1.sval)
-			or (v0.type == Value::TYPE and v1.type == Value::TYPE and v0.index > v1.index)
-			or (v0.type == Value::TERM and v1.type == Value::TERM and v0.index > v1.index)
 		) {
 			return 1;
 		}

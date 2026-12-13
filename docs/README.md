@@ -36,4 +36,4 @@ expression from construction to assignment.
   [supply function calls](integration.md#execute-a-host-function).
 - **Change the implementation.** Read the [component map](architecture.md#component-map)
   and [development guide](development.md). Check the
-  [known build issues](development.md#known-build-issues) before diagnosing a failing test.
+  [build troubleshooting guide](development.md#troubleshooting-builds) before diagnosing a failing test.

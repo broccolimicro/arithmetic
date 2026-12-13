@@ -144,7 +144,7 @@ struct Match {
 ostream &operator<<(ostream &os, Match m);
 
 ValRef evaluate(ConstOperationSet expr, Operand top, State values, TypeSet types=TypeSet(), Caller caller=Caller());
-Value evaluateConstExpr(ConstOperationSet expr, Operand top, TypeSet types=TypeSet());
+Value evaluateConstExpr(ConstOperationSet expr, Operand top, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
 size_t lvalueBase(ConstOperationSet ops, Operand top, TypeSet types=TypeSet());
 //Cost cost(ConstOperationSet ops, Operand top, vector<Type> vars);
 

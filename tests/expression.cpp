@@ -42,27 +42,18 @@ TEST(Expression, IntegerSlicesUseBothBounds) {
 }
 
 TEST(Expression, MemberSelectionPreservesNestedReferences) {
-	struct BundleTypes {
-		int memberIndex(string type, string name) const {
-			return type == "Bundle" and name == "field" ? 0 : -1;
-		}
-
-		int invoke(int type, std::vector<arithmetic::Value> params) {
-			return type+1;
-		}
-	} types;
-
 	Value bundle = Value::structOf("Bundle", {Value::arrOf({11, 22}), Value::intOf(33)});
 	State values(0, bundle);
-	Expression field = member(Expression::varOf(0), "field");
+	Value label = Value::labelOf("field", 0);
+	Expression field(Operation::MEMBER, vector<Operand>{Operand::varOf(0), label});
 	field.push(Operation::INDEX, {field.top, Operand::intOf(1)});
-	ValRef selected = evaluate(field, field.top, values, types);
+	ValRef selected = evaluate(field, field.top, values);
 	ASSERT_FALSE(selected.ref.isUndef());
 	EXPECT_TRUE(areSame(selected.val, Value::intOf(22)));
 	EXPECT_TRUE(areSame(values.get(selected.ref), selected.val));
 	values.set(selected.ref, Value::intOf(44));
 	EXPECT_TRUE(areSame(values.get(0), Value::structOf("Bundle", {Value::arrOf({11, 44}), Value::intOf(33)})));
-	Value constant = Operation::evaluateConstExpr(Operation::MEMBER, {bundle, Value::labelOf("field")}, types);
+	Value constant = Operation::evaluateConstExpr(Operation::MEMBER, {bundle, label});
 	EXPECT_TRUE(areSame(constant, Value::arrOf({11, 22})));
 }
 

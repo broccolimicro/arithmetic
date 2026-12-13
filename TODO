@@ -84,3 +84,85 @@ when the source is constant. Keep the guard on the destination.
 [ ] Compare data, validity, synchronization and glitch behavior across
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.
+
+4. Complete the type system
+---------------------------
+
+Use substitute followed by tidy to specialize expressions. The proposed
+next pass walks the existing graph bottom-up, inferring a Signature for
+each operand, checking compatibility and resolving member indices. See
+docs/types.md for the current division of work with the host registry.
+
+Suggested implementation order
+
+[x] Restore the build and update the tests for the current TypeSet and
+    Signature interfaces (B01-B03). Member evaluation uses resolved labels.
+
+[ ] Fix identity before relying on duplicate elimination in tidy.
+    Unresolved TYPE and TERM values compare by index, so fixed and bool
+    can compare equal when both IDs are -1. Compare unresolved names and
+    resolved IDs within their respective namespaces. Define comparisons
+    between resolved and unresolved values. Review equality and ordering
+    together. Labels currently ignore member indices and structures
+    ignore type identity when comparing contents.
+
+[ ] Complete constant folding for template invocations. Operation::tidy
+    skips structured operators and the outer tidy only evaluates a single
+    constant operand. Evaluate eligible operations with all operands
+    constant as a unit, preserving argument order. Add an expression
+    builder for INVOKE. Test substituting W = 7 into chan<fixed<W + 1>>
+    and resolving fixed<8> before looking up chan.
+
+[ ] Pass TypeSet through Expression::tidy and forward TypeSet and
+    CallerConstExpr through graph and template constant evaluation,
+    including arguments, bounds and defaults. Defer operations awaiting
+    bindings or a registry. Diagnose failed lookups separately.
+
+[ ] Distinguish independence from runtime inputs, resolved names and
+    readiness to evaluate. An omitted default currently makes
+    InstanceTemplate::isConst fail. Classify CALL and MEMBER_CALL
+    consistently, accounting for host support for constant calls.
+
+[ ] Establish parameter binding. Check arity and argument types, bind
+    parameters to UIDs, evaluate dependent defaults in declaration order
+    and diagnose missing or circular bindings. Verify that fixed<8>,
+    fixed<8, 0> and fixed<8, 0, 2> share a specialization. Test a default
+    such as Buffer<W, D = W * 2>. Agree on who caches specializations.
+
+[ ] Infer signatures for literals, variable UIDs and operation results,
+    including roots with no stored operations. TypeSet::checkTypes
+    returns only a bool. Provide a way to obtain operator and term result
+    signatures. For a.b[i] + c, resolve b against the signature of a,
+    obtain memberType, remove the indexed dimension and check addition.
+    Test nested selections and preservation of writable references.
+
+[ ] Connect resolved identifiers to consumers. CALL and MEMBER_CALL
+    currently expect LABEL and dispatch by string. CAST also expects
+    LABEL. Preserve TERM and TYPE specialization IDs through runtime and
+    constant evaluation. Verify foo<8>(x) and foo<16>(x) dispatch to
+    distinct specializations.
+
+[ ] Validate array construction, indexing, slice bounds and result shape,
+    structure member count, order and types, assignment compatibility,
+    writable destinations, call arguments and guard types. The planned
+    sync operator preserves its first operand's signature and location.
+
+[ ] Run the arithmetic suite and verify registry integration with host
+    callers. Cover invalid inputs and diagnostics as well as successful
+    specialization, identity, member selection and dispatch.
+
+Open design questions
+
+- Does the host own every concrete type ID, including primitive types?
+- Who determines built-in result signatures such as fixed<8> + fixed<16>?
+  Should checkTypes return a Signature or should inference be separate?
+- Should arithmetic provide a generic TypeTemplate binder or should
+  resolveType handle binding, defaults and specialization entirely?
+- Which declarations can TERM represent? Should calls dispatch solely
+  by resolved ID?
+- Should type values carry array bounds for chan<fixed<8>[4]>? Signature
+  stores bounds but Value::TYPE carries only a name and ID. Decide on
+  zero and negative dimensions, runtime slice lengths and heterogeneous
+  arrays.
+- Should checking annotate the graph in place or return a separate
+  mapping of signatures and resolved operands?

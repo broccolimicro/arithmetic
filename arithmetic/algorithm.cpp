@@ -798,7 +798,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 
 		if (curr.operands.size() == 1u and curr.operands[0].isConst()) {
 			// cout << "found const " << curr.op() << " = " << curr << endl;
-			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}).val, types);
+			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}, types).val);
 		}	else if (curr.operands.size() == 1u and (curr.isReflexive()
 			or (not rules and curr.isCommutative()))) {
 			// replace reflexive expressions

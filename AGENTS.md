@@ -107,10 +107,8 @@ Bok's general guidance specifies C++20. The arithmetic Makefile currently
 selects C++17. Verify arithmetic with its own build flags. The sibling
 Boolean sources use C++20. Google Test defaults to `../../googletest`.
 
-At the documentation review, `algorithm.cpp` failed to compile in `tidy`
-and two test files targeted older type interfaces (B01–B03). Check those
-before attributing failures to new edits. An existing `libarithmetic.a`
-has differed from source on member evaluation. If blocked, isolate
+Use a forced rebuild (`make -B tests`) if the archive may be stale.
+If blocked, isolate
 translation units and run focused checks. Report any archived objects
 used and distinguish source checks from a full test run. For semantic
 changes, test downstream callers and update the relevant guide and issue

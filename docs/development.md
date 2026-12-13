@@ -45,18 +45,12 @@ output even when HTML generation succeeds. Clean before switching back
 to an ordinary build because compiler flags are not part of the object
 filenames.
 
-## Known build issues
+## Troubleshooting builds
 
-The root [BUGS file](../BUGS) tracks build failures and semantic discrepancies.
-
-The following mismatches were present when this guide was written.
-Check the current declarations when revisiting them.
-
-| Location | Observed issue |
-| --- | --- |
-| [Graph cleanup](../arithmetic/algorithm.cpp) | The constant-folding branch in `tidy` passes three arguments to `Mapping<Operand>::set`. The available overloads do not accept that call. |
-| [Expression tests](../tests/expression.cpp) | The `BundleTypes` fixture in `MemberSelectionPreservesNestedReferences` lacks the current `TypeSet` methods. Automatic [member resolution](evaluation.md#member-selection) is pending. |
-| [Type tests](../tests/type.cpp) | Tests use former `Signature` fields such as `name` and `params`. The [current signature](types.md#choose-a-representation) holds a kind, ID, and bounds. |
+The [type tests](../tests/type.cpp) record registry lookups and verify the
+returned signature IDs and bounds. The [member test](../tests/expression.cpp)
+supplies a resolved label because automatic [member resolution](evaluation.md#member-selection)
+is pending.
 
 To isolate a compile error without replacing an existing archive, check
 one translation unit at a time.

@@ -5,27 +5,6 @@ The entries below describe open issues. Paths are relative to this repo.
 V = asserted wire, N = neutral, U = unknown, X = unstable.
 See docs/concepts.md for the intended semantics.
 
-Build and test blockers
------------------------
-
-B01  arithmetic/algorithm.cpp, tidy()
-     The single-constant branch passes types as a third argument to
-     Mapping<Operand>::set. No overload accepts that call. Check the
-     placement of the TypeSet argument to Operation::evaluate.
-     Reproduce with make lib.
-
-B02  tests/expression.cpp, MemberSelectionPreservesNestedReferences
-     BundleTypes implements an older interface and fails to instantiate
-     TypeSet. The test also assumes automatic member name resolution,
-     which is pending. Test resolved labels independently of name lookup.
-
-B03  tests/type.cpp
-     Tests refer to removed Signature fields (name and params), former
-     helpers, and constructors. Use the current template header and a
-     registry fixture. Check lookup arguments, resolved kind, ID and bounds.
-     See docs/types.md. Compile B02 and B03 separately with the syntax
-     check in docs/development.md to avoid the earlier B01 failure.
-
 Wire and value semantics
 ------------------------
 

@@ -24,11 +24,11 @@ bool SignatureTemplate::isConst() const {
 	return true;
 }
 
-Signature SignatureTemplate::evaluateConst(TypeSet types) const {
+Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	// First evaluate the parameters
 	std::vector<Value> params;
 	for (const auto &param : this->params) {
-		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types));
+		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types, caller));
 	}
 
 	// Then look up the type
@@ -51,7 +51,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types) const {
 
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
-		Value sz = arithmetic::evaluateConstExpr(bound, bound.top, types);
+		Value sz = arithmetic::evaluateConstExpr(bound, bound.top, types, caller);
 		if (sz.type != Value::INT or not sz.isValid()) {
 			error("", "type expected integer for array bound", __FILE__, __LINE__);
 			result.bounds.push_back(-1);
@@ -106,10 +106,10 @@ bool InstanceTemplate::isConst() const {
 	return type.isConst() and (defaultValue.isUndef() or defaultValue.isConstant());
 }
 
-Instance InstanceTemplate::evaluateConst(TypeSet types) const {
+Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	return Instance(name,
-		type.evaluateConst(types),
-		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluateConstExpr(defaultValue, defaultValue.top, types));
+		type.evaluateConst(types, caller),
+		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluateConstExpr(defaultValue, defaultValue.top, types, caller));
 }
 
 Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {
@@ -138,13 +138,13 @@ bool TypeTemplate::isConst() const {
 	return true;
 }
 
-Type TypeTemplate::evaluateConst(TypeSet types) const {
+Type TypeTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	Type result(name);
 	for (const auto &param : this->params) {
-		result.params.push_back(param.evaluateConst(types));
+		result.params.push_back(param.evaluateConst(types, caller));
 	}
 	for (const auto &member : this->members) {
-		result.members.push_back(member.evaluateConst(types));
+		result.members.push_back(member.evaluateConst(types, caller));
 	}
 	return result;
 

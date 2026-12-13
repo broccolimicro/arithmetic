@@ -10,7 +10,7 @@ returns just a `Value`.
 | Inputs available | Entry point | Result |
 | --- | --- | --- |
 | Graph, root, and variable values | `evaluate(ops, top, state, types, caller)` | `ValRef` |
-| Graph and root with no variable dependencies | `evaluateConstExpr(ops, top, types)` | `Value` |
+| Graph and root with no variable dependencies | `evaluateConstExpr(ops, top, types, caller)` | `Value` |
 | One operation and its evaluated arguments | `Operation::evaluate(func, args, types, caller)` | `ValRef` |
 | One operation and constant arguments | `Operation::evaluateConstExpr(func, args, types, caller)` | `Value` |
 
@@ -197,9 +197,11 @@ and calls `caller.evaluateCall(term, args, member)`.
 
 Runtime arguments and the return value are `ValRef` objects. The host can
 inspect argument locations and decide whether to return a reference.
-A missing caller produces a diagnostic and an unstable result. At the
-operation level, `CallerConstExpr::evaluateCallConstExpr` uses plain values.
-The graph-level `evaluateConstExpr` has no caller parameter.
+A missing caller produces a diagnostic and an unstable result.
+For constant calls, the graph forwards the same `CallerConstExpr` to each
+operation. Its `evaluateCallConstExpr` method receives plain values.
+Use `evaluateConstExpr(expr, expr.top, TypeSet(), caller)` when the graph
+calls a function without performing registry lookups.
 
 `INVOKE` uses [`TypeSet`](../arithmetic/type.h) to resolve a parameterized
 type or term. `CAST` dispatches a named [value conversion](values.md#conversions).

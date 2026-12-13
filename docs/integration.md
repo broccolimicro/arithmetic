@@ -9,7 +9,7 @@ more responsibilities.
 | --- | --- | --- |
 | Own an operation graph | `ConstOperationSet`, `OperationSet` | Graph algorithms such as `evaluate`, `tidy`, and `minimize` |
 | Resolve parameterized names | `TypeSet` | Template evaluation and `INVOKE` |
-| Execute named functions | `Caller`, `CallerConstExpr` | Runtime evaluation or individual constant operations |
+| Execute named functions | `Caller`, `CallerConstExpr` | Runtime and constant evaluation |
 | Supply printable variable names | `ucs::ConstNetlist` | `Expression::to_string` and `Reference::to_string` |
 | Run a custom optimization | `Minimizer` | `minimize` or `minimized` |
 
@@ -165,9 +165,9 @@ Check the entry point before relying on host dispatch.
 
 - `evaluate` accepts a runtime `Caller`. The current action evaluators
   forward a `TypeSet` only.
-- `Operation::evaluateConstExpr` accepts a `CallerConstExpr` that implements
+- Constant graph, operation and template evaluators accept a
+  `CallerConstExpr` that implements
   `Value evaluateCallConstExpr(std::string, std::vector<Value>, bool)`.
-  Graph-level `evaluateConstExpr` has no caller parameter.
 - A `TypeSet` supplies lookup services. A `Caller` executes a function.
   See [Types and templates](types.md#provide-a-typeset) for a registry
   example. Automatic [member name resolution](evaluation.md#member-selection)

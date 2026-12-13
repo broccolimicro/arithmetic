@@ -253,13 +253,16 @@ All three template classes expose the same two evaluation paths.
 
 | Method | Expression evaluation | Suitable inputs |
 | --- | --- | --- |
-| `evaluateConst(types)` | `evaluateConstExpr` | Literal arguments and computations independent of state |
+| `evaluateConst(types, caller)` | `evaluateConstExpr` | Literal arguments and computations independent of state |
 | `evaluate(values, types, caller)` | `evaluate` followed by reading `.val` | State-dependent parameters, bounds, defaults, and host calls |
 
 Both paths resolve signatures through `TypeSet`. Constant evaluation passes
 the registry into arguments, bounds and defaults. For `chan<fixed<8>>`,
 the inner invocation resolves first and the channel lookup receives the
-resolved type value. Evaluation leaves the expression graph intact.
+resolved type value. The optional `CallerConstExpr` handles function and
+member calls in those same expressions. For `fixed<increment(7)>`, the
+caller computes the width before the registry resolves the type.
+Supplying a caller leaves `isConst()` classification unchanged.
 
 A constant expression can
 still name a type the registry does not recognize. The constant path reports

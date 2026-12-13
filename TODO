@@ -116,8 +116,9 @@ Suggested implementation order
 [x] Forward TypeSet through graph and template constant evaluation,
     including arguments, bounds and defaults.
 
-[ ] Pass TypeSet through Expression::tidy and forward CallerConstExpr
-    through graph and template constant evaluation. Defer operations awaiting
+[x] Forward CallerConstExpr through graph and template constant evaluation.
+
+[ ] Pass TypeSet through Expression::tidy. Defer operations awaiting
     bindings or a registry. Diagnose failed lookups separately.
 
 [x] Ignore omitted defaults when checking InstanceTemplate::isConst.

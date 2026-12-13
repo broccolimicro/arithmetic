@@ -140,6 +140,60 @@ TEST(ConstantEvaluation, ArithmeticNeedsNoRegistry) {
 	expectInteger(evaluateConstExpr(sum, sum.top), 8);
 }
 
+struct ConstantCaller {
+	vector<string> calls;
+
+	Value evaluateCallConstExpr(string name, vector<Value> args, bool member) {
+		calls.push_back(name);
+		if (args.size() == 1 and args[0].type == Value::INT) {
+			if (name == "increment" and not member) {
+				return args[0] + Value::intOf(1);
+			}
+			if (name == "twice" and member) {
+				return args[0] * Value::intOf(2);
+			}
+		}
+		ADD_FAILURE() << "Unexpected constant call to " << name;
+		return Value::undef();
+	}
+};
+
+TEST(ConstantEvaluation, CallsFunctionsWithoutRegistry) {
+	ConstantCaller caller;
+	Expression expr = call("increment", {Expression::intOf(7)});
+	expectInteger(evaluateConstExpr(expr, expr.top, TypeSet(), caller), 8);
+}
+
+TEST(ConstantEvaluation, EvaluatesReceiverBeforeMemberCall) {
+	ConstantCaller caller;
+	Expression expr = memberCall(call("increment", {Expression::intOf(3)}), "twice", {});
+	expectInteger(evaluateConstExpr(expr, expr.top, TypeSet(), caller), 8);
+	EXPECT_EQ(caller.calls, (vector<string>{"increment", "twice"}));
+}
+
+TEST_F(ArithmeticType, EvaluatesCallsInTypeParametersAndMembers) {
+	ConstantCaller caller;
+	SignatureTemplate buffer("buffer", {call("increment", {Expression::intOf(7)})},
+		{call("increment", {Expression::intOf(3)})});
+	TypeTemplate declaration("Block",
+		{InstanceTemplate("size", ufixedSignature(16), call("increment", {Expression::intOf(9)}))},
+		{InstanceTemplate("data", buffer)});
+	Type result = declaration.evaluateConst(*this, caller);
+	ASSERT_EQ(result.params.size(), 1u);
+	expectInteger(result.params[0].defaultValue, 10);
+	ASSERT_EQ(result.members.size(), 1u);
+	expectSignature(result.members[0].type, "buffer", {Value::intOf(8)}, {4});
+}
+
+TEST_F(ArithmeticType, InvokesTemplateWithConstantCallResult) {
+	ConstantCaller caller;
+	Expression expr = call("increment", {Expression::intOf(7)});
+	expr.push(Operation::INVOKE, {Value::typeOf("fixed"), expr.top});
+	Value result = evaluateConstExpr(expr, expr.top, *this, caller);
+	ASSERT_EQ(result.type, Value::TYPE);
+	expectSignature(Signature(Signature::TYPE, result.index), "fixed", {Value::intOf(8)});
+}
+
 Expression fixedInvocation() {
 	return Expression(Operation::INVOKE, vector<Operand>{Value::typeOf("fixed"), Operand::intOf(8)});
 }

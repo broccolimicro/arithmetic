@@ -113,9 +113,11 @@ Suggested implementation order
     builder for INVOKE. Test substituting W = 7 into chan<fixed<W + 1>>
     and resolving fixed<8> before looking up chan.
 
-[ ] Pass TypeSet through Expression::tidy and forward TypeSet and
-    CallerConstExpr through graph and template constant evaluation,
-    including arguments, bounds and defaults. Defer operations awaiting
+[x] Forward TypeSet through graph and template constant evaluation,
+    including arguments, bounds and defaults.
+
+[ ] Pass TypeSet through Expression::tidy and forward CallerConstExpr
+    through graph and template constant evaluation. Defer operations awaiting
     bindings or a registry. Diagnose failed lookups separately.
 
 [x] Ignore omitted defaults when checking InstanceTemplate::isConst.

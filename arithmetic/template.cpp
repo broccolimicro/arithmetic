@@ -28,7 +28,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types) const {
 	// First evaluate the parameters
 	std::vector<Value> params;
 	for (const auto &param : this->params) {
-		params.push_back(arithmetic::evaluateConstExpr(param, param.top));
+		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types));
 	}
 
 	// Then look up the type
@@ -51,7 +51,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types) const {
 
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
-		Value sz = arithmetic::evaluateConstExpr(bound, bound.top);
+		Value sz = arithmetic::evaluateConstExpr(bound, bound.top, types);
 		if (sz.type != Value::INT or not sz.isValid()) {
 			error("", "type expected integer for array bound", __FILE__, __LINE__);
 			result.bounds.push_back(-1);
@@ -109,7 +109,7 @@ bool InstanceTemplate::isConst() const {
 Instance InstanceTemplate::evaluateConst(TypeSet types) const {
 	return Instance(name,
 		type.evaluateConst(types),
-		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluateConstExpr(defaultValue, defaultValue.top));
+		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluateConstExpr(defaultValue, defaultValue.top, types));
 }
 
 Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {

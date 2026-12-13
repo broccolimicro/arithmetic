@@ -10,7 +10,7 @@ returns just a `Value`.
 | Inputs available | Entry point | Result |
 | --- | --- | --- |
 | Graph, root, and variable values | `evaluate(ops, top, state, types, caller)` | `ValRef` |
-| Graph and root with no variable dependencies | `evaluateConstExpr(ops, top)` | `Value` |
+| Graph and root with no variable dependencies | `evaluateConstExpr(ops, top, types)` | `Value` |
 | One operation and its evaluated arguments | `Operation::evaluate(func, args, types, caller)` | `ValRef` |
 | One operation and constant arguments | `Operation::evaluateConstExpr(func, args, types, caller)` | `Value` |
 
@@ -20,8 +20,9 @@ result or another operand from the same operation set to inspect an intermediate
 result. The [operation functions](../arithmetic/operation.h) dispatch a single
 operator when the caller already has its arguments.
 
-The `types` and `caller` arguments are optional where shown. The graph-level
-constant evaluator takes only the graph and root.
+The `types` and `caller` arguments are optional where shown. Supply a
+`TypeSet` when a constant graph contains template invocations. Plain
+arithmetic still works with `evaluateConstExpr(ops, top)`.
 
 ## Follow a runtime evaluation
 

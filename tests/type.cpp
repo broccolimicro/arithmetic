@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <limits>
 
+#include <arithmetic/algorithm.h>
 #include <arithmetic/template.h>
 #include <common/message.h>
 
@@ -133,6 +134,54 @@ struct ArithmeticType : testing::Test {
 		expectSignature(signature, name, {Value::intOf(width), Value::intOf(offset), Value::intOf(radix)});
 	}
 };
+
+TEST(ConstantEvaluation, ArithmeticNeedsNoRegistry) {
+	Expression sum = Expression::intOf(7) + Expression::intOf(1);
+	expectInteger(evaluateConstExpr(sum, sum.top), 8);
+}
+
+Expression fixedInvocation() {
+	return Expression(Operation::INVOKE, vector<Operand>{Value::typeOf("fixed"), Operand::intOf(8)});
+}
+
+TEST_F(ArithmeticType, EvaluatesNestedConstantInvocationsInsideOut) {
+	Expression channel = fixedInvocation();
+	channel.push(Operation::INVOKE, {Value::typeOf("chan"), channel.top});
+	Value result = evaluateConstExpr(channel, channel.top, *this);
+
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[0].name, "fixed");
+	ASSERT_EQ(lookups[0].params.size(), 1u);
+	expectInteger(lookups[0].params[0], 8);
+	EXPECT_EQ(lookups[1].name, "chan");
+	ASSERT_EQ(lookups[1].params.size(), 1u);
+	EXPECT_TRUE(areSame(lookups[1].params[0], Value::typeOf("fixed", 0)));
+	EXPECT_TRUE(areSame(result, Value::typeOf("chan", 1)));
+}
+
+TEST_F(ArithmeticType, ResolvesConstantSignatureArgument) {
+	Signature channel = chanSignature(fixedInvocation()).evaluateConst(*this);
+	expectSignature(channel, "chan", {Value::typeOf("fixed", 0)});
+}
+
+TEST_F(ArithmeticType, ResolvesConstantInstanceDefault) {
+	InstanceTemplate declaration("element", typeSignature(), fixedInvocation());
+	Instance instance = declaration.evaluateConst(*this);
+	ASSERT_EQ(instance.defaultValue.type, Value::TYPE);
+	expectSignature(Signature(Signature::TYPE, instance.defaultValue.index), "fixed", {Value::intOf(8)});
+}
+
+TEST_F(ArithmeticType, ResolvesInvocationBeforeCheckingBoundKind) {
+	SignatureTemplate declaration("wire", {}, {fixedInvocation()});
+	ASSERT_TRUE(is_clean());
+	Signature signature = declaration.evaluateConst(*this);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	expectSignature(signature, "wire", {}, {-1});
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[1].name, "fixed");
+}
 
 TEST_F(ArithmeticType, EvaluatesSignatureParametersAndBoundsSeparately) {
 	State values;

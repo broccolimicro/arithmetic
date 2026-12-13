@@ -108,20 +108,17 @@ Suggested implementation order
 
 [x] Add an expression builder for INVOKE.
 
-[ ] Complete constant folding for template invocations. Operation::tidy
-    skips structured operators and the outer tidy only evaluates a single
-    constant operand. Evaluate eligible operations with all operands
-    constant as a unit, preserving argument order.
-    Test substituting W = 7 into chan<fixed<W + 1>>
-    and resolving fixed<8> before looking up chan.
+[x] Fold concrete INVOKE operations in Expression::tidy(types). Preserve
+    invocations awaiting bindings or a registry. Test substituting W = 7
+    into chan<fixed<W + 1>> and resolving the inner type first.
 
 [x] Forward TypeSet through graph and template constant evaluation,
     including arguments, bounds and defaults.
 
 [x] Forward CallerConstExpr through graph and template constant evaluation.
 
-[ ] Pass TypeSet through Expression::tidy. Defer operations awaiting
-    bindings or a registry. Diagnose failed lookups separately.
+[ ] Add the final-resolution flag and internal diagnostics for remaining
+    dependencies and failed lookups. See docs/types.md.
 
 [x] Ignore omitted defaults when checking InstanceTemplate::isConst.
 

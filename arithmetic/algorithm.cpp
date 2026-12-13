@@ -736,6 +736,33 @@ void substituteConst(OperationSet expr, Expression to) {
 	}
 }
 
+static bool concreteParameter(const Value &value) {
+	if (value.type == Value::TYPE or value.type == Value::TERM) {
+		return value.index >= 0;
+	}
+	if (not value.isValid() or value.isUndef()) {
+		return false;
+	}
+	if (value.type == Value::STRUCT and not value.sval.empty() and value.index < 0) {
+		return false;
+	}
+	return all_of(value.arr.begin(), value.arr.end(), concreteParameter);
+}
+
+static bool canFoldInvocation(const Operation &op) {
+	if (op.operands.empty() or not op.operands.front().isConst()) {
+		return false;
+	}
+	// The target supplies the lookup name. Only its arguments must already be resolved.
+	const Value &target = op.operands.front().cnst;
+	if (target.type != Value::TYPE and target.type != Value::TERM and target.type != Value::STRUCT) {
+		return false;
+	}
+	return all_of(next(op.operands.begin()), op.operands.end(), [](const Operand &arg) {
+		return arg.isConst() and concreteParameter(arg.cnst);
+	});
+}
+
 // tidy() does a few things:
 // 1. propagate constants
 // 2. remove reflexive operations
@@ -798,10 +825,14 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 
 		// Only resolved operations may participate on either side of a comparison.
 		bool comparable = not curr.hasUnresolvedIdentity();
-		if (curr.operands.size() == 1u and curr.operands[0].isConst()) {
+		bool unary = curr.func != Operation::INVOKE and curr.operands.size() == 1u;
+		if (curr.func == Operation::INVOKE and not types.empty() and canFoldInvocation(curr)) {
+			Value resolved = curr.evaluateConstExpr({}, types);
+			step.set(curr.op(), resolved.index < 0 ? Operand::undef() : Operand(resolved));
+		} else if (unary and curr.operands[0].isConst()) {
 			// cout << "found const " << curr.op() << " = " << curr << endl;
 			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}, types).val);
-		}	else if (curr.operands.size() == 1u and (curr.isReflexive()
+		} else if (unary and (curr.isReflexive()
 			or (not rules and curr.isCommutative()))) {
 			// replace reflexive expressions
 			// cout << "found reflex " << curr.op() << " = " << curr.operands[0] << endl;

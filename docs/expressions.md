@@ -156,6 +156,18 @@ then passes that type to `chan`. Use `Value::termOf` for a function template.
 For values that are already available, the [three-argument overload](types.md#resolving-an-existing-value)
 performs lookup immediately.
 
+To specialize the example in place with a host registry named `types`,
+bind the width variable and run cleanup.
+
+```cpp
+channel.substitute({0}, {Expression::intOf(7)});
+channel.tidy(types);
+```
+
+On success, `channel.top` holds the resolved channel type. Cleanup defers
+invocations that still need a registry or concrete arguments. Calling
+`tidy()` without a registry also preserves zero-parameter invocations.
+
 ## Compose graphs explicitly
 
 When combining independent expressions, pass the expressions themselves
@@ -206,7 +218,7 @@ Choose the operation according to what should change.
 | Move an expression to a different variable layout | `applyVars(mapping)` | Translates UIDs, including a lone variable root. |
 | Replace a parameter with a computation | `substitute({0}, {a + b})` | Replaces reads of UID 0 with the supplied expression. |
 | Transform literals | `substituteConst(pattern)` | Uses unknown placeholders in the pattern for each original constant. |
-| Clean up the graph | `tidy()` | Propagates constants, merges duplicates, and removes unreachable operations. |
+| Clean up the graph | `tidy()` or `tidy(types)` | Propagates constants, merges duplicates, and removes unreachable operations. |
 | Apply rewrite rules | `minimize()` or `minimized()` | Simplifies in place or returns a simplified copy, respectively. |
 
 For multiple substitutions, supply one replacement for each UID in the same

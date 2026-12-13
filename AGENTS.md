@@ -71,6 +71,33 @@ checkout, also consult `../../AGENTS.md` for project conventions.
   all alternatives. Guard checks, selection, and applying writes are
   separate. Structural predicates alone cannot decide dynamic vacuity.
 
+## Type system
+
+Read [Identity and resolution](docs/types.md#identity-and-resolution)
+before changing comparisons, folding or type checking. These are agreed
+semantics. Implementation is incomplete. See [TODO](TODO) section 4.
+
+- A type describes a structure. A term denotes a function. Compare
+  resolved identities by kind and registry ID. Aliases share IDs.
+  Specializations and overloads have distinct IDs. Use argument types
+  to resolve overloads.
+- Comparing or ordering unresolved types or terms is an internal
+  compiler failure, even for identical names. Skip duplicate elimination
+  for operations containing unresolved identities until resolution.
+- Named structures require matching type IDs for equality. An empty
+  name and negative index identify an anonymous structure. It never
+  equals a named structure. Do not infer anonymous identity from member
+  values or layout. Its representation remains open.
+- Compare member labels by name. Resolve the receiver's type first.
+  The index caches a position in that layout. The nested reference
+  test supplies a resolved index and does not exercise name lookup.
+- Bind parameters with `substitute` and fold with `tidy` from the leaves
+  up. Resolve only concrete invocations. A planned Boolean flag selects
+  partial or final resolution. Keep deferred invocations during partial
+  passes. For unresolved dependencies on the final pass or a failed
+  concrete lookup on any pass, report an internal diagnostic with the
+  invocation and its arguments before replacing it with `UNDEF`.
+
 ## Rewriting and planned synchronization
 
 Use the same data-level rewrite contract across languages. Assume

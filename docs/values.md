@@ -33,6 +33,9 @@ The numeric and Boolean payload fields share storage. Read only the field
 selected by `type`. Labels, types, and terms are identifiers. All four
 encoding-state predicates return false for them.
 
+See [identity and resolution](types.md#identity-and-resolution) for the
+comparison rules for identifiers, named structures and anonymous structures.
+
 | State | Example | Predicate |
 | --- | --- | --- |
 | `VALID` | `Value::intOf(0)` | `v.isValid()` |

@@ -27,6 +27,84 @@ ID in the corresponding namespace. A negative ID sets the kind to
 the bounds. Keep the template if you also need the original name or
 argument expressions.
 
+## Identity and resolution
+
+This section describes the **intended compiler contract**. The current
+implementation only partially enforces it. The examples and API notes
+below describe what callers can do today.
+
+### Types and terms
+
+A type describes a structure. A term denotes a function. The registry
+assigns a distinct ID to each specialization in its namespace. For
+example, `fixed<8>` and `fixed<16>` have different type IDs. Aliases for
+the same specialization share an ID.
+
+Overload resolution uses the types of the function arguments. For example,
+`foo(bool)` and `foo(fixed<8>)` have distinct term IDs. Once resolved,
+compare identities by kind and registry ID. The original spelling can
+still help explain a diagnostic.
+
+**Any comparison involving an unresolved type or term is an internal
+compiler failure.** This includes equality and ordering, even if both
+names match or both indices are `-1`. A negative index records missing
+resolution and cannot establish identity.
+
+### Structures and member labels
+
+Named structures follow the same type identity rules. Two values must
+have the same resolved type before their members can establish equality.
+For example, `Point{1, 2}` and `Vector{1, 2}` compare unequal when their
+declared types differ, even though their payloads match.
+
+An empty type name together with a negative index identifies an anonymous
+structure. A nonempty name with a negative index denotes an unresolved
+named structure. An anonymous structure never equals a named one.
+Matching layouts or member values cannot establish equality between
+anonymous structures. The representation of a distinct anonymous
+identity remains open.
+
+A member label compares by name. Its index caches a lookup in the
+containing type. Resolve the receiver's type first, then look up the
+member name in that type. In `a.data` and `b.data`, the labels compare
+equal even if `data` occupies slot 0 in one type and slot 2 in the other.
+Only reuse a cached index for the layout that supplied it.
+
+### Partial and final resolution
+
+Use `substitute` to bind parameters and `tidy` to fold newly concrete
+expressions from the leaves upward. Resolve an invocation only when all
+relevant template parameters are concrete. For `chan<fixed<W + 1>>`,
+binding `W` to 7 allows the compiler to fold the width to 8, resolve
+`fixed<8>`, then resolve the enclosing channel.
+
+A planned Boolean flag selects partial or final resolution.
+
+| Invocation state | Partial pass | Final pass |
+| --- | --- | --- |
+| Still depends on an unbound parameter | Keep the invocation for a later pass. | Report an internal failure and replace the invocation with `UNDEF`. |
+| Concrete and lookup succeeds | Fold to the resolved value. | Fold to the resolved value. |
+| Concrete and lookup fails | Report an internal failure and replace the invocation with `UNDEF`. | Same as the partial pass. |
+
+Report the failure **before** replacing the invocation. Include the
+invoked name, supplied arguments and any remaining dependencies so the
+original expression can be diagnosed. `UNDEF` records a compiler failure
+here. `X` describes physical instability.
+
+During cleanup, skip duplicate elimination for operations containing
+unresolved types or terms. This lets partial specialization proceed
+without triggering an illegal comparison or merging distinct invocations.
+Reconsider those operations once their identities are known.
+
+### Implementation status
+
+Today, [value comparison](../arithmetic/value.cpp) can equate unresolved
+IDs and compare structures by contents alone. [Graph cleanup](../arithmetic/algorithm.cpp)
+does not yet guard those comparisons or provide the final-pass flag.
+Folding parameterized invocations and automatic member lookup are pending.
+See [the type-system tasks](../TODO) and the current
+[`invoke` failure behavior](#resolving-an-existing-value).
+
 ## Resolve a parameterized array
 
 This example supplies a small registry that recognizes one specialization

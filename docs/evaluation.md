@@ -122,6 +122,9 @@ evaluated reference to determine whether a location was returned.
 
 ### Member selection
 
+The [member index](types.md#structures-and-member-labels) belongs to the
+receiver's layout. Resolve the receiver's type before looking up a label.
+
 **Member name resolution is pending.** `member(point, "x")` builds a
 `MEMBER` operation with a label. The current evaluator requires a structure
 and a label whose `index` already identifies a member. Passing a `TypeSet`

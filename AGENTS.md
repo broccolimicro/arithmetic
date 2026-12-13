@@ -1,0 +1,117 @@
+# Working on arithmetic
+
+This is Bok's data-level expression library for CHP, Flow, and GC. HSE and
+PRS are wire-level languages using the sibling Boolean library. In a Bok
+checkout, also consult `../../AGENTS.md` for project conventions.
+
+## Start with the relevant contract
+
+- [Design concepts](docs/concepts.md) records the intended semantics and
+  their physical motivation. [Architecture](docs/architecture.md) maps
+  the modules. [Documentation index](docs/README.md) links the task guides.
+- [BUGS](BUGS) tracks observed discrepancies and open investigations.
+  [TODO](TODO) describes planned work. Recheck the current code and callers
+  before assuming an entry is still open. Keep design decisions, observed
+  behavior, and proposals distinct when updating docs.
+- For a simulation question, trace `enabled()` and `fire()` in
+  `../chp/chp/simulator.cpp` and compare `../hse/hse/simulator.cpp`.
+  HSE is a useful physical reference with different assumptions about
+  state insertion. Check `../boolean/boolean/cube.cpp` and `cover.cpp`
+  for the actual Boolean operations.
+
+## Semantic invariants
+
+- A scalar's data and validity are independent. Valid zero and false carry
+  data. N is the spacer. U means uncertainty about a legal value or the
+  timing of its arrival. X means instability, an illegal encoding, or a
+  conflict. UNDEF is outside the lattice and marks missing information
+  such as an unassigned slot. Neither U nor UNDEF is a physical drive.
+- Order values by inclusion of possibilities. U is top, X bottom, and
+  each concrete value including N is a singleton. A wire has two concrete
+  levels, N and V. Data may span several wires. Aggregates retain each
+  component's state. The simulator advances aggregate Muller C-element
+  completion. Arithmetic should use the previous completion state.
+- On wire values and expressions, `&` and `|` model physical gates.
+  Compare with `cube::sv_and` and `sv_or`. For constraints use `intersect`
+  and `unionOf`, corresponding to `sv_intersect` and `sv_union`.
+  `State` operators combine constraints. Action operators compose parallel
+  writes and choices. Do not transfer identities between these domains.
+- Assume strong indication for encoded data arrival. Early output is an
+  open design choice. Multiplication by zero still waits for its input.
+  Wire gates are exempt. Controlling inputs can mask instability, but
+  the Boolean helpers disagree in some X cases. See W01 and `../boolean/BUGS`.
+- Each operation belongs to an isochronic region. One net can have many
+  regional UIDs. The global state describes the eventual net value.
+  A stable change updates the local end and leaves changing remote ends
+  at U until a guard in that region establishes their values.
+  `arithmetic::Region` instead represents alternative states.
+- A normal transfer needs preceding guards and opposite source/destination
+  validity phases. Directly replacing different valid payloads risks a
+  glitch in the single-spacer model. Losing enablement before firing a
+  nonvacuous assignment causes instability. Vacuous writes cannot create
+  instability. Competing incompatible writes interfere across net ends.
+  A stable drive can recover X. A guard cannot.
+- CHP precedes state variable insertion. A guard may stand for a future
+  stored transition. In HSE, the guard is part of a transistor stack.
+  A transient assertion alone commits no observation. How much knowledge
+  an OR guard should establish remains open. Deterministic choices require
+  mutual exclusion. Nondeterministic choices permit arbitration.
+
+## Working with the graph
+
+- `Expression::top` may be a literal or variable with no stored operations.
+  Keep the graph acyclic. Distinguish variable UIDs, operation indices and
+  registry IDs. Translate imported edges and roots, preserve every live
+  root during cleanup, and apply the returned operand mapping afterward.
+- `evaluate` returns a `ValRef`. Check both the payload and the reference
+  for writable expressions. Preserve nested selections. Member name
+  resolution is pending. `TypeSet` and other interface wrappers borrow
+  the host object. See [Integration](docs/integration.md).
+- `Parallel` reads one snapshot and accumulates writes. `Choice` returns
+  all alternatives. Guard checks, selection, and applying writes are
+  separate. Structural predicates alone cannot decide dynamic vacuity.
+
+## Rewriting and planned synchronization
+
+Use the same data-level rewrite contract across languages. Assume
+mathematical integers and reals for symbolic reasoning, and check domain
+restrictions and finite runtime behavior separately. Canonicalization
+supports comparison. The caller chooses the optimization objective.
+Preserve synchronization unless analysis of the surrounding program
+justifies changing it. Rewrites can remove glitches and must never add
+them. Test arrival and return-to-spacer traces as well as valid payloads.
+
+The planned `sync(data, dependency)` is a first-class ordered binary
+operator. It preserves the first input's payload and location and
+implicitly takes validity of the second. Apply C-element semantics and
+the wire identity `~sync(a, b) = sync(~a, ~b)`. The plan folds preceding
+guards onto assignment destinations, as in `sync(x, g) := y`. Today's
+guard builder examines sources and the action evaluator reads only the
+destination reference. Both paths need attention. The assumption that
+no extra simulator state is needed still needs testing for mixed phases
+and constant reset. See [TODO](TODO) before implementing.
+
+## Verification
+
+Use [Development](docs/development.md) for compiler checks, test filters
+and coverage. From this directory the normal sequence is
+
+```sh
+make -C ../common
+make
+make tests
+./test
+```
+
+Bok's general guidance specifies C++20. The arithmetic Makefile currently
+selects C++17. Verify arithmetic with its own build flags. The sibling
+Boolean sources use C++20. Google Test defaults to `../../googletest`.
+
+At the documentation review, `algorithm.cpp` failed to compile in `tidy`
+and two test files targeted older type interfaces (B01–B03). Check those
+before attributing failures to new edits. An existing `libarithmetic.a`
+has differed from source on member evaluation. If blocked, isolate
+translation units and run focused checks. Report any archived objects
+used and distinguish source checks from a full test run. For semantic
+changes, test downstream callers and update the relevant guide and issue
+entry as appropriate.

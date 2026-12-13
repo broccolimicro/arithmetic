@@ -1,0 +1,220 @@
+# Expressions
+
+An `Expression` describes a computation that can run against different
+[states](architecture.md#values-locations-and-state). Build it once with
+variable IDs, then supply the values when you evaluate it. This guide uses
+the [expression API](../arithmetic/expression.h) and the
+[graph algorithms](../arithmetic/algorithm.h).
+
+## Build and reuse an expression
+
+Suppose a buffer has a four-byte header and each record occupies two bytes.
+The size depends on the record count, which the caller stores at variable ID 0.
+
+```cpp
+#include <arithmetic/algorithm.h>
+#include <arithmetic/expression.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Expression count = Expression::varOf(0);
+    Expression bytes = count * Expression::intOf(2) + Expression::intOf(4);
+
+    State small(0, Value::intOf(3));
+    State large(0, Value::intOf(10));
+    assert(areSame(evaluate(bytes, bytes.top, small).val, Value::intOf(10)));
+    assert(areSame(evaluate(bytes, bytes.top, large).val, Value::intOf(24)));
+
+    // Specialize a copy for a fixed record count.
+    Expression fixed = bytes;
+    fixed.substitute({0}, {Expression::intOf(3)});
+    assert(areSame(evaluateConstExpr(fixed, fixed.top), Value::intOf(10)));
+}
+```
+
+The arithmetic operators take expressions by value. Building `bytes` leaves
+`count` available for other computations. Methods such as `substitute()`,
+`applyVars()`, and `minimize()` change the receiver, so copy it first if
+you need both versions.
+
+## Read the graph
+
+An expression owns an indexed collection of operations (`sub`) and an
+operand identifying the result (`top`). Here is one layout for `bytes`.
+
+```text
+sub[0] = MULTIPLY(VAR(0), CONST(2))
+sub[1] = ADD(EXPR(0), CONST(4))
+top    = EXPR(1)
+```
+
+The two occurrences of index 0 refer to different things. `VAR(0)` reads
+the first slot in the input state. `EXPR(0)` reads the result of the
+multiplication stored in this graph.
+
+| Operand | Meaning | Example |
+| --- | --- | --- |
+| `CONST` | Embedded [Value](values.md) | `Expression::intOf(4).top` |
+| `VAR` | Variable UID | `Expression::varOf(0).top` |
+| `EXPR` | Operation in the current set | `bytes.top` |
+| `UNDEF` | Absent operand | `Expression::undef().top` |
+
+A literal and a variable each have a root and zero operations. `size()`
+counts stored operations, including any unreachable ones. `clear()` drops
+the operations and resets the root to undefined.
+
+Use `exprIndex()` to enumerate occupied indices. Erasing an operation can
+leave gaps, so iterating from zero to `size()` can miss entries.
+`getExpr(index)` returns a pointer or `nullptr` for a missing index.
+For dependency order, use `ConstUpIterator` with the desired roots.
+`ConstDownIterator` starts from the results and follows their inputs.
+
+## Choose an operation
+
+Overloaded C++ operators construct symbolic operations. C++ precedence
+still applies, so parenthesize comparisons before combining them.
+
+| Intent | Expression syntax |
+| --- | --- |
+| Arithmetic | `a + b`, `a - b`, `a * b`, `a / b`, `a % b`, `-a`, `inv(a)` |
+| Shifts | `a << b`, `a >> b` |
+| Comparisons | `a == b`, `a != b`, `a < b`, `a <= b`, `a > b`, `a >= b` |
+| Wire logic | `~a`, `a & b`, `a \| b`, `a ^ b` |
+| Boolean logic | `!a`, `a && b`, `a \|\| b`, `booleanXor(a, b)` |
+| Signal tests | `isValid(a)`, `isTrue(a)` |
+| Named calls | `call("f", {a, b})`, `memberCall(a, "f", {b})` |
+| Conversion | `cast("real", a)` |
+
+The [operator implementations](../arithmetic/expression.cpp) map division
+to `Operation::INTDIV` and remainder to `Operation::INTMOD`. For multiple
+inputs, `add({a, b, c})` or `wireAnd({a, b, c})` builds a single operation
+over the supplied roots. The single-expression overloads such as `add(a)`
+also serve as patterns in rewrite rules.
+
+**Wire logic operates on validity.** A valid Boolean false has an asserted
+validity wire. Use `isTrue(a)` to produce a wire representing its truth.
+See [wire and Boolean logic](values.md#wire-and-boolean-logic) for the tables.
+
+## Arrays, slices, and members
+
+Use `Expression::arrOf` for an array of concrete values. Use `array` when
+elements are expressions. The same distinction applies to
+`Expression::structOf` and `construct`.
+
+```cpp
+#include <arithmetic/algorithm.h>
+#include <arithmetic/expression.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Expression data = Expression::varOf(0);
+    Expression middle = data(Operand::intOf(1), Operand::intOf(3));
+    State input(0, Value::arrOf({10, 20, 30, 40}));
+
+    ValRef selected = evaluate(middle, middle.top, input);
+    assert(areSame(selected.val, Value::arrOf({20, 30})));
+    assert(!selected.ref.isUndef());
+    input.set(selected.ref, Value::arrOf({21, 31}));
+    assert(areSame(input.get(0), Value::arrOf({10, 21, 31, 40})));
+}
+```
+
+`data(i)` selects one element or bit. `data(first, last)` selects the
+half-open range `[first, last)`. Both forms accept symbolic indices. The
+example writes through the reference because the array lives in a variable.
+Check the reference before writing when the source might be a computed value.
+
+`member(point, "x")` creates a member selection. Member name resolution
+is pending. [Evaluation](evaluation.md#member-selection) currently requires
+a label with a resolved index. To decompose a selection, `popMember()`
+returns the member label as an expression and updates the receiver to the
+base. On failure it returns an undefined expression and leaves the root
+unchanged. See the [member tests](../tests/expression.cpp).
+
+## Compose graphs explicitly
+
+When combining independent expressions, pass the expressions themselves
+to the operator or constructor. An `EXPR` operand carries only an index.
+Copying a foreign root into an operation can point it at an unrelated node.
+
+For explicit sharing, import a graph once and reuse its translated root.
+This example squares a sum with one addition and one multiplication.
+
+```cpp
+#include <arithmetic/algorithm.h>
+#include <arithmetic/expression.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Expression x = Expression::varOf(0);
+    Expression sum = x + Expression::intOf(1);
+    Expression square;
+    Operand shared = square.append(sum);
+    square.push(Operation::MULTIPLY, {shared, shared});
+
+    assert(square.size() == 2);
+    assert(areSame(evaluate(square, square.top, State(0, 3)).val,
+                   Value::intOf(16)));
+}
+```
+
+| API | Effect on storage and root |
+| --- | --- |
+| `append(expr)` | Copies operations, translates internal references, and returns the translated operand. Leaves `top` unchanged. |
+| `push(func, args)` | Reuses a matching operation or inserts one and makes it the root. |
+| `pushExpr(op)` | Inserts an operation and returns its operand. Leaves `top` unchanged. |
+| `appendExpr(set)` | Copies a whole operation set and returns the mapping from old indices to new ones. |
+| `subExpr(set, root)` | Builds a separate expression for the selected result. |
+
+Keep dependencies acyclic and preserve every index still referenced by
+a live operation or root. The [storage implementation](../arithmetic/operation_set.cpp)
+handles indexing. Callers doing low-level edits are responsible for maintaining
+the graph.
+
+## Transform an expression
+
+Choose the operation according to what should change.
+
+| Goal | Method | Effect |
+| --- | --- | --- |
+| Move an expression to a different variable layout | `applyVars(mapping)` | Translates UIDs, including a lone variable root. |
+| Replace a parameter with a computation | `substitute({0}, {a + b})` | Replaces reads of UID 0 with the supplied expression. |
+| Transform literals | `substituteConst(pattern)` | Uses unknown placeholders in the pattern for each original constant. |
+| Clean up the graph | `tidy()` | Propagates constants, merges duplicates, and removes unreachable operations. |
+| Apply rewrite rules | `minimize()` or `minimized()` | Simplifies in place or returns a simplified copy, respectively. |
+
+For multiple substitutions, supply one replacement for each UID in the same
+order. The algorithm visits the original operations once. Newly imported
+replacements are not recursively substituted in that pass.
+
+After a transformation, read `top` again. Simplification can replace a whole
+graph with a single literal or variable. See the
+[rewrite loop](architecture.md#symbolic-transformations) for how the library
+updates roots.
+
+## Inspect and compare
+
+- `expr.to_string()` and stream insertion format the expression. Use
+  `expr.to_string(true)` for debug output or pass a symbol table as the
+  second argument to display variable names.
+- `a == b` builds a comparison expression. `areSame(a, b)` returns a C++
+  Boolean by comparing operation structure and operands. Algebraically
+  equivalent graphs can have different structures.
+- `expr.top.isConst()` checks for a literal root. `expr.isConstant()` scans
+  the stored graph for inputs such as variables and calls. A graph like
+  `x - x` still contains a variable before simplification.
+
+## Build guards from states
+
+`Expression(state)` turns a state into a wire condition. Unknown slots add
+no constraint. Neutral slots contribute a negated wire, other wire slots
+contribute the variable itself, and data slots contribute a truth-tested
+equality. The constructor combines the conditions with wire AND. An empty
+set of constraints yields `vdd()`.
+
+`Expression(region)` combines the state conditions with wire OR. An empty
+region yields `gnd()`. These constructors let a caller represent a set of
+acceptable inputs as a graph that can be evaluated or rewritten.

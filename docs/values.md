@@ -1,0 +1,227 @@
+# Values and signal states
+
+A valid zero, a neutral integer, and an unknown integer all test false in a
+C++ condition. They mean different things to a circuit. Zero is available
+data, neutral is the idle phase of the encoding, and unknown means the
+simulator lacks information. **Check validity before reading a payload.**
+
+See [Design concepts](concepts.md) for the intended value lattice and its physical interpretation.
+
+This guide describes the concrete [Value API](../arithmetic/value.h) and
+[its implementation](../arithmetic/value.cpp). See the [architecture guide](architecture.md)
+for how expression evaluation produces values.
+
+## Constructing a value
+
+A `Value` has a `type` (data kind) and a `state` (encoding state).
+Use the named factories to make both explicit.
+
+| Kind | Factory | Contents |
+| --- | --- | --- |
+| `WIRE` | `Value::vdd()`, `Value::gnd()` | A signal with no data payload |
+| `BOOL` | `Value::boolOf(false)` | Boolean `bval` |
+| `INT` | `Value::intOf(42)` | Signed 64-bit `ival` |
+| `REAL` | `Value::realOf(0.5)` | Double-precision `rval` |
+| `STRING` | `Value::stringOf("abc")` | Text in `sval` |
+| `ARRAY` | `Value::arrOf({1, 2})` | Elements in `arr` |
+| `STRUCT` | `Value::structOf("Point", {1, 2})` | Type name, optional type index, and ordered members in `arr` |
+| `LABEL` | `Value::labelOf("x")` | Member name and optional index |
+| `TYPE`, `TERM` | `Value::typeOf("bool")`, `Value::termOf("f")` | Name and optional resolved index |
+| `UNDEF` | `Value::undef()` | No value supplied |
+
+The numeric and Boolean payload fields share storage. Read only the field
+selected by `type`. Labels, types, and terms are identifiers. All four
+encoding-state predicates return false for them.
+
+| State | Example | Predicate |
+| --- | --- | --- |
+| `VALID` | `Value::intOf(0)` | `v.isValid()` |
+| `NEUTRAL` | `Value::gnd(Value::INT)` | `v.isNeutral()` |
+| `UNKNOWN` | `Value::U(Value::INT)` | `v.isUnknown()` |
+| `UNSTABLE` | `Value::X(Value::INT)` | `v.isUnstable()` |
+
+`gnd()`, `U()`, and `X()` default to `WIRE`. **X means unstable and U means
+unknown.** An unstable signal can indicate an illegal encoding or a failed
+operation. A default-constructed value has kind `UNDEF` and state `UNSTABLE`,
+so check `isUndef()` first when absence has a separate meaning.
+
+## Validity and truthiness
+
+Use member predicates for C++ control flow. Use free functions to carry
+signal states into further calculations. The table abbreviates valid,
+neutral, unknown, and unstable wires as V, N, U, and X.
+
+| Input `v` | `v.isValid()` | `v.isTrue()` | `isValid(v)` | `isTrue(v)` |
+| --- | --- | --- | --- | --- |
+| Valid nonzero integer | true | true | V | V |
+| Valid zero or Boolean false | true | false | V | N |
+| Neutral integer | false | false | N | N |
+| Unknown integer | false | false | U | U |
+| Unstable integer | false | false | X | X |
+
+`if (v)` uses `v.isTrue()`. Once converted to C++ `bool`, the reason for
+a false result is lost. The following example keeps that distinction.
+
+```cpp
+#include <arithmetic/value.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Value zero = Value::intOf(0);
+    Value pending = Value::U(Value::INT);
+
+    assert(isValid(zero).isValid());
+    assert(isTrue(zero).isNeutral());
+    assert(isTrue(pending).isUnknown());
+    assert((zero + pending).isUnknown());
+}
+```
+
+## Conversions
+
+`Value::intOf(3)` constructs an integer from a C++ number.
+`arithmetic::intOf(v)` converts an existing `Value`. The free functions
+also back `cast` for the names `wire`, `bool`, `int`, and `real`.
+
+| Valid input | `wireOf` | `boolOf` | `intOf` | `realOf` |
+| --- | --- | --- | --- | --- |
+| Asserted wire | V | true | 0 | 0.0 |
+| Boolean false / true | V | unchanged | 0 / 1 | 0.0 / 1.0 |
+| Integer | V | nonzero | unchanged | converted to double |
+| Real | V | nonzero | truncated toward zero for representable values | unchanged |
+
+For these scalar kinds, conversion preserves neutral, unknown, and unstable
+states in the target kind. A neutral wire converted to `BOOL` is still
+neutral. Use `stringOf(v)` to format a value as text.
+
+## Wire and Boolean logic
+
+See [Early output and arrival order](concepts.md#early-output-and-arrival-order) for the distinction between the current operators and the intended timing model.
+
+For wire values, `&` and `|` model physical AND and OR gates. Use
+`intersect(a, b)` and `unionOf(a, b)` to combine constraints. The tables
+below show the current gate implementation. Compare the
+[Boolean reference](concepts.md#wire-constraints-and-gate-operations)
+and [known discrepancies](../BUGS).
+
+Wire operators first call `wireOf`. Wire NOT (`operator~`) swaps V
+and N, leaving U and X unchanged. Read each table by row and column.
+
+| Wire AND (`&`) | V | N | U | X |
+| --- | --- | --- | --- | --- |
+| V | V | N | V | X |
+| N | N | N | N | N |
+| U | V | N | U | X |
+| X | X | N | X | X |
+
+| Wire OR (`\|`) | V | N | U | X |
+| --- | --- | --- | --- | --- |
+| V | V | V | V | V |
+| N | V | N | U | X |
+| U | V | U | U | X |
+| X | V | X | X | X |
+
+Currently V AND U gives V, while the Boolean reference gives U. This matters for aggregates because
+`wireOf` combines their element wires using AND, starting with V.
+This implementation has no memory of the previous output. See
+[Aggregate completion](concepts.md#aggregate-completion) for the intended
+Muller C-element behavior.
+
+Boolean operators first call `boolOf`. Boolean NOT (`!`) flips the data
+bit and retains the state. A valid false determines AND (`&&`), and a valid
+true determines OR (`||`), even with an unstable partner. Otherwise the
+first applicable state wins in this order — unstable, unknown, neutral,
+then valid. These overloaded C++ operators evaluate both arguments.
+
+## Arithmetic and comparison
+
+For numeric `+`, `-`, `*`, and `/`, the left operand determines the numeric
+kind. The right operand is converted before the computation. For example,
+`Value::intOf(2) + Value::realOf(1.75)` produces integer 3. Reversing the
+operands produces real 3.75. Cast both inputs explicitly when precision matters.
+
+Numeric addition and division check unstable first, then neutral, then
+unknown. Thus a neutral integer plus an unknown integer is neutral.
+Integer addition overflow and division by zero report diagnostics and
+return unstable results. Addition also concatenates two valid strings or
+two arrays.
+
+Choose the comparison that matches the question.
+
+- `a == b` computes a Boolean **Value**. Matching valid integer, real, or
+  string operands compare their data. Nonvalid inputs propagate unstable,
+  neutral, then unknown in priority order. Unsupported valid pairs, including
+  two Booleans, produce a diagnostic and an unstable Boolean.
+- `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
+  label names, or type and term indices. It compares valid arrays and
+  structures recursively by kind, length, and contents. Structure names
+  are ignored. Nonvalid scalars with the same state can match across kinds.
+- `a.isSubsetOf(b)` tests containment. For instance, a known integer is a
+  subset of an unknown integer. Matching arrays and structures of equal
+  length are checked element by element.
+
+## Aggregates and references
+
+`arrOf` and `structOf` create valid containers. Their members have independent
+states. For `Value::arrOf({1, Value::gnd()})`, the container's `isValid()`
+returns true while `wireOf` returns N. To check that every element is valid,
+inspect each element explicitly. The wire AND table explains why an unknown
+element alone need not make the aggregate wire unknown.
+
+A `Reference` combines a variable UID with a `Slice`. A `ValRef` pairs a
+computed value with its reference when one exists. Check `ref.isUndef()`
+before using a result as a write destination.
+
+- `Slice::member(i)` selects a structure member by position.
+- `Slice::index(i)` selects an element or bit.
+- `Slice::slice(from, to)` selects a nonempty half-open range. A subsequent
+  index is relative to the range, so index 1 within `[2, 5)` selects index 3.
+
+For a standalone value use `get` and `set` with a slice. For a variable use
+`State::get` and `State::set` with the full reference. The
+[expression tests](../tests/expression.cpp) show array writes, integer bit
+ranges, and member selection through nested references.
+
+## Combining information
+
+`intersect` combines constraints on one location. `unionOf` combines
+alternatives. Both return a new value. These examples use valid integers
+unless a state is shown explicitly.
+
+| Inputs | `intersect` | `unionOf` |
+| --- | --- | --- |
+| 3 and 3 | 3 | 3 |
+| 3 and 4 | X | U |
+| 3 and unknown integer | 3 | U |
+| 3 and unstable integer | X | 3 |
+| `[1, 2]` and `[1, 3]` | `[1, X]` | `[1, U]` |
+
+Intersection treats an undefined input as absent. For arrays and same-name
+structures it extends the shorter input with undefined slots as needed.
+Union combines corresponding elements only for equal lengths and matching
+aggregate kinds, with matching names for structures.
+
+One implementation detail affects mixed states. After handling instability,
+`unionOf` compares Boolean, integer, and real payloads without checking
+whether their states match. Equal payloads retain the first operand. For
+example, `Value::U(Value::INT)` initializes its payload to zero, so combining
+it with a valid zero can give different results in different argument orders.
+
+## Applying assignments
+
+The scalar overloads of `localAssign` and `remoteAssign` mutate their first
+argument. Both ignore undefined and unknown scalar writes.
+
+| Incoming scalar | Stable local | Unstable local | Stable remote | Unstable remote |
+| --- | --- | --- | --- | --- |
+| Same as current | incoming | X | unchanged | unchanged |
+| Different from current | incoming | X | U | X |
+
+For an unknown aggregate write of the same aggregate kind, the functions
+recurse over overlapping elements. This permits partial updates.
+`vacuousAssign` returns true for an absent scalar write, an unknown scalar
+write, equal values, or a stable assignment to an unstable current value.
+
+The [execution model](architecture.md#assignments-and-alternatives) explains
+how actions collect writes before the simulator applies them.

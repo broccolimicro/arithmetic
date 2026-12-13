@@ -133,6 +133,29 @@ returns the member label as an expression and updates the receiver to the
 base. On failure it returns an undefined expression and leaves the root
 unchanged. See the [member tests](../tests/expression.cpp).
 
+## Build a template invocation
+
+`invoke(target, params)` builds an `INVOKE` expression. The first operand
+is the target, followed by the parameter expressions in declaration order.
+An empty parameter list still produces an invocation.
+
+```cpp
+#include <arithmetic/expression.h>
+
+int main() {
+    using namespace arithmetic;
+    Expression width = Expression::varOf(0) + Expression::intOf(1);
+    Expression data = invoke(Expression(Value::typeOf("fixed")), {width});
+    Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+}
+```
+
+The builder imports each expression and preserves its variable dependencies.
+With UID 0 bound to 7, evaluation asks the registry for `fixed<8>` first,
+then passes that type to `chan`. Use `Value::termOf` for a function template.
+For values that are already available, the [three-argument overload](types.md#resolving-an-existing-value)
+performs lookup immediately.
+
 ## Compose graphs explicitly
 
 When combining independent expressions, pass the expressions themselves

@@ -106,11 +106,13 @@ Suggested implementation order
     Keep member label indices as cached layout information. Establish
     how anonymous structure identity is represented.
 
+[x] Add an expression builder for INVOKE.
+
 [ ] Complete constant folding for template invocations. Operation::tidy
     skips structured operators and the outer tidy only evaluates a single
     constant operand. Evaluate eligible operations with all operands
-    constant as a unit, preserving argument order. Add an expression
-    builder for INVOKE. Test substituting W = 7 into chan<fixed<W + 1>>
+    constant as a unit, preserving argument order.
+    Test substituting W = 7 into chan<fixed<W + 1>>
     and resolving fixed<8> before looking up chan.
 
 [x] Forward TypeSet through graph and template constant evaluation,

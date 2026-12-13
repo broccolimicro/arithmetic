@@ -1,0 +1,225 @@
+# Types and templates
+
+A declaration can depend on values that become available only when a host
+program supplies parameters. For example, a buffer might contain eight
+elements of a fixed-point type whose width is supplied by the caller.
+
+The library separates three pieces of that declaration. A template holds
+the expressions for width and length. A host registry chooses an ID for
+the fixed-point type given its width, offset, and radix. The resulting
+signature pairs that ID with the array bounds.
+
+## Choose a representation
+
+| Question | Before evaluation | After evaluation |
+| --- | --- | --- |
+| What does this name and argument list refer to? | `SignatureTemplate` | `Signature` with a kind, ID, and bounds |
+| What is this parameter or member called, and what is its default? | `InstanceTemplate` | `Instance` with a name, signature, and default value |
+| Which parameters and members make up this declaration? | `TypeTemplate` | `Type` with a name and two ordered lists of instances |
+
+The [template declarations](../arithmetic/template.h) use [expressions](expressions.md)
+for arguments, bounds, and defaults. The [concrete descriptions](../arithmetic/type.h)
+use resolved signatures and [values](values.md).
+
+A `Signature` can refer to a `TYPE` or a `TERM`. The host interprets the
+ID in the corresponding namespace. A negative ID sets the kind to
+`UNKNOWN`. `empty()` checks for a negative ID or kind. It does not check
+the bounds. Keep the template if you also need the original name or
+argument expressions.
+
+## Resolve a parameterized array
+
+This example supplies a small registry that recognizes one specialization
+of `fixed`. The ID 42 belongs to the example registry. The library assigns
+no built-in meaning to that number.
+
+```cpp
+#include <arithmetic/template.h>
+#include <cassert>
+
+using namespace arithmetic;
+
+struct Registry {
+    int resolveType(std::string name, std::vector<Value> args) {
+        if (name == "fixed" && args.size() == 3 &&
+            areSame(args[0], Value::intOf(12)) &&
+            areSame(args[1], Value::intOf(-2)) &&
+            areSame(args[2], Value::intOf(2))) {
+            return 42;
+        }
+        return -1;
+    }
+
+    int resolveTerm(std::string, std::vector<Value>) { return -1; }
+    int resolveMember(int, std::string) const { return -1; }
+    Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
+    bool checkTypes(int, std::vector<Signature>) { return false; }
+};
+
+int main() {
+    Registry registry;
+    TypeSet types(registry);
+    State inputs(0, Value::intOf(12));
+    inputs.push_back(Value::intOf(7));
+
+    SignatureTemplate samples =
+        fixedSignature(Expression::varOf(0), Expression::intOf(-2));
+    samples.bounds.push_back(Expression::varOf(1) + Expression::intOf(1));
+
+    Signature result = samples.evaluate(inputs, types, Caller());
+    assert(result.kind == Signature::TYPE && result.id == 42);
+    assert(result.bounds == std::vector<int>{8});
+
+    Signature scalar = fixedSignature(12, -2).evaluateConst(types);
+    assert(scalar.id == result.id && scalar.bounds.empty());
+}
+```
+
+The [signature evaluator](../arithmetic/template.cpp) performs three steps.
+
+1. Evaluate the parameter expressions in order. The registry receives
+   `fixed` and the values `[12, -2, 2]`. The last value comes from the
+   default radix.
+2. Call `resolveType`. If it returns a negative ID, try `resolveTerm` with
+   the same name and arguments. A successful type lookup takes precedence.
+3. Evaluate each bound in declaration order and append it to the signature.
+   Here the expression at UID 1 plus one gives 8.
+
+Bounds never enter the registry argument list. The scalar and the array
+therefore use the same resolved ID. To describe more dimensions, append
+more bound expressions.
+
+## Provide a TypeSet
+
+`TypeSet` is a non-owning interface to a host object. Implement all five
+methods with the signatures shown above, including the two `const`
+qualifiers. Keep the object alive while any interface refers to it.
+A default-constructed `TypeSet()` has no backing object. Supply a populated
+interface for signature evaluation because it calls the lookup methods
+directly.
+
+| Method | Host responsibility |
+| --- | --- |
+| `resolveType(name, params)` | Look up or create the ID for a type specialization. |
+| `resolveTerm(name, params)` | Resolve a term when requested. |
+| `resolveMember(type, name)` | Look up a member position in a known type. |
+| `memberType(type, member)` | Return the signature of a member. |
+| `checkTypes(func, args)` | Check argument signatures for a function ID. |
+
+The last three methods in the example are stubs. Signature evaluation uses
+only the first two. **Automatic member name resolution is pending.**
+The current [member evaluator](evaluation.md#member-selection) expects a
+label with a resolved index. Supplying a registry alone does not populate
+that index.
+
+### Resolving an existing value
+
+`invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)
+that already selects the lookup path. A `TYPE` or `STRUCT` uses `resolveType`.
+A `TERM` uses `resolveTerm`. The function returns a copy with its `index`
+updated. It does not try the other namespace on failure. A failed lookup
+reports a diagnostic and leaves a negative index. An unsupported kind
+or empty interface produces a diagnostic and an unstable wire.
+
+## Evaluate instances and type definitions
+
+A `TypeTemplate` contains parameter declarations followed by member
+declarations. Each `InstanceTemplate` has a name, a signature template,
+and an optional default expression. Evaluating it produces an `Instance`.
+An omitted default becomes `Value::undef()`.
+
+The following declaration describes a block with a size parameter and
+a Boolean member. Constructing and inspecting the template requires no
+registry.
+
+```cpp
+#include <arithmetic/template.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    TypeTemplate block("Block",
+        {InstanceTemplate("size", ufixedSignature(16), Expression::intOf(8))},
+        {InstanceTemplate("ready", boolSignature(), Expression::boolOf(false))});
+
+    assert(block.isConst());
+    assert(block.params[0].type.name == "ufixed");
+    assert(block.members[0].name == "ready");
+
+    SignatureTemplate data = wireSignature();
+    data.bounds.push_back(Expression::varOf(0));
+    block.members.push_back(InstanceTemplate("data", data));
+    assert(!block.isConst());
+}
+```
+
+To evaluate the extended declaration, provide a registry for `ufixed`,
+`bool`, and `wire`, and put the desired length at UID 0. If that slot holds
+12, the resulting `data` member has bounds `{12}` while the declared
+default for `size` remains 8.
+
+**The host binds parameter values to UIDs.** The evaluator passes the same
+input state to every parameter and member. It does not insert earlier
+defaults into that state or derive variable IDs from names. It preserves
+declaration order and returns a `Type`. Registering that type is a separate
+host operation.
+
+## Constant and runtime evaluation
+
+All three template classes expose the same two evaluation paths.
+
+| Method | Expression evaluation | Suitable inputs |
+| --- | --- | --- |
+| `evaluateConst(types)` | `evaluateConstExpr` | Literal arguments and computations independent of state |
+| `evaluate(values, types, caller)` | `evaluate` followed by reading `.val` | State-dependent parameters, bounds, defaults, and host calls |
+
+Both paths resolve signatures through `TypeSet`. A constant expression can
+still name a type the registry does not recognize. The constant path reports
+an unresolved name after both lookups fail. The runtime path returns an
+empty signature without adding that diagnostic. Both continue to process
+bounds.
+
+`isConst()` inspects expressions without performing lookup. A signature
+checks every argument and bound. An instance also checks its default with
+`Expression::isConstant()`. An omitted default is an undefined expression,
+which fails that check even though `evaluateConst` can preserve the omitted
+default. A type checks all parameter and member instances.
+
+### Bound validation
+
+Each bound must be a valid `Value::INT` representable by C++ `int`.
+A Boolean, unknown integer, or out-of-range integer produces a diagnostic
+and a `-1` entry for that dimension. Other dimensions retain their positions.
+
+The current check accepts representable negative integers and zero.
+Consequently, `-1` can also come from a supplied literal. Inspect diagnostics
+and enforce any additional size constraints in the host before using bounds
+as allocation sizes.
+
+## Built-in declarations
+
+The helpers construct templates. The host supplies their registry entries.
+
+| Name | Signature helper | Definition helper | Parameters |
+| --- | --- | --- | --- |
+| `type` | `typeSignature()` | `typeType()` | None |
+| `wire` | `wireSignature()` | `wireType()` | None |
+| `bool` | `boolSignature()` | `boolType()` | None |
+| `chan` | `chanSignature(t)` | `chanType()` | One parameter named `type` with signature `type` |
+| `ufixed` | `ufixedSignature(width, offset, radix)` | `ufixedType()` | Unsigned fixed-point declaration |
+| `fixed` | `fixedSignature(width, offset, radix)` | `fixedType()` | Signed fixed-point declaration |
+
+`chanSignature` accepts a `Value` or an `Expression`. Both fixed-point
+helpers accept either integer arguments or expressions. Their declarations
+use the same parameter order and defaults.
+
+| Parameter | Declared signature | Default |
+| --- | --- | --- |
+| `width` | `ufixedSignature(16)` | Omitted |
+| `offset` | `fixedSignature(32)` | 0 |
+| `radix` | `ufixedSignature(8)` | 2 |
+
+For example, `fixedSignature(12, -2)` describes one use of `fixed`.
+`fixedType()` describes the three parameters a declaration of `fixed`
+accepts. Evaluating the definition requires the registry to resolve the
+signatures of those parameters too.

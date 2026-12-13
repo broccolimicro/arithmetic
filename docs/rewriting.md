@@ -1,0 +1,239 @@
+# Rewriting expressions
+
+Rewriting changes an [expression graph](expressions.md) before evaluation.
+For example, a rule can remove multiplication by one without knowing the
+other operand's value. When the goal is to compute a result for specific
+inputs, use [evaluation](evaluation.md) instead.
+
+## Choose how much to change
+
+| Goal | API | Effect |
+| --- | --- | --- |
+| Clean up the representation | `expr.tidy()` | Folds constants and simplifies graph structure in place. |
+| Apply rules until none match | `expr.minimize(rules)` | Rewrites in place and updates `expr.top`. |
+| Keep the original | `expr.minimized(rules)` | Returns a rewritten copy. |
+| Inspect possible changes | `search(ops, pins, rules, count)` | Returns matches without modifying the graph. |
+| Apply one selected change | `replace(ops, rules, match)` | Edits operations. The caller handles cleanup and root updates. |
+
+An empty `RuleSet` passed to minimization selects the default rules.
+Use `tidy()` to skip pattern matching entirely.
+
+```cpp
+#include <arithmetic/expression.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Expression x = Expression::varOf(0);
+    Expression original = x * Expression::intOf(1);
+    Expression reduced = original.minimized();
+
+    assert(original.top.isExpr());
+    assert(areSame(reduced, x));
+    assert(reduced.size() == 0);
+}
+```
+
+Here the final root is a variable. Code holding the original multiplication's
+operation index must account for that change.
+
+## What cleanup does
+
+The [graph cleanup pass](../arithmetic/algorithm.cpp) follows dependencies
+from the supplied roots. It flattens compatible nested commutative operations,
+removes redundant operations, shares identical computations, and discards
+unreachable operations. Keep the graph acyclic and supply every root that
+must survive cleanup.
+
+Within a node, [`Operation::tidy`](../arithmetic/operation.cpp) sorts
+commutative inputs by operand kind, with constants first and variables
+ordered by UID. It folds adjacent constants from left to right for
+non-structured operations. For example, the two integer constants in
+`(x + 2) + 3` can combine into 5. Removing the zero in `x + 0` is a
+separate rule in `rewriteSimple()`.
+
+The free functions `tidy` and `minimize` return a `Mapping<Operand>`.
+Apply it to **all retained roots**, including any kept outside the graph.
+The `Expression` methods take care of their own single root.
+
+## Write a directed rule
+
+A [`RuleSet`](../arithmetic/rewrite.h) uses ordinary expression syntax.
+Its initializer interprets the outer comparison as the rule direction.
+
+| Rule expression | Search pattern | Replacement |
+| --- | --- | --- |
+| `left > right` | `left` | `right` |
+| `left < right` | `right` | `left` |
+| `left == right` | Either side | The opposite side |
+
+Parenthesize each side, especially when the pattern itself contains a
+comparison. For example, `(a > b) > isNegative(b + (-a))` uses the inner
+comparison as part of the pattern.
+
+The following rule describes a known two-field layout. It extracts the
+second argument of a symbolic constructor without evaluating the structure.
+
+```cpp
+#include <arithmetic/expression.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Expression a = Expression::varOf(0);
+    Expression b = Expression::varOf(1);
+    RuleSet fields{
+        member(construct("Bundle", {a, b}), "data") > b
+    };
+
+    Expression valid = Expression::varOf(7);
+    Expression payload = Expression::varOf(8);
+    Expression field = member(construct("Bundle", {valid, payload}), "data");
+    field.minimize(fields);
+    assert(areSame(field, payload));
+}
+```
+
+The rule's `b` binds to the subject's `payload` even though their UIDs are
+different. The literal labels `"Bundle"` and `"data"` constrain the match.
+The rule author supplies the layout. This transformation does not implement
+[runtime member name resolution](evaluation.md#member-selection).
+
+### How rules are stored
+
+The [initializer](../arithmetic/rewrite.cpp) checks that each rule has a
+binary comparison at its root using one of the three supported operators.
+It reports and skips malformed entries. If all entries are skipped, the
+result is empty, which triggers the defaults in `minimize`.
+
+Both sides share a `SimpleOperationSet` called `sub`. Each `Rule` stores
+two root operands and a direction flag. Construction tidies the shared
+graph in rule mode and remaps both roots. Rule mode preserves single-input
+commutative patterns that ordinary cleanup can collapse.
+
+Format checking does not establish equivalence or verify that every
+replacement variable has a binding. Use only variables introduced by the
+pattern. For a bidirectional rule, check that condition in both directions.
+
+## Find and apply one match
+
+Use a single search and replacement to inspect a transformation or limit
+how many times it can run.
+
+```cpp
+#include <arithmetic/algorithm.h>
+#include <arithmetic/expression.h>
+#include <cassert>
+
+int main() {
+    using namespace arithmetic;
+    Expression a = Expression::varOf(0);
+    Expression one = Expression::intOf(1);
+    RuleSet identity{(a * one) > a};
+
+    Expression x = Expression::varOf(9);
+    Expression subject = x * one;
+    subject.tidy();
+    auto matches = arithmetic::search(subject, {subject.top}, identity, 1);
+    assert(matches.size() == 1);
+    assert(matches.front().vars.count(0) == 1);
+
+    arithmetic::replace(subject, identity, matches.front());
+    subject.tidy();
+    assert(areSame(subject, x));
+}
+```
+
+`search` starts from stored operations. A graph containing only a literal
+or variable root has no candidate operation. The second argument supplies
+**pinned operands**. A pinned operation can be the root of a match, but
+the matcher rejects a candidate when one of its inputs is pinned. Pins
+protect shared results. They do not restrict the initial scan to a subgraph.
+
+The matcher explores candidates depth first. A positive `count` limits the
+number of returned matches. Zero requests all matches. The current search
+implementation ignores the `fwd` and `bwd` arguments and tries both
+directions for undirected rules. Use directed rules to constrain direction.
+
+| `Match` field | Meaning |
+| --- | --- |
+| `expr` | Operation index in the subject where replacement starts |
+| `top` | Positions of the matched inputs within that operation |
+| `vars` | Pattern variable IDs mapped to captured operations |
+| `replace` | Replacement operand in the rule set |
+
+Keep the subject and rule set unchanged between search and replacement.
+After an edit, tidy and search again. Matches from the previous graph may
+refer to positions or indices that have changed.
+
+### What can match
+
+- **Variables** capture operands or groups of operands. Repeated uses of
+  a pattern variable must agree with its earlier binding.
+- **Constants** match through `areSame`. An unknown constant in the
+  pattern can also match a valid constant. Use a variable to capture
+  a value you need to reuse in the replacement.
+- **Operations** must have the expected operator and enough inputs.
+  The matcher partitions the inputs among the pattern operands. At the
+  root of a non-structured operation, a match can cover a subset. Nested
+  matches and structured operations require full coverage.
+- **Single-input commutative patterns** such as `add(a)` and `wireOr(a)`
+  can match a group of inputs. The source calls these elastic patterns.
+  Replacement support for expanding combinations of captured groups is
+  incomplete. Check the resulting graph for the arities you use.
+
+For a partial match, `replace` preserves unmatched inputs. If the new
+operation has a different operator, the implementation can first extract
+the matched inputs into a separate node. A replacement with a variable
+or literal can temporarily leave an identity operation. Cleanup removes
+that extra level and updates the root.
+
+## Built-in rules and the minimization loop
+
+The [built-in collections](../arithmetic/rewrite.cpp) serve different purposes.
+
+| Collection | Example transformation |
+| --- | --- |
+| `rewriteCanonical()` | Express `a - b` as `a + (-b)`. |
+| `rewriteSimple()` | Remove multiplication by one and simplify Boolean and wire expressions. |
+| `rewriteHuman()` | Express `a + (-b)` as `a - b`. |
+| `rewriteUndirected()` | Explore both directions of identities such as De Morgan's laws. |
+
+The default is `rewriteCanonical() + rewriteSimple()`. A nonempty custom
+set replaces that selection. Use `+` or `+=` to combine collections
+explicitly.
+
+1. Tidy the graph and remap its roots.
+2. If supplied, run the custom `Minimizer` and apply its mapping.
+3. Search for one match. Return the accumulated mapping if none is found.
+4. Apply that match and repeat from step 1.
+
+A [`Minimizer`](../arithmetic/operation_set.h) receives a mutable operation
+set and the current roots. It returns a mapping from old operands to their
+replacements. The callback runs after each cleanup, including the initial
+one. A callback change alone does not trigger another iteration.
+
+**Termination depends on the rules.** There is no cycle check or iteration
+limit. Combining the canonical and human subtraction rules can recreate
+the same two forms indefinitely. Run them in separate phases. For reversible
+exploration, use a bounded number of explicit search and replacement steps.
+Stopping at the first graph with no match gives no guarantee of minimum
+operation count.
+
+## Check a rule against its input domain
+
+See [Symbolic equivalence and synchronization](concepts.md#symbolic-equivalence-and-synchronization)
+for the data-level rewrite contract and a synchronized zero example.
+
+The default simple rules include `a / a` becoming 1. For a valid nonzero
+integer this agrees with division. At zero, the original division reports
+an error and produces an unstable integer. The replacement loses that
+behavior. Similar questions arise for unknown signals, mixed numeric kinds,
+and overflow.
+
+Keep an original copy and evaluate both versions on representative inputs.
+Check the result kind, encoding state, and payload where valid. If the
+expression is an assignment destination, compare references as well.
+The [rewrite tests](../tests/rewrite.cpp) illustrate evaluating both sides
+of a rule and matching structure constructors. Their positive integer
+samples leave zero and nonvalid inputs to be tested separately.

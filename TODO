@@ -1,0 +1,86 @@
+Arithmetic development tasks
+============================
+
+1. Add a first-class synchronization operator
+---------------------------------------------
+
+Design agreed. Implementation pending. See docs/concepts.md for the
+synchronization contract and BUGS R02 for rewrites that lose dependencies.
+
+    sync(data, dependency)
+
+Use exactly two ordered operands. The first supplies the result type and
+payload. The second can be any expression and contributes only its validity.
+
+    sync(a, b) = sync(a, isValid(b))
+
+A valid Boolean false is still valid data. When a Boolean predicate must
+be true to enable an assignment, convert it to a guard wire with isTrue
+before using it as the dependency.
+
+Use Muller C-element semantics for the validity of sync. Preserve the
+wire inversion identity in symbolic transformations.
+
+    ~sync(a, b) = sync(~a, ~b)
+
+The working design adds no simulator state per sync node. Check this
+assumption over complete data and spacer cycles. The inversion identity
+relates complementary phases but cannot by itself select the held output
+when the inputs disagree. Identify where the previous phase is available
+for both assignment destinations and nested expressions.
+
+[ ] Add Operation::SYNC, operator metadata, formatting, and a binary
+    Expression builder. Preserve operand order and nesting during tidy.
+    Exchanging inputs changes which payload and location are retained.
+[ ] Define runtime and constant evaluation, including N, U, X and mixed
+    phases. Preserve the first operand's reference when it has one,
+    including array indices, bit slices and member paths.
+[ ] Teach guard propagation and rewriting about both dependencies.
+    Test inversion in both phases, implicit validity conversion, and
+    valid false versus neutral. Avoid inverse rules that rewrite forever.
+
+2. Carry preceding guards on assignment destinations
+----------------------------------------------------
+
+Explore replacing separate guard handling with synchronization on the
+left-hand side of each subsequent assignment the guard controls.
+
+    [g]; x := y                 becomes    sync(x, g) := y
+    [g]; buffer[i] := y         becomes    sync(buffer[i], g) := y
+
+Here g is a guard wire. The write still targets x or buffer[i]. The
+dependency must participate in deciding when that write can fire, even
+when the source is constant. Keep the guard on the destination.
+
+[ ] Trace guard scope through sequences, parallel groups and choices.
+    Attach every applicable dependency to each affected destination.
+    Preserve branch-local guards and mutual exclusion or arbitration.
+    Verify guard-only paths and skip alternatives before removing any
+    separate guard representation.
+[ ] Update the enabling path. Parallel::guard currently inspects only
+    right-hand expressions. Action::evaluate reads only the reference
+    from the left-hand result. Wrapping the destination alone would
+    therefore leave the synchronization condition unobserved.
+[ ] Check lvalueBase, dynamic indexing, variable remapping and guard
+    propagation. A blocked assignment must not write or commit guard
+    knowledge. Test loss of a guard between enabling and firing.
+[ ] Compare traces before and after lowering, including return to spacer
+    and the CHP case where a state variable could record a guard passage.
+
+3. Preserve synchronization during algebraic simplification
+-----------------------------------------------------------
+
+[ ] Replace rules that drop data dependencies with synchronized results.
+    Candidate forms, subject to type and arithmetic preconditions, include
+
+        x * 0       -> sync(0, x)
+        x - x       -> sync(0, x)
+        x / x       -> sync(1, x)       when x is nonzero
+        (a * b) / a -> sync(b, a)       when cancellation is valid
+
+    Use constants of the result type. Verify that a constant payload
+    returns to spacer correctly. In particular, a permanently asserted
+    constant wired directly to a C-element would prevent reset.
+[ ] Compare data, validity, synchronization and glitch behavior across
+    complete traces. Removing synchronization requires analysis of the
+    surrounding program. Local rewrites must never introduce glitches.

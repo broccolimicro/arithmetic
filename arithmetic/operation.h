@@ -187,6 +187,7 @@ struct Operation {
 	bool isCommutative() const;
 	bool isReflexive() const;
 	bool isStructured() const;
+	bool hasUnresolvedIdentity() const;
 	bool isUndef() const;
 
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller());

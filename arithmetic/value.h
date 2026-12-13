@@ -111,6 +111,7 @@ struct Value {
 
 	bool isUndef() const;
 	bool isValid() const;
+	bool isUnresolvedIdentity() const;
 	bool isNeutral() const;
 	bool isUnstable() const;
 	bool isUnknown() const;

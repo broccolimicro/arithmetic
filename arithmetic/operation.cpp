@@ -616,6 +616,22 @@ bool Operation::isStructured() const {
 	return false;
 }
 
+static bool containsUnresolvedIdentity(const Value &value) {
+	if (value.type == Value::ARRAY or value.type == Value::STRUCT) {
+		return any_of(value.arr.begin(), value.arr.end(), containsUnresolvedIdentity);
+	}
+	return value.isUnresolvedIdentity();
+}
+
+bool Operation::hasUnresolvedIdentity() const {
+	for (const Operand &arg : operands) {
+		if (arg.isConst() and containsUnresolvedIdentity(arg.cnst)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool Operation::isUndef() const {
 	return func == Operation::UNDEF;
 }

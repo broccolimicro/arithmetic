@@ -654,7 +654,8 @@ Expression popMember(OperationSet e0, Operand &top) {
 	return Expression();
 }
 
-// used to replace variables with their encodings during synthesis
+// used to replace variables with their encodings during synthesis or
+// parameters with their values during template resolution
 void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Expression> to) {
 	for (auto operand : expr.exprIndex()) {
 		Operation operation = *expr.getExpr(operand.index);
@@ -735,7 +736,6 @@ void substituteConst(OperationSet expr, Expression to) {
 	}
 }
 
-
 // tidy() does a few things:
 // 1. propagate constants
 // 2. remove reflexive operations
@@ -743,7 +743,7 @@ void substituteConst(OperationSet expr, Expression to) {
 // 4. remove dangling operations
 // 5. merge successive commutative operations
 // 6. sort operands into a canonical order for commutative operations
-Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, bool rules) {
+Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, bool rules) {
 	// Start from the top and do depth first search. That zips up the graph for
 	// us. First, we need a mapping of index in operations to exprIndex so we
 	// don't have to search for the exprIndex each time.
@@ -798,7 +798,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, bool rules) {
 
 		if (curr.operands.size() == 1u and curr.operands[0].isConst()) {
 			// cout << "found const " << curr.op() << " = " << curr << endl;
-			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}).val);
+			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}).val, types);
 		}	else if (curr.operands.size() == 1u and (curr.isReflexive()
 			or (not rules and curr.isCommutative()))) {
 			// replace reflexive expressions

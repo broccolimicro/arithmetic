@@ -143,27 +143,41 @@ bool Value::isUndef() const {
 
 bool Value::isValid() const {
 	return state == StateType::VALID
-		and type != ValType::LABEL;
+		and type != ValType::LABEL
+		and type != ValType::TYPE
+		and type != ValType::TERM;
 }
 
 bool Value::isNeutral() const {
 	return state == StateType::NEUTRAL
-		and type != ValType::LABEL;
+		and type != ValType::LABEL
+		and type != ValType::TYPE
+		and type != ValType::TERM;
+
 }
 
 bool Value::isUnstable() const {
 	return state == StateType::UNSTABLE
-		and type != ValType::LABEL;
+		and type != ValType::LABEL
+		and type != ValType::TYPE
+		and type != ValType::TERM;
 }
 
 bool Value::isUnknown() const {
 	return state == StateType::UNKNOWN
-		and type != ValType::LABEL;
+		and type != ValType::LABEL
+		and type != ValType::TYPE
+		and type != ValType::TERM;
 }
 
 bool Value::isTrue() const {
 	if (type == WIRE) {
 		return isValid();
+	} else if (type == ValType::LABEL
+		or type == ValType::TYPE
+		or type == ValType::TERM) {
+		error("", "true() operator not supported for typenames", __FILE__, __LINE__);
+		return false;
 	}
 	Value v = arithmetic::boolOf(*this);
 	return v.isValid() and v.bval;
@@ -184,8 +198,12 @@ const char *Value::ctypeName() const {
 		return "real";
 	} else if (type == ValType::ARRAY) {
 		return "array";
-	} else if (type >= ValType::STRUCT) {
+	} else if (type == ValType::STRUCT) {
 		return "struct";
+	} else if (type == ValType::TYPE) {
+		return "type";
+	} else if (type == ValType::TERM) {
+		return "term";
 	}
 	return "??";
 }
@@ -287,20 +305,40 @@ Value Value::arrOf(vector<Value> arr) {
 	return v;
 }
 
-Value Value::structOf(std::string type, vector<Value> arr) {
+Value Value::structOf(std::string type, vector<Value> arr, int index) {
 	Value v;
 	v.state = StateType::VALID;
 	v.type = ValType::STRUCT;
 	v.sval = type;
+	v.index = index;
 	v.arr = arr;
 	return v;
 }
 
-Value Value::labelOf(std::string tag) {
+Value Value::labelOf(std::string tag, int index) {
 	Value v;
 	v.state = StateType::UNKNOWN;
 	v.type = ValType::LABEL;
 	v.sval = tag;
+	v.index = index;
+	return v;
+}
+
+Value Value::typeOf(std::string name, int index) {
+	Value v;
+	v.state = StateType::UNKNOWN;
+	v.type = ValType::TYPE;
+	v.index = index;
+	v.sval = name;
+	return v;
+}
+
+Value Value::termOf(std::string name, int index) {
+	Value v;
+	v.state = StateType::UNKNOWN;
+	v.type = ValType::TERM;
+	v.index = index;
+	v.sval = name;
 	return v;
 }
 
@@ -317,10 +355,14 @@ Value Value::labelOf(std::string tag) {
 bool Value::isSubsetOf(Value v) const {
 	if (v.isUnknown() or (isNeutral() and v.isNeutral())
 		or (isValid() and v.isValid()
-		and ((type == ValType::INT and v.type == ValType::INT and ival == v.ival)
-		or (type == ValType::REAL and v.type == ValType::REAL and rval == v.rval)
-		or (type == ValType::BOOL and v.type == ValType::BOOL and bval == v.bval)))
-		or (isUnstable() and not v.isUnstable())) {
+			and ((type == ValType::INT and v.type == ValType::INT and ival == v.ival)
+				or (type == ValType::REAL and v.type == ValType::REAL and rval == v.rval)
+				or (type == ValType::BOOL and v.type == ValType::BOOL and bval == v.bval)
+				or (type == ValType::LABEL and v.type == ValType::LABEL and sval == v.sval)
+				or (type == ValType::TYPE and v.type == ValType::TYPE and index == v.index)
+				or (type == ValType::TERM and v.type == ValType::TERM and index == v.index)
+			)
+		) or (isUnstable() and not v.isUnstable())) {
 		return true;
 	}
 
@@ -404,7 +446,7 @@ void Value::set(Slice slice, Value v, bool define) {
 				return;
 			}
 			if (accum.to > std::numeric_limits<uint64_t>::digits) {
-				printf("error: integer bitslice exceeds %zu bits\n", std::numeric_limits<uint64_t>::digits);
+				printf("error: integer bitslice exceeds %d bits\n", std::numeric_limits<uint64_t>::digits);
 				return;
 			}
 			if (accum.from == 0 and accum.to == std::numeric_limits<uint64_t>::digits) {
@@ -569,6 +611,16 @@ std::string Value::to_string(bool debug) const {
 			return "l:" + sval;
 		}
 		return sval;
+	} else if (type == Value::TYPE) {
+		if (debug) {
+			return "t:" + ::to_string(index);
+		}
+		return sval;
+	} else if (type == Value::TERM) {
+		if (debug) {
+			return "f:" + ::to_string(index);
+		}
+		return sval;
 	}
 	return "cerror(" + ::to_string(type) + ")";
 }
@@ -592,7 +644,10 @@ ostream &operator<<(ostream &os, ValRef lval) {
 
 bool areSame(Value v0, Value v1) {
 	if ((v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval == v1.sval)
-		or (v0.type != Value::LABEL and (v0.state == v1.state and (not v0.isValid()
+		or (v0.type == Value::TYPE and v1.type == Value::TYPE and v0.index == v1.index)
+		or (v0.type == Value::TERM and v1.type == Value::TERM and v0.index == v1.index)
+		or (v0.type != Value::LABEL and v0.type != Value::TYPE and v0.type != Value::TERM
+			and (v0.state == v1.state and (not v0.isValid()
 		or (v0.type == Value::WIRE and v1.type == Value::WIRE)
 		or (v0.type == Value::BOOL and v1.type == Value::BOOL and v0.bval == v1.bval)
 		or (v0.type == Value::INT and v1.type == Value::INT and v0.ival == v1.ival)
@@ -635,6 +690,8 @@ int order(Value v0, Value v1) {
 			or (v0.type == Value::REAL and v1.type == Value::REAL and v0.rval < v1.rval)
 			or (v0.type == Value::STRING and v1.type == Value::STRING and v0.sval < v1.sval)
 			or (v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval < v1.sval)
+			or (v0.type == Value::TYPE and v1.type == Value::TYPE and v0.index < v1.index)
+			or (v0.type == Value::TERM and v1.type == Value::TERM and v0.index < v1.index)
 		) {
 			return -1;
 		} else if ((v0.type == Value::BOOL and v1.type == Value::BOOL and v0.bval > v1.bval)
@@ -642,6 +699,8 @@ int order(Value v0, Value v1) {
 			or (v0.type == Value::REAL and v1.type == Value::REAL and v0.rval > v1.rval)
 			or (v0.type == Value::STRING and v1.type == Value::STRING and v0.sval > v1.sval)
 			or (v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval > v1.sval)
+			or (v0.type == Value::TYPE and v1.type == Value::TYPE and v0.index > v1.index)
+			or (v0.type == Value::TERM and v1.type == Value::TERM and v0.index > v1.index)
 		) {
 			return 1;
 		}
@@ -1385,35 +1444,47 @@ ValRef index(ValRef v, Value f, Value t) {
 	return Value::X(Value::ARRAY);
 }
 
-Value member(Value v0, Value v1, TypeSet types) {
-	if (v0.type == Value::STRUCT and (v1.type == Value::STRING or v1.type == Value::LABEL) and not types.empty()) {
-		int idx = types.memberIndex(v0.sval, v1.sval);
-		if (idx >= 0 and idx < (int)v0.arr.size()) {
-			return v0.arr[idx];
-		}
-		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), idx, v0.sval.c_str(), v0.arr.size());
+Value member(Value v0, Value v1) {
+	if (v0.type != Value::STRUCT or v1.type != Value::LABEL) {
+		printf("error: 'operator.' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
 		return Value::X();
 	}
-	printf("error: 'operator.' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X();
+
+	if (v1.index < 0) {
+		printf("internal: member '%s' not yet resolved for '%s'\n", v1.sval.c_str(), v0.ctypeName());
+		return Value::X();
+	}
+
+	if (v1.index >= (int)v0.arr.size()) {
+		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.index, v0.sval.c_str(), v0.arr.size());
+		return Value::X();
+	}
+
+	return v0.arr[v1.index];
 }
 
-ValRef member(ValRef v0, Value v1, TypeSet types) {
-	if (v0.val.type == Value::STRUCT and (v1.type == Value::STRING or v1.type == Value::LABEL) and not types.empty()) {
-		int idx = types.memberIndex(v0.val.sval, v1.sval);
-		if (idx >= 0 and idx < (int)v0.val.arr.size()) {
-			Value item = v0.val.arr[idx];
-			v0.val = item;
-			if (not v0.ref.isUndef()) {
-				v0.ref.slice.member((size_t)idx);
-			}
-			return v0;
-		}
-		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), idx, v0.val.sval.c_str(), v0.val.arr.size());
+ValRef member(ValRef v0, Value v1) {
+	if (v0.val.type != Value::STRUCT or v1.type != Value::LABEL) {
+		printf("error: 'operator.' not defined for '%s' and '%s'\n", v0.val.ctypeName(), v1.ctypeName());
 		return Value::X();
 	}
-	printf("error: 'operator.' not defined for '%s' and '%s'\n", v0.val.ctypeName(), v1.ctypeName());
-	return Value::X();
+
+	if (v1.index < 0) {
+		printf("internal: member '%s' not yet resolved for '%s'\n", v1.sval.c_str(), v0.val.ctypeName());
+		return Value::X();
+	}
+
+	if (v1.index >= (int)v0.val.arr.size()) {
+		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.index, v0.val.sval.c_str(), v0.val.arr.size());
+		return Value::X();
+	}
+
+	Value item = v0.val.arr[v1.index];
+	v0.val = item;
+	if (not v0.ref.isUndef()) {
+		v0.ref.slice.member((size_t)v1.index);
+	}
+	return v0;
 }
 
 Value intersect(Value v0, Value v1) {

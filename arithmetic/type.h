@@ -4,103 +4,52 @@
 #include <array>
 #include <string>
 
-#include "expression.h"
 #include "value.h"
 
 namespace arithmetic {
 
 struct Signature {
-	Signature(std::string name, std::vector<Value> params=std::vector<Value>(), std::vector<int> bounds=std::vector<int>());
+	enum Kind {
+		UNKNOWN = -1,
+		TYPE = 0,
+		TERM = 1,
+	};
+
+	Kind kind;
+	int id;
+	std::vector<int> bounds;
+
+	Signature(Kind kind, int id=-1, std::vector<int> bounds=std::vector<int>());
 	~Signature();
 
-	std::string name;
-	std::vector<Value> params;
-	std::vector<int> bounds;
+	bool empty() const;
 };
 
-struct Instance {
-	Instance(std::string name, Signature type, Value defaultValue=Value::undef());
-	~Instance();
+_INTERFACE_ARG(TypeSet,
+	(int, resolveType, (std::string type, std::vector<Value> params), (type, params)),
+	(int, resolveTerm, (std::string term, std::vector<Value> params), (term, params)),
+	(int, resolveMember, (int type, string name) const, (type, name)),
+	(Signature, memberType, (int type, int member) const, (type, member)),
+	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
+);
 
+struct Instance {
 	std::string name;
 	Signature type;
 	Value defaultValue;
+
+	Instance(std::string name, Signature type, Value defaultValue=Value::undef());
+	~Instance();
 };
 
 struct Type {
-	Type(std::string name, std::vector<Instance> params=std::vector<Instance>(), std::vector<Instance> members=std::vector<Instance>());
-	~Type();
-
 	std::string name;
 	std::vector<Instance> params;
 	std::vector<Instance> members;
+
+	Type(std::string name, std::vector<Instance> params=std::vector<Instance>(), std::vector<Instance> members=std::vector<Instance>());
+	~Type();
 };
-
-struct SignatureTemplate {
-	SignatureTemplate(std::string name="", std::vector<Expression> params=std::vector<Expression>(), std::vector<Expression> bounds=std::vector<Expression>());
-	SignatureTemplate(Signature sig);
-	~SignatureTemplate();
-
-	std::string name;
-	std::vector<Expression> params;
-	std::vector<Expression> bounds;
-
-	bool isConst() const;
-	Signature evaluateConst() const;
-	Signature evaluate(State values, TypeSet types, Caller caller) const;
-};
-
-struct InstanceTemplate {
-	InstanceTemplate(std::string name="", SignatureTemplate type=SignatureTemplate(), Expression defaultValue=Expression::undef());
-	InstanceTemplate(Instance inst);
-	~InstanceTemplate();
-
-	std::string name;
-	SignatureTemplate type;
-	Expression defaultValue;
-
-	bool isConst() const;
-	Instance evaluateConst() const;
-	Instance evaluate(State values, TypeSet types, Caller caller) const;
-};
-
-struct TypeTemplate {
-	TypeTemplate(std::string name="", std::vector<InstanceTemplate> params=std::vector<InstanceTemplate>(), std::vector<InstanceTemplate> members=std::vector<InstanceTemplate>());
-	TypeTemplate(Type type);
-	~TypeTemplate();
-
-	std::string name;
-	std::vector<InstanceTemplate> params;
-	std::vector<InstanceTemplate> members;
-
-	bool isConst() const;
-	Type evaluateConst() const;
-	Type evaluate(State values, TypeSet types, Caller caller) const;
-};
-
-// Bootstrapping
-Signature typeSig();
-SignatureTemplate typeTemplate();
-TypeTemplate typeType();
-
-Signature chanSig(Value type);
-SignatureTemplate chanTemplate(Expression type);
-TypeTemplate chanType();
-
-Signature wireSig();
-SignatureTemplate wireTemplate();
-TypeTemplate wireType();
-
-Signature boolSig();
-SignatureTemplate boolTemplate();
-TypeTemplate boolType();
-
-Signature ufixedSig(uint16_t width, int32_t offset=0, uint8_t radix=2);
-Signature fixedSig(uint16_t width, int32_t offset=0, uint8_t radix=2);
-SignatureTemplate ufixedTemplate(Expression width, Expression offset=Expression::intOf(0), Expression radix=Expression::intOf(2));
-SignatureTemplate fixedTemplate(Expression width, Expression offset=Expression::intOf(0), Expression radix=Expression::intOf(2));
-TypeTemplate ufixedType();
-TypeTemplate fixedType();
 
 }
 

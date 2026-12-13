@@ -1,6 +1,7 @@
 #include "expression.h"
 #include "state.h"
 #include "rewrite.h"
+#include "template.h"
 
 #include <sstream>
 #include <array>
@@ -403,6 +404,8 @@ void Operation::loadOperators() {
 
 		set(OpType::STRUCT, Operator("", "{", ",", "}", Operator::STRUCTURED));
 		set(OpType::MEMBER, Operator("", ".", "", ""));
+	
+		set(OpType::INVOKE, Operator("", "<", ",", ">", Operator::STRUCTURED));
 
 		//printf("loaded %d operators\n", (int)Operation::operators.size());
 	}
@@ -949,8 +952,19 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 
+		return member(args[0], args[1].val);
+	} else if (func == Operation::INVOKE) {
+		if (args.empty()) {
+			internal("", "template operator expects at least 1 argument, found none", __FILE__, __LINE__);
+			return Value::X();
+		}
+
 		if (not types.empty()) {
-			return member(args[0], args[1].val, types);
+			vector<Value> params;
+			for (size_t i = 1; i < args.size(); i++) {
+				params.push_back(args[i].val);
+			}
+			return invoke(args[0].val, params, types);
 		}
 	}
 	printf("internal:%s:%d: function %d with %d args not implemented\n", __FILE__, __LINE__, func, (int)args.size());
@@ -1299,8 +1313,18 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			return Value::X();
 		}
 
+		return member(args[0], args[1]);
+	} else if (func == Operation::INVOKE) {
+		if (args.empty()) {
+			internal("", "template operator expects at least 1 argument, found none", __FILE__, __LINE__);
+			return Value::X();
+		}
 		if (not types.empty()) {
-			return member(args[0], args[1], types);
+			vector<Value> params;
+			for (size_t i = 1; i < args.size(); i++) {
+				params.push_back(args[i]);
+			}
+			return invoke(args[0], params, types);
 		}
 	}
 	printf("internal:%s:%d: function %d not implemented\n", __FILE__, __LINE__, func);

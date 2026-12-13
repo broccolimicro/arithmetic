@@ -190,6 +190,11 @@ For multiple substitutions, supply one replacement for each UID in the same
 order. The algorithm visits the original operations once. Newly imported
 replacements are not recursively substituted in that pass.
 
+During partial specialization, an invocation may still depend on a
+parameter. The [resolution contract](types.md#partial-and-final-resolution)
+explains when to defer folding and why duplicate elimination must skip
+operations containing unresolved types or terms.
+
 After a transformation, read `top` again. Simplification can replace a whole
 graph with a single literal or variable. See the
 [rewrite loop](architecture.md#symbolic-transformations) for how the library

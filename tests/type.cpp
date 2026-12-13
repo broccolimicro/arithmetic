@@ -187,20 +187,44 @@ TEST_F(ArithmeticType, EvaluatesCallsInTypeParametersAndMembers) {
 
 TEST_F(ArithmeticType, InvokesTemplateWithConstantCallResult) {
 	ConstantCaller caller;
-	Expression expr = call("increment", {Expression::intOf(7)});
-	expr.push(Operation::INVOKE, {Value::typeOf("fixed"), expr.top});
+	Expression expr = invoke(Expression(Value::typeOf("fixed")), {call("increment", {Expression::intOf(7)})});
 	Value result = evaluateConstExpr(expr, expr.top, *this, caller);
 	ASSERT_EQ(result.type, Value::TYPE);
 	expectSignature(Signature(Signature::TYPE, result.index), "fixed", {Value::intOf(8)});
 }
 
 Expression fixedInvocation() {
-	return Expression(Operation::INVOKE, vector<Operand>{Value::typeOf("fixed"), Operand::intOf(8)});
+	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
+}
+
+TEST(Invocation, PreservesTermTargetWithoutParameters) {
+	Expression expr = invoke(Expression(Value::termOf("f")), {});
+	ASSERT_TRUE(expr.top.isExpr());
+	const Operation *root = expr.getExpr(expr.top.index);
+	ASSERT_NE(root, nullptr);
+	EXPECT_EQ(root->func, Operation::INVOKE);
+	ASSERT_EQ(root->operands.size(), 1u);
+	ASSERT_TRUE(root->operands[0].isConst());
+	const Value &target = root->operands[0].cnst;
+	EXPECT_EQ(target.type, Value::TERM);
+	EXPECT_EQ(target.sval, "f");
+	EXPECT_EQ(target.index, -1);
+}
+
+TEST_F(ArithmeticType, PreservesInvocationParameterOrderAndDependencies) {
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
+	Expression offset = Expression::varOf(1) - Expression::intOf(3);
+	Expression expr = invoke(Expression(Value::typeOf("fixed")), {width, offset, Expression::intOf(2)});
+	EXPECT_FALSE(expr.isConstant());
+	State inputs(0, Value::intOf(7));
+	inputs.push_back(Value::intOf(1));
+	Value result = evaluate(expr, expr.top, inputs, *this).val;
+	ASSERT_EQ(result.type, Value::TYPE);
+	expectFixedSignature(Signature(Signature::TYPE, result.index), "fixed", 8, -2, 2);
 }
 
 TEST_F(ArithmeticType, EvaluatesNestedConstantInvocationsInsideOut) {
-	Expression channel = fixedInvocation();
-	channel.push(Operation::INVOKE, {Value::typeOf("chan"), channel.top});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {fixedInvocation()});
 	Value result = evaluateConstExpr(channel, channel.top, *this);
 
 	ASSERT_EQ(lookups.size(), 2u);

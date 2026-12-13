@@ -578,6 +578,11 @@ Expression call(string funcName, vector<Expression> args) {
 	return result.push(Operation::CALL, result.append(args));
 }
 
+Expression invoke(Expression target, vector<Expression> params) {
+	params.insert(params.begin(), target);
+	return Expression(Operation::INVOKE, params);
+}
+
 Expression cast(string typeName, Expression e0) {
 	return e0.push(Operation::CAST, {Operand::labelOf(typeName), e0.top});
 }

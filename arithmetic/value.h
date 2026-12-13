@@ -60,8 +60,12 @@ struct Value {
 		// arr stores all of the members
 		// sval stores the name of the structure type for lookup
 		STRUCT = 6,
-		// Used for function names and member dereferences
+		// Used for member dereferences
 		LABEL  = 7,
+		// Before types and terms have been resolved, they are stored in the
+		// expression with a string. Once they are resolved, they are assigned an index.
+		TYPE   = 8,
+		TERM   = 9,
 	};
 
 	enum StateType : int8_t {
@@ -97,7 +101,9 @@ struct Value {
 		// used for REAL
 		double rval;
 	};
-	// used for STRING, LABEL, STRUCT
+	// used for STRUCT, TYPE, and TERM
+	int index;
+	// used for STRING, LABEL, STRUCT, TYPE, TERM
 	string sval;
 
 	// used for ARRAY, STRUCT
@@ -122,8 +128,10 @@ struct Value {
 	static Value intOf(int64_t ival);
 	static Value realOf(double rval);
 	static Value arrOf(vector<Value> arr);
-	static Value structOf(std::string name, vector<Value> arr);	
-	static Value labelOf(std::string tag);
+	static Value structOf(std::string name, vector<Value> arr, int index=-1);	
+	static Value labelOf(std::string tag, int index=-1);
+	static Value typeOf(std::string name, int index=-1);
+	static Value termOf(std::string name, int index=-1);
 
 	bool isSubsetOf(Value v) const;
 
@@ -149,9 +157,6 @@ struct ValRef {
 
 ostream &operator<<(ostream &os, ValRef lval);
 
-_CONST_INTERFACE_ARG(TypeSet,
-	(int, memberIndex, (std::string type, string name) const, (type, name)));
-
 _INTERFACE_ARG(Caller,
 	(ValRef, evaluateCall, (std::string term, vector<ValRef> args, bool member), (term, args, member)));
 
@@ -165,7 +170,6 @@ ostream &operator<<(ostream &os, Value v);
 
 Value isTrue(Value v); // return a wire which is "valid" when the value is "true" and "neutral" otherwise
 Value isValid(Value v);
-	
 
 // wire NOT using neutral as false and any valid value as true
 Value operator~(Value v);
@@ -213,8 +217,8 @@ ValRef index(ValRef v, Value i);
 Value index(Value v, Value f, Value t);
 ValRef index(ValRef v, Value f, Value t);
 
-Value member(Value v0, Value v1, TypeSet types);
-ValRef member(ValRef v0, Value v1, TypeSet types);
+Value member(Value v0, Value v1);
+ValRef member(ValRef v0, Value v1);
 
 // set operators of the lattice documented in Value::isSubsetOf()
 Value intersect(Value v0, Value v1);

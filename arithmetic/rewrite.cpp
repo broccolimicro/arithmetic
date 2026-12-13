@@ -42,7 +42,7 @@ RuleSet::RuleSet(std::initializer_list<Expression> lst) {
 		}
 	}
 
-	Mapping<Operand> m = arithmetic::tidy(sub, top(), true);
+	Mapping<Operand> m = arithmetic::tidy(sub, top(), TypeSet(), true);
 	for (auto i = rules.begin(); i != rules.end(); i++) {
 		i->left = m.map(i->left);
 		i->right = m.map(i->right);

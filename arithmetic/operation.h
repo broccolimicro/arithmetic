@@ -6,6 +6,7 @@
 #include <common/net.h>
 
 #include "state.h"
+#include "type.h"
 
 namespace arithmetic {
 
@@ -159,6 +160,8 @@ struct Operation {
 
 		STRUCT,
 		MEMBER,
+
+		INVOKE,
 	};
 
 	Operation();

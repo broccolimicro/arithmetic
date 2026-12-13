@@ -46,6 +46,10 @@ TEST(Expression, MemberSelectionPreservesNestedReferences) {
 		int memberIndex(string type, string name) const {
 			return type == "Bundle" and name == "field" ? 0 : -1;
 		}
+
+		int invoke(int type, std::vector<arithmetic::Value> params) {
+			return type+1;
+		}
 	} types;
 
 	Value bundle = Value::structOf("Bundle", {Value::arrOf({11, 22}), Value::intOf(33)});

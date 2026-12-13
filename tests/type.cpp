@@ -112,7 +112,9 @@ struct ArithmeticType : testing::Test {
 		return (int)lookups.size() - 1;
 	}
 
-	int resolveTerm(string, vector<Value>) { return -1; }
+	int resolveTerm(string name, vector<Value> params) {
+		return name == "foo" and params.size() == 1 and areSame(params[0], Value::intOf(8)) ? 42 : -1;
+	}
 	int resolveMember(int, string) const { return -1; }
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 	bool checkTypes(int, vector<Signature>) { return false; }
@@ -195,6 +197,71 @@ TEST_F(ArithmeticType, InvokesTemplateWithConstantCallResult) {
 
 Expression fixedInvocation() {
 	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
+}
+
+TEST_F(ArithmeticType, TidyDefersInvocationsWithoutRegistry) {
+	for (Expression expr : {fixedInvocation(), invoke(Expression(Value::typeOf("wire")), {})}) {
+		expr.tidy();
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::INVOKE);
+		expr.tidy(*this);
+		ASSERT_TRUE(expr.top.isConst());
+		EXPECT_EQ(expr.top.cnst.type, Value::TYPE);
+		EXPECT_EQ(expr.size(), 0u);
+	}
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[0].name, "fixed");
+	EXPECT_EQ(lookups[1].name, "wire");
+	EXPECT_TRUE(lookups[1].params.empty());
+}
+
+TEST_F(ArithmeticType, TidySpecializesNestedInvocationsAfterSubstitution) {
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
+	Expression data = invoke(Expression(Value::typeOf("fixed")), {width});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+	channel.tidy(*this);
+	EXPECT_TRUE(lookups.empty());
+	ASSERT_TRUE(channel.top.isExpr());
+
+	channel.substitute({0}, {Expression::intOf(7)});
+	channel.tidy(*this);
+	ASSERT_TRUE(channel.top.isConst());
+	EXPECT_TRUE(areSame(channel.top.cnst, Value::typeOf("chan", 1)));
+	EXPECT_EQ(channel.size(), 0u);
+	expectSignature(Signature(Signature::TYPE, 0), "fixed", {Value::intOf(8)});
+	expectSignature(Signature(Signature::TYPE, 1), "chan", {Value::typeOf("fixed", 0)});
+	channel.tidy(*this);
+	EXPECT_EQ(lookups.size(), 2u);
+}
+
+TEST_F(ArithmeticType, TidyDefersUnresolvedParameters) {
+	for (Expression param : {Expression::varOf(0), Expression(Value::typeOf("T")),
+			Expression(Value::termOf("f")), Expression::arrOf({Value::typeOf("T")}),
+			Expression::U(Value::INT)}) {
+		Expression expr = invoke(Expression(Value::typeOf("buffer")), {param});
+		expr.tidy(*this);
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::INVOKE);
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, TidyResolvesTermsWithComputedArguments) {
+	Expression expr = invoke(Expression(Value::termOf("foo")), {Expression::intOf(7) + Expression::intOf(1)});
+	expr.tidy(*this);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, Value::termOf("foo", 42)));
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, TidyClearsFailedInvocationAfterLookupError) {
+	Expression expr = invoke(Expression(Value::termOf("missing")), {Expression::intOf(8)});
+	ASSERT_TRUE(is_clean());
+	expr.tidy(*this);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(expr.isUndef());
 }
 
 TEST(Invocation, PreservesTermTargetWithoutParameters) {

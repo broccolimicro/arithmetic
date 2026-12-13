@@ -688,8 +688,8 @@ Expression Expression::minimized(RuleSet rules, Minimizer minimizer) const {
 	return duplicate.minimize(rules, minimizer);
 }
 
-void Expression::tidy() {
-	this->top = arithmetic::tidy(*this, {this->top}).map(this->top);
+void Expression::tidy(TypeSet types) {
+	this->top = arithmetic::tidy(*this, {this->top}, types).map(this->top);
 }
 
 }

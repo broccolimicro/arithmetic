@@ -105,8 +105,11 @@ respectively, for recovery. Discard those results. `Expression::push` and
 constant operands from duplicate elimination, including identifiers
 nested in aggregate constants.
 
-Structure comparison still uses contents alone. The final-pass flag,
-invocation folding and automatic member lookup are pending.
+`Expression::tidy(types)` folds concrete invocations in a partial pass.
+A failed registry lookup currently reports a regular error through
+`invoke`, then cleanup replaces the invocation with an undefined operand.
+The final-pass flag, internal resolution diagnostics and automatic member
+lookup are pending. Structure comparison still uses contents alone.
 See [the type-system tasks](../TODO) and the current
 [`invoke` failure behavior](#resolving-an-existing-value).
 

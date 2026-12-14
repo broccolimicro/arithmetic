@@ -60,11 +60,12 @@ struct TypeSet {
 - For an explicit member call, put the receiver first in `args`, following
   the [current calling convention](evaluation.md#calls-and-type-services).
   The proposed `member` flag preserves the distinction from a free call.
-- A parameter supplies context for a [numeric literal](types.md#contextual-numeric-literals)
-  or a literal-only numeric expression. For example, a `fixed<8>`
-  parameter accepts `1.5`. The request still needs a way to convey
-  unconstrained numeric arguments and return the selected parameter
-  types. Keep this design open until the inference representation is chosen.
+- The request can use the existing `INTEGER`, `REAL`, `BOOL` and `WIRE`
+  signature kinds for unconstrained arguments. A selected parameter
+  supplies context for a [numeric literal](types.md#contextual-numeric-literals)
+  or literal-only expression. For example, a `fixed<8>` parameter accepts
+  `1.5`. The example response above still lacks a way to return selected
+  parameter signatures to the checker. That interface remains open.
 - Match concrete arguments exactly by kind, registry ID, rank and ordered bounds. Aliases
   already share IDs. No implicit casts, widening or reshaping.
 - A successful ID identifies one concrete specialization and overload.

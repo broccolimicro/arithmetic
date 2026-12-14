@@ -143,6 +143,8 @@ For numeric `+`, `-`, `*`, and `/`, the left operand determines the numeric
 kind. The right operand is converted before the computation. For example,
 `Value::intOf(2) + Value::realOf(1.75)` produces integer 3. Reversing the
 operands produces real 3.75. Cast both inputs explicitly when precision matters.
+This behavior can disagree with the common type inferred for numeric
+constants. See [BUGS](../BUGS) T02.
 
 Numeric addition and division check unstable first, then neutral, then
 unknown. Thus a neutral integer plus an unknown integer is neutral.
@@ -152,10 +154,12 @@ two arrays.
 
 Choose the comparison that matches the question.
 
-- `a == b` computes a Boolean **Value**. Matching valid integer, real, or
-  string operands compare their data. Nonvalid inputs propagate unstable,
-  neutral, then unknown in priority order. Unsupported valid pairs, including
-  two Booleans, produce a diagnostic and an unstable Boolean.
+- `a == b` computes a Boolean **Value**. Matching valid Boolean, integer,
+  real and string operands compare their data. Two valid wires compare
+  equal. Arrays and structures compare recursively, with nominal identity
+  for structures. Nonvalid inputs propagate unstable, neutral, then unknown
+  in priority order. Mixed integer and real values currently produce a
+  diagnostic and an unstable Boolean. See [equality inference](types.md#infer-equality-and-inequality).
 - `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
   label names, or type and term indices. It compares valid arrays and
   structures recursively by kind, length, and contents. Named structures

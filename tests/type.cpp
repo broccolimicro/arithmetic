@@ -247,6 +247,61 @@ TEST(OperationTyping, IdentityPropagatesFailureWithoutRepeatingDiagnostics) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(OperationTyping, WireOperationsCheckArityAndPreserveConstantResults) {
+	Signature number(Signature::INTEGER);
+	Signature wire(Signature::WIRE);
+	for (auto func : {Operation::VALIDITY, Operation::WIRE_NOT, Operation::WIRE_AND,
+			Operation::WIRE_OR, Operation::WIRE_XOR}) {
+		EXPECT_TRUE(Operation::getSignature(func, {number}) == wire);
+		EXPECT_TRUE(Operation::getSignature(func, {}).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		if (func == Operation::VALIDITY or func == Operation::WIRE_NOT) {
+			EXPECT_TRUE(Operation::getSignature(func, {number, wire}).empty());
+			EXPECT_FALSE(is_clean());
+			flag_internal(-1);
+		} else {
+			EXPECT_TRUE(Operation::getSignature(func, {number, wire, Signature(Signature::BOOL)}) == wire);
+		}
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(ArithmeticType, TraversesMixedWireGatesWithSharedInputs) {
+	SimpleOperationSet ops;
+	Operand valid = ops.pushExpr(Operation(Operation::VALIDITY, {Operand::varOf(0)}));
+	Operand inverted = ops.pushExpr(Operation(Operation::WIRE_NOT, {valid}));
+	Operand constants = ops.pushExpr(Operation(Operation::WIRE_AND, {Operand::intOf(2), Operand::gnd()}));
+	Operand mixed = ops.pushExpr(Operation(Operation::WIRE_OR, {constants, inverted, valid}));
+	Operand result = ops.pushExpr(Operation(Operation::WIRE_XOR, {valid, mixed}));
+	vector<Operand> roots = {result, constants, valid, inverted, mixed};
+	auto signatures = arithmetic::checkTypes(ops, roots, {{Signature::TYPE, 42, {3}}}, *this);
+	ASSERT_EQ(signatures.size(), roots.size());
+	EXPECT_TRUE(signatures[1] == Signature(Signature::WIRE));
+	for (size_t i : {0, 2, 3, 4}) {
+		expectSignature(signatures[i], "wire");
+	}
+	EXPECT_EQ(lookups.size(), 4u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, WireGatesPropagateOneTermDiagnosticThroughSharedBranches) {
+	SimpleOperationSet ops;
+	Operand failed = ops.pushExpr(Operation(Operation::WIRE_AND, {Operand::vdd(), Operand::varOf(0)}));
+	Operand left = ops.pushExpr(Operation(Operation::WIRE_NOT, {failed}));
+	Operand right = ops.pushExpr(Operation(Operation::WIRE_OR, {Operand::gnd(), failed}));
+	Operand parent = ops.pushExpr(Operation(Operation::WIRE_XOR, {left, right}));
+	vector<Operand> roots = {parent, failed};
+	auto results = checkTypes(ops, roots, {{Signature::TERM, 7}});
+	ASSERT_EQ(results.size(), roots.size());
+	EXPECT_TRUE(results[0].empty());
+	EXPECT_TRUE(results[1].empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(RootTyping, TraversesIdentityChainsWithoutChangingTheExpression) {
 	Expression expr;
 	Operand inner = expr.pushExpr(Operation(Operand::varOf(0)));

@@ -244,7 +244,7 @@ Reconsider those operations once their identities are known.
 ### Implementation status
 
 The [checker](type-checker.md) accepts scalar constants, variables and
-identity operations. Other operation rules remain standalone helpers.
+identity, validity and wire operations. Other operation rules remain standalone helpers.
 The [signature helpers](../arithmetic/type.h) operate on signatures
 supplied by their caller. Evaluating an expression does not run a
 graph-wide type check. The milestones in [TODO](../TODO) section 4
@@ -256,7 +256,7 @@ track these separately.
 | Operators | Identity, validity, wire and Boolean gates, equality, some ternary cases | Remaining ternary cases, truthiness, ordering, arithmetic and casts |
 | Aggregates | Array signature checks, constant index and slice checks, member lookup given a receiver | Automatic resolution, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
-| Expressions and statements | Multi-root traversal and identity dispatch | Further operation dispatch, assignment and guard checking |
+| Expressions and statements | Multi-root traversal, identity, validity and wire dispatch | Further operation dispatch, assignment and guard checking |
 
 The [architecture guide](architecture.md#expression-type-inference)
 explains the interaction with constant folding. [BUGS](../BUGS) T01–T06

@@ -667,14 +667,31 @@ bool Operation::isUndef() const {
 	return func == Operation::UNDEF;
 }
 
-Signature Operation::getSignature(int func, vector<Signature> args, TypeSet) {
-	if (func == Operation::IDENTITY) {
-		if (args.size() != 1u) {
-			internal("", "identity expects one operand, found " + std::to_string(args.size()), __FILE__, __LINE__);
+Signature Operation::getSignature(int func, vector<Signature> args, TypeSet types) {
+	if ((func == IDENTITY or func == VALIDITY or func == WIRE_NOT) and args.size() != 1u) {
+		string name = func == IDENTITY ? "identity" : (func == VALIDITY ? "validity" : "wire NOT");
+		internal("", name + " expects one operand, found " + std::to_string(args.size()), __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	for (const Signature &arg : args) {
+		// A failed operand already reported its diagnostic.
+		if (arg.empty()) {
 			return Signature(Signature::UNKNOWN);
 		}
-		// A failed operand already reported its diagnostic.
-		return args.front().empty() ? args.front() : ident(args.front());
+	}
+	switch (func) {
+	case IDENTITY:
+		return ident(args.front());
+	case VALIDITY:
+		return isValid(args.front(), types);
+	case WIRE_NOT:
+		return wireNot(args.front(), types);
+	case WIRE_AND:
+		return wireAnd(std::move(args), types);
+	case WIRE_OR:
+		return wireOr(std::move(args), types);
+	case WIRE_XOR:
+		return wireXor(std::move(args), types);
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);
 	return Signature(Signature::UNKNOWN);

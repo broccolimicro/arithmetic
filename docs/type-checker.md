@@ -6,8 +6,8 @@ and operand constraints are temporary. The graph must contain everything
 needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
-check scalar literals, variables and chains of `IDENTITY` operations
-without registry lookup. They preserve the operands. In-place resolution
+check scalar literals, variables, identity, validity and wire operations.
+They preserve the operands. In-place resolution
 and the sublanguage helper below are planned. Undefined roots, unsupported
 constant kinds and unsupported operations report internal failures.
 
@@ -74,8 +74,17 @@ calls the same dispatcher. Pass named vectors or explicit
 `std::vector<Signature>{}` for empty inputs to the member overload
 because a bare `{}` can select the static overload's integer parameter.
 
-The dispatcher currently supports `IDENTITY` only. It preserves the
-single operand's complete signature without consulting the registry.
+| Operation | Operand count | Result |
+| --- | --- | --- |
+| `IDENTITY` | One | The complete input signature |
+| `VALIDITY`, `WIRE_NOT` | One | Scalar wire |
+| `WIRE_AND`, `WIRE_OR`, `WIRE_XOR` | One or more | Scalar wire |
+
+Validity and wire operations accept mixed data types and reject terms.
+All-constant inputs yield unconstrained `WIRE` without a registry lookup.
+Any concrete data operand requires the registered scalar `wire` type.
+Identity needs no registry and preserves term signatures as well as data.
+
 An incorrect operand count produces an internal failure. A failed
 operand propagates an empty signature without another diagnostic.
 This checks one operation independently of graph traversal.

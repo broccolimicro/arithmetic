@@ -667,6 +667,28 @@ bool Operation::isUndef() const {
 	return func == Operation::UNDEF;
 }
 
+Signature Operation::getSignature(int func, vector<Signature> args, TypeSet) {
+	if (func == Operation::IDENTITY) {
+		if (args.size() != 1u) {
+			internal("", "identity expects one operand, found " + std::to_string(args.size()), __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		// A failed operand already reported its diagnostic.
+		return args.front().empty() ? args.front() : ident(args.front());
+	}
+	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);
+	return Signature(Signature::UNKNOWN);
+}
+
+Signature Operation::getSignature(const vector<Signature> &variables, const vector<Signature> &expressions, TypeSet types) const {
+	vector<Signature> args;
+	args.reserve(operands.size());
+	for (const Operand &operand : operands) {
+		args.push_back(operand.getSignature(variables, expressions));
+	}
+	return Operation::getSignature(func, std::move(args), types);
+}
+
 ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller caller) {
 	if (func == Operation::VALIDITY) {
 		if (args.size() != 1u) {

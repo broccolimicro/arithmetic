@@ -62,6 +62,21 @@ empty result propagates an earlier failure without another diagnostic.
 The checker currently passes an empty expression vector until operation
 traversal populates it.
 
+## Inferring one operation
+
+`Operation::getSignature(func, args, types)` takes operand signatures
+in operation order. The member overload `op.getSignature(variables,
+expressions, types)` gathers them through `Operand::getSignature` and
+calls the same dispatcher. Pass named vectors or explicit
+`std::vector<Signature>{}` for empty inputs to the member overload
+because a bare `{}` can select the static overload's integer parameter.
+
+The dispatcher currently supports `IDENTITY` only. It preserves the
+single operand's complete signature without consulting the registry.
+An incorrect operand count produces an internal failure. A failed
+operand propagates an empty signature without another diagnostic.
+This checks one operation independently of graph traversal.
+
 ## Checking a root in the sublanguage
 
 The sublanguage owns assignment, guard and return rules. When it needs

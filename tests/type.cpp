@@ -189,23 +189,32 @@ TEST(SignatureIdentity, ReportsUnresolvedInputAsInternalFailure) {
 TEST_F(ArithmeticType, ValidityAndWireNotProduceOneWire) {
 	for (Signature input : {wireSignature().evaluateConst(*this), boolSignature().evaluateConst(*this),
 			fixedSignature(8).evaluateConst(*this), SignatureTemplate("Point").evaluateConst(*this)}) {
-		EXPECT_TRUE(isValid(input) == Signature(Signature::WIRE));
-		EXPECT_TRUE(wireNot(input) == Signature(Signature::WIRE));
+		expectSignature(isValid(input, *this), "wire");
+		expectSignature(wireNot(input, *this), "wire");
 		input.bounds = {4};
-		EXPECT_TRUE(isValid(input) == Signature(Signature::WIRE));
-		EXPECT_TRUE(wireNot(input) == Signature(Signature::WIRE));
+		expectSignature(isValid(input, *this), "wire");
+		expectSignature(wireNot(input, *this), "wire");
 		input.bounds = {2, 0};
-		EXPECT_TRUE(isValid(input) == Signature(Signature::WIRE));
-		EXPECT_TRUE(wireNot(input) == Signature(Signature::WIRE));
+		expectSignature(isValid(input, *this), "wire");
+		expectSignature(wireNot(input, *this), "wire");
 	}
 	EXPECT_TRUE(is_clean());
 }
 
-using Gate = Signature (*)(vector<Signature>);
+using Gate = Signature (*)(vector<Signature>, TypeSet);
 const Gate wireGates[] = {wireAnd, wireOr, wireXor};
 const Gate booleanGates[] = {booleanAnd, booleanOr, booleanXor};
 
 struct BooleanTyping : ArithmeticType {
+	int boolId = 42;
+
+	int resolveType(string name, vector<Value> params) {
+		if (name == "bool" and params.empty()) {
+			return boolId;
+		}
+		return ArithmeticType::resolveType(name, params);
+	}
+
 	void expectFailure(Signature result, bool compilerError) {
 		EXPECT_TRUE(result.empty());
 		EXPECT_FALSE(is_clean());
@@ -230,7 +239,7 @@ TEST_F(ArithmeticType, NumericLiteralsKeepTheirKindWithoutLookup) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticType, BooleanAndWireLiteralsAreIntrinsic) {
+TEST_F(ArithmeticType, BooleanAndWireLiteralsAreUnconstrained) {
 	for (Value value : {Value::boolOf(false), Value::boolOf(true), Value::gnd(Value::BOOL),
 			Value::U(Value::BOOL), Value::X(Value::BOOL)}) {
 		EXPECT_TRUE(scalarLiteral(value) == Signature(Signature::BOOL));
@@ -241,17 +250,18 @@ TEST_F(ArithmeticType, BooleanAndWireLiteralsAreIntrinsic) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticType, IntrinsicDeclarationsMatchLiteralsAndArrayElementsWithoutLookup) {
+TEST_F(ArithmeticType, BooleanAndWireDeclarationsResolveIndependentlyOfLiterals) {
 	for (Value value : {Value::boolOf(true), Value::vdd()}) {
 		SignatureTemplate declaration = value.type == Value::BOOL ? boolSignature() : wireSignature();
-		Signature scalar = scalarLiteral(value);
-		EXPECT_TRUE(declaration.evaluateConst(*this) == scalar);
+		Signature literal = scalarLiteral(value);
+		Signature scalar = declaration.evaluateConst(*this);
+		expectSignature(scalar, declaration.name);
+		EXPECT_TRUE(scalar != literal);
 		declaration.bounds.push_back(Expression::intOf(2));
-		Signature pair = arithmetic::array(scalar, {scalar, scalar});
-		EXPECT_TRUE(declaration.evaluate(State(), *this, Caller()) == pair);
-		EXPECT_TRUE(arithmetic::index(pair) == scalar);
+		Signature pair = declaration.evaluate(State(), *this, Caller());
+		expectSignature(pair, declaration.name, {}, {2});
+		EXPECT_TRUE(arithmetic::index(pair) != literal);
 	}
-	EXPECT_TRUE(lookups.empty());
 	EXPECT_TRUE(is_clean());
 }
 
@@ -261,11 +271,11 @@ TEST_F(BooleanTyping, ScalarLiteralReportsUnsupportedKinds) {
 
 TEST_F(BooleanTyping, ReturnsScalarBoolForEveryArity) {
 	Signature flag = boolSignature().evaluateConst(*this);
-	EXPECT_TRUE(booleanNot(flag) == flag);
+	EXPECT_TRUE(booleanNot(flag, *this) == flag);
 	for (Gate gate : booleanGates) {
-		EXPECT_TRUE(gate({flag}) == flag);
-		EXPECT_TRUE(gate({flag, flag}) == flag);
-		EXPECT_TRUE(gate({flag, flag, flag}) == flag);
+		EXPECT_TRUE(gate({flag}, *this) == flag);
+		EXPECT_TRUE(gate({flag, flag}, *this) == flag);
+		EXPECT_TRUE(gate({flag, flag, flag}, *this) == flag);
 	}
 	EXPECT_TRUE(is_clean());
 }
@@ -274,39 +284,43 @@ TEST_F(BooleanTyping, RejectsNonBooleanOperandsWithoutConversion) {
 	Signature flag = boolSignature().evaluateConst(*this);
 	for (Signature other : {wireSignature().evaluateConst(*this), fixedSignature(8).evaluateConst(*this),
 			ufixedSignature(16).evaluateConst(*this), SignatureTemplate("Point").evaluateConst(*this),
-			Signature(Signature::BOOL, -1, {4}), Signature(Signature::BOOL, -1, {0}),
-			Signature(Signature::TERM, 42)}) {
-		expectFailure(booleanNot(other), true);
+			Signature(Signature::TYPE, boolId, {4}), Signature(Signature::TYPE, boolId, {0}),
+			Signature(Signature::TERM, boolId)}) {
+		expectFailure(booleanNot(other, *this), true);
 		for (Gate gate : booleanGates) {
-			expectFailure(gate({flag, other, flag}), true);
+			expectFailure(gate({flag, other, flag}, *this), true);
 		}
 	}
 }
 
-TEST_F(BooleanTyping, ReportsMissingInputsAsInternalFailures) {
+TEST_F(BooleanTyping, ReportsMissingInputsAndRegistryAsInternalFailures) {
 	Signature unresolved(Signature::UNKNOWN);
-	Signature flag(Signature::BOOL);
-	expectFailure(booleanNot(unresolved), false);
+	Signature flag(Signature::TYPE, boolId);
+	expectFailure(booleanNot(unresolved, *this), false);
 	for (Gate gate : booleanGates) {
-		expectFailure(gate({}), false);
-		expectFailure(gate({flag, unresolved}), false);
+		expectFailure(gate({}, *this), false);
+		expectFailure(gate({flag, unresolved}, *this), false);
 	}
+	expectFailure(booleanNot(flag, TypeSet()), false);
+	boolId = -1;
+	expectFailure(booleanNot(flag, *this), false);
 }
 
 TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
-	Signature flag(Signature::BOOL);
+	Signature flag(Signature::TYPE, boolId);
 	Signature point = SignatureTemplate("Point").evaluateConst(*this);
 	Signature matrix(Signature::TYPE, point.id, {2, 3});
 	Signature term(Signature::TERM, point.id);
 	for (auto compare : {arithmetic::equal, arithmetic::notEqual}) {
-		for (Signature data : {flag, Signature(Signature::WIRE), point, matrix, Signature(Signature::TYPE, point.id, {0})}) {
-			EXPECT_TRUE(compare(data, data) == flag);
+		for (Signature data : {flag, point, matrix, Signature(Signature::TYPE, point.id, {0})}) {
+			EXPECT_TRUE(compare(data, data, *this) == flag);
 		}
-		expectFailure(compare(point, flag), true);
-		expectFailure(compare(matrix, Signature(Signature::TYPE, point.id, {3, 2})), true);
-		expectFailure(compare(term, term), true);
-		expectFailure(compare(Signature(Signature::UNKNOWN), point), false);
-		expectFailure(compare(point, Signature(Signature::UNKNOWN)), false);
+		expectFailure(compare(point, flag, *this), true);
+		expectFailure(compare(matrix, Signature(Signature::TYPE, point.id, {3, 2}), *this), true);
+		expectFailure(compare(term, term, *this), true);
+		expectFailure(compare(Signature(Signature::UNKNOWN), point, *this), false);
+		expectFailure(compare(point, Signature(Signature::UNKNOWN), *this), false);
+		expectFailure(compare(point, point, TypeSet()), false);
 	}
 	EXPECT_TRUE(is_clean());
 }
@@ -340,35 +354,36 @@ TEST(IntrinsicEquality, MismatchDoesNotMaskNonValidMembers) {
 }
 
 TEST_F(BooleanTyping, TernaryPreservesBranchSignature) {
-	Signature flag(Signature::BOOL);
+	Signature flag(Signature::TYPE, boolId);
 	Signature word = fixedSignature(8).evaluateConst(*this);
-	for (Signature data : {flag, Signature(Signature::WIRE), word, Signature(Signature::TYPE, word.id, {2, 3}),
+	for (Signature data : {word, Signature(Signature::TYPE, word.id, {2, 3}),
 			Signature(Signature::TYPE, word.id, {0})}) {
-		EXPECT_TRUE(ternary(flag, data, data) == data);
+		EXPECT_TRUE(ternary(flag, data, data, *this) == data);
 	}
 	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(BooleanTyping, TernaryRequiresScalarBoolAndMatchingData) {
-	Signature flag(Signature::BOOL);
+	Signature flag(Signature::TYPE, boolId);
 	Signature word = fixedSignature(8).evaluateConst(*this);
-	Signature term(Signature::TERM, 42);
+	Signature term(Signature::TERM, boolId);
 	for (Signature condition : {wireSignature().evaluateConst(*this), word, term,
-			Signature(Signature::BOOL, -1, {1})}) {
-		expectFailure(ternary(condition, word, word), true);
+			Signature(Signature::TYPE, boolId, {1})}) {
+		expectFailure(ternary(condition, word, word, *this), true);
 	}
-	expectFailure(ternary(flag, word, flag), true);
-	expectFailure(ternary(flag, term, term), true);
+	expectFailure(ternary(flag, word, flag, *this), true);
+	expectFailure(ternary(flag, term, term, *this), true);
 	Signature matrix(Signature::TYPE, word.id, {2, 3});
-	expectFailure(ternary(flag, matrix, Signature(Signature::TYPE, word.id, {3, 2})), true);
+	expectFailure(ternary(flag, matrix, Signature(Signature::TYPE, word.id, {3, 2}), *this), true);
 }
 
 TEST_F(BooleanTyping, TernaryReportsUnresolvedInputsAsInternalFailures) {
-	Signature flag(Signature::BOOL);
+	Signature flag(Signature::TYPE, boolId);
 	Signature unknown(Signature::UNKNOWN);
-	expectFailure(ternary(unknown, flag, flag), false);
-	expectFailure(ternary(flag, unknown, flag), false);
-	expectFailure(ternary(flag, flag, unknown), false);
+	expectFailure(ternary(unknown, flag, flag, *this), false);
+	expectFailure(ternary(flag, unknown, flag, *this), false);
+	expectFailure(ternary(flag, flag, unknown, *this), false);
+	expectFailure(ternary(flag, flag, flag, TypeSet()), false);
 }
 
 TEST_F(ArithmeticType, WireGatesResolveOneWireForMixedData) {
@@ -376,32 +391,32 @@ TEST_F(ArithmeticType, WireGatesResolveOneWireForMixedData) {
 	Signature flag = boolSignature().evaluateConst(*this);
 	Signature word = fixedSignature(8).evaluateConst(*this);
 	Signature point = SignatureTemplate("Point").evaluateConst(*this);
-	Signature flags(Signature::BOOL, -1, {4});
+	Signature flags(Signature::TYPE, flag.id, {4});
 	for (Gate gate : wireGates) {
 		size_t before = lookups.size();
-		EXPECT_TRUE(gate({flags}) == Signature(Signature::WIRE));
-		EXPECT_TRUE(gate({wire, wire}) == Signature(Signature::WIRE));
-		EXPECT_TRUE(gate({flag, word}) == Signature(Signature::WIRE));
-		EXPECT_TRUE(gate({point, flags}) == Signature(Signature::WIRE));
-		EXPECT_TRUE(gate({wire, flag, word}) == Signature(Signature::WIRE));
-		EXPECT_EQ(lookups.size(), before);
+		expectSignature(gate({flags}, *this), "wire");
+		expectSignature(gate({wire, wire}, *this), "wire");
+		expectSignature(gate({flag, word}, *this), "wire");
+		expectSignature(gate({point, flags}, *this), "wire");
+		expectSignature(gate({wire, flag, word}, *this), "wire");
+		EXPECT_EQ(lookups.size(), before + 5);
 	}
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticType, WireGatesRejectInvalidOperands) {
+TEST_F(ArithmeticType, WireGatesRejectInvalidOperandsBeforeLookup) {
 	Signature data(Signature::TYPE, 0);
 	for (Gate gate : wireGates) {
 		ASSERT_TRUE(is_clean());
-		EXPECT_TRUE(gate({data, Signature(Signature::TERM, 1), data}).empty());
+		EXPECT_TRUE(gate({data, Signature(Signature::TERM, 1), data}, *this).empty());
 		EXPECT_FALSE(is_clean());
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
-		EXPECT_TRUE(gate({data, Signature(Signature::UNKNOWN)}).empty());
+		EXPECT_TRUE(gate({data, Signature(Signature::UNKNOWN)}, *this).empty());
 		EXPECT_FALSE(is_clean());
 		flag_internal(-1);
 		ASSERT_TRUE(is_clean());
-		EXPECT_TRUE(gate({}).empty());
+		EXPECT_TRUE(gate({}, *this).empty());
 		EXPECT_FALSE(is_clean());
 		flag_internal(-1);
 		ASSERT_TRUE(is_clean());
@@ -411,44 +426,48 @@ TEST_F(ArithmeticType, WireGatesRejectInvalidOperands) {
 
 TEST_F(ArithmeticType, WireNotRejectsTermsAndUnresolvedInputs) {
 	ASSERT_TRUE(is_clean());
-	EXPECT_TRUE(wireNot(Signature(Signature::TERM, 42)).empty());
+	EXPECT_TRUE(wireNot(Signature(Signature::TERM, 42), *this).empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	ASSERT_TRUE(is_clean());
-	EXPECT_TRUE(wireNot(Signature(Signature::UNKNOWN)).empty());
+	EXPECT_TRUE(wireNot(Signature(Signature::UNKNOWN), *this).empty());
 	EXPECT_FALSE(is_clean());
 	flag_internal(-1);
 	EXPECT_TRUE(is_clean());
 	EXPECT_TRUE(lookups.empty());
 }
 
-TEST_F(ArithmeticType, ValidityRejectsTerms) {
+TEST_F(ArithmeticType, ValidityRejectsTermsBeforeLookup) {
 	ASSERT_TRUE(is_clean());
-	EXPECT_TRUE(isValid(Signature(Signature::TERM, 42)).empty());
+	EXPECT_TRUE(isValid(Signature(Signature::TERM, 42), *this).empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	EXPECT_TRUE(is_clean());
 	EXPECT_TRUE(lookups.empty());
 }
 
-TEST_F(ArithmeticType, ValidityRequiresResolvedInput) {
+TEST_F(ArithmeticType, ValidityRequiresResolvedInputAndRegistry) {
 	ASSERT_TRUE(is_clean());
-	EXPECT_TRUE(isValid(Signature(Signature::UNKNOWN)).empty());
+	EXPECT_TRUE(isValid(Signature(Signature::UNKNOWN), *this).empty());
 	EXPECT_FALSE(is_clean());
 	flag_internal(-1);
 	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(isValid(Signature(Signature::TYPE, 0), TypeSet()).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
 	EXPECT_TRUE(lookups.empty());
 }
 
-TEST(SignatureIdentity, PreservesUnconstrainedNumbersWithoutRegistryIds) {
-	for (auto kind : {Signature::INTEGER, Signature::REAL}) {
-		Signature number(kind);
-		EXPECT_FALSE(number.empty());
-		EXPECT_EQ(number.kind, kind);
-		EXPECT_EQ(number.id, -1);
-		EXPECT_TRUE(number.bounds.empty());
-		EXPECT_TRUE(ident(number) == number);
-		EXPECT_TRUE(Signature(kind, 42) == number);
+TEST(SignatureIdentity, PreservesUnconstrainedConstantsWithoutRegistryIds) {
+	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		Signature constant(kind);
+		EXPECT_FALSE(constant.empty());
+		EXPECT_EQ(constant.kind, kind);
+		EXPECT_EQ(constant.id, -1);
+		EXPECT_TRUE(constant.bounds.empty());
+		EXPECT_TRUE(ident(constant) == constant);
+		EXPECT_TRUE(Signature(kind, 42) == constant);
 	}
 	for (auto kind : {Signature::TYPE, Signature::TERM}) {
 		Signature missing(kind);
@@ -941,9 +960,9 @@ TEST_F(ArithmeticType, ResolvesInvocationBeforeCheckingBoundKind) {
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	EXPECT_TRUE(is_clean());
-	EXPECT_TRUE(signature == Signature(Signature::WIRE, -1, {-1}));
-	ASSERT_EQ(lookups.size(), 1u);
-	EXPECT_EQ(lookups[0].name, "fixed");
+	expectSignature(signature, "wire", {}, {-1});
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[1].name, "fixed");
 }
 
 TEST_F(ArithmeticType, EvaluatesSignatureParametersAndBoundsSeparately) {
@@ -970,7 +989,7 @@ TEST_F(ArithmeticType, ReportsNonIntegerArrayBound) {
 		flag_errors(-1);
 	}
 	EXPECT_TRUE(reportedError);
-	EXPECT_TRUE(signature == Signature(Signature::WIRE, -1, {-1}));
+	expectSignature(signature, "wire", {}, {-1});
 }
 
 TEST_F(ArithmeticType, RejectsNonvalidAndUnrepresentableArrayBounds) {
@@ -1015,15 +1034,15 @@ TEST_F(ArithmeticType, EvaluatesTypeParametersAndMembers) {
 	expectFixedSignature(type.members[0].type, "fixed", 13, -2, 2);
 	EXPECT_TRUE(type.members[0].defaultValue.isUndef());
 	EXPECT_EQ(type.members[1].name, "ready");
-	EXPECT_TRUE(type.members[1].type == Signature(Signature::BOOL));
+	expectSignature(type.members[1].type, "bool");
 	ASSERT_EQ(type.members[1].defaultValue.type, Value::BOOL);
 	EXPECT_FALSE(type.members[1].defaultValue.bval);
 }
 
 TEST_F(ArithmeticType, EvaluatesBuiltinSignatures) {
 	expectSignature(typeSignature().evaluateConst(*this), "type");
-	EXPECT_TRUE(wireSignature().evaluateConst(*this) == Signature(Signature::WIRE));
-	EXPECT_TRUE(boolSignature().evaluateConst(*this) == Signature(Signature::BOOL));
+	expectSignature(wireSignature().evaluateConst(*this), "wire");
+	expectSignature(boolSignature().evaluateConst(*this), "bool");
 
 	Value wire = Value::typeOf("wire", 1);
 	State values(0, wire);

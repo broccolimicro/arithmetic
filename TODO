@@ -166,7 +166,11 @@ Suggested implementation order
     and REAL signatures that need no registry ID.
 
 [x] Infer INT, REAL, BOOL and WIRE literal signatures independently of
-    validity state. All four kinds are independent of the registry.
+    validity state. Only constants use these unconstrained kinds.
+    Resolved data signatures use TYPE and a registry ID.
+
+[ ] Bind Boolean and wire literals from context before checking concrete
+    signatures. Cover flag == true and wire assignments from vdd and gnd.
 
 [ ] Implement contextual numeric inference as specified in docs/types.md.
     Keep unconstrained integers and reals distinct from empty signatures.
@@ -214,7 +218,6 @@ Open design questions
 
 - How should inference and overload resolution exchange unconstrained
   numeric arguments and the concrete parameter types they adopt?
-- Which other primitive types, if any, should join BOOL and WIRE as intrinsic kinds?
 - Which facts about built-in types do intrinsic typing rules need from
   the host? What signature should fixed<8> + fixed<16> produce?
 - How should standalone overloaded term references and zero-output

@@ -77,7 +77,9 @@ Read [Identity and resolution](docs/types.md#identity-and-resolution)
 before changing comparisons, folding or type checking. These are agreed
 semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 
-- A type describes a structure. A term denotes a function. Compare
+- Data types describe memory and buses. A term denotes a circuit that
+  implements a function. Validity yields one scalar wire for data and
+  is undefined for terms. Compare
   resolved identities by kind and registry ID. Aliases share IDs.
   Specializations and overloads have distinct IDs. Use argument types
   to resolve overloads.

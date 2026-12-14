@@ -40,6 +40,9 @@ _INTERFACE_ARG(TypeSet,
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
 
+// Validity of a data value has a scalar wire signature.
+Signature isValid(Signature receiver, TypeSet types);
+
 // The declared element type is separate from the payload, even for empty arrays.
 Signature array(Signature elementType, const std::vector<Signature> &elements);
 

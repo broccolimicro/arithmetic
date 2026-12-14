@@ -170,6 +170,40 @@ struct ArithmeticType : testing::Test {
 	}
 };
 
+TEST_F(ArithmeticType, ValidityOfDataIsOneWire) {
+	for (Signature input : {wireSignature().evaluateConst(*this), boolSignature().evaluateConst(*this),
+			fixedSignature(8).evaluateConst(*this), SignatureTemplate("Point").evaluateConst(*this)}) {
+		expectSignature(isValid(input, *this), "wire");
+		input.bounds = {4};
+		expectSignature(isValid(input, *this), "wire");
+		input.bounds = {2, 0};
+		expectSignature(isValid(input, *this), "wire");
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ValidityRejectsTermsBeforeLookup) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(isValid(Signature(Signature::TERM, 42), *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, ValidityRequiresResolvedInputAndRegistry) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(isValid(Signature(Signature::UNKNOWN), *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(isValid(Signature(Signature::TYPE, 0), TypeSet()).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
 TEST(SignatureComparison, OrdersByKindIdAndBounds) {
 	vector<Signature> ordered = {
 		{Signature::TYPE, 0},

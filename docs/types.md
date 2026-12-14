@@ -48,7 +48,8 @@ below describe what callers can do today.
 
 ### Types and terms
 
-A type describes a structure. A term denotes a function. The registry
+A data type describes the structure of data stored in memory or carried
+on a bus. A term denotes a function implemented by a circuit. The registry
 assigns a distinct ID to each specialization in its namespace. For
 example, `fixed<8>` and `fixed<16>` have different type IDs. Aliases for
 the same specialization share an ID.
@@ -213,6 +214,18 @@ directly.
 
 The last three methods in the example are stubs. Signature evaluation uses
 only the first two.
+
+### Infer the validity result
+
+`arithmetic::isValid(receiver, types)` resolves the built-in `wire` type
+through the registry and returns a scalar signature. A structure or array
+has one aggregate validity signal, even when a dimension has length zero.
+This helper infers the result type without evaluating the signal.
+
+A term denotes behavior and has no data validity of its own. Applying
+validity to a term produces a compiler error. An unresolved input, missing
+registry or missing built-in wire type produces an internal failure.
+All failures return an empty signature.
 
 ### Resolve a member of a known type
 

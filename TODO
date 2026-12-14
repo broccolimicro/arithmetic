@@ -122,9 +122,8 @@ Suggested implementation order
 
 [x] Ignore omitted defaults when checking InstanceTemplate::isConst.
 
-[ ] Distinguish independence from runtime inputs, resolved names and
-    readiness to evaluate. Classify CALL and MEMBER_CALL
-    consistently, accounting for host support for constant calls.
+[x] Classify CALL and MEMBER_CALL by their inputs, including the receiver.
+    Check host support separately during evaluation.
 
 [ ] Establish parameter binding. Check arity and argument types, bind
     parameters to UIDs, evaluate dependent defaults in declaration order

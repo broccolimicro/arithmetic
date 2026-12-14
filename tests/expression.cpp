@@ -9,6 +9,23 @@
 using namespace arithmetic;
 using namespace std;
 
+TEST(Expression, CallConstnessDependsOnInputs) {
+	Expression literal = Expression::intOf(8);
+	Expression variable = Expression::varOf(0);
+	Expression receiver = Expression::structOf("Point", {1, 2});
+	Expression fixed(Value::typeOf("fixed"));
+
+	EXPECT_TRUE(call("foo", {literal}).isConstant());
+	EXPECT_FALSE(call("foo", {variable}).isConstant());
+	EXPECT_TRUE(call("foo", {call("bar", {literal})}).isConstant());
+	EXPECT_FALSE(call("foo", {call("bar", {variable})}).isConstant());
+	EXPECT_TRUE(memberCall(receiver, "foo", {literal}).isConstant());
+	EXPECT_FALSE(memberCall(variable, "foo", {literal}).isConstant());
+	EXPECT_FALSE(memberCall(receiver, "foo", {variable}).isConstant());
+	EXPECT_TRUE(invoke(fixed, {call("foo", {literal})}).isConstant());
+	EXPECT_FALSE(invoke(fixed, {call("foo", {variable})}).isConstant());
+}
+
 TEST(Expression, ArraySliceReadAndWrite) {
 	Value array = Value::arrOf({10, 20, 30, 40});
 	Expression slice(Operation::INDEX, vector<Operand>{Operand::varOf(0), Operand::intOf(1), Operand::intOf(4)});

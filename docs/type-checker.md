@@ -7,7 +7,9 @@ needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
 check scalar literals, variables, identity, validity, wire and Boolean operations.
-They preserve the operands. In-place resolution
+They fold checked constants in place. Pass all live roots together and
+use the updated operands in `roots` or `expression.top` afterward.
+Invocation resolution in this pass
 and the sublanguage helper below are planned. Undefined roots, unsupported
 constant kinds and unsupported operations report internal failures.
 
@@ -147,7 +149,8 @@ A sublanguage that needs only the inferred signature stops after
 
 ## Planned graph resolution
 
-The remaining sections describe the planned traversal.
+The current traversal folds supported constant operations. Member, type
+and call resolution remain planned.
 
 ### What survives checking
 
@@ -169,7 +172,7 @@ label-based call and structure evaluators still need migration. See the
 After substitution, one call to `checkTypes()` must check operands, fold
 constant expressions and resolve nested invocations. Callers should never
 have to alternate between `tidy()` and `checkTypes()`. The current checker
-already uses `UpIterator`. The planned change adds the mutation pattern
+uses `UpIterator` and the mutation pattern
 used by [graph cleanup](../arithmetic/algorithm.cpp).
 
 Maintain the temporary signature vector and checked flags, plus an
@@ -180,11 +183,11 @@ width expression is an integer. Its replacement supplies the value `8`.
 1. Start one `UpIterator` over all live roots. At each operation, keep
    the original index and copy the operation before modifying it.
    Skip repeated visits and propagate failed dependencies only once.
-2. Apply accumulated replacements to the copy with `Operation::apply`.
-   Use the original edges to retrieve already inferred signatures when
-   a replacement value alone would lose type information. For example,
-   an empty array value cannot identify its element type.
-3. Validate the current operation before folding it. Read labels and
+2. Infer the signature from the original edges before folding. Apply
+   accumulated replacements to a checked copy with `Operation::apply`.
+   This preserves information that a replacement value alone could lose.
+   For example, an empty array cannot identify its element type.
+3. When adding resolution, read labels and
    invocation targets as metadata in their designated slots. Do not
    send them through `scalarLiteral`. Check operand constraints separately
    from the result. For `signal == gnd`, bind the constant to registered
@@ -202,7 +205,8 @@ width expression is an integer. Its replacement supplies the value `8`.
 6. After the walk, collect signatures in original root order and apply
    the mapping to the roots, including repeated or fully folded roots.
    Defer erasing replaced operations until all live references have been
-   redirected. Discard temporary signatures and mappings.
+   redirected. Keep operations still referenced by unchecked or failed
+   consumers. Discard temporary signatures and mappings.
 
 For example, after substituting `W = 7` into `chan<fixed<W + 1>>`, the
 following work happens during the same traversal.
@@ -237,10 +241,9 @@ distinction is open. A permanent table of intermediate types is unnecessary.
 
 ## First implementation and checks
 
-Test inline folding first with a constant Boolean child of a runtime
-gate. Check that the surviving gate contains the folded operand and
-that a second root referencing the same child becomes a constant.
-Reject `true && 1` before evaluating it. Once numeric addition and
+The [type tests](../tests/type.cpp) cover a folded Boolean child shared
+by a runtime gate and a root, repeated roots, nested constants and
+rejection of `true && 1` before evaluation. Once numeric addition and
 invocation are supported, check the nested channel example with no
 intervening cleanup. Assert that the registry sees the two lookups in
 dependency order and that a failed inner lookup suppresses the outer one.

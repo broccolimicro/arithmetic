@@ -217,8 +217,9 @@ The checker will [duplicate the evaluated constant](contextual-inference.md#shar
 for distinct target signatures. Each comparison receives its own typed
 copy of `3`. The addition retains unlimited intermediate precision.
 
-After substitution, the checker will [fold checked constants inline](type-checker.md#inline-folding-during-traversal)
-so enclosing invocations receive their values during the same traversal.
+The checker [folds checked constants inline](type-checker.md#inline-folding-during-traversal)
+and remaps roots and surviving consumers. Extending this mechanism to
+numeric expressions and nested invocations after substitution is planned.
 General simplification can follow checking. Calling unrestricted cleanup
 first can erase operand types. See [BUGS](../BUGS) T01–T03.
 

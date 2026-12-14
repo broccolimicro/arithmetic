@@ -36,7 +36,8 @@ flowchart LR
 | [algorithm](../arithmetic/algorithm.h) | Traverses, evaluates, and transforms graphs. |
 | [rewrite](../arithmetic/rewrite.h) | Defines patterns and replacements for symbolic transformations. |
 | [action](../arithmetic/action.h) | Composes expressions into assignments and alternatives. |
-| [type](../arithmetic/type.h) | Describes resolved signatures, instances, and types. |
+| [signature](../arithmetic/signature.h) | Defines the compile-time kind, ID and dimensions stored in a value. |
+| [type](../arithmetic/type.h) | Provides signature helpers, the host registry interface, instances and types. |
 | [template](../arithmetic/template.h) | Evaluates expressions embedded in type definitions. |
 
 ## Values, locations, and state

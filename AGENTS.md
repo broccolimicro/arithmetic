@@ -82,19 +82,23 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 - Data types describe memory and buses. A term denotes a circuit that
   implements a function. Validity yields one scalar wire for data and
   is undefined for terms. Compare resolved identities by kind and
-  registry ID. Aliases share IDs.
+  registry ID and ordered bounds. Aliases share IDs.
   Specializations and overloads have distinct IDs. Use argument types
   to resolve overloads.
 - Comparing or ordering unresolved types or terms is an internal
   compiler failure, even for identical names. Skip duplicate elimination
   for operations containing unresolved identities until resolution.
-- Named structures require matching type IDs for equality. An empty
-  name and negative index identify an anonymous structure. Prefer named
+- [Signature](arithmetic/signature.h) lives in `Value::signature` for
+  compile-time identity and binding. `areSame` and `order` distinguish
+  signatures recursively. Runtime signatures may be stale. Use `sameData`
+  and `orderData` for simulation. Never add runtime type checking.
+- Named structures require matching type IDs for compile-time equality.
+  An empty name and signature identify an anonymous structure. Prefer named
   structures. Anonymous structures always compare unequal, share one sort
   position and are excluded from duplicate elimination.
 - Compare member labels by name. Resolve the receiver's type first.
-  Use `arithmetic::resolveMember(receiver, label, types)` to cache the
-  index. Missing members are user-facing errors. The nested reference
+  Use `arithmetic::resolveMember(receiver, label, types)` to cache
+  `label.memberIndex`. Missing members are user-facing errors. The nested reference
   test in tests/expression.cpp supplies a resolved index. The MemberResolution
   tests in tests/type.cpp cover automatic lookup and nested writes.
 - Existing template specialization uses `substitute` and `tidy`. The
@@ -116,7 +120,8 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 The graph checker is live. See [operation coverage](docs/type-checker.md#operation-coverage)
 before assuming a [typing helper](arithmetic/type.cpp) is reachable.
 Member selection is checked during traversal. `bindConstant` checks
-numeric compatibility and returns the exact target signature. Applying
+numeric compatibility and returns the exact target signature. Its value
+overload binds a caller-owned copy without changing the payload. Applying
 bindings to individual graph uses remains pending.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 

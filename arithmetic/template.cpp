@@ -234,8 +234,9 @@ TypeTemplate fixedType() {
 Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
 	if (not types.empty() and (v0.type == Value::TYPE or v0.type == Value::STRUCT or v0.type == Value::TERM)) {
 		bool term = v0.type == Value::TERM;
-		v0.index = term ? types.resolveTerm(v0.sval, params) : types.resolveType(v0.sval, params);
-		if (v0.index >= 0) {
+		int id = term ? types.resolveTerm(v0.sval, params) : types.resolveType(v0.sval, params);
+		if (id >= 0) {
+			v0.signature = Signature(term ? Signature::TERM : Signature::TYPE, id, v0.signature.bounds);
 			return v0;
 		}
 

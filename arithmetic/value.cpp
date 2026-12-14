@@ -305,12 +305,12 @@ Value Value::arrOf(vector<Value> arr) {
 	return v;
 }
 
-Value Value::structOf(std::string type, vector<Value> arr, int index) {
+Value Value::structOf(std::string type, vector<Value> arr, int id) {
 	Value v;
 	v.state = StateType::VALID;
 	v.type = ValType::STRUCT;
 	v.sval = type;
-	v.index = index;
+	v.signature = Signature(Signature::TYPE, id);
 	v.arr = arr;
 	return v;
 }
@@ -320,24 +320,24 @@ Value Value::labelOf(std::string tag, int index) {
 	v.state = StateType::UNKNOWN;
 	v.type = ValType::LABEL;
 	v.sval = tag;
-	v.index = index;
+	v.memberIndex = index;
 	return v;
 }
 
-Value Value::typeOf(std::string name, int index) {
+Value Value::typeOf(std::string name, int id, vector<int> bounds) {
 	Value v;
 	v.state = StateType::UNKNOWN;
 	v.type = ValType::TYPE;
-	v.index = index;
+	v.signature = Signature(Signature::TYPE, id, std::move(bounds));
 	v.sval = name;
 	return v;
 }
 
-Value Value::termOf(std::string name, int index) {
+Value Value::termOf(std::string name, int id, vector<int> bounds) {
 	Value v;
 	v.state = StateType::UNKNOWN;
 	v.type = ValType::TERM;
-	v.index = index;
+	v.signature = Signature(Signature::TERM, id, std::move(bounds));
 	v.sval = name;
 	return v;
 }
@@ -359,8 +359,6 @@ bool Value::isSubsetOf(Value v) const {
 				or (type == ValType::REAL and v.type == ValType::REAL and rval == v.rval)
 				or (type == ValType::BOOL and v.type == ValType::BOOL and bval == v.bval)
 				or (type == ValType::LABEL and v.type == ValType::LABEL and sval == v.sval)
-				or (type == ValType::TYPE and v.type == ValType::TYPE and index == v.index)
-				or (type == ValType::TERM and v.type == ValType::TERM and index == v.index)
 			)
 		) or (isUnstable() and not v.isUnstable())) {
 		return true;
@@ -616,16 +614,12 @@ std::string Value::to_string(bool debug) const {
 			return "l:" + sval;
 		}
 		return sval;
-	} else if (type == Value::TYPE) {
-		if (debug) {
-			return "t:" + ::to_string(index);
+	} else if (type == Value::TYPE or type == Value::TERM) {
+		string result = debug ? (type == Value::TYPE ? "t:" : "f:") + ::to_string(signature.id) : sval;
+		for (int bound : signature.bounds) {
+			result += "[" + ::to_string(bound) + "]";
 		}
-		return sval;
-	} else if (type == Value::TERM) {
-		if (debug) {
-			return "f:" + ::to_string(index);
-		}
-		return sval;
+		return result;
 	}
 	return "cerror(" + ::to_string(type) + ")";
 }
@@ -648,7 +642,7 @@ ostream &operator<<(ostream &os, ValRef lval) {
 }
 
 bool Value::isUnresolvedIdentity() const {
-	return (type == TYPE or type == TERM or (type == STRUCT and not sval.empty())) and index < 0;
+	return (type == TYPE or type == TERM or (type == STRUCT and not sval.empty())) and signature.empty();
 }
 
 static bool checkIdentities(const Value &a, const Value &b) {
@@ -662,15 +656,20 @@ static bool checkIdentities(const Value &a, const Value &b) {
 	return false;
 }
 
-bool areSame(Value v0, Value v1) {
-	if (not checkIdentities(v0, v1)) {
-		return false;
-	}
-	if (v0.type == Value::TYPE or v0.type == Value::TERM or v1.type == Value::TYPE or v1.type == Value::TERM) {
-		return v0.type == v1.type and v0.index == v1.index;
+static bool sameValue(const Value &v0, const Value &v1, bool typed) {
+	if (typed) {
+		if (not checkIdentities(v0, v1) or v0.signature.empty() != v1.signature.empty()) {
+			return false;
+		}
+		if (not v0.signature.empty() and v0.signature != v1.signature) {
+			return false;
+		}
+		if (v0.type == Value::TYPE or v0.type == Value::TERM or v1.type == Value::TYPE or v1.type == Value::TERM) {
+			return v0.type == v1.type;
+		}
 	}
 	if (v0.type == Value::STRUCT or v1.type == Value::STRUCT) {
-		if (v0.type != v1.type or v0.index < 0 or v0.index != v1.index or v0.state != v1.state) {
+		if (v0.type != v1.type or (typed and v0.signature.empty()) or v0.state != v1.state) {
 			return false;
 		}
 	} else if ((v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval == v1.sval)
@@ -689,7 +688,7 @@ bool areSame(Value v0, Value v1) {
 			or (v0.type == Value::STRUCT and v1.type == Value::STRUCT))
 		and v0.arr.size() == v1.arr.size()) {
 		for (int i = 0; i < (int)v0.arr.size(); i++) {
-			if (not areSame(v0.arr[i], v1.arr[i])) {
+			if (not sameValue(v0.arr[i], v1.arr[i], typed)) {
 				return false;
 			}
 		}
@@ -699,26 +698,31 @@ bool areSame(Value v0, Value v1) {
 	return false;
 }
 
-int order(Value v0, Value v1) {
-	if (not checkIdentities(v0, v1)) {
+bool areSame(Value v0, Value v1) {
+	return sameValue(v0, v1, true);
+}
+
+bool sameData(const Value &v0, const Value &v1) {
+	return sameValue(v0, v1, false);
+}
+
+static int compareValues(const Value &v0, const Value &v1, bool typed) {
+	if (typed and not checkIdentities(v0, v1)) {
 		return 0;
 	}
-	if (v0.type < v1.type) {
-		return -1;
-	} else if (v0.type > v1.type) {
-		return 1;
+	if (v0.type != v1.type) {
+		return v0.type < v1.type ? -1 : 1;
 	}
-
-	if (v0.type == Value::TYPE or v0.type == Value::TERM) {
-		return (v0.index > v1.index) - (v0.index < v1.index);
-	}
-	if (v0.type == Value::STRUCT) {
-		// Anonymous structures share a sort position but never compare equal.
-		if (v0.index < 0 and v1.index < 0) {
-			return 0;
+	if (typed) {
+		if (v0.signature.empty() != v1.signature.empty()) {
+			return v0.signature.empty() ? -1 : 1;
 		}
-		if (v0.index != v1.index) {
-			return v0.index < v1.index ? -1 : 1;
+		if (not v0.signature.empty() and v0.signature != v1.signature) {
+			return v0.signature < v1.signature ? -1 : 1;
+		}
+		if (v0.type == Value::TYPE or v0.type == Value::TERM or
+				(v0.type == Value::STRUCT and v0.signature.empty())) {
+			return 0;
 		}
 	}
 
@@ -755,7 +759,7 @@ int order(Value v0, Value v1) {
 		}
 
 		for (int i = 0; i < (int)v0.arr.size(); i++) {
-			int ord = order(v0.arr[i], v1.arr[i]);
+			int ord = compareValues(v0.arr[i], v1.arr[i], typed);
 			if (ord != 0) {
 				return ord;
 			}
@@ -763,6 +767,14 @@ int order(Value v0, Value v1) {
 	}
 
 	return 0;
+}
+
+int order(Value v0, Value v1) {
+	return compareValues(v0, v1, true);
+}
+
+int orderData(const Value &v0, const Value &v1) {
+	return compareValues(v0, v1, false);
 }
 
 ostream &operator<<(ostream &os, Value v) {
@@ -1099,7 +1111,8 @@ Value operator%(Value v0, Value v1) {
 }
 
 Value operator==(Value v0, Value v1) {
-	if (not checkIdentities(v0, v1)) {
+	if ((v0.type == Value::TYPE or v0.type == Value::TERM or v1.type == Value::TYPE or v1.type == Value::TERM)
+			and not checkIdentities(v0, v1)) {
 		return Value::X(Value::BOOL);
 	}
 	if (v0.isUnstable() or v1.isUnstable()) {
@@ -1115,7 +1128,7 @@ Value operator==(Value v0, Value v1) {
 			return Value::boolOf(v0.bval == v1.bval);
 		} else if (v0.type == v1.type and (v0.type == Value::ARRAY or v0.type == Value::STRUCT)) {
 			if (v0.arr.size() != v1.arr.size() or
-					(v0.type == Value::STRUCT and (v0.index < 0 or v0.index != v1.index))) {
+					(v0.type == Value::STRUCT and (v0.sval.empty() or v1.sval.empty()))) {
 				return Value::boolOf(false);
 			}
 			// A payload mismatch cannot mask a later non-valid member.
@@ -1477,17 +1490,17 @@ Value member(Value v0, Value v1) {
 		return Value::X();
 	}
 
-	if (v1.index < 0) {
+	if (v1.memberIndex < 0) {
 		printf("internal: member '%s' not yet resolved for '%s'\n", v1.sval.c_str(), v0.ctypeName());
 		return Value::X();
 	}
 
-	if (v1.index >= (int)v0.arr.size()) {
-		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.index, v0.sval.c_str(), v0.arr.size());
+	if (v1.memberIndex >= (int)v0.arr.size()) {
+		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.memberIndex, v0.sval.c_str(), v0.arr.size());
 		return Value::X();
 	}
 
-	return v0.arr[v1.index];
+	return v0.arr[v1.memberIndex];
 }
 
 ValRef member(ValRef v0, Value v1) {
@@ -1496,20 +1509,20 @@ ValRef member(ValRef v0, Value v1) {
 		return Value::X();
 	}
 
-	if (v1.index < 0) {
+	if (v1.memberIndex < 0) {
 		printf("internal: member '%s' not yet resolved for '%s'\n", v1.sval.c_str(), v0.val.ctypeName());
 		return Value::X();
 	}
 
-	if (v1.index >= (int)v0.val.arr.size()) {
-		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.index, v0.val.sval.c_str(), v0.val.arr.size());
+	if (v1.memberIndex >= (int)v0.val.arr.size()) {
+		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.memberIndex, v0.val.sval.c_str(), v0.val.arr.size());
 		return Value::X();
 	}
 
-	Value item = v0.val.arr[v1.index];
+	Value item = v0.val.arr[v1.memberIndex];
 	v0.val = item;
 	if (not v0.ref.isUndef()) {
-		v0.ref.slice.member((size_t)v1.index);
+		v0.ref.slice.member((size_t)v1.memberIndex);
 	}
 	return v0;
 }
@@ -1590,7 +1603,7 @@ void remoteAssign(Value &s0, Value s1, bool stable) {
 
 	if (not s1.isUndef()
 		and not s1.isUnknown()
-		and not areSame(s0, s1)) {
+		and not sameData(s0, s1)) {
 		s0 = stable ? Value::U() : Value::X();
 	}
 }
@@ -1611,7 +1624,7 @@ bool vacuousAssign(Value v0, Value v1, bool stable) {
 		}
 		return true;
 	}
-	return areSame(v0, v1) or (stable and v0.isUnstable());
+	return sameData(v0, v1) or (stable and v0.isUnstable());
 }
 
 }

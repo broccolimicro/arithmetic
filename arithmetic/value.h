@@ -4,6 +4,8 @@
 #include <common/interface.h>
 #include <common/net.h>
 
+#include "signature.h"
+
 namespace arithmetic
 {
 
@@ -100,10 +102,11 @@ struct Value {
 		int64_t ival;
 		// used for REAL
 		double rval;
+		// LABEL only. Negative until resolved against the receiver's layout.
+		int memberIndex;
 	};
-	// Registry ID for STRUCT, TYPE and TERM or cached member position for LABEL.
-	// Negative means unassigned, including anonymous structures.
-	int index = -1;
+	// Compile-time identity or constant binding. Runtime data may carry stale metadata.
+	Signature signature{Signature::UNKNOWN};
 	// used for STRING, LABEL, STRUCT, TYPE, TERM
 	string sval;
 
@@ -130,10 +133,10 @@ struct Value {
 	static Value intOf(int64_t ival);
 	static Value realOf(double rval);
 	static Value arrOf(vector<Value> arr);
-	static Value structOf(std::string name, vector<Value> arr, int index=-1);	
+	static Value structOf(std::string name, vector<Value> arr, int id=-1);
 	static Value labelOf(std::string tag, int index=-1);
-	static Value typeOf(std::string name, int index=-1);
-	static Value termOf(std::string name, int index=-1);
+	static Value typeOf(std::string name, int id=-1, vector<int> bounds={});
+	static Value termOf(std::string name, int id=-1, vector<int> bounds={});
 
 	bool isSubsetOf(Value v) const;
 
@@ -167,6 +170,9 @@ _INTERFACE_ARG(CallerConstExpr,
 
 bool areSame(Value v0, Value v1);
 int order(Value v0, Value v1);
+// Simulation compares payloads and signal states independently of compiler metadata.
+bool sameData(const Value &v0, const Value &v1);
+int orderData(const Value &v0, const Value &v1);
 
 ostream &operator<<(ostream &os, Value v);
 

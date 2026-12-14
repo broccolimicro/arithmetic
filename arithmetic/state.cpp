@@ -267,7 +267,7 @@ ostream &operator<<(ostream &os, const State &s) {
 bool operator==(State s0, State s1) {
 	int m0 = (int)min(s0.values.size(), s1.values.size());
 	for (int i = 0; i < m0; i++) {
-		if (not areSame(s0.values[i], s1.values[i])) {
+		if (not sameData(s0.values[i], s1.values[i])) {
 			return false;
 		}
 	}
@@ -287,7 +287,7 @@ bool operator==(State s0, State s1) {
 bool operator!=(State s0, State s1) {
 	int m0 = (int)min(s0.values.size(), s1.values.size());
 	for (int i = 0; i < m0; i++) {
-		if (not areSame(s0.values[i], s1.values[i])) {
+		if (not sameData(s0.values[i], s1.values[i])) {
 			return true;
 		}
 	}
@@ -307,7 +307,7 @@ bool operator!=(State s0, State s1) {
 bool operator<(State s0, State s1) {
 	size_t m0 = max(s0.values.size(), s1.values.size());
 	for (size_t i = 0; i < m0; i++) {
-		int ord = order(i < s0.values.size() ? s0.values[i] : Value::U(),
+		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
 		                i < s1.values.size() ? s1.values[i] : Value::U());
 		if (ord != 0) {
 			return ord < 0;
@@ -319,7 +319,7 @@ bool operator<(State s0, State s1) {
 bool operator>(State s0, State s1) {
 	size_t m0 = max(s0.values.size(), s1.values.size());
 	for (size_t i = 0; i < m0; i++) {
-		int ord = order(i < s0.values.size() ? s0.values[i] : Value::U(),
+		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
 		                i < s1.values.size() ? s1.values[i] : Value::U());
 		if (ord != 0) {
 			return ord > 0;
@@ -331,7 +331,7 @@ bool operator>(State s0, State s1) {
 bool operator<=(State s0, State s1) {
 	size_t m0 = max(s0.values.size(), s1.values.size());
 	for (size_t i = 0; i < m0; i++) {
-		int ord = order(i < s0.values.size() ? s0.values[i] : Value::U(),
+		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
 		                i < s1.values.size() ? s1.values[i] : Value::U());
 		if (ord != 0) {
 			return ord < 0;
@@ -343,7 +343,7 @@ bool operator<=(State s0, State s1) {
 bool operator>=(State s0, State s1) {
 	size_t m0 = max(s0.values.size(), s1.values.size());
 	for (size_t i = 0; i < m0; i++) {
-		int ord = order(i < s0.values.size() ? s0.values[i] : Value::U(),
+		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
 		                i < s1.values.size() ? s1.values[i] : Value::U());
 		if (ord != 0) {
 			return ord > 0;
@@ -418,7 +418,7 @@ bool areInterfering(const State &s0, const State &s1) {
 	for (int i = 0; i < m0; i++) {
 		if (not s0.values[i].isUndef() and not s1.values[i].isUndef()
 			and not s0.values[i].isUnknown() and not s1.values[i].isUnknown()
-			and not areSame(s0.values[i], s1.values[i])) {
+			and not sameData(s0.values[i], s1.values[i])) {
 			return true;
 		}
 	}
@@ -430,7 +430,7 @@ State interfere(State s0, const State &s1) {
 	for (int i = 0; i < m0; i++) {
 		if (not s0.values[i].isUndef() and not s1.values[i].isUndef()
 			and not s0.values[i].isUnknown() and not s1.values[i].isUnknown()
-			and not areSame(s0.values[i], s1.values[i])) {
+			and not sameData(s0.values[i], s1.values[i])) {
 			s0.values[i] = Value::X();
 		}
 	}

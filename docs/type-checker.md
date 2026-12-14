@@ -6,10 +6,10 @@ and operand constraints are temporary. The graph must contain everything
 needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
-check bare scalar literals and variable references without registry lookup.
-They preserve the operands. Operation traversal, in-place resolution and
-the sublanguage helper below are planned. Undefined roots, unsupported
-constant kinds and operation roots currently report internal failures.
+check scalar literals, variables and chains of `IDENTITY` operations
+without registry lookup. They preserve the operands. In-place resolution
+and the sublanguage helper below are planned. Undefined roots, unsupported
+constant kinds and unsupported operations report internal failures.
 
 ## Entry points
 
@@ -59,8 +59,11 @@ use their UID and expression references use the producing operation's
 
 An out-of-range expression index reports an internal failure. An existing
 empty result propagates an earlier failure without another diagnostic.
-The checker currently passes an empty expression vector until operation
-traversal populates it.
+The checker uses `UpIterator` to visit reachable operations in dependency
+order. It stores each operation's signature at its expression index for
+the duration of the check. Shared dependencies and repeated operation
+roots reuse the same result, including failures. Unreachable operations
+are skipped. Missing operations and cycles report internal failures.
 
 ## Inferring one operation
 
@@ -185,8 +188,8 @@ distinction is open. A permanent table of intermediate types is unnecessary.
 
 ## First implementation and checks
 
-Next, traverse identity operations, including preservation of term identity.
-Then infer a Boolean constant and bind one copy with the root helper.
+Extend the dispatcher to additional operations as their rules become
+available. Once the root helper exists, infer a Boolean constant and bind one copy.
 Verify that a second copy stays unconstrained.
 Verify that a later consumer can use the resolved graph after the checker
 and its working data have gone out of scope.

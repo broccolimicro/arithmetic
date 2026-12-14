@@ -247,6 +247,69 @@ TEST(OperationTyping, IdentityPropagatesFailureWithoutRepeatingDiagnostics) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(RootTyping, TraversesIdentityChainsWithoutChangingTheExpression) {
+	Expression expr;
+	Operand inner = expr.pushExpr(Operation(Operand::varOf(0)));
+	expr.top = expr.pushExpr(Operation(inner));
+	Operand original = expr.top;
+	for (Signature input : {Signature(Signature::TYPE, 7, {2, 0}), Signature(Signature::TERM, 9)}) {
+		EXPECT_TRUE(checkTypes(expr, {input}) == input);
+		EXPECT_TRUE(expr.top == original);
+		EXPECT_TRUE(expr.getExpr(original.index)->operands.front() == inner);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, ChecksOnlyReachableOperationsInDependencyOrder) {
+	SimpleOperationSet operations;
+	operations.pushExpr(Operation(Operand::varOf(99)));
+	Operand outer = operations.pushExpr(Operation(Operand::exprOf(2)));
+	Operand shared = operations.pushExpr(Operation(Operand::realOf(2.5)));
+	ASSERT_EQ(shared.index, 2u);
+	Operand other = operations.pushExpr(Operation(shared));
+	vector<Operand> roots = {outer, shared, Operand::vdd(), other, outer};
+	for (int pass = 0; pass < 2; ++pass) {
+		auto results = checkTypes(operations, roots, {});
+		ASSERT_EQ(results.size(), roots.size());
+		for (size_t i = 0; i < roots.size(); ++i) {
+			EXPECT_TRUE(results[i] == Signature(i == 2 ? Signature::WIRE : Signature::REAL));
+		}
+		std::reverse(roots.begin(), roots.end());
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, ReportsSharedFailureOnceAndChecksIndependentRoots) {
+	SimpleOperationSet operations;
+	Operand failed = operations.pushExpr(Operation(Operand::varOf(0)));
+	Operand parent = operations.pushExpr(Operation(failed));
+	Operand valid = operations.pushExpr(Operation(Operand::boolOf(true)));
+	vector<Operand> roots = {failed, parent, valid, failed};
+	auto results = checkTypes(operations, roots, {});
+	ASSERT_EQ(results.size(), roots.size());
+	EXPECT_TRUE(results[0].empty());
+	EXPECT_TRUE(results[1].empty());
+	EXPECT_TRUE(results[2] == Signature(Signature::BOOL));
+	EXPECT_TRUE(results[3].empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, RejectsMissingAndCyclicDependencies) {
+	SimpleOperationSet operations;
+	Operand cycle = operations.pushExpr(Operation(Operand::exprOf(0)));
+	Operand missing = operations.pushExpr(Operation(Operand::exprOf(2)));
+	vector<Operand> roots = {cycle, missing};
+	auto results = checkTypes(operations, roots, {});
+	ASSERT_EQ(results.size(), roots.size());
+	EXPECT_TRUE(results[0].empty());
+	EXPECT_TRUE(results[1].empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-2);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(RootTyping, PreservesUidSignaturesAndRepeatedRootOrder) {
 	vector<Signature> variables = {{Signature::TYPE, 17, {4, 0}}, {Signature::TERM, 3}};
 	Expression variable = Expression::varOf(1);

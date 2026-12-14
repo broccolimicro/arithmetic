@@ -208,9 +208,9 @@ to check individual operations. The evaluator consumes values and can
 run without those checks. For example, it accepts an integer in a Boolean
 gate even though the corresponding signature rule rejects that operand.
 
-The planned checker will traverse the expression graph, read variable
-signatures by UID, resolve member positions and bind exact constant
-results at their uses. Each use can impose a different constraint. If a shared
+The checker traverses reachable operations in dependency order and reads
+variable signatures by UID. Resolving member positions and binding exact
+constant results are planned. Each use can impose a different constraint. If a shared
 `1 + 2` feeds comparisons with both `fixed<8>` and `fixed<16>`, recording
 one concrete signature on the shared node would lose one of those uses.
 The checker will [duplicate the evaluated constant](contextual-inference.md#shared-expressions)
@@ -223,8 +223,8 @@ must retain enough information to validate the original operands before
 such changes. The pass order is still open. See [TODO](../TODO) section
 4.2 and [BUGS](../BUGS) T01–T03.
 
-The [checker](type-checker.md) currently supports bare literals and
-variables. The planned traversal will update operations and roots in place. It returns inferred root signatures without taking expected
+The [checker](type-checker.md) currently supports scalar literals,
+variables and identity operations. It returns root signatures without taking expected
 root types. The sublanguage checks each root in its statement context
 using a separate helper when needed. Intermediate signatures
 and constraints live for the duration of the check.

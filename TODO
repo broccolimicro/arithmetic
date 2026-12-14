@@ -157,7 +157,13 @@ Suggested implementation order
     constant evaluation. Verify foo<8>(x) and foo<16>(x) dispatch to
     distinct specializations.
 
-[ ] Validate array construction, indexing, slice bounds and result shape,
+[x] Require an explicit element type for array construction and check
+    homogeneous signatures. Preserve zero-length dimensions in inference.
+
+[ ] At physical lowering, represent empty payloads with a synchronization
+    wire. Decide the synchronization granularity for nested empty arrays.
+
+[ ] Integrate array construction, indexing, slice bounds and result shape,
     structure member count, order and types, assignment compatibility,
     writable destinations, call arguments and guard types. The planned
     sync operator preserves its first operand's signature and location.
@@ -177,7 +183,6 @@ Open design questions
   by resolved ID?
 - Should type values carry array bounds for chan<fixed<8>[4]>? Signature
   stores bounds but Value::TYPE carries only a name and ID. Decide on
-  zero and negative dimensions, runtime slice lengths and heterogeneous
-  arrays.
+  negative dimensions and runtime slice lengths.
 - Should checking annotate the graph in place or return a separate
   mapping of signatures and resolved operands?

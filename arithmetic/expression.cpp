@@ -540,7 +540,19 @@ Expression wireXor(Expression e0) { return e0.push(Operation::WIRE_XOR, {e0.top}
 Expression add(Expression e0)        { return e0.push(Operation::ADD,         {e0.top}); }
 Expression mult(Expression e0)       { return e0.push(Operation::MULTIPLY,    {e0.top}); }
 
-Expression array(vector<Expression> e0)      { Expression e; return e.push(Operation::ARRAY,       e.append(e0)); }
+Expression array(Expression elementType, vector<Expression> elements) {
+	elements.insert(elements.begin(), elementType);
+	return Expression(Operation::TYPED_ARRAY, elements);
+}
+
+Expression array(vector<Expression> args) {
+	if (args.empty()) {
+		error("", "array construction requires an element type", __FILE__, __LINE__);
+		return Expression::undef();
+	}
+	return Expression(Operation::TYPED_ARRAY, args);
+}
+
 Expression booleanOr(vector<Expression> e0)  { Expression e; return e.push(Operation::BOOLEAN_OR,  e.append(e0)); }
 Expression booleanAnd(vector<Expression> e0) { Expression e; return e.push(Operation::BOOLEAN_AND, e.append(e0)); }
 Expression booleanXor(vector<Expression> e0) { Expression e; return e.push(Operation::BOOLEAN_XOR, e.append(e0)); }

@@ -2,6 +2,7 @@
 
 #include "algorithm.h"
 #include <common/message.h>
+#include <limits>
 #include <tuple>
 
 namespace arithmetic {
@@ -35,6 +36,33 @@ bool operator!=(Signature a, Signature b) {
 
 bool operator<(Signature a, Signature b) {
 	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) < std::tie(b.kind, b.id, b.bounds);
+}
+
+Signature array(Signature elementType, const std::vector<Signature> &elements) {
+	if (elementType.empty()) {
+		internal("", "unresolved array element type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (elementType.kind != Signature::TYPE) {
+		error("", "array construction requires an element type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (elements.size() > std::numeric_limits<int>::max()) {
+		error("", "array length out of range", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	for (size_t i = 0; i < elements.size(); ++i) {
+		if (elements[i].empty()) {
+			internal("", "unresolved array element at index " + std::to_string(i), __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (elements[i] != elementType) {
+			error("", "array element at index " + std::to_string(i) + " does not match the declared element type", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+	}
+	elementType.bounds.insert(elementType.bounds.begin(), (int)elements.size());
+	return elementType;
 }
 
 Signature index(Signature receiver) {

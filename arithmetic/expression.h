@@ -165,7 +165,8 @@ Expression wireXor(Expression e0);
 Expression add(Expression e0);
 Expression mult(Expression e0);
 
-Expression array(vector<Expression> e);
+Expression array(Expression elementType, vector<Expression> elements);
+Expression array(vector<Expression> args); // Parser form, element type first.
 Expression booleanOr(vector<Expression> e0);
 Expression booleanAnd(vector<Expression> e0);
 Expression booleanXor(vector<Expression> e0);

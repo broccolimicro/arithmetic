@@ -100,8 +100,8 @@ TEST(Expression, EmptyOperatorsReturnUnstable) {
 	EXPECT_TRUE(Operation::evaluate(Operation::ADD, {}).val.isUnstable());
 	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::STRUCT, {}).isUnstable());
 	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::TERNARY, {}).isUnstable());
-	EXPECT_EQ(Operation::evaluate(Operation::ARRAY, {}).val.type, Value::ARRAY);
-	Expression emptyArray(Operation::ARRAY, vector<Operand>());
+	EXPECT_EQ(Operation::evaluate(Operation::LEGACY_ARRAY, {}).val.type, Value::ARRAY);
+	Expression emptyArray(Operation::LEGACY_ARRAY, vector<Operand>());
 	EXPECT_EQ(lvalueBase(emptyArray, emptyArray.top), std::numeric_limits<size_t>::max());
 }
 

@@ -46,12 +46,19 @@ Signature ident(Signature receiver) {
 	return receiver;
 }
 
-Signature isValid(Signature receiver, TypeSet types) {
+static bool hasValidity(const Signature &receiver) {
 	if (receiver.empty()) {
 		internal("", "cannot infer validity for an unresolved signature", __FILE__, __LINE__);
+		return false;
 	} else if (receiver.kind == Signature::TERM) {
 		error("", "validity is undefined for a term", __FILE__, __LINE__);
-	} else if (types.empty()) {
+		return false;
+	}
+	return true;
+}
+
+static Signature validityWire(TypeSet types) {
+	if (types.empty()) {
 		internal("", "cannot infer validity without a type registry", __FILE__, __LINE__);
 	} else {
 		int wire = types.resolveType("wire", {});
@@ -63,8 +70,37 @@ Signature isValid(Signature receiver, TypeSet types) {
 	return Signature(Signature::UNKNOWN);
 }
 
+Signature isValid(Signature receiver, TypeSet types) {
+	return hasValidity(receiver) ? validityWire(types) : Signature(Signature::UNKNOWN);
+}
+
 Signature wireNot(Signature receiver, TypeSet types) {
 	return isValid(receiver, types);
+}
+
+static Signature wireGate(const std::vector<Signature> &args, TypeSet types) {
+	if (args.empty()) {
+		internal("", "wire gate requires at least one operand", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	for (const Signature &arg : args) {
+		if (not hasValidity(arg)) {
+			return Signature(Signature::UNKNOWN);
+		}
+	}
+	return validityWire(types);
+}
+
+Signature wireAnd(std::vector<Signature> args, TypeSet types) {
+	return wireGate(args, types);
+}
+
+Signature wireOr(std::vector<Signature> args, TypeSet types) {
+	return wireGate(args, types);
+}
+
+Signature wireXor(std::vector<Signature> args, TypeSet types) {
+	return wireGate(args, types);
 }
 
 Signature array(Signature elementType, const std::vector<Signature> &elements) {

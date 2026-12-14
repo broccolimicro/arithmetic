@@ -201,6 +201,47 @@ TEST_F(ArithmeticType, ValidityAndWireNotProduceOneWire) {
 	EXPECT_TRUE(is_clean());
 }
 
+using WireGate = Signature (*)(vector<Signature>, TypeSet);
+const WireGate wireGates[] = {wireAnd, wireOr, wireXor};
+
+TEST_F(ArithmeticType, WireGatesResolveOneWireForMixedData) {
+	Signature wire = wireSignature().evaluateConst(*this);
+	Signature flag = boolSignature().evaluateConst(*this);
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature flags(Signature::TYPE, flag.id, {4});
+	for (WireGate gate : wireGates) {
+		size_t before = lookups.size();
+		expectSignature(gate({flags}, *this), "wire");
+		expectSignature(gate({wire, wire}, *this), "wire");
+		expectSignature(gate({flag, word}, *this), "wire");
+		expectSignature(gate({point, flags}, *this), "wire");
+		expectSignature(gate({wire, flag, word}, *this), "wire");
+		EXPECT_EQ(lookups.size(), before + 5);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, WireGatesRejectInvalidOperandsBeforeLookup) {
+	Signature data(Signature::TYPE, 0);
+	for (WireGate gate : wireGates) {
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(gate({data, Signature(Signature::TERM, 1), data}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(gate({data, Signature(Signature::UNKNOWN)}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(gate({}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
 TEST_F(ArithmeticType, WireNotRejectsTermsAndUnresolvedInputs) {
 	ASSERT_TRUE(is_clean());
 	EXPECT_TRUE(wireNot(Signature(Signature::TERM, 42), *this).empty());

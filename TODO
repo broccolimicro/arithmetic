@@ -151,6 +151,9 @@ Suggested implementation order
 
 [x] Type wire negation of data as ~isValid(x), producing a scalar wire.
 
+[x] Infer a scalar wire for wireAnd, wireOr and wireXor over one or more
+    data operands, including mixed payload types and shapes.
+
 [x] Preserve resolved type and term signatures through identity.
 
 [ ] Infer signatures for literals, variable UIDs and operation results,

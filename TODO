@@ -143,6 +143,8 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     operations and preserve resolved type and term signatures.
 [x] Dispatch VALIDITY, WIRE_NOT, WIRE_AND, WIRE_OR and WIRE_XOR. Test
     nested mixed inputs and propagate shared failures without duplicates.
+[x] Dispatch BOOLEAN_NOT, BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR.
+    Check scalar Boolean inputs and reject wire results in Boolean gates.
 [ ] Connect the operation helpers below. Resolve member labels after
     inferring the receiver. Test a.b[i] + c, nested selections and
     preservation of writable references. Diagnose literal receivers

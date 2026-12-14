@@ -114,7 +114,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Read the [contextual inference proposal](docs/contextual-inference.md)
   and [checker guide](docs/type-checker.md) before extending traversal.
   Both checkTypes overloads support scalar literals, variables, identity,
-  validity and wire gates via UpIterator. Return only inferred root
+  validity, wire and Boolean gates via UpIterator. Return only inferred root
   signatures. Do not pass expected
   root types into the checker. The sublanguage checks root uses separately
   with a helper for concrete targets. Keep intermediate typing

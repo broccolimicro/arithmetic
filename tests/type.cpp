@@ -542,6 +542,55 @@ TEST_F(BooleanTyping, ScalarLiteralReportsUnsupportedKinds) {
 	expectFailure(scalarLiteral(Value::undef()), false);
 }
 
+TEST_F(BooleanTyping, BooleanDispatchChecksArityAndConstantKinds) {
+	Signature flag(Signature::BOOL);
+	for (auto func : {Operation::BOOLEAN_NOT, Operation::BOOLEAN_AND,
+			Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR}) {
+		expectFailure(Operation::getSignature(func, {}), false);
+		EXPECT_TRUE(Operation::getSignature(func, {flag}) == flag);
+		for (auto kind : {Signature::WIRE, Signature::INTEGER, Signature::REAL}) {
+			expectFailure(Operation::getSignature(func, {Signature(kind)}), true);
+		}
+		if (func == Operation::BOOLEAN_NOT) {
+			expectFailure(Operation::getSignature(func, {flag, flag}), false);
+		} else {
+			EXPECT_TRUE(Operation::getSignature(func, {flag, flag, flag}) == flag);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, TraversesBooleanGatesWithMixedAndConstantInputs) {
+	SimpleOperationSet ops;
+	Operand literal = Operand::boolOf(true);
+	Operand constants = ops.pushExpr(Operation(Operation::BOOLEAN_AND, {literal, Operand::boolOf(false)}));
+	Operand mixed = ops.pushExpr(Operation(Operation::BOOLEAN_OR, {constants, Operand::varOf(0)}));
+	Operand inverted = ops.pushExpr(Operation(Operation::BOOLEAN_NOT, {mixed}));
+	Operand result = ops.pushExpr(Operation(Operation::BOOLEAN_XOR, {inverted, mixed, literal}));
+	vector<Operand> roots = {result, inverted, mixed, constants};
+	Signature flag(Signature::TYPE, boolId);
+	auto signatures = arithmetic::checkTypes(ops, roots, {flag}, *this);
+	ASSERT_EQ(signatures.size(), roots.size());
+	EXPECT_TRUE(signatures[0] == flag);
+	EXPECT_TRUE(signatures[1] == flag);
+	EXPECT_TRUE(signatures[2] == flag);
+	EXPECT_TRUE(signatures[3] == Signature(Signature::BOOL));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsSharedWireInputWithoutRepeatingDiagnostics) {
+	SimpleOperationSet ops;
+	Operand wire = ops.pushExpr(Operation(Operation::VALIDITY, {Operand::varOf(0)}));
+	Operand invalid = ops.pushExpr(Operation(Operation::BOOLEAN_NOT, {wire}));
+	Operand parent = ops.pushExpr(Operation(Operation::BOOLEAN_AND, {invalid, Operand::boolOf(true)}));
+	vector<Operand> roots = {parent, invalid, wire};
+	auto signatures = arithmetic::checkTypes(ops, roots, {{Signature::TYPE, boolId}}, *this);
+	ASSERT_EQ(signatures.size(), roots.size());
+	EXPECT_TRUE(signatures[0].empty());
+	expectFailure(signatures[1], true);
+	EXPECT_TRUE(signatures[2] == Signature(Signature::TYPE, wireId));
+}
+
 TEST_F(BooleanTyping, ConstantGatesInferBoolWithoutRegistry) {
 	Signature flag(Signature::BOOL);
 	EXPECT_TRUE(booleanNot(flag, TypeSet()) == flag);

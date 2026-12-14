@@ -668,8 +668,14 @@ bool Operation::isUndef() const {
 }
 
 Signature Operation::getSignature(int func, vector<Signature> args, TypeSet types) {
-	if ((func == IDENTITY or func == VALIDITY or func == WIRE_NOT) and args.size() != 1u) {
-		string name = func == IDENTITY ? "identity" : (func == VALIDITY ? "validity" : "wire NOT");
+	string name;
+	switch (func) {
+	case IDENTITY: name = "identity"; break;
+	case VALIDITY: name = "validity"; break;
+	case WIRE_NOT: name = "wire NOT"; break;
+	case BOOLEAN_NOT: name = "Boolean NOT"; break;
+	}
+	if (not name.empty() and args.size() != 1u) {
 		internal("", name + " expects one operand, found " + std::to_string(args.size()), __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -692,6 +698,14 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		return wireOr(std::move(args), types);
 	case WIRE_XOR:
 		return wireXor(std::move(args), types);
+	case BOOLEAN_NOT:
+		return booleanNot(args.front(), types);
+	case BOOLEAN_AND:
+		return booleanAnd(std::move(args), types);
+	case BOOLEAN_OR:
+		return booleanOr(std::move(args), types);
+	case BOOLEAN_XOR:
+		return booleanXor(std::move(args), types);
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);
 	return Signature(Signature::UNKNOWN);

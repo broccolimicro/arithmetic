@@ -26,6 +26,11 @@ struct Signature {
 	bool empty() const;
 };
 
+// Both signatures must be resolved. Use empty() to test for a failed lookup.
+bool operator==(Signature a, Signature b);
+bool operator!=(Signature a, Signature b);
+bool operator<(Signature a, Signature b);
+
 _INTERFACE_ARG(TypeSet,
 	(int, resolveType, (std::string type, std::vector<Value> params), (type, params)),
 	(int, resolveTerm, (std::string term, std::vector<Value> params), (term, params)),

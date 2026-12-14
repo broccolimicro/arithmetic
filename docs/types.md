@@ -27,6 +27,19 @@ ID in the corresponding namespace. A negative ID sets the kind to
 the bounds. Keep the template if you also need the original name or
 argument expressions.
 
+## Compare signatures
+
+For resolved signatures, `==` and `!=` compare the kind, registry ID and
+ordered array bounds. Aliases with the same ID and bounds compare equal
+within a namespace. A scalar differs from a one-element array, and bounds
+`{4, 8}` differ from `{8, 4}`.
+
+`operator<` orders signatures lexicographically by kind, then ID, then
+bounds. Check `empty()` before comparing lookup results or inserting them
+into ordered containers. If either operand is empty, all three operators
+report an internal failure and return false for recovery. Discard that
+result.
+
 ## Identity and resolution
 
 This section describes the **intended compiler contract**. The current

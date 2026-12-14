@@ -79,8 +79,8 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 
 - Data types describe memory and buses. A term denotes a circuit that
   implements a function. Validity yields one scalar wire for data and
-  is undefined for terms. Compare
-  resolved identities by kind and registry ID. Aliases share IDs.
+  is undefined for terms. Compare resolved identities by kind and
+  registry ID. Aliases share IDs.
   Specializations and overloads have distinct IDs. Use argument types
   to resolve overloads.
 - Comparing or ordering unresolved types or terms is an internal
@@ -100,6 +100,34 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   passes. For unresolved dependencies on the final pass or a failed
   concrete lookup on any pass, report an internal diagnostic with the
   invocation and its arguments before replacing it with `UNDEF`.
+
+### TypeSet and call resolution
+
+Read the [TypeSet proposal](docs/typeset-proposal.md) before changing
+the registry or typing operators. The design direction is agreed. The
+proposed C++ signatures are illustrative. Check [type.h](arithmetic/type.h)
+for the current interface.
+
+- Keep declaration processing in the host. Ask for concrete IDs, member
+  positions and signatures. Avoid fetching full Type or Term definitions
+  into arithmetic. Migrate existing declaration consumers before removal.
+- `TypeSet::checkTypes` was intended for function calls only. Implement
+  operator typing intrinsically in arithmetic for now. Once encoding
+  types exist, custom operators can use ordinary terms with reserved
+  names such as `operator+`.
+- Resolve each call in one host query using its name, concrete template
+  values and exact runtime input signatures, including array bounds.
+  No implicit conversions. Return one concrete term ID and ordered output
+  signatures. Preserve the ID through constant and runtime dispatch.
+- Today `tidy` can fold term invocations before input signatures are
+  known, and callers dispatch by name. Revisit both paths during migration.
+  Two calls sharing `foo<8>` can select different overloads. Keep the
+  selected ID at the call site and defer final resolution until input
+  signatures are available.
+- Represent multiple outputs as an anonymous tuple in declaration order.
+  Evaluate once and unpack by position, checking arity and signatures.
+  Tuple storage, zero-output expressions and standalone overloaded term
+  references remain open.
 
 ## Rewriting and planned synchronization
 

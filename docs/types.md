@@ -210,7 +210,10 @@ directly.
 | `resolveTerm(name, params)` | Resolve a term when requested. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
-| `checkTypes(func, args)` | Check argument signatures for a function ID. |
+| `checkTypes(func, args)` | Check argument signatures for a function call. |
+
+The [TypeSet proposal](typeset-proposal.md) describes unified call
+resolution and the planned division of responsibilities with the host.
 
 The last three methods in the example are stubs. Signature evaluation uses
 only the first two.

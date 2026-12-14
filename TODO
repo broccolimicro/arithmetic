@@ -160,6 +160,9 @@ Suggested implementation order
 
 [x] Require a scalar bool condition and identical data signatures for ternary branches.
 
+[x] Accept constant BOOL conditions without lookup. Infer the common
+    type of constant branches or preserve matching concrete branches.
+
 [x] Infer strict equality and inequality and compare aggregates recursively.
 
 [x] Represent unconstrained numeric expressions with nonempty INTEGER

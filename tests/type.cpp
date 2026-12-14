@@ -331,7 +331,6 @@ TEST_F(BooleanTyping, ConstantGatesRequireOnlyScalarBooleanConstants) {
 		expectFailure(gate({concrete, flag}, *this), true);
 		expectFailure(gate({flag, Signature(Signature::UNKNOWN)}, TypeSet()), false);
 	}
-	expectFailure(ternary(flag, concrete, concrete, *this), true);
 }
 
 TEST_F(BooleanTyping, ReturnsScalarBoolForEveryArity) {
@@ -435,6 +434,35 @@ TEST(IntrinsicEquality, MismatchDoesNotMaskNonValidMembers) {
 			EXPECT_EQ(result.state, member.state);
 		}
 	}
+}
+
+TEST_F(BooleanTyping, ConstantTernaryInfersCommonBranchTypeWithoutRegistry) {
+	Signature flag(Signature::BOOL);
+	Signature integer(Signature::INTEGER);
+	Signature real(Signature::REAL);
+	Signature wire(Signature::WIRE);
+	for (Signature data : {integer, real, flag, wire}) {
+		EXPECT_TRUE(ternary(flag, data, data, TypeSet()) == data);
+	}
+	EXPECT_TRUE(ternary(flag, integer, real, TypeSet()) == real);
+	EXPECT_TRUE(ternary(flag, real, integer, TypeSet()) == real);
+	expectFailure(ternary(flag, integer, flag, TypeSet()), true);
+	expectFailure(ternary(flag, flag, wire, TypeSet()), true);
+	for (Signature condition : {wire, integer, real, Signature(Signature::BOOL, -1, {1})}) {
+		expectFailure(ternary(condition, integer, integer, TypeSet()), true);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ConstantConditionPreservesMatchingConcreteBranches) {
+	Signature flag(Signature::BOOL);
+	Signature word(Signature::TYPE, 42);
+	Signature matrix(Signature::TYPE, 42, {2, 0});
+	EXPECT_TRUE(ternary(flag, word, word, TypeSet()) == word);
+	EXPECT_TRUE(ternary(flag, matrix, matrix, TypeSet()) == matrix);
+	expectFailure(ternary(flag, word, matrix, TypeSet()), true);
+	expectFailure(ternary(flag, word, Signature(Signature::INTEGER), TypeSet()), true);
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(BooleanTyping, TernaryPreservesBranchSignature) {

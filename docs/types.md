@@ -416,15 +416,24 @@ Boolean result and preserves all other states.
 ### Infer a ternary result
 
 For `condition ? a : b`, call `ternary(condition, a, b, types)` with
-the three operand signatures. The condition must be a scalar `bool`.
-A wire cannot serve as the condition. Both branches must be data with
-the same registry ID and identical ordered array bounds. The result
+the three operand signatures. The condition must be a scalar Boolean.
+A constant `BOOL` needs no registry. A concrete condition must match
+the registered `bool`. A wire cannot serve as the condition.
+
+When all three operands are constants, both branches must be compatible
+even if the condition is known. The result is their `commonType`.
+For example, `true ? 1 : 2.5` yields an unconstrained `REAL`.
+
+Either kind of Boolean condition can select two concrete data branches
+with the same registry ID and identical ordered array bounds. The result
 preserves that signature, including any zero-length dimensions.
+Mixed constant and concrete branches, or constant branches under a
+concrete condition, still require contextual binding.
 
 For example, selecting between two `int[2][3]` values returns
 `int[2][3]`. Changing one branch to `int[3][2]` produces a compiler
 error. Terms and invalid conditions also produce compiler errors.
-Unresolved operands or a missing registry or built-in `bool` cause an
+Unresolved operands or failure to resolve a required concrete `bool` cause an
 internal failure. All failures return an empty signature.
 
 ### Resolve a member of a known type

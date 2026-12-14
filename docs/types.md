@@ -259,6 +259,23 @@ produces a compiler error. An empty operand list or an unresolved
 signature produces an internal failure. Each failure returns an empty
 signature.
 
+### Infer Boolean operator results
+
+`booleanNot(receiver, types)` accepts one scalar `bool`. The helpers
+`booleanAnd(args, types)`, `booleanOr(args, types)` and
+`booleanXor(args, types)` accept one or more scalar `bool` operands.
+Each returns the registry's scalar `bool` signature.
+
+Every operand must match the built-in type ID, have kind `TYPE` and
+have no array bounds. Wires, numbers, structures, arrays and terms
+produce a compiler error. An unresolved operand, missing registry,
+missing built-in type or empty argument list produces an internal failure.
+All failures return an empty signature.
+
+These rules apply during signature inference. The value evaluator still
+supports conversions through `boolOf`. Check operand types before folding
+expressions that could erase those conversions.
+
 ### Resolve a member of a known type
 
 Given a resolved receiver signature and a populated registry, use the

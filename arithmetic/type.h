@@ -54,6 +54,12 @@ Signature wireAnd(std::vector<Signature> args, TypeSet types);
 Signature wireOr(std::vector<Signature> args, TypeSet types);
 Signature wireXor(std::vector<Signature> args, TypeSet types);
 
+// Boolean operators require scalar bool operands and produce a scalar bool.
+Signature booleanNot(Signature receiver, TypeSet types);
+Signature booleanAnd(std::vector<Signature> args, TypeSet types);
+Signature booleanOr(std::vector<Signature> args, TypeSet types);
+Signature booleanXor(std::vector<Signature> args, TypeSet types);
+
 // The declared element type is separate from the payload, even for empty arrays.
 Signature array(Signature elementType, const std::vector<Signature> &elements);
 

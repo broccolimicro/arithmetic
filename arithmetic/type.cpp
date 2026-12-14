@@ -78,6 +78,16 @@ Signature index(Signature receiver) {
 	return receiver;
 }
 
+Signature index(Signature receiver, int64_t idx) {
+	if (not receiver.empty() and not receiver.bounds.empty()
+			and (idx < 0 or idx >= receiver.bounds.front())) {
+		error("", "index " + std::to_string(idx) + " out of bounds for array of length "
+			+ std::to_string(receiver.bounds.front()), __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return index(receiver);
+}
+
 Signature slice(Signature receiver, int from, int to) {
 	if (receiver.empty()) {
 		internal("", "cannot slice an unresolved signature", __FILE__, __LINE__);

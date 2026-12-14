@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <vector>
 #include <array>
 #include <string>
@@ -44,6 +45,8 @@ Signature array(Signature elementType, const std::vector<Signature> &elements);
 
 // Return the element signature after one array index.
 Signature index(Signature receiver);
+// Check a known index against the outermost dimension before selecting it.
+Signature index(Signature receiver, int64_t idx);
 
 // Slice the outermost dimension over [from, to), allowing empty ranges.
 Signature slice(Signature receiver, int from, int to);

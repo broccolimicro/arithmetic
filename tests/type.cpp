@@ -277,6 +277,35 @@ TEST(SignatureIndex, RemovesOneOuterDimensionWithoutChangingReceiver) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(SignatureIndex, ChecksEachConstantIndexAgainstItsOwnDimension) {
+	Signature matrix(Signature::TYPE, 42, {4, 8});
+	Signature row = arithmetic::index(matrix);
+	EXPECT_TRUE(arithmetic::index(matrix, 0) == row);
+	EXPECT_TRUE(arithmetic::index(matrix, 3) == row);
+	Signature element = arithmetic::index(arithmetic::index(matrix, 2), 7);
+	EXPECT_TRUE(element == Signature(Signature::TYPE, 42));
+	EXPECT_EQ(matrix.bounds, (vector<int>{4, 8}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureIndex, RejectsOutOfBoundsConstantsWithoutNarrowing) {
+	auto expectError = [](Signature receiver, int64_t idx) {
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(arithmetic::index(receiver, idx).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	};
+	Signature matrix(Signature::TYPE, 42, {4, 8});
+	expectError(matrix, -1);
+	expectError(matrix, 4);
+	expectError(matrix, int64_t{1} << 32);
+	expectError(matrix, std::numeric_limits<int64_t>::min());
+	expectError(arithmetic::index(matrix, 2), 8);
+	expectError(Signature(Signature::TYPE, 42, {0}), 0);
+	expectError(Signature(Signature::TYPE, 42), 0);
+}
+
 TEST(SignatureIndex, ReportsExcessIndexAsCompilerError) {
 	ASSERT_TRUE(is_clean());
 	Signature element = arithmetic::index(Signature(Signature::TYPE, 42, {8}));
@@ -289,6 +318,10 @@ TEST(SignatureIndex, ReportsExcessIndexAsCompilerError) {
 }
 
 TEST(SignatureIndex, ReportsUnresolvedReceiverAsInternalFailure) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(arithmetic::index(Signature(Signature::UNKNOWN), 0).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
 	ASSERT_TRUE(is_clean());
 	EXPECT_TRUE(arithmetic::index(Signature(Signature::UNKNOWN)).empty());
 	EXPECT_FALSE(is_clean());

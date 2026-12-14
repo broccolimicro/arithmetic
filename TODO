@@ -136,7 +136,7 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     before folding (T01), preserve signatures by original index, update
     every root and defer deletion. Test a folded child shared by a root
     and a runtime gate.
-[ ] Extend inline folding to numeric addition and template invocation.
+[x] Extend inline folding to constant arithmetic and template invocation.
     Test chan<fixed<W + 1>> after W = 7 without tidy.
 [x] Implement both checkTypes overloads for bare literals and variables.
     Pass const std::vector<Signature> &variables directly to the checker
@@ -237,9 +237,13 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
 [ ] Compare inferred types with folded and runtime values (T01-T05).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.
-[ ] Implement unlimited-precision numeric constant evaluation before
-    binding. Preserve precision from literal input through intermediate
-    operations. Defer representability checks to physical lowering.
+[ ] Deferred: implement unlimited-precision numeric constant evaluation
+    before binding. Current int64_t and double folding can overflow or
+    silently round. Preserve precision from literal input through
+    intermediate operations and registry parameters. Test (2^100 + 1)
+    - 2^100 = 1 (mathematical notation) and mixed real/integer operands.
+    Defer encoding representability checks to physical lowering. No
+    multiprecision dependency has been selected.
 [ ] Lower empty payloads to synchronization wires. Decide synchronization
     granularity for nested empty arrays.
 [ ] Run the arithmetic suite and verify registry integration with host

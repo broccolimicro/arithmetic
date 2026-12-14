@@ -212,8 +212,11 @@ Only reuse a cached index for the layout that supplied it.
 
 ### Partial and final resolution
 
-Use `substitute` to bind parameters and `tidy` to fold newly concrete
-expressions from the leaves upward. Resolve an invocation only when all
+Use `substitute` to bind parameters. For a final check of supported
+expressions, `checkTypes` folds constant arithmetic and resolves nested
+invocations in one walk. No intervening `tidy` is needed. See the
+[precision limits](type-checker.md#constant-arithmetic-and-precision).
+Resolve an invocation only when all
 relevant template parameters are concrete. For `chan<fixed<W + 1>>`,
 binding `W` to 7 allows the compiler to fold the width to 8, resolve
 `fixed<8>`, then resolve the enclosing channel.
@@ -244,7 +247,8 @@ Reconsider those operations once their identities are known.
 ### Implementation status
 
 The [checker](type-checker.md) accepts scalar constants, variables and
-identity, validity, wire and Boolean operations. The checker folds constant
+identity, validity, wire and Boolean operations, constant arithmetic
+and concrete invocations. The checker folds constant
 operations in place and updates the supplied roots. Other rules remain
 standalone helpers.
 The [signature helpers](../arithmetic/type.h) operate on signatures
@@ -255,7 +259,7 @@ track these separately.
 | Area | Implemented | Pending |
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, Boolean and wire binding | Unlimited-precision evaluation and numeric result binding |
-| Operators | Identity, validity, wire and Boolean gates, equality, some ternary cases | Remaining ternary cases, truthiness, ordering, arithmetic and casts |
+| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
 | Aggregates | Array signature checks, constant index and slice checks, member lookup given a receiver | Automatic resolution, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
 | Expressions and statements | Multi-root traversal, identity, validity, wire and Boolean dispatch | Further operation dispatch, assignment and guard checking |

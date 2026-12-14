@@ -114,6 +114,13 @@ Value Operand::getConst(vector<Value> expressions) const {
 Signature Operand::getSignature(const vector<Signature> &variables, const vector<Signature> &expressions) const {
 	switch (type) {
 	case CONST:
+		if (cnst.type == Value::TYPE or cnst.type == Value::TERM) {
+			if (cnst.index < 0) {
+				internal("", "unresolved identifier '" + cnst.sval + "'", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			return Signature(cnst.type == Value::TYPE ? Signature::TYPE : Signature::TERM, cnst.index);
+		}
 		return scalarLiteral(cnst);
 	case VAR:
 		if (index >= variables.size()) {
@@ -674,6 +681,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 	case VALIDITY: name = "validity"; break;
 	case WIRE_NOT: name = "wire NOT"; break;
 	case BOOLEAN_NOT: name = "Boolean NOT"; break;
+	case NEGATION: name = "negation"; break;
 	}
 	if (not name.empty() and args.size() != 1u) {
 		internal("", name + " expects one operand, found " + std::to_string(args.size()), __FILE__, __LINE__);
@@ -706,6 +714,32 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		return booleanOr(std::move(args), types);
 	case BOOLEAN_XOR:
 		return booleanXor(std::move(args), types);
+	case NEGATION:
+	case ADD:
+	case SUBTRACT:
+	case MULTIPLY:
+	case INTDIV:
+	case INTMOD: {
+		if (args.empty() or ((func == INTDIV or func == INTMOD) and args.size() != 2)) {
+			internal("", "invalid operand count for constant arithmetic", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		Signature result(Signature::INTEGER);
+		for (const Signature &arg : args) {
+			if ((arg.kind != Signature::INTEGER and arg.kind != Signature::REAL) or not arg.bounds.empty()) {
+				error("", "constant arithmetic requires numeric scalar constants", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			if (arg.kind == Signature::REAL) {
+				if (func == INTMOD) {
+					error("", "modulo requires integer constants", __FILE__, __LINE__);
+					return Signature(Signature::UNKNOWN);
+				}
+				result = Signature(Signature::REAL);
+			}
+		}
+		return result;
+	}
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);
 	return Signature(Signature::UNKNOWN);

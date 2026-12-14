@@ -4,6 +4,7 @@
 #include <common/text.h>
 #include <common/combinatoric.h>
 #include <common/message.h>
+#include <cmath>
 #include <sstream>
 
 namespace arithmetic {
@@ -478,6 +479,88 @@ static void eraseFoldedOperations(OperationSet operations, Mapping<Operand> &rep
 	}
 }
 
+static bool canFoldInvocation(const Operation &op);
+
+static Signature checkInvocation(const Operation &op, TypeSet types, Mapping<Operand> &replacements) {
+	if (types.empty() or not canFoldInvocation(op)) {
+		internal("", "cannot resolve " + op.to_string() + (types.empty() ?
+			" (missing type registry)" : " (unresolved target or arguments)"), __FILE__, __LINE__);
+		replacements.set(op.op(), Operand::undef());
+		return Signature(Signature::UNKNOWN);
+	}
+	Value resolved = op.evaluateConstExpr({}, types);
+	if (resolved.isUndef()) {
+		replacements.set(op.op(), Operand::undef());
+		return Signature(Signature::UNKNOWN);
+	}
+	replacements.set(op.op(), Operand(resolved));
+	return Signature(resolved.type == Value::TERM ? Signature::TERM : Signature::TYPE, resolved.index);
+}
+
+static Value foldCheckedConstant(const Operation &op, const Signature &result, TypeSet types) {
+	vector<Value> args;
+	args.reserve(op.operands.size());
+	bool valid = true;
+	for (const Operand &arg : op.operands) {
+		// Numeric Value operators otherwise convert to the left operand's kind.
+		args.push_back(result.kind == Signature::REAL ? realOf(arg.cnst) : arg.cnst);
+		valid = valid and arg.cnst.isValid();
+	}
+	Value value = Operation::evaluateConstExpr(op.func, std::move(args), types);
+	if (value.type == Value::REAL and value.isValid() and not std::isfinite(value.rval)) {
+		error("", "non-finite real constant", __FILE__, __LINE__);
+		return Value::undef();
+	}
+	if (valid and value.isUnstable() and (result.kind == Signature::INTEGER or result.kind == Signature::REAL)) {
+		// The arithmetic evaluator already diagnosed overflow or division by zero.
+		return Value::undef();
+	}
+	return value;
+}
+
+static Signature checkOperation(OperationSet operations, const Operation &original,
+		const vector<Signature> &variables, const vector<Signature> &expressions,
+		TypeSet types, Mapping<Operand> &replacements) {
+	Operation curr = original;
+	curr.apply(replacements);
+	if (curr.func == Operation::INVOKE) {
+		bool failed = any_of(original.operands.begin(), original.operands.end(), [&](const Operand &arg) {
+			return arg.isExpr() and expressions[arg.index].empty();
+		});
+		// Redirect folded dependencies before cleanup, even on a failed lookup.
+		// Comparing the operand lists would compare unresolved target names.
+		operations.setExpr(curr);
+		if (failed) {
+			replacements.set(curr.op(), Operand::undef());
+			return Signature(Signature::UNKNOWN);
+		}
+		// The target is lookup metadata and the arguments must be actual values.
+		return checkInvocation(curr, types, replacements);
+	}
+
+	// A type identifier carries its specialization ID, but is not a data instance.
+	if (curr.func != Operation::IDENTITY and any_of(curr.operands.begin(), curr.operands.end(),
+			[](const Operand &arg) { return arg.isConst() and arg.cnst.type == Value::TYPE; })) {
+		error("", "expected data, found a type identifier", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result = original.getSignature(variables, expressions, types);
+	if (result.empty()) {
+		return result;
+	}
+	if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
+		Value value = foldCheckedConstant(curr, result, types);
+		if (value.isUndef()) {
+			return Signature(Signature::UNKNOWN);
+		}
+		replacements.set(curr.op(), Operand(value));
+	}
+	if (curr.operands != original.operands) {
+		operations.setExpr(curr);
+	}
+	return result;
+}
+
 std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
 		const std::vector<Signature> &variables, TypeSet types) {
 	Mapping<Operand> replacements(Operand::undef(), true);
@@ -504,19 +587,7 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 				}
 			}
 			if (ready) {
-				// Check the original edges before replacing them with evaluated values.
-				expressions[index] = op->getSignature(variables, expressions, types);
-				if (not expressions[index].empty()) {
-					Operation curr = *op;
-					curr.apply(replacements);
-					if (all_of(curr.operands.begin(), curr.operands.end(),
-							[](const Operand &arg) { return arg.isConst(); })) {
-						replacements.set(curr.op(), Operand(curr.evaluateConstExpr({}, types)));
-					}
-					if (curr.operands != op->operands) {
-						operations.setExpr(curr);
-					}
-				}
+				expressions[index] = checkOperation(operations, *op, variables, expressions, types, replacements);
 			}
 		}
 		// UpIterator diagnoses missing operations before yielding their indices.

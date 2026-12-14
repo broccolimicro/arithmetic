@@ -6,11 +6,11 @@ and operand constraints are temporary. The graph must contain everything
 needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
-check scalar literals, variables, identity, validity, wire and Boolean operations.
+check scalar literals, variables, identity, validity, wire and Boolean
+operations, constant arithmetic and concrete template invocations.
 They fold checked constants in place. Pass all live roots together and
 use the updated operands in `roots` or `expression.top` afterward.
-Invocation resolution in this pass
-and the sublanguage helper below are planned. Undefined roots, unsupported
+The sublanguage helper below is planned. Undefined roots, unsupported
 constant kinds and unsupported operations report internal failures.
 
 ## Entry points
@@ -55,9 +55,10 @@ Use a registry when required by a reachable operation.
 
 [`Operand::getSignature(variables, expressions)`](../arithmetic/operation.h)
 mirrors `Operand::get`. Both signature vectors are passed by const
-reference and default to empty. Constants use `scalarLiteral`, variables
+reference and default to empty. Scalar constants use `scalarLiteral`, variables
 use their UID and expression references use the producing operation's
-`exprIndex`. An expression result can still be unconstrained.
+`exprIndex`. An expression result can still be unconstrained. Resolved
+type and term values keep their registry IDs on subsequent checks.
 
 An out-of-range expression index reports an internal failure. An existing
 empty result propagates an earlier failure without another diagnostic.
@@ -83,6 +84,10 @@ because a bare `{}` can select the static overload's integer parameter.
 | `WIRE_AND`, `WIRE_OR`, `WIRE_XOR` | One or more | Scalar wire |
 | `BOOLEAN_NOT` | One | Scalar Boolean |
 | `BOOLEAN_AND`, `BOOLEAN_OR`, `BOOLEAN_XOR` | One or more | Scalar Boolean |
+| `NEGATION` | One numeric constant | Same numeric kind |
+| `ADD`, `SUBTRACT`, `MULTIPLY` | One or more numeric constants | Common numeric kind |
+| `INTDIV` | Two numeric constants | Integer division for integers, real division otherwise |
+| `INTMOD` | Two integer constants | `INTEGER` |
 
 Boolean operations require scalar Boolean operands. Constants alone
 yield unconstrained `BOOL`. Mixing those constants with registered
@@ -147,10 +152,36 @@ Numeric binding and unlimited-precision evaluation remain pending.
 A sublanguage that needs only the inferred signature stops after
 `checkTypes`.
 
-## Planned graph resolution
+## Constant arithmetic and precision
 
-The current traversal folds supported constant operations. Member, type
-and call resolution remain planned.
+The checker promotes mixed integer and real operands to `REAL` before
+folding. Both `1 + 2.5` and `2.5 + 1` yield real `3.5`. This promotion is
+local to checked folding. It does not change the standalone
+[value operators](values.md#arithmetic-and-comparison).
+
+**Temporary precision limit.** Checked folding uses the existing
+`int64_t` and `double` payloads. Integer overflow, division by zero and
+non-finite arithmetic results can prevent an otherwise valid enclosing
+expression from folding. Finite real operations and conversion of large
+integers to `double` can silently round. For example, adding one to the
+real value 2⁵³ and subtracting 2⁵³ can yield zero. The intended exact
+result is one. Unlimited precision from literal input through registry
+arguments remains deferred (see [TODO](../TODO) section 4.6).
+
+## Graph resolution
+
+The graph checker handles `INVOKE` directly because the registry needs
+the parameter values. It resolves concrete type and term invocations
+through the current host interface. It returns the resolved kind and ID
+and replaces the operation with its resolved value. A missing registry,
+unresolved argument or failed lookup reports an internal failure and
+replaces the invocation with `UNDEF`. Failed dependencies suppress outer
+lookups and duplicate diagnostics. For partial specialization use
+[`tidy` in partial mode](types.md#partial-and-final-resolution).
+
+Standalone term specialization currently uses the name and template
+values only. Overload selection from runtime argument signatures and
+automatic member resolution remain pending.
 
 ### What survives checking
 
@@ -194,10 +225,9 @@ width expression is an integer. Its replacement supplies the value `8`.
    `wire` and return registered `bool`. For `signal & 1`, validity suffices.
 4. Evaluate a checked constant operation immediately. Record its
    replacement under the original operation reference so the next
-   consumer sees the value. Evaluate numeric constants at unlimited
-   precision and bind copies at individual consumers. A constant type
-   invocation can now resolve to a type value. Preserve a term's name
-   and template values until its call supplies the input signatures.
+   consumer sees the value. A concrete type invocation can now resolve
+   to a type value. Future overload resolution will need to preserve a
+   term's name and template values until its call supplies the inputs.
 5. For a surviving operation, write the checked copy back with
    `setExpr`, including remapped operands and resolved member positions.
    Preserve writable references and shared runtime calls. Record results
@@ -222,7 +252,7 @@ an integer to Boolean or truncate a numeric intermediate. Commutative
 flattening, duplicate elimination and general rewriting are separate
 optimizations. See [BUGS](../BUGS) T01–T03.
 
-For a shared `s = 1 + 2` requested through three roots, the checker can
+Once numeric binding is implemented, for a shared `s = 1 + 2` requested through three roots, the checker can
 replace uses of `s` with individual constant operands. The middle column
 shows the binding decision made during checking.
 
@@ -243,10 +273,9 @@ distinction is open. A permanent table of intermediate types is unnecessary.
 
 The [type tests](../tests/type.cpp) cover a folded Boolean child shared
 by a runtime gate and a root, repeated roots, nested constants and
-rejection of `true && 1` before evaluation. Once numeric addition and
-invocation are supported, check the nested channel example with no
-intervening cleanup. Assert that the registry sees the two lookups in
-dependency order and that a failed inner lookup suppresses the outer one.
+rejection of `true && 1` before evaluation. They also verify the nested
+channel example without intervening cleanup, the order of registry
+lookups and suppression of an outer lookup after a failed inner one.
 
 Once the root helper exists, infer a Boolean constant and bind one copy.
 Verify that a second copy stays unconstrained.

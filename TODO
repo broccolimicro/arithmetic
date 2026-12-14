@@ -131,6 +131,9 @@ Suggested implementation order
     fixed<8, 0> and fixed<8, 0, 2> share a specialization. Test a default
     such as Buffer<W, D = W * 2>. Agree on who caches specializations.
 
+[x] Resolve a member label against a known receiver signature. Report
+    missing members as user-facing compiler errors.
+
 [ ] Infer signatures for literals, variable UIDs and operation results,
     including roots with no stored operations. TypeSet::checkTypes
     returns only a bool. Provide a way to obtain operator and term result

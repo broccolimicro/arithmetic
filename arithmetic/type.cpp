@@ -1,6 +1,7 @@
 #include "type.h"
 
 #include "algorithm.h"
+#include <common/message.h>
 
 namespace arithmetic {
 
@@ -13,6 +14,37 @@ Signature::~Signature() {
 
 bool Signature::empty() const {
 	return id < 0 or kind < 0;
+}
+
+Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
+	if (label.type != Value::LABEL) {
+		internal("", "member selection requires a label", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+
+	// A previous lookup may have used a different layout.
+	label.index = -1;
+	if (receiver.empty() or types.empty()) {
+		internal("", "cannot resolve member '" + label.sval + "' without "
+			+ (receiver.empty() ? "a resolved receiver" : "a type registry"), __FILE__, __LINE__);
+	} else if (receiver.kind != Signature::TYPE or not receiver.bounds.empty()) {
+		error("", "cannot select member '" + label.sval + "' on "
+			+ (receiver.bounds.empty() ? "a function" : "an array"), __FILE__, __LINE__);
+	} else {
+		int index = types.resolveMember(receiver.id, label.sval);
+		if (index < 0) {
+			error("", "type " + std::to_string(receiver.id) + " has no member '" + label.sval + "'", __FILE__, __LINE__);
+		} else {
+			Signature member = types.memberType(receiver.id, index);
+			if (not member.empty()) {
+				label.index = index;
+				return member;
+			}
+			internal("", "missing signature for member '" + label.sval + "' of type "
+				+ std::to_string(receiver.id), __FILE__, __LINE__);
+		}
+	}
+	return Signature(Signature::UNKNOWN);
 }
 
 Instance::Instance(std::string name, Signature type, Value defaultValue) : name(name), type(type), defaultValue(defaultValue) {

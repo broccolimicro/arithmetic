@@ -112,8 +112,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Pass the variable signature vector directly to the full checker and
   index by UID. Keep variable lookup out of `TypeSet`.
 - Read the [contextual inference proposal](docs/contextual-inference.md)
-  and [checker API proposal](docs/type-checker.md) before implementing
-  the traversal. Return only inferred root signatures. Do not pass expected
+  and [checker guide](docs/type-checker.md) before implementing
+  the traversal. Both checkTypes overloads support bare scalar literals
+  and variable roots. Return only inferred root signatures. Do not pass expected
   root types into the checker. The sublanguage checks root uses separately
   with a helper for concrete targets. Keep intermediate typing
   facts temporary and preserve executable resolution in the graph. The

@@ -9,6 +9,8 @@ checkout, also consult `../../AGENTS.md` for project conventions.
 - [Design concepts](docs/concepts.md) records the intended semantics and
   their physical motivation. [Architecture](docs/architecture.md) maps
   the modules. [Documentation index](docs/README.md) links the task guides.
+- Keep [SEMANTICS](SEMANTICS) current with observable changes since
+  `develop`, including migration examples for incompatible changes.
 - [BUGS](BUGS) tracks observed discrepancies and open investigations.
   [TODO](TODO) describes planned work. Recheck the current code and callers
   before assuming an entry is still open. Keep design decisions, observed
@@ -175,11 +177,12 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   `TypeSet::builtinKind(id)` to classify concrete scalar types. Signed and
   unsigned integers return `INTEGER`. Real, fixed and ufixed return `REAL`.
   Keep the original registry ID for equality. Only `INTEGER` qualifies
-  as an index. Integer literals require no registry. Half-open slices
-  preserve rank, allow empty ranges and reject out-of-bounds endpoints.
+  as an index. Integer literals require no registry. Three-input `INDEX`
+  takes a receiver, integer start and constant integer length. A variable
+  start is legal. Slices preserve rank and allow zero length at the end.
   Preserve zero-length dimensions through inference. The synchronization
-  wire fallback belongs to physical lowering. Scalar bit selection and
-  dynamic slice typing remain pending.
+  wire fallback belongs to physical lowering. Scalar bit selection
+  typing remains pending.
 
 ### TypeSet and call resolution
 

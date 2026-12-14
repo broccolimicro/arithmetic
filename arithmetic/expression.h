@@ -73,11 +73,11 @@ struct Expression {
 	string to_string(bool debug=false, ucs::ConstNetlist symbols=ucs::ConstNetlist()) const;
 
 	Expression operator()(Expression idx) const;
-	Expression operator()(Expression from, Expression to) const;
+	Expression operator()(Expression start, Expression length) const;
 	Expression operator()(Operand idx) const;
-	Expression operator()(Operand from, Operand to) const;
-	Expression operator()(Operand from, Expression to) const;
-	Expression operator()(Expression from, Operand to) const;
+	Expression operator()(Operand start, Operand length) const;
+	Expression operator()(Operand start, Expression length) const;
+	Expression operator()(Expression start, Operand length) const;
 
 	Expression &substitute(std::vector<size_t> from, std::vector<Expression> to);
 	Expression &substituteConst(Expression to);

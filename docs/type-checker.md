@@ -7,7 +7,8 @@ needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
 check scalar literals, resolved named structures, variables, identity, validity, wire and Boolean
-operations, member selections, single-element array indexing, constant arithmetic and concrete template invocations.
+operations, member selections, array indexing and slicing, constant
+arithmetic and concrete template invocations.
 They fold checked constants in place. Pass all live roots together and
 use the updated operands in `roots` or `expression.top` afterward.
 The sublanguage helper below is planned. Undefined roots, unsupported
@@ -73,8 +74,8 @@ are skipped. Missing operations and cycles report internal failures.
 | Path | What works today |
 | --- | --- |
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
-| Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. |
-| Standalone helpers only | Typed arrays, slicing, equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
+| Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
+| Standalone helpers only | Typed arrays, equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
 | Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and calls. |
 
 The checker must distinguish a type identifier from a data instance

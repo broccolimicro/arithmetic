@@ -91,8 +91,8 @@ Signature index(Signature receiver);
 // Check a known index against the outermost dimension before selecting it.
 Signature index(Signature receiver, int64_t idx);
 
-// Slice the outermost dimension over [from, to), allowing empty ranges.
-Signature slice(Signature receiver, int from, int to);
+// Select length elements from start in the outermost dimension. Length may be zero.
+Signature slice(Signature receiver, int64_t start, int64_t length);
 
 // Refresh the label's cached index for this receiver and return the member signature.
 Signature resolveMember(Signature receiver, Value &label, TypeSet types);

@@ -28,7 +28,7 @@ TEST(Expression, CallConstnessDependsOnInputs) {
 
 TEST(Expression, ArraySliceReadAndWrite) {
 	Value array = Value::arrOf({10, 20, 30, 40});
-	Expression slice(Operation::INDEX, vector<Operand>{Operand::varOf(0), Operand::intOf(1), Operand::intOf(4)});
+	Expression slice(Operation::INDEX, vector<Operand>{Operand::varOf(0), Operand::intOf(1), Operand::intOf(3)});
 	State values(0, array);
 	ValRef selected = evaluate(slice, slice.top, values);
 	ASSERT_FALSE(selected.ref.isUndef());
@@ -37,19 +37,50 @@ TEST(Expression, ArraySliceReadAndWrite) {
 	values.set(selected.ref, Value::arrOf({21, 31, 41}));
 	EXPECT_TRUE(areSame(values.get(0), Value::arrOf({10, 21, 31, 41})));
 
-	Value constant = Operation::evaluateConstExpr(Operation::INDEX, {array, 1, 4});
+	Value constant = Operation::evaluateConstExpr(Operation::INDEX, {array, 1, 3});
 	EXPECT_TRUE(areSame(constant, selected.val));
 	EXPECT_FALSE(selected.ref.slice.index(3));
 }
 
-TEST(Expression, IntegerSlicesUseBothBounds) {
+TEST(Expression, NestedAndEmptySliceReferences) {
+	Value array = Value::arrOf({10, 20, 30, 40});
+	State values(0, array);
+	Expression a = Expression::varOf(0);
+	Expression view = a(Operand::intOf(1), Operand::intOf(3));
+	Expression sub = view(Operand::intOf(1), Operand::intOf(1));
+	ValRef selected = evaluate(sub, sub.top, values);
+	EXPECT_EQ(selected.ref.slice.to_string(), "[2:1]");
+	EXPECT_TRUE(areSame(selected.val, Value::arrOf({30})));
+	values.set(selected.ref, Value::arrOf({35}));
+	EXPECT_TRUE(areSame(values.get(0), Value::arrOf({10, 20, 35, 40})));
+
+	Expression element = sub(Operand::intOf(0));
+	ValRef item = evaluate(element, element.top, values);
+	ASSERT_FALSE(item.ref.isUndef());
+	EXPECT_TRUE(areSame(values.get(item.ref), Value::intOf(35)));
+
+	Expression empty = view(Operand::intOf(3), Operand::intOf(0));
+	selected = evaluate(empty, empty.top, values);
+	ASSERT_FALSE(selected.ref.isUndef());
+	EXPECT_TRUE(areSame(values.get(selected.ref), Value::arrOf({})));
+	EXPECT_TRUE(areSame(index(array, 4, 0), Value::arrOf({})));
+	values.set(selected.ref, Value::arrOf({}));
+	EXPECT_TRUE(areSame(values.get(0), Value::arrOf({10, 20, 35, 40})));
+	EXPECT_TRUE(index(array, 5, 0).isUnstable());
+	EXPECT_TRUE(index(array, 1, Value::intOf(std::numeric_limits<int64_t>::max())).isUnstable());
+}
+
+TEST(Expression, IntegerSlicesUseStartAndLength) {
 	State values(0, Value::intOf(-1));
 	Reference slice(0);
-	ASSERT_TRUE(slice.slice.slice(16, 64));
+	ASSERT_TRUE(slice.slice.slice(16, 48));
 	EXPECT_TRUE(areSame(values.get(slice), Value::intOf(0xffffffffffff)));
 	values.set(slice, Value::intOf(0));
 	EXPECT_TRUE(areSame(values.get(0), Value::intOf(0xffff)));
 
+	EXPECT_TRUE(areSame(index(Value::intOf(-1), 16, 48), Value::intOf(0xffffffffffff)));
+	EXPECT_TRUE(areSame(index(Value::intOf(-1), 64, 0), Value::intOf(0)));
+	EXPECT_TRUE(index(Value::intOf(-1), 63, 2).isUnstable());
 	Reference bit(0);
 	ASSERT_TRUE(bit.slice.index(63));
 	values.set(bit, Value::intOf(1));

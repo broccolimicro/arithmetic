@@ -13,14 +13,14 @@ struct Slice {
 
 	vector<size_t> idx;
 	vector<bool> memb;
-	size_t from;
-	size_t to;  //DESIGN(steven.kneiser): exclusive bound, so not including this
+	size_t start;
+	size_t length; // SIZE_MAX means no slice. Zero selects an empty range.
 
 	bool isSlice() const;
 
 	bool index(size_t index);
 	bool member(size_t index);
-	bool slice(size_t from, size_t to);
+	bool slice(size_t start, size_t length);
 
 	std::string to_string() const;
 };
@@ -216,8 +216,8 @@ Value cast(Value::ValType type, Value v);
 
 Value index(Value v, Value i);
 ValRef index(ValRef v, Value i);
-Value index(Value v, Value f, Value t);
-ValRef index(ValRef v, Value f, Value t);
+Value index(Value v, Value start, Value length);
+ValRef index(ValRef v, Value start, Value length);
 
 Value member(Value v0, Value v1);
 ValRef member(ValRef v0, Value v1);

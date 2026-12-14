@@ -259,7 +259,7 @@ track these separately.
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, Boolean and wire binding | Unlimited-precision evaluation and numeric result binding |
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
-| Aggregates | Array signature checks, constant index and slice checks, member resolution and single-element indexing during traversal | Graph dispatch for slices and array construction, structure checks and signature retention through evaluation |
+| Aggregates | Array signature checks, member resolution, indexing and slicing during traversal | Graph dispatch for array construction, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
@@ -585,18 +585,22 @@ All failures return an empty signature. Scalar bit selection remains pending.
 
 ### Slice an array signature
 
-`arithmetic::slice(receiver, from, to)` takes a half-open range with
-constant endpoints. It returns a copy with the outermost bound set to
-`to - from`. The kind, registry ID and inner bounds stay unchanged.
+`arithmetic::slice(receiver, start, length)` checks a known start and
+length. It replaces only the outermost dimension. For example, slicing
+a matrix with bounds `{8, 4}` at start 2 with length 3 selects rows 2, 3
+and 4. The result has bounds `{3, 4}` and the original element type.
 
-For an array with bounds `{4, 8}`, slicing from 1 to 3 yields `{2, 8}`.
-The range must satisfy `0 <= from <= to <= 4`. Equal endpoints are legal
-so template code can produce empty arrays, including `{0, 8}` at the end
-of the range. An outer dimension of length zero accepts only `[0, 0)`.
+In an expression, `a(start, length)` uses the same convention. Both
+operands must be scalar integers. The checker folds the length before
+inferring the result. A variable start is legal because it does not
+affect the shape. A variable length is a compiler error.
 
-Invalid ranges and scalar receivers produce a compiler error and an
-empty signature. The helper never clips endpoints. An unresolved receiver
-produces an internal failure and an empty signature.
+For outer dimension `N`, require `0 <= length <= N` and
+`0 <= start <= N - length`. Length zero is legal even at start `N`.
+An empty array accepts only start 0 and length 0. The checker diagnoses
+invalid constant selections. Evaluation checks a variable start and
+returns an unstable value without a writable reference on failure.
+See [SEMANTICS](../SEMANTICS) for migration from exclusive endpoints.
 
 ### Resolving an existing value
 

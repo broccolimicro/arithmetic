@@ -323,7 +323,7 @@ Signature index(Signature receiver, int64_t idx) {
 	return index(receiver);
 }
 
-Signature slice(Signature receiver, int from, int to) {
+Signature slice(Signature receiver, int64_t start, int64_t length) {
 	if (receiver.empty()) {
 		internal("", "cannot slice an unresolved signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -332,12 +332,12 @@ Signature slice(Signature receiver, int from, int to) {
 		error("", "array slicing requires an array", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (from < 0 or to < from or to > receiver.bounds.front()) {
-		error("", "invalid slice [" + std::to_string(from) + ":" + std::to_string(to)
+	if (start < 0 or length < 0 or length > receiver.bounds.front() or start > receiver.bounds.front() - length) {
+		error("", "invalid slice [" + std::to_string(start) + ":" + std::to_string(length)
 			+ "] for array of length " + std::to_string(receiver.bounds.front()), __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	receiver.bounds.front() = to - from;
+	receiver.bounds.front() = (int)length;
 	return receiver;
 }
 

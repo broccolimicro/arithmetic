@@ -149,7 +149,8 @@ works on a copy. Both follow the same sequence.
 4. Replace the match and repeat from step 1.
 
 An empty rule set selects `rewriteCanonical() + rewriteSimple()`.
-Use `tidy()` alone for structural cleanup without the rewrite loop.
+Use `tidy()` after checking for cleanup without the rewrite loop. It also
+evaluates constants and can change unchecked template arguments (T02).
 Choose custom rules carefully. If replacements repeatedly recreate an earlier
 form, the loop can continue indefinitely. See the [rewrite tests](../tests/rewrite.cpp)
 for examples of directed and undirected matching.
@@ -226,10 +227,10 @@ first can erase operand types. See [BUGS](../BUGS) T01–T03.
 
 The [checker](type-checker.md) currently supports scalar literals,
 variables, identity, validity, wire and Boolean operations, constant
-arithmetic and template invocations. It returns root
-signatures without taking expected
-root types. The sublanguage checks each root in its statement context
-using a separate helper when needed. Intermediate signatures
+arithmetic and template invocations. It returns root signatures without
+taking expected root types. The sublanguage checks each root in its
+statement context. A separate [root helper](type-checker.md#checking-a-root-in-the-sublanguage)
+is planned. Intermediate signatures
 and constraints live for the duration of the check.
 
 ## Integration points

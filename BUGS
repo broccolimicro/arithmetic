@@ -127,6 +127,7 @@ T01  arithmetic/operation.cpp, Operation::tidy and arithmetic/algorithm.cpp, tid
      constant to BOOL in a Boolean gate. The evaluator accepts true && 1
      as true. Strict Boolean inference rejects the integer operand. Once
      folded, the original type error is invisible to a later checker.
+     checkTypes rejects the original expression before folding it.
      Test diagnostics before and after cleanup, including a constant
      paired with a variable. Preserve necessary template evaluation.
 
@@ -134,8 +135,14 @@ T02  arithmetic/value.cpp, numeric operators and equality
      commonType(INTEGER, REAL) gives REAL, but comparing valid INT 1
      with REAL 2.5 prints an unsupported-operator error and returns
      X(BOOL). Addition converts the right operand to the left kind, so
-     1 + 2.5 yields integer 3 and 2.5 + 1 yields real 3.5. Check both
-     orders in constant folding and runtime evaluation. Preserve the
+     1 + 2.5 yields integer 3 and 2.5 + 1 yields real 3.5. Checked
+     arithmetic promotes both operands and yields real 3.5 either way.
+
+     Verified with two copies of T<1 + 2.5> and a recording TypeSet.
+     tidy(types) passes INT 3 to resolveType. checkTypes passes REAL 3.5.
+     The host can select different specializations for the same source.
+     Compare both orders through cleanup, checking, template evaluation
+     and runtime evaluation. Preserve the
      common operand type separately from the Boolean comparison result.
 
 T03  arithmetic/operation.cpp, TERNARY
@@ -166,9 +173,24 @@ T06  arithmetic/type.cpp, resolveMember
      than TYPE takes the TERM diagnostic. Test literal, term and array
      receivers separately.
 
+T07  arithmetic/algorithm.cpp, checkInvocation and arithmetic/operation.cpp,
+     Operand::getSignature
+     Invoke Value::structOf("Point", {Value::intOf(1)}) with argument 8
+     and a registry returning ID 7. The first checkTypes returns TYPE 7
+     and folds the root to Point{1}. Checking the updated expression
+     again reports an internal failure, "unsupported scalar literal kind",
+     and returns an empty signature. Operand::getSignature sends STRUCT
+     through scalarLiteral even when the structure has a resolved ID.
+     Verify that a resolved named instance retains its signature on
+     recheck. Keep anonymous and unresolved structures separate from
+     this case. T04 concerns construction without an ID.
+
 Open questions and incomplete features
 ---------------------------------------
 
+* A forced optimized build with GCC 13 reports -Warray-bounds while
+  copying Signature bounds in commonType (arithmetic/type.cpp). Check
+  with a reduced example before treating this as a runtime defect.
 * State::extendN appends valid Boolean false values. Confirm the intended
   fill value before changing it. The sibling cube's extendN fills empty
   masks, so the name alone does not establish neutrality.

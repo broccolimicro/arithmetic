@@ -34,10 +34,6 @@ the physical assumptions behind them.
 
 ## Build and test
 
-**Build status.** Known compilation issues currently affect the library
-and tests. See the [development guide](docs/development.md#known-build-issues)
-for details.
-
 Run these commands from the library root with GNU Make and a C++17 compiler.
 The Makefile expects the sibling `common` library in `../common`.
 
@@ -119,15 +115,21 @@ The [documentation index](docs/README.md) includes suggested reading paths.
 | Data representation | [Values and signal states](docs/values.md) |
 | Symbolic computation | [Expressions](docs/expressions.md) · [Evaluation](docs/evaluation.md) · [Rewriting](docs/rewriting.md) |
 | Simulation | [States and regions](docs/state.md) · [Actions](docs/actions.md) |
-| Type system | [Types and templates](docs/types.md) |
+| Type system | [Types and templates](docs/types.md) · [Expression type checker](docs/type-checker.md) |
 | Embedding the library | [Integration](docs/integration.md) |
 | Contributing | [Development](docs/development.md) |
 
 ## Development status
 
-[BUGS](BUGS) tracks build failures and discrepancies between the intended
-semantics and current behavior. [TODO](TODO) describes the planned
-`sync` operator, guard handling, and synchronization-preserving rewrites.
+After substitution, `checkTypes` checks supported operations, folds
+constants and resolves concrete template invocations in place. Pass all
+live roots together. Running `tidy` first can hide type errors or change
+template arguments. See [checker coverage](docs/type-checker.md#operation-coverage)
+and [build troubleshooting](docs/development.md#troubleshooting-builds).
+
+[BUGS](BUGS) tracks discrepancies between intended and observed behavior.
+[TODO](TODO) covers the type system, the planned `sync` operator, guard
+handling and synchronization-preserving rewrites.
 
 For example, the current simplifier can replace `x * 0` with a valid
 zero even while `x` is neutral. See the [synchronized zero example](docs/concepts.md#representing-a-synchronized-zero-today)

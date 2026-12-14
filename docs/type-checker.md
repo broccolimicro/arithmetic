@@ -68,6 +68,23 @@ the duration of the check. Shared dependencies and repeated operation
 roots reuse the same result, including failures. Unreachable operations
 are skipped. Missing operations and cycles report internal failures.
 
+## Operation coverage
+
+| Path | What works today |
+| --- | --- |
+| Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
+| Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. A signature alone cannot supply a template argument. |
+| Standalone helpers only | Member lookup, typed arrays, indexing, slicing, equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
+| Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and calls. |
+
+The checker must distinguish a type identifier from a data instance
+even when both have the same `TYPE` signature. It currently rejects a
+type identifier in ordinary data positions. Adding `TYPED_ARRAY` will
+require recognizing its first operand as type metadata. For `MEMBER`,
+read the label from the operation and resolve it against the receiver
+signature. Write the refreshed index back explicitly because two labels
+with the same name compare equal regardless of index.
+
 ## Inferring one operation
 
 `Operation::getSignature(func, args, types)` takes operand signatures
@@ -159,6 +176,17 @@ folding. Both `1 + 2.5` and `2.5 + 1` yield real `3.5`. This promotion is
 local to checked folding. It does not change the standalone
 [value operators](values.md#arithmetic-and-comparison).
 
+That distinction reaches the host registry. For `T<1 + 2.5>`, checking
+the original graph passes real `3.5` to `resolveType`. Running `tidy`
+first passes integer `3` and loses the original operands (T02). Partial
+cleanup can also fold concrete subexpressions. Keep the original graph
+if it still needs checking.
+
+Checked folding currently converts every input to real when the result
+is real. Extending this shortcut to comparisons or ternaries would be
+incorrect. Mixed numeric equality needs real operands and a Boolean
+result. A ternary with real branches must keep its condition Boolean.
+
 **Temporary precision limit.** Checked folding uses the existing
 `int64_t` and `double` payloads. Integer overflow, division by zero and
 non-finite arithmetic results can prevent an otherwise valid enclosing
@@ -183,7 +211,14 @@ Standalone term specialization currently uses the name and template
 values only. Overload selection from runtime argument signatures and
 automatic member resolution remain pending.
 
+A named structure used as an invocation target exposes a gap. The
+checker returns the resolved type ID, but checking the folded structure
+again fails in `scalarLiteral` ([BUGS](../BUGS) T07).
+
 ### What survives checking
+
+The table describes the intended lifetime of each result. Contextual
+copies, automatic member resolution and call selection remain planned.
 
 | Information | Lifetime |
 | --- | --- |

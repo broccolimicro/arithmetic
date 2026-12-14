@@ -147,6 +147,8 @@ Suggested implementation order
 
 [ ] Define scalar bit selection separately from array indexing.
 
+[x] Infer a scalar wire signature for data validity and reject terms.
+
 [ ] Infer signatures for literals, variable UIDs and operation results,
     including roots with no stored operations. TypeSet::checkTypes
     returns only a bool. Provide a way to obtain operator and term result

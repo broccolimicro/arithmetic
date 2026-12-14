@@ -38,6 +38,23 @@ bool operator<(Signature a, Signature b) {
 	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) < std::tie(b.kind, b.id, b.bounds);
 }
 
+Signature isValid(Signature receiver, TypeSet types) {
+	if (receiver.empty()) {
+		internal("", "cannot infer validity for an unresolved signature", __FILE__, __LINE__);
+	} else if (receiver.kind == Signature::TERM) {
+		error("", "validity is undefined for a term", __FILE__, __LINE__);
+	} else if (types.empty()) {
+		internal("", "cannot infer validity without a type registry", __FILE__, __LINE__);
+	} else {
+		int wire = types.resolveType("wire", {});
+		if (wire >= 0) {
+			return Signature(Signature::TYPE, wire);
+		}
+		internal("", "cannot resolve the built-in wire type for validity", __FILE__, __LINE__);
+	}
+	return Signature(Signature::UNKNOWN);
+}
+
 Signature array(Signature elementType, const std::vector<Signature> &elements) {
 	if (elementType.empty()) {
 		internal("", "unresolved array element type", __FILE__, __LINE__);

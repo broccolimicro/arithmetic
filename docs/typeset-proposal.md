@@ -139,6 +139,10 @@ Reuse unified call resolution for these implementations. There is no need
 for a separate operator registry. Keep implicit conversions out of the
 initial design and revisit them independently.
 
+For structures, intrinsic member-wise equality is the default. A custom
+`operator==` term will override that default once operator terms are
+supported. Resolve it through the same host interface as other terms.
+
 ## Migration checks
 
 - Resolve overloads with identical template values and different input

@@ -150,6 +150,21 @@ struct ArithmeticType : testing::Test {
 	}
 	int resolveMember(int, string) const { return -1; }
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
+	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed };
+	Signature::Kind builtinKind(int type) const {
+		switch (type) {
+		case SignedInteger:
+		case UnsignedInteger:
+			return Signature::INTEGER;
+		case Fixed:
+		case UFixed:
+			return Signature::REAL;
+		case 42:
+			return Signature::TYPE;
+		default:
+			return Signature::UNKNOWN;
+		}
+	}
 	bool checkTypes(int, vector<Signature>) { return false; }
 
 	void expectSignature(const Signature &signature, string name, vector<Value> params = {}, vector<int> bounds = {}) {
@@ -1246,6 +1261,106 @@ struct MemberResolution : ArithmeticType {
 		return Signature(Signature::UNKNOWN);
 	}
 };
+
+TEST_F(ArithmeticType, ChecksFoldedArrayIndicesWithoutRegistry) {
+	Expression row = Expression::varOf(0)(Expression::intOf(1) + Expression::intOf(2));
+	Expression element = row(Operand::intOf(7));
+	vector<Signature> variables = {{Signature::TYPE, 42, {4, 8}}};
+	Signature result = arithmetic::checkTypes(row, variables);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 42, {8}));
+	result = arithmetic::checkTypes(element, variables);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 42));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RejectsInvalidArrayIndices) {
+	Expression array = Expression::varOf(0);
+	for (Expression idx : {Expression::intOf(-1), Expression::intOf(2) + Expression::intOf(2),
+			Expression::realOf(1.0), Expression::boolOf(true)}) {
+		Expression expr = array(idx);
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}}).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	for (Signature idx : {Signature(Signature::TYPE, Fixed), Signature(Signature::TYPE, UFixed),
+			Signature(Signature::TYPE, 42), Signature(Signature::TYPE, SignedInteger, {1}),
+			Signature(Signature::TERM, SignedInteger)}) {
+		Expression expr = array(Expression::varOf(1));
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, idx}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {
+	TypeSet types(*this);
+	EXPECT_EQ(types.builtinKind(Fixed), Signature::REAL);
+	EXPECT_EQ(types.builtinKind(UFixed), Signature::REAL);
+	EXPECT_TRUE(Signature(Signature::TYPE, Fixed) != Signature(Signature::TYPE, UFixed));
+}
+
+TEST_F(ArithmeticType, RejectsUnknownIndexTypeAsInternalFailure) {
+	Expression expr = Expression::varOf(0)(Expression::varOf(1));
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, {Signature::TYPE, 99}}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RequiresRegistryForConcreteIndex) {
+	Expression expr = Expression::varOf(0)(Expression::varOf(1));
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, {Signature::TYPE, SignedInteger}}).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, ChecksWritableArrayMemberWithIntegerVariables) {
+	Expression data = member(Expression::varOf(0), "data");
+	Expression expr = data(Expression::varOf(1))(Expression::varOf(2));
+	vector<Signature> variables = {{Signature::TYPE, 10}, {Signature::TYPE, SignedInteger},
+		{Signature::TYPE, UnsignedInteger}};
+	Signature result = arithmetic::checkTypes(expr, variables, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 20));
+
+	Value matrix = Value::arrOf(vector<Value>(4, Value::arrOf(vector<Value>(8, Value::intOf(0)))));
+	State values(0, Value::structOf("Bundle", {matrix}, 10));
+	values.push_back(Value::intOf(3));
+	values.push_back(Value::intOf(7));
+	ValRef selected = evaluate(expr, expr.top, values);
+	ASSERT_FALSE(selected.ref.isUndef());
+	values.set(selected.ref, Value::intOf(9));
+	EXPECT_TRUE(areSame(values.get(0).arr[0].arr[3].arr[7], Value::intOf(9)));
+	values.set(1, Value::intOf(4));
+	EXPECT_TRUE(evaluate(expr, expr.top, values).val.isUnstable());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, RechecksIndexedConstantMember) {
+	Value matrix = Value::arrOf(vector<Value>(4, Value::arrOf(vector<Value>(8, Value::intOf(5)))));
+	Expression data = member(Expression(Value::structOf("Bundle", {matrix}, 10)), "data");
+	Expression element = data(Operand::intOf(3))(Operand::intOf(7));
+	for (int pass = 0; pass < 2; ++pass) {
+		Signature result = arithmetic::checkTypes(element, {}, *this);
+		ASSERT_FALSE(result.empty());
+		EXPECT_TRUE(result == Signature(Signature::TYPE, 20));
+		EXPECT_TRUE(areSame(evaluateConstExpr(element, element.top), Value::intOf(5)));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, PropagatesFailedArrayReceiverOnce) {
+	Expression expr = member(Expression::varOf(0), "missing")(Operand::intOf(0));
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 10}}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(MemberResolution, ChecksMemberAgainWithChangedLayout) {
 	Expression field = member(Expression::varOf(0), "data");

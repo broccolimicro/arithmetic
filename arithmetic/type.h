@@ -43,6 +43,7 @@ _INTERFACE_ARG(TypeSet,
 	(int, resolveTerm, (std::string term, std::vector<Value> params), (term, params)),
 	(int, resolveMember, (int type, string name) const, (type, name)),
 	(Signature, memberType, (int type, int member) const, (type, member)),
+	(Signature::Kind, builtinKind, (int type) const, (type)),
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
 

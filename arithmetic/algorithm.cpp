@@ -518,6 +518,36 @@ static Value foldCheckedConstant(const Operation &op, const Signature &result, T
 	return value;
 }
 
+static Signature checkIndex(Signature receiver, Signature position, const Operand &operand, TypeSet types) {
+	if (receiver.empty() or position.empty()) {
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature::Kind kind = position.kind;
+	if (position.kind == Signature::TYPE and position.bounds.empty()) {
+		if (types.empty()) {
+			internal("", "cannot classify an array index without a type registry", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		kind = types.builtinKind(position.id);
+		if (kind == Signature::UNKNOWN) {
+			internal("", "unknown array index type " + std::to_string(position.id), __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+	}
+	if (kind != Signature::INTEGER or not position.bounds.empty()) {
+		error("", "array index must be a scalar integer", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (operand.isConst() and operand.cnst.isValid()) {
+		if (operand.cnst.type != Value::INT) {
+			internal("", "expected an integer value for array index", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return index(receiver, operand.cnst.ival);
+	}
+	return index(receiver);
+}
+
 static Signature checkOperation(OperationSet operations, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		TypeSet types, Mapping<Operand> &replacements) {
@@ -559,6 +589,10 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 		// Label equality ignores the cached position, including a cleared index.
 		operations.setExpr(curr);
+	} else if (curr.func == Operation::INDEX and curr.operands.size() == 2) {
+		Signature receiver = original.operands[0].getSignature(variables, expressions);
+		Signature position = original.operands[1].getSignature(variables, expressions);
+		result = checkIndex(receiver, position, curr.operands[1], types);
 	} else {
 		result = original.getSignature(variables, expressions, types);
 	}
@@ -571,6 +605,10 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 			return Signature(Signature::UNKNOWN);
 		}
 		replacements.set(curr.op(), Operand(value));
+	}
+	// A raw array value does not retain its declared element type or bounds.
+	if (curr.func == Operation::INDEX) {
+		curr.operands[0] = original.operands[0];
 	}
 	if (curr.func != Operation::MEMBER and curr.operands != original.operands) {
 		operations.setExpr(curr);
@@ -615,10 +653,12 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	results.reserve(roots.size());
 	for (Operand &root : roots) {
 		results.push_back(root.getSignature(variables, expressions));
-		// Consumers can use a folded field, but its raw payload alone can lose
-		// the declared type and bounds when the caller rechecks this root.
-		if (root.isExpr() and replacements.fwd.count(root) and operations.getExpr(root.index)->func == Operation::MEMBER) {
-			replacements.fwd.erase(root);
+		// A folded selection can lose its declared type when rechecked.
+		if (root.isExpr() and replacements.fwd.count(root)) {
+			int func = operations.getExpr(root.index)->func;
+			if (func == Operation::MEMBER or func == Operation::INDEX) {
+				replacements.fwd.erase(root);
+			}
 		}
 		root = replacements.map(root);
 	}

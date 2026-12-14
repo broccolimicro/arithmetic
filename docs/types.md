@@ -259,7 +259,7 @@ track these separately.
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, Boolean and wire binding | Unlimited-precision evaluation and numeric result binding |
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
-| Aggregates | Array signature checks, constant index and slice checks, member resolution during traversal | Graph dispatch for indexing and arrays, structure checks and signature retention through evaluation |
+| Aggregates | Array signature checks, constant index and slice checks, member resolution and single-element indexing during traversal | Graph dispatch for slices and array construction, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
@@ -305,6 +305,9 @@ struct Registry {
     int resolveTerm(std::string, std::vector<Value>) { return -1; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
+    Signature::Kind builtinKind(int type) const {
+        return type == 42 ? Signature::REAL : Signature::UNKNOWN;
+    }
     bool checkTypes(int, std::vector<Signature>) { return false; }
 };
 
@@ -321,6 +324,7 @@ int main() {
     Signature result = samples.evaluate(inputs, types, Caller());
     assert(result.kind == Signature::TYPE && result.id == 42);
     assert(result.bounds == std::vector<int>{8});
+    assert(types.builtinKind(result.id) == Signature::REAL);
 
     Signature scalar = fixedSignature(12, -2).evaluateConst(types);
     assert(scalar.id == result.id && scalar.bounds.empty());
@@ -343,8 +347,8 @@ more bound expressions.
 
 ## Provide a TypeSet
 
-`TypeSet` is a non-owning interface to a host object. Implement all five
-methods with the signatures shown above, including the two `const`
+`TypeSet` is a non-owning interface to a host object. Implement all six
+methods with the signatures shown above, including the three `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
 interface for signature evaluation because it calls the lookup methods
@@ -356,7 +360,19 @@ directly.
 | `resolveTerm(name, params)` | Resolve a term when requested. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
+| `builtinKind(type)` | Classify a registered type ID for intrinsic operations. |
 | `checkTypes(func, args)` | Check argument signatures for a function call. |
+
+`builtinKind` returns a `Signature::Kind`. Signed and unsigned integers
+of any width return `INTEGER`. Real, `fixed` and `ufixed` types return
+`REAL`. Boolean and wire types return `BOOL` and `WIRE` respectively.
+Other registered data types return `TYPE`. An invalid ID returns
+`UNKNOWN` and indicates an internal failure.
+
+The query leaves the concrete signature unchanged. For example,
+`fixed<8>` and `ufixed<8>` share a classification but retain distinct
+registry IDs. Compare their original signatures for type equality.
+Array dimensions belong to the signature and are checked separately.
 
 The [TypeSet proposal](typeset-proposal.md) describes unified call
 resolution and the planned division of responsibilities with the host.
@@ -533,6 +549,19 @@ therefore gives no guarantee of homogeneity. Retain the signature
 separately, especially for an empty array (see [BUGS](../BUGS) T05).
 
 ### Index an array signature
+
+For `Expression a` and `Expression i`, build a single selection with
+`a(i)`. The checker accepts scalar integer constants and registered
+integer types. The host classifies each concrete index type through
+`TypeSet::builtinKind` and the checker requires `INTEGER`. An integer
+literal or a folded integer sum needs
+no registry. Real literals, including `1.0`, are rejected.
+
+The checker uses a known integer value to check the outer bound.
+A variable index can change at runtime. Evaluation checks its value
+against the actual array and extends a writable reference on success.
+For example, `member(bundle, "data")(i)(j)` selects one element of a
+matrix field. The two indices can have different integer types.
 
 `Signature::bounds` lists the outermost dimension first. Each call to
 `arithmetic::index` removes one dimension from a copy, preserving the

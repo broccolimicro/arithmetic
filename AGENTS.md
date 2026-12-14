@@ -171,7 +171,11 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   zero of `TYPED_ARRAY` supplies the type and contributes no data or
   length. Deprecated `Operation::ARRAY` groups raw values in Flow.
 - Bounds are outermost first. Indexing removes one dimension. Check
-  constant indices and defer runtime range checks. Half-open slices
+  folded indices and defer variable bounds to evaluation. Use the host's
+  `TypeSet::builtinKind(id)` to classify concrete scalar types. Signed and
+  unsigned integers return `INTEGER`. Real, fixed and ufixed return `REAL`.
+  Keep the original registry ID for equality. Only `INTEGER` qualifies
+  as an index. Integer literals require no registry. Half-open slices
   preserve rank, allow empty ranges and reject out-of-bounds endpoints.
   Preserve zero-length dimensions through inference. The synchronization
   wire fallback belongs to physical lowering. Scalar bit selection and

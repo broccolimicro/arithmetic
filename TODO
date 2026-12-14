@@ -158,7 +158,10 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     selection, stale indices, writable locations and missing fields.
     Diagnose literal receivers accurately (T06). Preserve the signature
     of a constant field shared by a root and a template argument.
-[ ] Connect INDEX and slices, then TYPED_ARRAY. Separate type metadata
+[x] Connect two-input INDEX. Accept any registered scalar integer via
+    TypeSet::builtinKind. Check folded indices and preserve writable
+    nested array members. Defer variable range checks to evaluation.
+[ ] Connect slices, then TYPED_ARRAY. Separate type metadata
     from payloads and preserve the element type of an empty result (T05).
 [ ] Connect EQUAL, NOT_EQUAL and TERNARY. Track operand conversions
     independently of the result. Test mixed numeric equality and a
@@ -190,10 +193,10 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     and constant half-open slices, allowing empty slices. Reject invalid
     ranges and preserve rank when slicing.
 [ ] Define scalar bit selection separately. Decide negative dimension
-    policy and dynamic slice lengths. Check index and bound types and
-    defer runtime range checks for nonconstant indices.
-[ ] Agree on narrow host queries for numeric families and parameters.
-    Bind integer literals to integer, fixed-point and real types. Real
+    policy and dynamic slice lengths. Check slice bound types.
+[x] Classify signed and unsigned integers as INTEGER, and fixed, ufixed
+    and real as REAL through builtinKind. Preserve concrete IDs.
+[ ] Bind integer literals to integer, fixed-point and real types. Real
     literals accept fixed, ufixed and real types, never explicit integer
     types even for 1.0. Test x == 0 and flag ? x : 1.5 for fixed<8> x.
 [x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV

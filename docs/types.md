@@ -28,7 +28,9 @@ name or argument expressions.
 
 The four constant kinds `INTEGER`, `REAL`, `BOOL` and `WIRE` represent
 unconstrained scalar constants. They are nonempty and use ID `-1`.
-Use `empty()` to check for failure. A resolved data type always uses
+Use `isUnconstrained()` to identify these four kinds and `empty()` to
+check for failure. Both return false for resolved types and terms.
+A resolved data type always uses
 `TYPE` and a registry ID, including for `bool` and `wire`.
 
 ## Compare signatures

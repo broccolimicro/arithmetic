@@ -8,7 +8,7 @@
 namespace arithmetic {
 
 Signature::Signature(Kind kind, int id, std::vector<int> bounds) : kind(kind), id(id), bounds(bounds) {
-	if (kind == INTEGER or kind == REAL or kind == BOOL or kind == WIRE) {
+	if (isUnconstrained()) {
 		this->id = -1;
 	} else if (id < 0) {
 		this->kind = UNKNOWN;
@@ -20,6 +20,10 @@ Signature::~Signature() {
 
 bool Signature::empty() const {
 	return kind == UNKNOWN or ((kind == TYPE or kind == TERM) and id < 0);
+}
+
+bool Signature::isUnconstrained() const {
+	return kind == INTEGER or kind == REAL or kind == BOOL or kind == WIRE;
 }
 
 static bool comparable(const Signature &a, const Signature &b) {

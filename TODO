@@ -169,6 +169,9 @@ Suggested implementation order
     validity state. Only constants use these unconstrained kinds.
     Resolved data signatures use TYPE and a registry ID.
 
+[x] Infer the common type of two unconstrained scalar constants. Only
+    INTEGER and REAL can mix, yielding REAL in either order.
+
 [ ] Bind Boolean and wire literals from context before checking concrete
     signatures. Cover flag == true and wire assignments from vdd and gnd.
 

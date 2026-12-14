@@ -227,6 +227,42 @@ struct BooleanTyping : ArithmeticType {
 	}
 };
 
+TEST(ConstantTyping, CommonTypeForEveryOrderedPair) {
+	using K = Signature::Kind;
+	const K kinds[] = {K::INTEGER, K::REAL, K::BOOL, K::WIRE};
+	const K expected[4][4] = {
+		{K::INTEGER, K::REAL, K::UNKNOWN, K::UNKNOWN},
+		{K::REAL, K::REAL, K::UNKNOWN, K::UNKNOWN},
+		{K::UNKNOWN, K::UNKNOWN, K::BOOL, K::UNKNOWN},
+		{K::UNKNOWN, K::UNKNOWN, K::UNKNOWN, K::WIRE}
+	};
+	for (size_t i = 0; i < 4; ++i) {
+		for (size_t j = 0; j < 4; ++j) {
+			SCOPED_TRACE(testing::Message() << "row " << i << ", column " << j);
+			Signature result = commonType(Signature(kinds[i]), Signature(kinds[j]));
+			if (expected[i][j] == K::UNKNOWN) {
+				EXPECT_TRUE(result.empty());
+				EXPECT_FALSE(is_clean());
+				flag_errors(-1);
+			} else {
+				EXPECT_TRUE(result == Signature(expected[i][j]));
+			}
+			ASSERT_TRUE(is_clean());
+		}
+	}
+}
+
+TEST(ConstantTyping, CommonTypeRequiresUnconstrainedScalars) {
+	Signature integer(Signature::INTEGER);
+	for (Signature other : {Signature(Signature::UNKNOWN), Signature(Signature::TYPE, 0),
+			Signature(Signature::TERM, 0), Signature(Signature::INTEGER, -1, {2})}) {
+		EXPECT_TRUE(commonType(integer, other).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
 TEST_F(ArithmeticType, NumericLiteralsKeepTheirKindWithoutLookup) {
 	for (Value value : {Value::intOf(1), Value::gnd(Value::INT), Value::U(Value::INT), Value::X(Value::INT)}) {
 		EXPECT_TRUE(scalarLiteral(value) == Signature(Signature::INTEGER));

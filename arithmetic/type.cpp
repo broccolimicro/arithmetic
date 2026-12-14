@@ -81,6 +81,23 @@ Signature scalarLiteral(const Value &value) {
 	}
 }
 
+Signature commonType(Signature lhs, Signature rhs) {
+	if (not lhs.isUnconstrained() or not rhs.isUnconstrained()
+			or not lhs.bounds.empty() or not rhs.bounds.empty()) {
+		internal("", "commonType requires two unconstrained scalar constants", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (lhs.kind == rhs.kind) {
+		return lhs;
+	}
+	if ((lhs.kind == Signature::INTEGER and rhs.kind == Signature::REAL)
+			or (lhs.kind == Signature::REAL and rhs.kind == Signature::INTEGER)) {
+		return Signature(Signature::REAL);
+	}
+	error("", "incompatible constant operand types", __FILE__, __LINE__);
+	return Signature(Signature::UNKNOWN);
+}
+
 static Signature validityWire(TypeSet types) {
 	if (types.empty()) {
 		internal("", "cannot infer validity without a type registry", __FILE__, __LINE__);

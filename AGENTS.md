@@ -118,6 +118,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Integer literals accept all numeric families. Real literals accept real types
   and both `fixed` and `ufixed`, never explicit integer types. Defer
   literal range and precision checks to physical lowering.
+- Use `commonType` for two unconstrained scalar operands that must agree.
+  Only `INTEGER` and `REAL` can mix, yielding `REAL`. Infer the operation
+  result separately.
 - Check `Signature::empty()` before comparison. Comparing an empty
   signature reports an internal failure. Equality includes kind, ID and
   ordered bounds. `ident` preserves all three, including for terms.

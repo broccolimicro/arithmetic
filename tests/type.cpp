@@ -305,6 +305,35 @@ TEST_F(BooleanTyping, ScalarLiteralReportsUnsupportedKinds) {
 	expectFailure(scalarLiteral(Value::undef()), false);
 }
 
+TEST_F(BooleanTyping, ConstantGatesInferBoolWithoutRegistry) {
+	Signature flag(Signature::BOOL);
+	EXPECT_TRUE(booleanNot(flag, TypeSet()) == flag);
+	for (Gate gate : booleanGates) {
+		EXPECT_TRUE(gate({flag}, TypeSet()) == flag);
+		EXPECT_TRUE(gate({flag, flag}, TypeSet()) == flag);
+		EXPECT_TRUE(gate({flag, flag, flag}, TypeSet()) == flag);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ConstantGatesRequireOnlyScalarBooleanConstants) {
+	Signature flag(Signature::BOOL);
+	for (Signature other : {Signature(Signature::WIRE), Signature(Signature::INTEGER),
+			Signature(Signature::REAL), Signature(Signature::BOOL, -1, {1})}) {
+		expectFailure(booleanNot(other, TypeSet()), true);
+		for (Gate gate : booleanGates) {
+			expectFailure(gate({flag, other, flag}, TypeSet()), true);
+		}
+	}
+	Signature concrete(Signature::TYPE, boolId);
+	for (Gate gate : booleanGates) {
+		expectFailure(gate({flag, concrete}, *this), true);
+		expectFailure(gate({concrete, flag}, *this), true);
+		expectFailure(gate({flag, Signature(Signature::UNKNOWN)}, TypeSet()), false);
+	}
+	expectFailure(ternary(flag, concrete, concrete, *this), true);
+}
+
 TEST_F(BooleanTyping, ReturnsScalarBoolForEveryArity) {
 	Signature flag = boolSignature().evaluateConst(*this);
 	EXPECT_TRUE(booleanNot(flag, *this) == flag);

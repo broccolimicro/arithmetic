@@ -369,12 +369,16 @@ signature.
 `booleanNot(receiver, types)` accepts one scalar `bool`. The helpers
 `booleanAnd(args, types)`, `booleanOr(args, types)` and
 `booleanXor(args, types)` accept one or more scalar `bool` operands.
-Each returns the registry's scalar `bool` signature.
+When every operand is an unconstrained scalar `BOOL`, the result is
+also an unconstrained `BOOL`. An empty `TypeSet()` suffices.
 
-Every operand must match the built-in type ID, have kind `TYPE` and
-have no array bounds. Wires, numbers, structures, arrays and terms
-produce a compiler error. An unresolved operand, missing registry,
-missing built-in type or empty argument list produces an internal failure.
+For concrete operands, every signature must match the registry's scalar
+`bool` signature, which is also the result. Mixed constant and concrete
+operands require contextual binding before this check.
+
+Wires, numbers, structures, arrays and terms produce a compiler error.
+An unresolved operand, an empty argument list or failure to resolve
+a required concrete `bool` produces an internal failure.
 All failures return an empty signature.
 
 These rules apply during signature inference. The value evaluator still

@@ -175,6 +175,9 @@ Suggested implementation order
 [x] Infer unconstrained BOOL for equality and inequality between
     compatible constants without consulting the registry.
 
+[x] Infer unconstrained BOOL for Boolean NOT, AND, OR and XOR on
+    scalar BOOL constants without consulting the registry.
+
 [ ] Bind Boolean and wire literals from context before checking concrete
     signatures. Cover flag == true and wire assignments from vdd and gnd.
 

@@ -161,13 +161,15 @@ static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) 
 		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
+	bool allConstants = true;
 	for (const Signature &arg : args) {
 		if (arg.empty()) {
 			internal("", "unresolved Boolean operand signature", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
+		allConstants = allConstants and arg.isUnconstrained();
 	}
-	Signature result = scalarBool(types);
+	Signature result = allConstants ? Signature(Signature::BOOL) : scalarBool(types);
 	if (result.empty()) {
 		return result;
 	}
@@ -221,6 +223,10 @@ Signature notEqual(Signature lhs, Signature rhs, TypeSet types) {
 Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types) {
 	if (whenTrue.empty() or whenFalse.empty()) {
 		internal("", "unresolved ternary branch signature", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (condition.isUnconstrained()) {
+		error("", "ternary condition requires a resolved scalar bool", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	if (booleanGate({condition}, types).empty()) {

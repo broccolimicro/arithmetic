@@ -460,9 +460,38 @@ ostream &operator<<(ostream &os, Match m) {
 	return os;
 }
 
-std::vector<Signature> checkTypes(OperationSet, std::vector<Operand> &roots,
-		const std::vector<Signature> &variables, TypeSet) {
+std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
+		const std::vector<Signature> &variables, TypeSet types) {
 	std::vector<Signature> expressions;
+	// A failed operation has an empty signature but has already been checked.
+	std::vector<bool> checked;
+	for (UpIterator it(operations, roots); not it.done(); ++it) {
+		size_t index = it.stack.back();
+		if (index >= expressions.size()) {
+			expressions.resize(index + 1, Signature(Signature::UNKNOWN));
+			checked.resize(index + 1, false);
+		}
+		if (checked[index]) {
+			continue;
+		}
+		const Operation *op = operations.getExpr(index);
+		if (op != nullptr) {
+			bool ready = true;
+			for (const Operand &arg : op->operands) {
+				if (arg.isExpr() and (arg.index >= checked.size() or not checked[arg.index])) {
+					internal("", "cyclic expression at operation " + std::to_string(index), __FILE__, __LINE__);
+					ready = false;
+					break;
+				}
+			}
+			if (ready) {
+				expressions[index] = op->getSignature(variables, expressions, types);
+			}
+		}
+		// UpIterator diagnoses missing operations before yielding their indices.
+		checked[index] = true;
+	}
+
 	std::vector<Signature> results;
 	results.reserve(roots.size());
 	for (const Operand &root : roots) {

@@ -7,7 +7,7 @@ needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
 check scalar literals, resolved named structures, variables, identity, validity, wire and Boolean
-operations, constant arithmetic and concrete template invocations.
+operations, member selections, constant arithmetic and concrete template invocations.
 They fold checked constants in place. Pass all live roots together and
 use the updated operands in `roots` or `expression.top` afterward.
 The sublanguage helper below is planned. Undefined roots, unsupported
@@ -73,17 +73,22 @@ are skipped. Missing operations and cycles report internal failures.
 | Path | What works today |
 | --- | --- |
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
-| Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. A signature alone cannot supply a template argument. |
-| Standalone helpers only | Member lookup, typed arrays, indexing, slicing, equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
+| Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. |
+| Standalone helpers only | Typed arrays, indexing, slicing, equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
 | Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and calls. |
 
 The checker must distinguish a type identifier from a data instance
 even when both have the same `TYPE` signature. It currently rejects a
 type identifier in ordinary data positions. Adding `TYPED_ARRAY` will
 require recognizing its first operand as type metadata. For `MEMBER`,
-read the label from the operation and resolve it against the receiver
-signature. Write the refreshed index back explicitly because two labels
-with the same name compare equal regardless of index.
+the checker writes the refreshed position back explicitly because labels
+with the same name compare equal regardless of index. A failed lookup
+clears the position. An invalid receiver in a chain produces one diagnostic.
+
+A constant field can supply its value to an enclosing template invocation.
+If the selection is also a requested root, the checker keeps the resolved
+selection there. Rechecking a bare payload such as `3` would infer
+`INTEGER` and lose the field's declared type.
 
 ## Inferring one operation
 
@@ -208,8 +213,7 @@ lookups and duplicate diagnostics. For partial specialization use
 [`tidy` in partial mode](types.md#partial-and-final-resolution).
 
 Standalone term specialization currently uses the name and template
-values only. Overload selection from runtime argument signatures and
-automatic member resolution remain pending.
+values only. Overload selection from runtime argument signatures remains pending.
 
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry
@@ -220,7 +224,7 @@ operation and validating its fields remain separate work.
 ### What survives checking
 
 The table describes the intended lifetime of each result. Contextual
-copies, automatic member resolution and call selection remain planned.
+copies and call selection remain planned.
 
 | Information | Lifetime |
 | --- | --- |

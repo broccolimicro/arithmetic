@@ -170,8 +170,8 @@ Check the entry point before relying on host dispatch.
   `Value evaluateCallConstExpr(std::string, std::vector<Value>, bool)`.
 - A `TypeSet` supplies lookup services. A `Caller` executes a function.
   See [Types and templates](types.md#provide-a-typeset) for a registry
-  example. Automatic [member name resolution](evaluation.md#member-selection)
-  remains pending.
+  example. Pass the registry to `checkTypes` for automatic
+  [member name resolution](evaluation.md#member-selection).
 
 ## Display host variable names
 

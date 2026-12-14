@@ -128,10 +128,11 @@ receiver's layout. Resolve the receiver's type before looking up a label.
 
 `member(point, "x")` builds a
 `MEMBER` operation with a label. The current evaluator requires a structure
-and a label whose `index` already identifies a member. Use
-[`resolveMember`](types.md#resolve-a-member-of-a-known-type) with a known
+and a label whose `index` already identifies a member. Run
+`checkTypes(expression, variables, types)` to resolve selections in a graph.
+For a standalone label, use [`resolveMember`](types.md#resolve-a-member-of-a-known-type) with a known
 receiver signature to populate the label before evaluation. Passing a `TypeSet`
-does not fill in the missing index. An unresolved or out-of-range index
+to evaluation alone does not fill in the missing index. An unresolved or out-of-range index
 produces a diagnostic and an unstable result.
 
 When the layout is already known, the low-level operation can consume a

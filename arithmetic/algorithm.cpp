@@ -544,7 +544,24 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		error("", "expected data, found a type identifier", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result = original.getSignature(variables, expressions, types);
+	Signature result(Signature::UNKNOWN);
+	if (curr.func == Operation::MEMBER) {
+		if (curr.operands.size() != 2 or not curr.operands[1].isConst()) {
+			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);
+			return result;
+		}
+		Signature receiver = original.operands[0].getSignature(variables, expressions);
+		Value &label = curr.operands[1].cnst;
+		if (not receiver.empty()) {
+			result = resolveMember(receiver, label, types);
+		} else if (label.type == Value::LABEL) {
+			label.index = -1;
+		}
+		// Label equality ignores the cached position, including a cleared index.
+		operations.setExpr(curr);
+	} else {
+		result = original.getSignature(variables, expressions, types);
+	}
 	if (result.empty()) {
 		return result;
 	}
@@ -555,7 +572,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 		replacements.set(curr.op(), Operand(value));
 	}
-	if (curr.operands != original.operands) {
+	if (curr.func != Operation::MEMBER and curr.operands != original.operands) {
 		operations.setExpr(curr);
 	}
 	return result;
@@ -598,6 +615,11 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	results.reserve(roots.size());
 	for (Operand &root : roots) {
 		results.push_back(root.getSignature(variables, expressions));
+		// Consumers can use a folded field, but its raw payload alone can lose
+		// the declared type and bounds when the caller rechecks this root.
+		if (root.isExpr() and replacements.fwd.count(root) and operations.getExpr(root.index)->func == Operation::MEMBER) {
+			replacements.fwd.erase(root);
+		}
 		root = replacements.map(root);
 	}
 	eraseFoldedOperations(operations, replacements);

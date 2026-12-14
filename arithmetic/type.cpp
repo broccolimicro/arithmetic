@@ -353,8 +353,9 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 		internal("", "cannot resolve member '" + label.sval + "' without "
 			+ (receiver.empty() ? "a resolved receiver" : "a type registry"), __FILE__, __LINE__);
 	} else if (receiver.kind != Signature::TYPE or not receiver.bounds.empty()) {
-		error("", "cannot select member '" + label.sval + "' on "
-			+ (receiver.bounds.empty() ? "a function" : "an array"), __FILE__, __LINE__);
+		string kind = not receiver.bounds.empty() ? "an array" :
+			(receiver.kind == Signature::TERM ? "a function" : "a scalar literal");
+		error("", "cannot select member '" + label.sval + "' on " + kind, __FILE__, __LINE__);
 	} else {
 		int index = types.resolveMember(receiver.id, label.sval);
 		if (index < 0) {

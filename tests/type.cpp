@@ -207,10 +207,14 @@ const Gate booleanGates[] = {booleanAnd, booleanOr, booleanXor};
 
 struct BooleanTyping : ArithmeticType {
 	int boolId = 42;
+	int wireId = 43;
 
 	int resolveType(string name, vector<Value> params) {
 		if (name == "bool" and params.empty()) {
 			return boolId;
+		}
+		if (name == "wire" and params.empty()) {
+			return wireId;
 		}
 		return ArithmeticType::resolveType(name, params);
 	}
@@ -401,6 +405,41 @@ TEST_F(BooleanTyping, ConstantEqualityInfersBoolWithoutRegistry) {
 			}
 		}
 	}
+}
+
+TEST_F(BooleanTyping, BindsConstantsOnlyToMatchingRegisteredScalars) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature wire(Signature::TYPE, wireId);
+	Signature literal(Signature::BOOL);
+	Signature high(Signature::WIRE);
+	EXPECT_TRUE(bindConstant(literal, flag, *this) == flag);
+	EXPECT_TRUE(bindConstant(high, wire, *this) == wire);
+	expectFailure(bindConstant(literal, wire, *this), true);
+	expectFailure(bindConstant(high, flag, *this), true);
+	expectFailure(bindConstant(high, Signature(Signature::TYPE, wireId, {1}), *this), true);
+	expectFailure(bindConstant(literal, Signature(Signature::TERM, boolId), *this), true);
+	expectFailure(bindConstant(literal, Signature(Signature::UNKNOWN), *this), false);
+	expectFailure(bindConstant(flag, flag, *this), false);
+	expectFailure(bindConstant(literal, flag, TypeSet()), false);
+	wireId = -1;
+	expectFailure(bindConstant(high, wire, *this), false);
+}
+
+TEST_F(BooleanTyping, MixedEqualityBindsEitherOperandAndReturnsRegisteredBool) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature wire(Signature::TYPE, wireId);
+	for (auto compare : {arithmetic::equal, arithmetic::notEqual}) {
+		for (Signature target : {flag, wire}) {
+			Signature literal(target.id == boolId ? Signature::BOOL : Signature::WIRE);
+			EXPECT_TRUE(compare(target, literal, *this) == flag);
+			EXPECT_TRUE(compare(literal, target, *this) == flag);
+			expectFailure(compare(target, Signature(Signature::INTEGER), *this), true);
+			expectFailure(compare(Signature(Signature::REAL), target, *this), true);
+		}
+		expectFailure(compare(flag, Signature(Signature::WIRE), *this), true);
+		expectFailure(compare(Signature(Signature::BOOL), wire, *this), true);
+	}
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {

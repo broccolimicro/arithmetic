@@ -342,6 +342,25 @@ TEST_F(BooleanTyping, ReportsMissingInputsAndRegistryAsInternalFailures) {
 	expectFailure(booleanNot(flag, *this), false);
 }
 
+TEST_F(BooleanTyping, ConstantEqualityInfersBoolWithoutRegistry) {
+	using K = Signature::Kind;
+	for (auto compare : {arithmetic::equal, arithmetic::notEqual}) {
+		for (K lhs : {K::INTEGER, K::REAL, K::BOOL, K::WIRE}) {
+			for (K rhs : {K::INTEGER, K::REAL, K::BOOL, K::WIRE}) {
+				SCOPED_TRACE(testing::Message() << "lhs " << lhs << ", rhs " << rhs);
+				Signature result = compare(Signature(lhs), Signature(rhs), TypeSet());
+				if (lhs == rhs or (lhs == K::INTEGER and rhs == K::REAL)
+						or (lhs == K::REAL and rhs == K::INTEGER)) {
+					EXPECT_TRUE(result == Signature(K::BOOL));
+					EXPECT_TRUE(is_clean());
+				} else {
+					expectFailure(result, true);
+				}
+			}
+		}
+	}
+}
+
 TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
 	Signature flag(Signature::TYPE, boolId);
 	Signature point = SignatureTemplate("Point").evaluateConst(*this);

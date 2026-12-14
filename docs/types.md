@@ -383,12 +383,18 @@ expressions that could erase those conversions.
 
 ### Infer equality and inequality
 
-`equal(lhs, rhs, types)` and `notEqual(lhs, rhs, types)` return the
-scalar `bool` signature. Both operands must be data with the same
-registry ID and ordered array bounds. Incompatible operands and terms
-produce compiler errors. Unresolved operands or failure to resolve
-the built-in `bool` produce internal failures. Both return an empty
-signature on failure.
+For two unconstrained constants, `equal(lhs, rhs, types)` and
+`notEqual(lhs, rhs, types)` check compatibility with `commonType` and
+return an unconstrained `Signature::BOOL`. An empty `TypeSet()` suffices.
+For example, `1 == 2.5` has common operand type `REAL` and result kind
+`BOOL`.
+
+Two concrete data operands must share a registry ID and ordered array
+bounds. Their result is the registered scalar `bool`. A constant paired
+with a concrete operand still needs contextual binding before this check.
+Incompatible operands and terms produce compiler errors. Unresolved
+operands or failure to resolve a required `bool` produce internal
+failures. Both helpers return an empty signature on failure.
 
 The intrinsic comparison recursively compares corresponding array
 elements and structure members. Structure identity is nominal. Two

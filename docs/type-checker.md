@@ -1,35 +1,43 @@
-# Proposed expression type checker
+# Expression type checker
 
 **Agreed result contract.** After checking, invocation and resolution,
 return only the signatures of the requested roots. Intermediate signatures
 and operand constraints are temporary. The graph must contain everything
 needed to execute the resolved operations without consulting a typing table.
 
-**Proposed API.** Update the caller's graph and roots in place. The C++17
-declarations below illustrate the interface. They are not implemented.
+**Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
+check bare scalar literals and variable references without registry lookup.
+They preserve the operands. Operation traversal, in-place resolution and
+the sublanguage helper below are planned. Undefined roots, unsupported
+constant kinds and operation roots currently report internal failures.
 
 ## Entry points
 
 ```cpp
 #include <arithmetic/algorithm.h>
+#include <cassert>
 
-namespace arithmetic {
+void checkRoots() {
+    using namespace arithmetic;
+    std::vector<Signature> variables = {{Signature::TYPE, 17, {4}}};
+    Expression source = Expression::varOf(0);
+    Signature result = checkTypes(source, variables);
+    assert(result == variables[0]);
 
-std::vector<Signature> checkTypes(
-    OperationSet operations, std::vector<Operand> &roots,
-    const std::vector<Signature> &variables, TypeSet types = TypeSet());
-
-Signature checkTypes(
-    Expression &expression, const std::vector<Signature> &variables,
-    TypeSet types = TypeSet());
-
-} // namespace arithmetic
+    SimpleOperationSet operations;
+    std::vector<Operand> roots = {Operand::intOf(3), source.top};
+    auto results = checkTypes(operations, roots, variables);
+    assert(results[0].kind == Signature::INTEGER);
+    assert(results[1] == variables[0]);
+}
 ```
 
-The single-expression overload checks one root and updates `expression.top`.
-The graph overload replaces each `roots[i]` as needed and returns its
-signature at position `i`. Preserve the order and multiplicity of requests.
-A root can be a variable or literal with no stored operations.
+The single-expression overload checks `expression.top`. The graph overload
+returns the signature of each `roots[i]` at position `i`, preserving order
+and repeated requests. Pass resolved variable signatures indexed by UID.
+An invalid UID, empty signature or unconstrained variable declaration
+reports an internal failure. The checker returns an empty signature for
+that root and continues checking independent roots.
 
 Both overloads infer the expression's own result. Neither accepts an
 expected root type. A constant root can therefore return `INTEGER`,
@@ -37,14 +45,22 @@ expected root type. A constant root can therefore return `INTEGER`,
 is legal in its enclosing statement. Operations inside the expression
 still impose their own operand constraints.
 
-An empty signature indicates failure. The proposed recovery policy
-returns an empty signature for each failed root, reports the underlying
-diagnostic once and continues checking independent roots. Callers must
-discard failed roots. This proposal makes no rollback guarantee on failure.
-
 The free function checks expressions. The current `TypeSet::checkTypes`
 hook concerns calls only. The variable vector is indexed directly by UID.
 Use a registry when required by a reachable operation.
+
+## Looking up an operand signature
+
+[`Operand::getSignature(variables, expressions)`](../arithmetic/operation.h)
+mirrors `Operand::get`. Both signature vectors are passed by const
+reference and default to empty. Constants use `scalarLiteral`, variables
+use their UID and expression references use the producing operation's
+`exprIndex`. An expression result can still be unconstrained.
+
+An out-of-range expression index reports an internal failure. An existing
+empty result propagates an earlier failure without another diagnostic.
+The checker currently passes an empty expression vector until operation
+traversal populates it.
 
 ## Checking a root in the sublanguage
 
@@ -96,7 +112,11 @@ Numeric binding and unlimited-precision evaluation remain pending.
 A sublanguage that needs only the inferred signature stops after
 `checkTypes`.
 
-## What survives checking
+## Planned graph resolution
+
+The remaining sections describe the planned traversal.
+
+### What survives checking
 
 | Information | Lifetime |
 | --- | --- |
@@ -111,7 +131,7 @@ the checker discards the signatures it used to select them. The current
 label-based call and structure evaluators still need migration. See the
 [call proposal](typeset-proposal.md) and [TODO](../TODO) section 4.4.
 
-## Applying constraints
+### Applying constraints
 
 1. Walk reachable dependencies from every requested root. Keep variable
    UIDs, operation indices and registry IDs separate. Diagnose invalid
@@ -150,9 +170,7 @@ distinction is open. A permanent table of intermediate types is unnecessary.
 
 ## First implementation and checks
 
-Start with bare scalar literals, variable roots and identity. Test a
-standalone expression and a multi-root graph, including repeated roots,
-no stored operations, invalid UIDs and preservation of term identity.
+Next, traverse identity operations, including preservation of term identity.
 Then infer a Boolean constant and bind one copy with the root helper.
 Verify that a second copy stays unconstrained.
 Verify that a later consumer can use the resolved graph after the checker

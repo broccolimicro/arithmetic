@@ -170,6 +170,77 @@ struct ArithmeticType : testing::Test {
 	}
 };
 
+TEST_F(ArithmeticType, ChecksBareScalarExpressionsWithoutRegistryLookup) {
+	Expression integer = Expression::intOf(3);
+	Expression real = Expression::realOf(3.0);
+	Expression flag = Expression::boolOf(false);
+	Expression wire = Expression::gnd();
+	EXPECT_TRUE(arithmetic::checkTypes(integer, {}) == Signature(Signature::INTEGER));
+	EXPECT_TRUE(arithmetic::checkTypes(real, {}) == Signature(Signature::REAL));
+	EXPECT_TRUE(arithmetic::checkTypes(flag, {}, *this) == Signature(Signature::BOOL));
+	EXPECT_TRUE(arithmetic::checkTypes(wire, {}, *this) == Signature(Signature::WIRE));
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(OperandTyping, UsesSeparateVariableAndExpressionIndices) {
+	vector<Signature> variables = {{Signature::TYPE, 7}};
+	vector<Signature> expressions = {{Signature::INTEGER}, {Signature::TYPE, 9, {4, 0}}};
+	EXPECT_TRUE(Operand::varOf(0).getSignature(variables, expressions) == variables[0]);
+	EXPECT_TRUE(Operand::exprOf(0).getSignature(variables, expressions) == expressions[0]);
+	EXPECT_TRUE(Operand::exprOf(1).getSignature(variables, expressions) == expressions[1]);
+	EXPECT_TRUE(Operand::vdd().getSignature() == Signature(Signature::WIRE));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(OperandTyping, DistinguishesFailedAndMissingExpressionResults) {
+	vector<Signature> expressions = {{Signature::UNKNOWN}};
+	EXPECT_TRUE(Operand::exprOf(0).getSignature({}, expressions).empty());
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(Operand::exprOf(1).getSignature({}, expressions).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, PreservesUidSignaturesAndRepeatedRootOrder) {
+	vector<Signature> variables = {{Signature::TYPE, 17, {4, 0}}, {Signature::TERM, 3}};
+	Expression variable = Expression::varOf(1);
+	EXPECT_TRUE(checkTypes(variable, variables) == variables[1]);
+	EXPECT_TRUE(variable.top == Operand::varOf(1));
+	SimpleOperationSet operations;
+	vector<Operand> roots = {variable.top, Operand::intOf(7), Operand::varOf(0), variable.top};
+	auto original = roots;
+	auto results = checkTypes(operations, roots, variables);
+	ASSERT_EQ(results.size(), roots.size());
+	EXPECT_TRUE(results[0] == variables[1]);
+	EXPECT_TRUE(results[1] == Signature(Signature::INTEGER));
+	EXPECT_TRUE(results[2] == variables[0]);
+	EXPECT_TRUE(results[3] == variables[1]);
+	EXPECT_TRUE(roots == original);
+	EXPECT_EQ(operations.size(), 0u);
+	roots.clear();
+	EXPECT_TRUE(checkTypes(operations, roots, variables).empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, ReportsInvalidVariablesAndContinuesCheckingRoots) {
+	vector<Signature> variables = {{Signature::UNKNOWN}, {Signature::BOOL}, {Signature::TYPE, 7}};
+	SimpleOperationSet operations;
+	vector<Operand> roots = {Operand::varOf(3), Operand::varOf(0), Operand::varOf(2),
+		Operand::varOf(1), Operand::vdd()};
+	auto results = checkTypes(operations, roots, variables);
+	ASSERT_EQ(results.size(), roots.size());
+	EXPECT_TRUE(results[0].empty());
+	EXPECT_TRUE(results[1].empty());
+	EXPECT_TRUE(results[2] == variables[2]);
+	EXPECT_TRUE(results[3].empty());
+	EXPECT_TRUE(results[4] == Signature(Signature::WIRE));
+	EXPECT_FALSE(is_clean());
+	flag_internal(-3);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(SignatureIdentity, PreservesResolvedTypesTermsAndBounds) {
 	for (Signature input : {Signature(Signature::TYPE, 0), Signature(Signature::TERM, 42),
 			Signature(Signature::TYPE, 7, {4, 8}), Signature(Signature::TYPE, 7, {0})}) {

@@ -60,7 +60,7 @@ of the other copy or the precision of the addition.
 Uses with identical target signatures may reuse a bound copy. Cleanup
 must keep differently typed copies distinct even when their payloads
 are equal. Restrict duplication to constants. Preserve runtime calls
-and writable references. The [checker proposal](type-checker.md) places copies
+and writable references. The [checker guide](type-checker.md) places copies
 in the resolved graph or roots and returns only root signatures.
 
 ## Propagation rules
@@ -138,7 +138,7 @@ child result. Defer literal range and precision checks to physical lowering.
   for mixed numeric constants and verify that empty arrays retain their
   element signature.
 
-The [checker proposal](type-checker.md) describes how callers receive root
+The [checker guide](type-checker.md) describes how callers receive root
 signatures and check their use after intermediate
 typing information has been discarded. Numeric family queries, arithmetic result widths
 and overload ambiguity rules remain separate decisions.

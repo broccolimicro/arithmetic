@@ -143,6 +143,11 @@ struct Match {
 
 ostream &operator<<(ostream &os, Match m);
 
+// Currently checks bare scalar constants and variables. Failed roots keep their position.
+std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
+	const std::vector<Signature> &variables, TypeSet types=TypeSet());
+Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types=TypeSet());
+
 ValRef evaluate(ConstOperationSet expr, Operand top, State values, TypeSet types=TypeSet(), Caller caller=Caller());
 Value evaluateConstExpr(ConstOperationSet expr, Operand top, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
 size_t lvalueBase(ConstOperationSet ops, Operand top, TypeSet types=TypeSet());

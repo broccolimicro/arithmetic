@@ -460,6 +460,24 @@ ostream &operator<<(ostream &os, Match m) {
 	return os;
 }
 
+std::vector<Signature> checkTypes(OperationSet, std::vector<Operand> &roots,
+		const std::vector<Signature> &variables, TypeSet) {
+	std::vector<Signature> expressions;
+	std::vector<Signature> results;
+	results.reserve(roots.size());
+	for (const Operand &root : roots) {
+		results.push_back(root.getSignature(variables, expressions));
+	}
+	return results;
+}
+
+Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types) {
+	std::vector<Operand> roots = {expression.top};
+	auto results = checkTypes(expression, roots, variables, types);
+	expression.top = roots.front();
+	return results.front();
+}
+
 ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types, Caller caller) {
 	if (not top.isExpr()) {
 		return top.get(values, vector<ValRef>());

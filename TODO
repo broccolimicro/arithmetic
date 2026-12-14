@@ -132,9 +132,13 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     both traversal orders. Verify cleanup preserves distinct bindings.
 [ ] Establish the order of substitution, invocation resolution, checking
     and simplification. Preserve operand types until checked (T01).
-[ ] Implement a first traversal for literals, variables and identity.
+[x] Implement both checkTypes overloads for bare literals and variables.
     Pass const std::vector<Signature> &variables directly to the checker
     and index by UID. Include roots with no stored operations.
+[x] Add Operand::getSignature for literals, variable UIDs and previously
+    inferred expression signatures indexed by operation index.
+[ ] Populate the expression signature vector while traversing identity
+    operations and preserve resolved type and term signatures.
 [ ] Connect the operation helpers below. Resolve member labels after
     inferring the receiver. Test a.b[i] + c, nested selections and
     preservation of writable references. Diagnose literal receivers

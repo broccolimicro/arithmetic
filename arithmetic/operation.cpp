@@ -111,6 +111,32 @@ Value Operand::getConst(vector<Value> expressions) const {
 	}
 }
 
+Signature Operand::getSignature(const vector<Signature> &variables, const vector<Signature> &expressions) const {
+	switch (type) {
+	case CONST:
+		return scalarLiteral(cnst);
+	case VAR:
+		if (index >= variables.size()) {
+			internal("", "missing variable UID " + std::to_string(index), __FILE__, __LINE__);
+		} else if (variables[index].empty() or variables[index].isUnconstrained()) {
+			internal("", "expected a resolved signature for variable UID " + std::to_string(index), __FILE__, __LINE__);
+		} else {
+			return variables[index];
+		}
+		break;
+	case EXPR:
+		if (index < expressions.size()) {
+			// Propagate a failed operation without repeating its diagnostic.
+			return expressions[index];
+		}
+		internal("", "missing expression signature at index " + std::to_string(index), __FILE__, __LINE__);
+		break;
+	default:
+		internal("", "cannot infer the type of an undefined operand", __FILE__, __LINE__);
+	}
+	return Signature(Signature::UNKNOWN);
+}
+
 void Operand::set(State &values, vector<ValRef> &expressions, ValRef v) const {
 	if (isExpr()) {
 		if (index < expressions.size()) {

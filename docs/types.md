@@ -243,7 +243,7 @@ Reconsider those operations once their identities are known.
 
 ### Implementation status
 
-The [checker proposal](type-checker.md) describes the planned graph API.
+The [checker](type-checker.md) accepts bare scalar constants and variable roots.
 The [signature helpers](../arithmetic/type.h) operate on signatures
 supplied by their caller. Evaluating an expression does not run a
 graph-wide type check. The milestones in [TODO](../TODO) section 4

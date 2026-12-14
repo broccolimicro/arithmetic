@@ -37,6 +37,9 @@ _INTERFACE_ARG(TypeSet,
 // Return the element signature after one array index.
 Signature index(Signature receiver);
 
+// Slice the outermost dimension over [from, to), allowing empty ranges.
+Signature slice(Signature receiver, int from, int to);
+
 // Refresh the label's cached index for this receiver and return the member signature.
 Signature resolveMember(Signature receiver, Value &label, TypeSet types);
 

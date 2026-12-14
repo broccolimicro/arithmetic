@@ -89,8 +89,8 @@ when the source is constant. Keep the guard on the destination.
 ---------------------------
 
 Use substitute followed by tidy to specialize expressions. The proposed
-next pass walks the existing graph bottom-up, inferring a Signature for
-each operand, checking compatibility and resolving member indices. See
+next pass gathers operand constraints and propagates expected types back
+into numeric literals while checking compatibility and resolving members. See
 docs/types.md for the current division of work with the host registry.
 
 Suggested implementation order
@@ -162,7 +162,17 @@ Suggested implementation order
 
 [x] Infer strict equality and inequality and compare aggregates recursively.
 
-[ ] Infer signatures for literals, variable UIDs and operation results,
+[ ] Implement contextual numeric inference as specified in docs/types.md.
+    Keep unconstrained integers and reals distinct from empty signatures.
+    Test x == 0 and x == (1 + 2) with fixed<8> operands and a bool result.
+    Accept real literals for fixed and ufixed, reject them for explicit
+    integer types even when integral. Cover assignments, calls, aggregate
+    construction and ternary branches. Defer literal range and precision
+    checks to physical lowering.
+
+[ ] Pass const std::vector<Signature> &variables directly to the full
+    checker and index by UID. No variable lookup interface is needed.
+    Infer signatures for literals, variable UIDs and operation results,
     including roots with no stored operations. Implement operator typing
     intrinsically until encoding support exists. TypeSet::checkTypes
     concerns calls only. For a.b[i] + c, resolve b against the signature of a,
@@ -196,6 +206,8 @@ Suggested implementation order
 
 Open design questions
 
+- How should inference and overload resolution exchange unconstrained
+  numeric arguments and the concrete parameter types they adopt?
 - Does the host own every concrete type ID, including primitive types?
 - Which facts about built-in types do intrinsic typing rules need from
   the host? What signature should fixed<8> + fixed<16> produce?

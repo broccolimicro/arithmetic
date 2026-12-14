@@ -60,7 +60,12 @@ struct TypeSet {
 - For an explicit member call, put the receiver first in `args`, following
   the [current calling convention](evaluation.md#calls-and-type-services).
   The proposed `member` flag preserves the distinction from a free call.
-- Match exactly by kind, registry ID, rank and ordered bounds. Aliases
+- A parameter supplies context for a [numeric literal](types.md#contextual-numeric-literals)
+  or a literal-only numeric expression. For example, a `fixed<8>`
+  parameter accepts `1.5`. The request still needs a way to convey
+  unconstrained numeric arguments and return the selected parameter
+  types. Keep this design open until the inference representation is chosen.
+- Match concrete arguments exactly by kind, registry ID, rank and ordered bounds. Aliases
   already share IDs. No implicit casts, widening or reshaping.
 - A successful ID identifies one concrete specialization and overload.
   Repeating the same lookup returns the same ID. A negative ID indicates

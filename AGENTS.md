@@ -107,6 +107,16 @@ The [typing helpers](arithmetic/type.cpp) cover individual operations.
 Graph-wide inference and automatic member resolution remain pending.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 
+- Pass the variable signature vector directly to the full checker and
+  index by UID. Keep variable lookup out of `TypeSet`.
+- Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
+  Propagate expected types into literal-only expressions across operators,
+  assignments, calls and aggregate construction. For `fixed<8> x`, the
+  `0` in `x == 0` adopts `fixed<8>` while equality returns `bool`.
+  Keep unconstrained literals distinct from empty signatures. Integer
+  literals accept all numeric families. Real literals accept real types
+  and both `fixed` and `ufixed`, never explicit integer types. Defer
+  literal range and precision checks to physical lowering.
 - Check `Signature::empty()` before comparison. Comparing an empty
   signature reports an internal failure. Equality includes kind, ID and
   ordered bounds. `ident` preserves all three, including for terms.
@@ -145,7 +155,8 @@ for the current interface.
   types exist, custom operators can use ordinary terms with reserved
   names such as `operator+`.
 - Resolve each call in one host query using its name, concrete template
-  values and exact runtime input signatures, including array bounds.
+  values and runtime input constraints. Match concrete signatures exactly,
+  including array bounds. Parameter types supply context for literals.
   No implicit conversions. Return one concrete term ID and ordered output
   signatures. Preserve the ID through constant and runtime dispatch.
 - Today `tidy` can fold term invocations before input signatures are

@@ -113,8 +113,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Propagate expected types into literal-only expressions across operators,
   assignments, calls and aggregate construction. For `fixed<8> x`, the
   `0` in `x == 0` adopts `fixed<8>` while equality returns `bool`.
-  Keep unconstrained literals distinct from empty signatures. Integer
-  literals accept all numeric families. Real literals accept real types
+  `Signature::INTEGER` and `Signature::REAL` are nonempty despite ID -1.
+  Check `empty()` for failure and keep compatibility separate from equality.
+  Integer literals accept all numeric families. Real literals accept real types
   and both `fixed` and `ufixed`, never explicit integer types. Defer
   literal range and precision checks to physical lowering.
 - Check `Signature::empty()` before comparison. Comparing an empty

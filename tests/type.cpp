@@ -417,6 +417,24 @@ TEST_F(ArithmeticType, ValidityRequiresResolvedInputAndRegistry) {
 	EXPECT_TRUE(lookups.empty());
 }
 
+TEST(SignatureIdentity, PreservesUnconstrainedNumbersWithoutRegistryIds) {
+	for (auto kind : {Signature::INTEGER, Signature::REAL}) {
+		Signature number(kind);
+		EXPECT_FALSE(number.empty());
+		EXPECT_EQ(number.kind, kind);
+		EXPECT_EQ(number.id, -1);
+		EXPECT_TRUE(number.bounds.empty());
+		EXPECT_TRUE(ident(number) == number);
+		EXPECT_TRUE(Signature(kind, 42) == number);
+	}
+	for (auto kind : {Signature::TYPE, Signature::TERM}) {
+		Signature missing(kind);
+		EXPECT_TRUE(missing.empty());
+		EXPECT_EQ(missing.kind, Signature::UNKNOWN);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(SignatureComparison, OrdersByKindIdAndBounds) {
 	vector<Signature> ordered = {
 		{Signature::TYPE, 0},
@@ -426,7 +444,9 @@ TEST(SignatureComparison, OrdersByKindIdAndBounds) {
 		{Signature::TYPE, 0, {8, 4}},
 		{Signature::TYPE, 1},
 		{Signature::TERM, 0},
-		{Signature::TERM, 1}
+		{Signature::TERM, 1},
+		{Signature::INTEGER},
+		{Signature::REAL}
 	};
 	for (size_t i = 0; i < ordered.size(); ++i) {
 		for (size_t j = 0; j < ordered.size(); ++j) {

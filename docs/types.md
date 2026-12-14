@@ -264,7 +264,7 @@ track these separately.
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
 The [architecture guide](architecture.md#expression-type-inference)
-explains the interaction with constant folding. [BUGS](../BUGS) T01–T07
+explains the interaction with constant folding. [BUGS](../BUGS) T01–T06
 lists reproducible discrepancies and diagnostic issues.
 
 [`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type

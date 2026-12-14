@@ -223,6 +223,12 @@ must retain enough information to validate the original operands before
 such changes. The pass order is still open. See [TODO](../TODO) section
 4.2 and [BUGS](../BUGS) T01–T03.
 
+The [checker proposal](type-checker.md) updates operations and roots
+in place. It returns inferred root signatures without taking expected
+root types. The sublanguage checks each root in its statement context
+using a separate helper when needed. Intermediate signatures
+and constraints live for the duration of the check.
+
 ## Integration points
 
 See the [integration guide](integration.md) for ownership rules and working host adapters.

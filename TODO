@@ -152,11 +152,15 @@ Suggested implementation order
 [x] Preserve resolved type and term signatures through identity.
 
 [ ] Infer signatures for literals, variable UIDs and operation results,
-    including roots with no stored operations. TypeSet::checkTypes
-    returns only a bool. Provide a way to obtain operator and term result
-    signatures. For a.b[i] + c, resolve b against the signature of a,
+    including roots with no stored operations. Implement operator typing
+    intrinsically until encoding support exists. TypeSet::checkTypes
+    concerns calls only. For a.b[i] + c, resolve b against the signature of a,
     obtain memberType, remove the indexed dimension and check addition.
     Test nested selections and preservation of writable references.
+
+[ ] Review docs/typeset-proposal.md. Resolve calls in the host using
+    template values and exact input signatures. Return a concrete term
+    ID and ordered output signatures. Support unpacking tuple results.
 
 [ ] Connect resolved identifiers to consumers. CALL and MEMBER_CALL
     currently expect LABEL and dispatch by string. CAST also expects
@@ -182,12 +186,10 @@ Suggested implementation order
 Open design questions
 
 - Does the host own every concrete type ID, including primitive types?
-- Who determines built-in result signatures such as fixed<8> + fixed<16>?
-  Should checkTypes return a Signature or should inference be separate?
-- Should arithmetic provide a generic TypeTemplate binder or should
-  resolveType handle binding, defaults and specialization entirely?
-- Which declarations can TERM represent? Should calls dispatch solely
-  by resolved ID?
+- Which facts about built-in types do intrinsic typing rules need from
+  the host? What signature should fixed<8> + fixed<16> produce?
+- How should standalone overloaded term references and zero-output
+  calls be handled? How should the graph store tuple signatures?
 - Should type values carry array bounds for chan<fixed<8>[4]>? Signature
   stores bounds but Value::TYPE carries only a name and ID. Decide on
   negative dimensions and runtime slice lengths.

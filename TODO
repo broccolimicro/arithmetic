@@ -162,6 +162,9 @@ Suggested implementation order
 
 [x] Infer strict equality and inequality and compare aggregates recursively.
 
+[x] Represent unconstrained numeric expressions with nonempty INTEGER
+    and REAL signatures that need no registry ID.
+
 [ ] Implement contextual numeric inference as specified in docs/types.md.
     Keep unconstrained integers and reals distinct from empty signatures.
     Test x == 0 and x == (1 + 2) with fixed<8> operands and a bool result.

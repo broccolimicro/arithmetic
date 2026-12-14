@@ -21,18 +21,26 @@ The [template declarations](../arithmetic/template.h) use [expressions](expressi
 for arguments, bounds, and defaults. The [concrete descriptions](../arithmetic/type.h)
 use resolved signatures and [values](values.md).
 
-A `Signature` can refer to a `TYPE` or a `TERM`. The host interprets the
-ID in the corresponding namespace. A negative ID sets the kind to
-`UNKNOWN`. `empty()` checks for a negative ID or kind. It does not check
-the bounds. Keep the template if you also need the original name or
-argument expressions.
+A `TYPE` or `TERM` signature needs a registry ID in the corresponding
+host namespace. Constructing either with a negative ID produces an empty
+`UNKNOWN` signature. Keep the template if you also need the original
+name or argument expressions.
+
+`Signature(Signature::INTEGER)` and `Signature(Signature::REAL)` represent
+unconstrained numeric literals and expressions. The constructor stores
+`-1` in place of a registry ID for both kinds. They are nonempty and
+`ident` preserves them. Use `empty()` to check for failure.
 
 ## Compare signatures
 
-For resolved signatures, `==` and `!=` compare the kind, registry ID and
+For nonempty signatures, `==` and `!=` compare the kind, registry ID and
 ordered array bounds. Aliases with the same ID and bounds compare equal
 within a namespace. A scalar differs from a one-element array, and bounds
 `{4, 8}` differ from `{8, 4}`.
+
+Two unconstrained integers compare equal, as do two unconstrained reals.
+`INTEGER` and `REAL` differ from each other and from every concrete type.
+Contextual compatibility is a separate inference rule.
 
 `operator<` orders signatures lexicographically by kind, then ID, then
 bounds. Check `empty()` before comparing lookup results or inserting them

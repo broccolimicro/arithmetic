@@ -14,9 +14,12 @@ struct Signature {
 		UNKNOWN = -1,
 		TYPE = 0,
 		TERM = 1,
+		INTEGER = 2,
+		REAL = 3,
 	};
 
 	Kind kind;
+	// Registry ID for TYPE or TERM. Unconstrained numeric kinds use -1.
 	int id;
 	// Array dimensions, outermost first. Scalars have no bounds.
 	std::vector<int> bounds;
@@ -27,7 +30,7 @@ struct Signature {
 	bool empty() const;
 };
 
-// Both signatures must be resolved. Use empty() to test for a failed lookup.
+// Both signatures must be nonempty. Numeric kinds compare without a registry.
 bool operator==(Signature a, Signature b);
 bool operator!=(Signature a, Signature b);
 bool operator<(Signature a, Signature b);

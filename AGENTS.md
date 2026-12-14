@@ -110,21 +110,26 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 
 ### Signature inference
 
-The [typing helpers](arithmetic/type.cpp) cover individual operations.
-Graph-wide inference and automatic member resolution remain pending.
+The graph checker is live. See [operation coverage](docs/type-checker.md#operation-coverage)
+before assuming a [typing helper](arithmetic/type.cpp) is reachable.
+Automatic member lookup and contextual numeric binding remain pending.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 
 - Pass the variable signature vector directly to the full checker and
   index by UID. Keep variable lookup out of `TypeSet`.
 - Read the [contextual inference proposal](docs/contextual-inference.md)
   and [checker guide](docs/type-checker.md) before extending traversal.
-  Both checkTypes overloads support scalar literals, variables, identity,
-  validity, wire and Boolean gates via UpIterator. Return only inferred root
-  signatures. Do not pass expected
-  root types into the checker. The sublanguage checks root uses separately
-  with a helper for concrete targets. Keep intermediate typing
-  facts temporary and preserve executable resolution in the graph. The
-  in-place API is proposed. Duplicate evaluated constants for
+  Both `checkTypes` overloads mutate the graph and return only root
+  signatures. The sublanguage owns expected types. Its separate root
+  helper is planned. Preserve original edges for signature lookup and
+  read remapped values for evaluation and registry queries. Keep
+  intermediate types temporary. Save executable identities in the graph.
+- Handle metadata in `checkOperation` before generic signature dispatch.
+  For MEMBER, write back the resolved label explicitly. Label equality
+  ignores its index, so an operand comparison can miss that update.
+  Test rechecking a folded root (T07) and record registry arguments,
+  since comparing IDs alone can miss a conversion error (T02).
+- When implementing contextual binding, duplicate evaluated constants for
   distinct target signatures. Keep differently typed copies distinct
   during cleanup. Preserve any unconstrained root. Never duplicate runtime
   calls to bind constants. See [TODO](TODO) section 4.2 for implementation.

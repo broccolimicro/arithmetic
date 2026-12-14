@@ -91,7 +91,7 @@ when the source is constant. Keep the guard on the destination.
 A checked helper has its own tests. Graph integration, evaluation and
 host integration have separate checks. See docs/types.md for current
 behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T06 for the gaps between inference and evaluation.
+and BUGS T01-T07 for the gaps between inference and evaluation.
 
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -151,10 +151,17 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     nested mixed inputs and propagate shared failures without duplicates.
 [x] Dispatch BOOLEAN_NOT, BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR.
     Check scalar Boolean inputs and reject wire results in Boolean gates.
-[ ] Connect the operation helpers below. Resolve member labels after
-    inferring the receiver. Test a.b[i] + c, nested selections and
-    preservation of writable references. Diagnose literal receivers
-    accurately (T06).
+[ ] Recognize resolved named STRUCT operands by ID (T07). Check the
+    same invocation twice and verify the second check needs no lookup.
+[ ] Connect MEMBER first. Resolve the label from the receiver signature
+    and save its index even when only the cache changed. Test nested
+    selection, stale indices, writable locations and missing fields.
+    Diagnose literal receivers accurately (T06).
+[ ] Connect INDEX and slices, then TYPED_ARRAY. Separate type metadata
+    from payloads and preserve the element type of an empty result (T05).
+[ ] Connect EQUAL, NOT_EQUAL and TERNARY. Track operand conversions
+    independently of the result. Test mixed numeric equality and a
+    Boolean condition with numeric branches (T02, T03).
 
 4.3 Intrinsic operator rules
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -188,8 +195,11 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     Bind integer literals to integer, fixed-point and real types. Real
     literals accept fixed, ufixed and real types, never explicit integer
     types even for 1.0. Test x == 0 and flag ? x : 1.5 for fixed<8> x.
-[ ] Specify truthiness, ordering, sign tests, negation, inverse, arithmetic,
-    integer division, modulo, shifts and explicit casts. Decide the result
+[x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV
+    and INTMOD in the checker. INTMOD requires integer constants.
+[ ] Specify truthiness, ordering, sign tests, inverse, casts and the
+    rules for concrete operands in negation, arithmetic,
+    integer division, modulo and shifts. Decide the result
     of fixed<8> + fixed<16>. Keep operator typing intrinsic for now.
 [ ] Check structure construction by member count, order and signatures.
     Bind constants in structure and array elements and preserve type IDs.
@@ -234,6 +244,9 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
 4.6 Evaluation and physical lowering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+[ ] Make mixed arithmetic agree across checked folding, tidy and
+    template evaluation (T02). Record the kind and value passed to
+    resolveType for T<1 + 2.5> and T<2.5 + 1> before comparing IDs.
 [ ] Compare inferred types with folded and runtime values (T01-T05).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.

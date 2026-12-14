@@ -96,7 +96,7 @@ machine's integer or floating-point representation.
 
 **Agreed root policy.** Expression checking takes no expected root type.
 A constant-only root such as `1 + 2` returns an unconstrained signature.
-The sublanguage checks the enclosing use and can call the separate
+The sublanguage checks the enclosing use and will be able to call the proposed
 [root helper](type-checker.md#checking-a-root-in-the-sublanguage) to
 bind the result. The existing `requireConcrete` flag controls template
 invocation resolution.

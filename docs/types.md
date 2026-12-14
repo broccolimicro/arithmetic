@@ -110,10 +110,9 @@ See the [contextual inference proposal](contextual-inference.md) for
 operand constraints and shared expressions. The sublanguage checks
 root compatibility separately using the proposed [root helper](type-checker.md#checking-a-root-in-the-sublanguage).
 
-These rules describe the planned expression type checker. Several
-helpers already accept constants, but binding numeric literals to
-concrete types is still pending. The full checker will take
-a `const std::vector<Signature> &variables` argument and look up each
+Binding numeric literals to concrete types is still pending.
+The checker takes
+a `const std::vector<Signature> &variables` argument and looks up each
 variable directly by UID, including when the root is a single variable.
 The host registry does not supply variable bindings.
 
@@ -262,10 +261,10 @@ track these separately.
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
 | Aggregates | Array signature checks, constant index and slice checks, member lookup given a receiver | Automatic resolution, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
-| Expressions and statements | Multi-root traversal, identity, validity, wire and Boolean dispatch | Further operation dispatch, assignment and guard checking |
+| Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
 The [architecture guide](architecture.md#expression-type-inference)
-explains the interaction with constant folding. [BUGS](../BUGS) T01–T06
+explains the interaction with constant folding. [BUGS](../BUGS) T01–T07
 lists reproducible discrepancies and diagnostic issues.
 
 [`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type

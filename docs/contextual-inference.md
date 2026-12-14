@@ -2,8 +2,8 @@
 
 **Design proposal.** The [signature helpers](types.md#implementation-status)
 work on individual operations today. This document describes what the
-planned checker must preserve. It leaves the C++ API and storage layout
-to the next design step.
+planned checker must preserve. The [API proposal](type-checker.md)
+describes how to resolve the graph and return only root signatures.
 
 ## What a use of an expression needs
 
@@ -60,8 +60,8 @@ of the other copy or the precision of the addition.
 Uses with identical target signatures may reuse a bound copy. Cleanup
 must keep differently typed copies distinct even when their payloads
 are equal. Restrict duplication to constants. Preserve runtime calls
-and writable references. The checker API still needs to specify where
-the copies live and how callers obtain updated roots.
+and writable references. The [checker proposal](type-checker.md) places copies
+in the resolved graph or roots and returns only root signatures.
 
 ## Propagation rules
 
@@ -83,7 +83,7 @@ order. They include planned behavior beyond today's helpers.
 | Ternary | Require a scalar Boolean condition and check both branches. For a fully constant ternary, evaluate in the common branch kind before binding the result. |
 | Boolean gate | Require scalar Boolean inputs. A concrete input binds Boolean constants to registered `bool`. |
 | Wire gate or validity | Accept each data operand independently. A wire result imposes no common payload type. Reject terms. |
-| Assignment | Check that the destination is writable and pass its signature to the source. |
+| Assignment | The sublanguage checks writability and uses the root helper to check the inferred source against the destination. |
 | Typed array | Apply the declared element signature to every payload slot. Retain it even when there are no elements. |
 | Member access | Resolve the receiver before the label. Retain the member position for that layout and preserve the destination reference. |
 | Call | Supply argument signatures to the host. Apply the selected parameter signatures to their respective arguments. Keep outputs separate. |
@@ -94,11 +94,12 @@ result of `1 == 2.5` leaves the numeric operands with common kind `REAL`.
 It supplies no numeric width. Do not guess an encoding from the host
 machine's integer or floating-point representation.
 
-**Agreed root policy.** Without an expected type, return the
-unconstrained signature of a literal-only root such as `1 + 2`. Require a
-concrete type when a consumer needs one. A missing expectation alone
-does not make a literal unresolved. The existing `requireConcrete` flag
-controls template invocation resolution.
+**Agreed root policy.** Expression checking takes no expected root type.
+A constant-only root such as `1 + 2` returns an unconstrained signature.
+The sublanguage checks the enclosing use and can call the separate
+[root helper](type-checker.md#checking-a-root-in-the-sublanguage) to
+bind the result. The existing `requireConcrete` flag controls template
+invocation resolution.
 
 ## Checking and evaluation
 
@@ -122,7 +123,7 @@ child result. Defer literal range and precision checks to physical lowering.
 ## Verification cases
 
 - Check a bare literal, a variable root and identity with no unnecessary
-  registry lookup. Include a root with an explicit expected type.
+  registry lookup. Check a bound copy separately in the sublanguage.
 - Check the shared sum in both root orders. Verify distinct copies of
   `3` bound to `fixed<8>` and `fixed<16>`, plus an unconstrained root.
   Repeat after cleanup to catch accidental merging.
@@ -137,7 +138,7 @@ child result. Defer literal range and precision checks to physical lowering.
   for mixed numeric constants and verify that empty arrays retain their
   element signature.
 
-The next API design must specify how callers supply root expectations,
-retrieve operand bindings and resolved selections, and consume results
-after graph changes. Numeric family queries, arithmetic result widths
+The [checker proposal](type-checker.md) describes how callers receive root
+signatures and check their use after intermediate
+typing information has been discarded. Numeric family queries, arithmetic result widths
 and overload ambiguity rules remain separate decisions.

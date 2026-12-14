@@ -118,16 +118,18 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
 
 [x] Draft the inference contract and verification cases in
     docs/contextual-inference.md. Constant roots remain unconstrained
-    without an expected type.
+    until used. The checker accepts no expected root types.
 [x] Establish evaluation before binding. For fixed<8> x, x == (1 + 2)
     computes exact integer 3, binds 3 to fixed<8> and returns registered
     bool. Duplicate the evaluated constant for distinct target types.
-[ ] Define how operation rules return operand constraints alongside the
+[x] Specify root-only signature results in docs/type-checker.md. Keep
+    intermediate signatures and constraints local to the checking pass.
+[ ] Implement operation rules that return operand constraints alongside the
     result signature. Stop contextual binding at constant results.
-[ ] Implement duplication at binding. Decide how to return updated roots
-    and store signatures on copies. Test one shared sum used as fixed<8>,
-    fixed<16> and an unconstrained root in both traversal orders. Verify
-    cleanup keeps differently typed copies distinct.
+[ ] Implement duplication at binding. Update roots and materialize
+    binding effects before discarding intermediate signatures. Test one
+    shared sum used as fixed<8>, fixed<16> and an unconstrained root in
+    both traversal orders. Verify cleanup preserves distinct bindings.
 [ ] Establish the order of substitution, invocation resolution, checking
     and simplification. Preserve operand types until checked (T01).
 [ ] Implement a first traversal for literals, variables and identity.
@@ -205,6 +207,8 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+[ ] Provide a separate root compatibility and constant binding helper
+    for sublanguages. Test inference independently from the enclosing use.
 [ ] Validate assignments, writable destinations and guard types. Cover
     wire assignments from vdd and gnd. The planned sync operator preserves
     its first operand's signature and location.

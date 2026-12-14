@@ -18,6 +18,7 @@ expression from construction to assignment.
 | [Rewriting](rewriting.md) | How do I simplify an expression, write rules, and control termination? |
 | [Types and templates](types.md) | How do parameters and bounds become a resolved signature? |
 | [Contextual inference proposal](contextual-inference.md) | How do expected types reach constants inside shared expressions? |
+| [Type checker proposal](type-checker.md) | How does checking resolve a graph and return root signatures? |
 | [TypeSet proposal](typeset-proposal.md) | How should the host resolve overloaded calls and return multiple outputs? |
 | [Integration](integration.md) | How do I connect host storage, functions, symbols, and optimizers? |
 | [Development](development.md) | How do I build, test, debug, and extend the implementation? |

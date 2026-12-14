@@ -107,7 +107,8 @@ Both failures return an empty signature.
 ## Contextual numeric literals
 
 See the [contextual inference proposal](contextual-inference.md) for
-operand constraints, shared expressions and root expectations.
+operand constraints and shared expressions. The sublanguage checks
+root compatibility separately using the proposed [root helper](type-checker.md#checking-a-root-in-the-sublanguage).
 
 These rules describe the planned expression type checker. Several
 helpers already accept constants, but binding numeric literals to
@@ -242,6 +243,7 @@ Reconsider those operations once their identities are known.
 
 ### Implementation status
 
+The [checker proposal](type-checker.md) describes the planned graph API.
 The [signature helpers](../arithmetic/type.h) operate on signatures
 supplied by their caller. Evaluating an expression does not run a
 graph-wide type check. The milestones in [TODO](../TODO) section 4

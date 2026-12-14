@@ -183,8 +183,9 @@ before using a result as a write destination.
 
 - `Slice::member(i)` selects a structure member by position.
 - `Slice::index(i)` selects an element or bit.
-- `Slice::slice(from, to)` selects a nonempty half-open range. A subsequent
-  index is relative to the range, so index 1 within `[2, 5)` selects index 3.
+- `Slice::slice(start, length)` selects a possibly empty range. Further
+  selections are relative to that range. Index 1 within `[2:3]` selects
+  index 3 of the original variable. A zero-length write changes no elements.
 
 For a standalone value use `get` and `set` with a slice. For a variable use
 `State::get` and `State::set` with the full reference. The

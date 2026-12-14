@@ -4,6 +4,8 @@ Start with the [quick start](../README.md#quick-start) to compile a small
 program, or read the [architecture guide](architecture.md) to follow an
 expression from construction to assignment.
 
+See [SEMANTICS](../SEMANTICS) for migration examples and changes since `develop`.
+
 ## Guides
 
 | Guide | Questions it answers |

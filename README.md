@@ -32,6 +32,9 @@ encoded across multiple wires, including integers and structured values.
 Read [Design concepts](docs/concepts.md) for the intended semantics and
 the physical assumptions behind them.
 
+See [SEMANTICS](SEMANTICS) for changes since `develop`, including the
+change from an exclusive end to a length in slice expressions.
+
 ## Build and test
 
 Run these commands from the library root with GNU Make and a C++17 compiler.

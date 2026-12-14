@@ -63,7 +63,7 @@ A `State` indexes values by variable UID. A `Reference` pairs a UID with a
 `Slice` that can select nested members, indices, or a range. A `ValRef`
 carries the computed `val` and, when the result is addressable, its `ref`.
 
-For example, selecting the half-open range `[1, 4)` of a variable holding
+For example, selecting three elements starting at index 1 of a variable holding
 `[10, 20, 30, 40]` yields `[20, 30, 40]`. Writing `[21, 31, 41]` through
 the returned reference changes the original variable to `[10, 21, 31, 41]`.
 The [slice tests](../tests/expression.cpp) exercise both directions.

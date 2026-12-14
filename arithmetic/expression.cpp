@@ -371,9 +371,9 @@ Expression Expression::operator()(Expression idx) const {
 	return e.push(Operation::INDEX, {e.top, e.append(idx)});
 }
 
-Expression Expression::operator()(Expression from, Expression to) const {
+Expression Expression::operator()(Expression start, Expression length) const {
 	Expression e = *this;
-	return e.push(Operation::INDEX, {e.top, e.append(from), e.append(to)});
+	return e.push(Operation::INDEX, {e.top, e.append(start), e.append(length)});
 }
 
 Expression Expression::operator()(Operand idx) const {
@@ -381,19 +381,19 @@ Expression Expression::operator()(Operand idx) const {
 	return e.push(Operation::INDEX, {e.top, idx});
 }
 
-Expression Expression::operator()(Operand from, Operand to) const {
+Expression Expression::operator()(Operand start, Operand length) const {
 	Expression e = *this;
-	return e.push(Operation::INDEX, {e.top, from, to});
+	return e.push(Operation::INDEX, {e.top, start, length});
 }
 
-Expression Expression::operator()(Operand from, Expression to) const {
+Expression Expression::operator()(Operand start, Expression length) const {
 	Expression e = *this;
-	return e.push(Operation::INDEX, {e.top, from, e.append(to)});
+	return e.push(Operation::INDEX, {e.top, start, e.append(length)});
 }
 
-Expression Expression::operator()(Expression from, Operand to) const {
+Expression Expression::operator()(Expression start, Operand length) const {
 	Expression e = *this;
-	return e.push(Operation::INDEX, {e.top, e.append(from), to});
+	return e.push(Operation::INDEX, {e.top, e.append(start), length});
 }
 
 Expression &Expression::substitute(std::vector<size_t> from, std::vector<Expression> to) {

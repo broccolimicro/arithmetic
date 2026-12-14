@@ -518,34 +518,31 @@ static Value foldCheckedConstant(const Operation &op, const Signature &result, T
 	return value;
 }
 
-static Signature checkIndex(Signature receiver, Signature position, const Operand &operand, TypeSet types) {
-	if (receiver.empty() or position.empty()) {
-		return Signature(Signature::UNKNOWN);
+static bool checkIndexOperand(Signature position, const Operand &operand, TypeSet types) {
+	if (position.empty()) {
+		return false;
 	}
 	Signature::Kind kind = position.kind;
 	if (position.kind == Signature::TYPE and position.bounds.empty()) {
 		if (types.empty()) {
 			internal("", "cannot classify an array index without a type registry", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
+			return false;
 		}
 		kind = types.builtinKind(position.id);
 		if (kind == Signature::UNKNOWN) {
 			internal("", "unknown array index type " + std::to_string(position.id), __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
+			return false;
 		}
 	}
 	if (kind != Signature::INTEGER or not position.bounds.empty()) {
 		error("", "array index must be a scalar integer", __FILE__, __LINE__);
-		return Signature(Signature::UNKNOWN);
+		return false;
 	}
-	if (operand.isConst() and operand.cnst.isValid()) {
-		if (operand.cnst.type != Value::INT) {
-			internal("", "expected an integer value for array index", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		return index(receiver, operand.cnst.ival);
+	if (operand.isConst() and operand.cnst.isValid() and operand.cnst.type != Value::INT) {
+		internal("", "expected an integer value for array index", __FILE__, __LINE__);
+		return false;
 	}
-	return index(receiver);
+	return true;
 }
 
 static Signature checkOperation(OperationSet operations, const Operation &original,
@@ -589,10 +586,34 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 		// Label equality ignores the cached position, including a cleared index.
 		operations.setExpr(curr);
-	} else if (curr.func == Operation::INDEX and curr.operands.size() == 2) {
+	} else if (curr.func == Operation::INDEX) {
+		if (curr.operands.size() != 2 and curr.operands.size() != 3) {
+			internal("", "index expects a receiver, start and optional length", __FILE__, __LINE__);
+			return result;
+		}
 		Signature receiver = original.operands[0].getSignature(variables, expressions);
-		Signature position = original.operands[1].getSignature(variables, expressions);
-		result = checkIndex(receiver, position, curr.operands[1], types);
+		if (receiver.empty()) {
+			return result;
+		}
+		for (size_t i = 1; i < curr.operands.size(); ++i) {
+			Signature position = original.operands[i].getSignature(variables, expressions);
+			if (not checkIndexOperand(position, curr.operands[i], types)) {
+				return result;
+			}
+		}
+		const Operand &start = curr.operands[1];
+		bool known = start.isConst() and start.cnst.isValid();
+		if (curr.operands.size() == 2) {
+			result = known ? index(receiver, start.cnst.ival) : index(receiver);
+		} else {
+			const Operand &length = curr.operands[2];
+			if (not length.isConst() or not length.cnst.isValid()) {
+				error("", "slice length must be a constant integer", __FILE__, __LINE__);
+				return result;
+			}
+			// For a dynamic start, check that the length fits at offset zero.
+			result = slice(receiver, known ? start.cnst.ival : 0, length.cnst.ival);
+		}
 	} else {
 		result = original.getSignature(variables, expressions, types);
 	}

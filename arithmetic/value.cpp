@@ -11,26 +11,26 @@ uint64_t lowBitMask(size_t width) {
 }
 
 Slice::Slice() {
-	this->from = 0;
-	this->to = std::numeric_limits<size_t>::max();
+	this->start = 0;
+	this->length = std::numeric_limits<size_t>::max();
 }
 
 Slice::~Slice() {
 }
 
 bool Slice::isSlice() const {
-	return to != std::numeric_limits<size_t>::max();
+	return length != std::numeric_limits<size_t>::max();
 }
 
 bool Slice::index(size_t index) {
-	if (index >= to - from) {
-		printf("error: index %zu out of bounds for array of size %zu\n", index, to-from);
+	if (index >= length) {
+		printf("error: index %zu out of bounds for array of size %zu\n", index, length);
 		return false;
 	}
-	idx.push_back(from + index);
+	idx.push_back(start + index);
 	memb.push_back(false);
-	from = 0;
-	to = std::numeric_limits<size_t>::max();
+	start = 0;
+	length = std::numeric_limits<size_t>::max();
 	return true;
 }
 
@@ -44,13 +44,13 @@ bool Slice::member(size_t index) {
 	return true;
 }
 
-bool Slice::slice(size_t from, size_t to) {
-	if (from >= to or to > this->to - this->from or (not isSlice() and to == this->to)) {
-		printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", from, to, this->to-this->from);
+bool Slice::slice(size_t start, size_t length) {
+	if (length == std::numeric_limits<size_t>::max() or start > this->length or length > this->length - start) {
+		printf("error: slice [%zu:%zu] out of bounds for array of size %zu\n", start, length, this->length);
 		return false;
 	}
-	this->to = this->from + to;
-	this->from = this->from + from;
+	this->start += start;
+	this->length = length;
 	return true;
 }
 
@@ -64,7 +64,7 @@ std::string Slice::to_string() const {
 		}
 	}
 	if (isSlice()) {
-		result += "[" + ::to_string(from) + ":" + ::to_string(to) + "]";
+		result += "[" + ::to_string(start) + ":" + ::to_string(length) + "]";
 	}
 	return result;
 }
@@ -410,12 +410,12 @@ void Value::set(Slice slice, Value v, bool define) {
 
 	Slice accum;
 	for (; i < (int)slice.idx.size() and dst->type == Value::INT; i++) {
-		if (slice.memb[i] or slice.idx[i] >= std::numeric_limits<uint64_t>::digits or not accum.slice(slice.idx[i], slice.idx[i]+1)) {
+		if (slice.memb[i] or slice.idx[i] >= std::numeric_limits<uint64_t>::digits or not accum.slice(slice.idx[i], 1)) {
 			return;
 		}
 	}
 
-	if (slice.isSlice() and not accum.slice(slice.from, slice.to)) {
+	if (slice.isSlice() and not accum.slice(slice.start, slice.length)) {
 		return;
 	}
 
@@ -425,31 +425,34 @@ void Value::set(Slice slice, Value v, bool define) {
 		}
 
 		if (dst->type == Value::ARRAY) {
-			if (v.type != Value::ARRAY or v.arr.size() != slice.to - slice.from) {
+			if (v.type != Value::ARRAY or v.arr.size() != slice.length) {
 				printf("error: array slice assignment requires an array of matching length\n");
 				return;
 			}
-			if (slice.to > dst->arr.size()) {
+			if (slice.start + slice.length > dst->arr.size()) {
 				if (define) {
-					dst->arr.resize(slice.to);
+					dst->arr.resize(slice.start + slice.length);
 				} else {
-					printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", slice.from, slice.to, dst->arr.size());
+					printf("error: slice [%zu:%zu] out of bounds for array of size %zu\n", slice.start, slice.length, dst->arr.size());
 					return;
 				}
 			}
-			for (size_t j = slice.from; j != slice.to; j++) {
-				dst->arr[j] = v.arr[j-slice.from];
+			for (size_t j = 0; j < slice.length; j++) {
+				dst->arr[slice.start + j] = v.arr[j];
 			}
 		} else if (dst->type == Value::INT) {
 			if (v.type != Value::INT) {
 				printf("error: cannot assign a non-integer value to an integer bitslice\n");
 				return;
 			}
-			if (accum.to > std::numeric_limits<uint64_t>::digits) {
+			if (accum.start + accum.length > std::numeric_limits<uint64_t>::digits) {
 				printf("error: integer bitslice exceeds %d bits\n", std::numeric_limits<uint64_t>::digits);
 				return;
 			}
-			if (accum.from == 0 and accum.to == std::numeric_limits<uint64_t>::digits) {
+			if (accum.length == 0) {
+				return;
+			}
+			if (accum.start == 0 and accum.length == std::numeric_limits<uint64_t>::digits) {
 				*dst = v;
 				return;
 			}
@@ -460,8 +463,8 @@ void Value::set(Slice slice, Value v, bool define) {
 			if (not dst->isValid()) {
 				return;
 			}
-			uint64_t mask = lowBitMask(accum.to-accum.from) << accum.from;
-			dst->ival = (uint64_t(dst->ival) & ~mask) | ((uint64_t(v.ival) << accum.from) & mask);
+			uint64_t mask = lowBitMask(accum.length) << accum.start;
+			dst->ival = (uint64_t(dst->ival) & ~mask) | ((uint64_t(v.ival) << accum.start) & mask);
 		} else {
 			printf("internal:%s:%d: slice operator expected array or integer type\n", __FILE__, __LINE__);
 		}
@@ -510,19 +513,21 @@ Value Value::get(Slice slice) const {
 		if (curr.isUndef()) {
 			return Value::undef();
 		} else if (curr.type == Value::ARRAY) {
-			if (slice.from >= slice.to or slice.to > curr.arr.size()) {
+			if (slice.start > curr.arr.size() or slice.length > curr.arr.size() - slice.start) {
 				if (not curr.isUnknown()) {
-					printf("error: range [%zu, %zu) out of bounds for array of size %zu\n", slice.from, slice.to, curr.arr.size());
+					printf("error: slice [%zu:%zu] out of bounds for array of size %zu\n", slice.start, slice.length, curr.arr.size());
 				}
 				return Value::undef();
 			}
-			curr.arr = vector<Value>(curr.arr.begin()+slice.from, curr.arr.begin()+slice.to);
+			auto first = curr.arr.begin() + slice.start;
+			curr.arr = vector<Value>(first, first + slice.length);
 		} else if (curr.type == Value::INT) {
-			if (slice.from >= slice.to or slice.to > std::numeric_limits<uint64_t>::digits) {
+			if (slice.start > std::numeric_limits<uint64_t>::digits or
+					slice.length > std::numeric_limits<uint64_t>::digits - slice.start) {
 				return Value::undef();
 			}
 			if (curr.isValid()) {
-				curr.ival = (curr.ival >> slice.from) & lowBitMask(slice.to-slice.from);
+				curr.ival = slice.length == 0 ? 0 : (curr.ival >> slice.start) & lowBitMask(slice.length);
 			}
 		} else {
 			printf("internal:%s:%d: expected array or integer type\n", __FILE__, __LINE__);
@@ -1433,62 +1438,37 @@ ValRef index(ValRef v, Value i) {
 	return Value::X();
 }
 
-Value index(Value v, Value f, Value t) {
-	if (f.isUnstable() or t.isUnstable()) {
-		return Value::X(Value::ARRAY);
-	} else if (f.isNeutral() or t.isNeutral()) {
-		return Value::gnd(Value::ARRAY);
-	} else if (f.isUnknown() or t.isUnknown()) {
-		return Value::U(Value::ARRAY);
-	} else if (v.type == Value::ARRAY and f.type == Value::INT and t.type == Value::INT) {
-		if (f.ival >= 0 and f.ival < t.ival and t.ival <= (int)v.arr.size()) {
-			v.arr = vector<Value>(v.arr.begin()+f.ival, v.arr.begin()+t.ival);
-			return v;
-		}
-		printf("error: range [%ld, %ld) out of bounds for array of size %zu\n", (long)f.ival, (long)t.ival, v.arr.size());
-		return Value::X(Value::ARRAY);
-	} else if (v.type == Value::INT and f.type == Value::INT and t.type == Value::INT) {
-		if (f.ival < 0 or f.ival >= t.ival or uint64_t(t.ival) > std::numeric_limits<uint64_t>::digits) {
-			return Value::X(Value::INT);
-		}
-		if (v.isValid()) {
-			v.ival = (v.ival >> f.ival) & lowBitMask(t.ival-f.ival);
-		}
-		return v;
-	}
-	printf("error: 'operator[]' not defined for '%s', '%s', and '%s'\n", v.ctypeName(), f.ctypeName(), t.ctypeName());
-	return Value::X(Value::ARRAY);
+Value index(Value v, Value start, Value length) {
+	return index(ValRef(v), start, length).val;
 }
 
-ValRef index(ValRef v, Value f, Value t) {
-	if (f.isUnstable() or t.isUnstable()) {
+ValRef index(ValRef v, Value start, Value length) {
+	if (start.isUnstable() or length.isUnstable()) {
 		return Value::X(Value::ARRAY);
-	} else if (f.isNeutral() or t.isNeutral()) {
+	} else if (start.isNeutral() or length.isNeutral()) {
 		return Value::gnd(Value::ARRAY);
-	} else if (f.isUnknown() or t.isUnknown()) {
+	} else if (start.isUnknown() or length.isUnknown()) {
 		return Value::U(Value::ARRAY);
-	} else if (v.val.type == Value::ARRAY and f.type == Value::INT and t.type == Value::INT) {
-		if (f.ival >= 0 and f.ival < t.ival and t.ival <= (int)v.val.arr.size()) {
-			v.val.arr = vector<Value>(v.val.arr.begin()+f.ival, v.val.arr.begin()+t.ival);
-			if (not v.ref.isUndef()) {
-				v.ref.slice.slice((size_t)f.ival, (size_t)t.ival);
-			}
-			return v;
-		}
-		printf("error: range [%ld, %ld) out of bounds for array of size %zu\n", (long)f.ival, (long)t.ival, v.val.arr.size());
-		return Value::X(Value::ARRAY);
-	} else if (v.val.type == Value::INT and f.type == Value::INT and t.type == Value::INT) {
-		v.val = index(v.val, f, t);
-		if (f.ival < 0 or f.ival >= t.ival or uint64_t(t.ival) > std::numeric_limits<uint64_t>::digits) {
-			return v.val;
-		}
-		if (not v.ref.isUndef()) {
-			v.ref.slice.slice((size_t)f.ival, (size_t)t.ival);
-		}
-		return v;
 	}
-	printf("error: 'operator[]' not defined for '%s', '%s', and '%s'\n", v.val.ctypeName(), f.ctypeName(), t.ctypeName());
-	return Value::X(Value::ARRAY);
+	if ((v.val.type != Value::ARRAY and v.val.type != Value::INT) or start.type != Value::INT or length.type != Value::INT) {
+		printf("error: 'operator[]' not defined for '%s', '%s', and '%s'\n", v.val.ctypeName(), start.ctypeName(), length.ctypeName());
+		return Value::X(Value::ARRAY);
+	}
+	size_t size = v.val.type == Value::ARRAY ? v.val.arr.size() : std::numeric_limits<uint64_t>::digits;
+	if (start.ival < 0 or length.ival < 0 or uint64_t(start.ival) > size or uint64_t(length.ival) > size - start.ival) {
+		printf("error: slice [%ld:%ld] out of bounds for size %zu\n", (long)start.ival, (long)length.ival, size);
+		return Value::X(v.val.type);
+	}
+	if (v.val.type == Value::ARRAY) {
+		auto first = v.val.arr.begin() + start.ival;
+		v.val.arr = vector<Value>(first, first + length.ival);
+	} else if (v.val.isValid()) {
+		v.val.ival = length.ival == 0 ? 0 : (v.val.ival >> start.ival) & lowBitMask(length.ival);
+	}
+	if (not v.ref.isUndef() and not v.ref.slice.slice(start.ival, length.ival)) {
+		return Value::X(v.val.type);
+	}
+	return v;
 }
 
 Value member(Value v0, Value v1) {

@@ -1197,27 +1197,90 @@ TEST(SignatureIndex, ReportsUnresolvedReceiverAsInternalFailure) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticType, ChecksSliceWithVariableStartAndFoldedLength) {
+	Expression a = Expression::varOf(0);
+	Expression expr = a(Expression::varOf(1), Expression::intOf(1) + Expression::intOf(2));
+	for (int id : {SignedInteger, UnsignedInteger}) {
+		Signature result = arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {5}}, {Signature::TYPE, id}}, *this);
+		ASSERT_FALSE(result.empty());
+		EXPECT_TRUE(result == Signature(Signature::TYPE, 42, {3}));
+	}
+	State values(0, Value::arrOf({1, 2, 3, 4, 5}));
+	values.push_back(Value::intOf(2));
+	ValRef selected = evaluate(expr, expr.top, values);
+	ASSERT_FALSE(selected.ref.isUndef());
+	EXPECT_TRUE(areSame(selected.val, Value::arrOf({3, 4, 5})));
+	values.set(selected.ref, Value::arrOf({6, 7, 8}));
+	EXPECT_TRUE(areSame(values.get(0), Value::arrOf({1, 2, 6, 7, 8})));
+	values.set(1, Value::intOf(3));
+	ValRef invalid = evaluate(expr, expr.top, values);
+	EXPECT_TRUE(invalid.val.isUnstable());
+	EXPECT_TRUE(invalid.ref.isUndef());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ChecksEmptyAndConstantSlicesWithoutRegistry) {
+	Expression a = Expression::varOf(0);
+	for (int length : {0, 2, 4}) {
+		Expression expr = a(Operand::intOf(4 - length), Operand::intOf(length));
+		Signature result = arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4, 8}}});
+		ASSERT_FALSE(result.empty());
+		EXPECT_TRUE(result == Signature(Signature::TYPE, 42, {length, 8}));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ChecksEmptySliceAtVariableStart) {
+	Expression expr = Expression::varOf(0)(Expression::varOf(1), Operand::intOf(0));
+	Signature result = arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, {Signature::TYPE, SignedInteger}}, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 42, {0}));
+	State values(0, Value::arrOf({1, 2, 3, 4}));
+	values.push_back(Value::intOf(4));
+	EXPECT_TRUE(areSame(evaluate(expr, expr.top, values).val, Value::arrOf({})));
+	values.set(1, Value::intOf(5));
+	EXPECT_TRUE(evaluate(expr, expr.top, values).val.isUnstable());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RejectsInvalidSlices) {
+	Expression a = Expression::varOf(0);
+	Expression i = Expression::varOf(1);
+	Expression real = Expression::realOf(1.0);
+	Operand zero = Operand::intOf(0);
+	Operand two = Operand::intOf(2);
+	Operand huge = Operand::intOf(std::numeric_limits<int64_t>::max());
+	for (Expression expr : {a(i, i), a(i, real), a(real, two), a(i, Operand::intOf(-1)),
+			a(Operand::intOf(-1), two), a(Operand::intOf(3), two), a(i, Operand::intOf(5)),
+			a(zero, huge), a(huge, two), a(zero, Expression::U(Value::INT))}) {
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, {Signature::TYPE, SignedInteger}}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
 TEST(SignatureSlice, PreservesRankAndAcceptsEmptyRanges) {
 	Signature array(Signature::TYPE, 42, {4, 8});
 	for (int from = 0; from <= 4; ++from) {
-		for (int to = from; to <= 4; ++to) {
-			Signature result = arithmetic::slice(array, from, to);
+		for (int length = 0; length <= 4 - from; ++length) {
+			Signature result = arithmetic::slice(array, from, length);
 			EXPECT_EQ(result.kind, array.kind);
 			EXPECT_EQ(result.id, array.id);
-			EXPECT_EQ(result.bounds, (vector<int>{to - from, 8}));
+			EXPECT_EQ(result.bounds, (vector<int>{length, 8}));
 		}
 	}
 	EXPECT_EQ(array.bounds, (vector<int>{4, 8}));
-	Signature empty = arithmetic::slice(array, 4, 4);
+	Signature empty = arithmetic::slice(array, 4, 0);
 	EXPECT_EQ(arithmetic::slice(empty, 0, 0).bounds, (vector<int>{0, 8}));
 	EXPECT_TRUE(is_clean());
 }
 
 TEST(SignatureSlice, RejectsInvalidRangesAndScalars) {
 	Signature array(Signature::TYPE, 42, {4});
-	auto expectError = [](Signature receiver, int from, int to) {
+	auto expectError = [](Signature receiver, int from, int length) {
 		ASSERT_TRUE(is_clean());
-		EXPECT_TRUE(arithmetic::slice(receiver, from, to).empty());
+		EXPECT_TRUE(arithmetic::slice(receiver, from, length).empty());
 		EXPECT_FALSE(is_clean());
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
@@ -1225,7 +1288,8 @@ TEST(SignatureSlice, RejectsInvalidRangesAndScalars) {
 	expectError(array, -1, 2);
 	expectError(array, 3, 2);
 	expectError(array, 0, 5);
-	expectError(array, 5, 5);
+	expectError(array, 5, 0);
+	expectError(array, 0, -1);
 	expectError(Signature(Signature::TYPE, 42), 0, 0);
 }
 

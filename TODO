@@ -161,7 +161,11 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
 [x] Connect two-input INDEX. Accept any registered scalar integer via
     TypeSet::builtinKind. Check folded indices and preserve writable
     nested array members. Defer variable range checks to evaluation.
-[ ] Connect slices, then TYPED_ARRAY. Separate type metadata
+[x] Connect three-input INDEX. Require a constant integer length and
+    allow a variable integer start. Check empty slices and nested writes.
+[ ] Audit sibling importers that pass INDEX operands through unchanged.
+    Translate exclusive endpoints where required. See SEMANTICS.
+[ ] Connect TYPED_ARRAY. Separate type metadata
     from payloads and preserve the element type of an empty result (T05).
 [ ] Connect EQUAL, NOT_EQUAL and TERNARY. Track operand conversions
     independently of the result. Test mixed numeric equality and a
@@ -190,10 +194,10 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
 [x] Check homogeneous payload signatures against an explicit array element
     type in array(). Preserve empty dimensions. See T05 for evaluation.
 [x] Remove the outermost dimension for indexing. Check constant indices
-    and constant half-open slices, allowing empty slices. Reject invalid
+    and start/length slices, allowing empty slices. Reject invalid
     ranges and preserve rank when slicing.
 [ ] Define scalar bit selection separately. Decide negative dimension
-    policy and dynamic slice lengths. Check slice bound types.
+    policy.
 [x] Classify signed and unsigned integers as INTEGER, and fixed, ufixed
     and real as REAL through builtinKind. Preserve concrete IDs.
 [ ] Bind integer literals to integer, fixed-point and real types. Real

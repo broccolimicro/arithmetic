@@ -110,7 +110,7 @@ elements are expressions. The same distinction applies to
 int main() {
     using namespace arithmetic;
     Expression data = Expression::varOf(0);
-    Expression middle = data(Operand::intOf(1), Operand::intOf(3));
+    Expression middle = data(Operand::intOf(1), Operand::intOf(2));
     State input(0, Value::arrOf({10, 20, 30, 40}));
 
     ValRef selected = evaluate(middle, middle.top, input);
@@ -121,9 +121,10 @@ int main() {
 }
 ```
 
-`data(i)` selects one element or bit. `data(first, last)` selects the
-half-open range `[first, last)`. Both forms accept symbolic indices. The
-example writes through the reference because the array lives in a variable.
+`data(i)` selects one element or bit. `data(start, length)` selects
+`length` elements beginning at `start`. The array checker permits a
+variable start and requires a [constant length](types.md#slice-an-array-signature).
+The example writes through the reference because the array lives in a variable.
 Check the reference before writing when the source might be a computed value.
 
 `member(point, "x")` creates a member selection. Run `checkTypes` with a

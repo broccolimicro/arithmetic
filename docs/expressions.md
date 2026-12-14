@@ -126,9 +126,8 @@ half-open range `[first, last)`. Both forms accept symbolic indices. The
 example writes through the reference because the array lives in a variable.
 Check the reference before writing when the source might be a computed value.
 
-`member(point, "x")` creates a member selection. Member name resolution
-is pending. [Evaluation](evaluation.md#member-selection) currently requires
-a label with a resolved index. To decompose a selection, `popMember()`
+`member(point, "x")` creates a member selection. Run `checkTypes` with a
+registry to resolve the label before [evaluation](evaluation.md#member-selection). To decompose a selection, `popMember()`
 returns the member label as an expression and updates the receiver to the
 base. On failure it returns an undefined expression and leaves the root
 unchanged. See the [member tests](../tests/expression.cpp).

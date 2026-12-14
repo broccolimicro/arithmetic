@@ -64,8 +64,8 @@ checkout, also consult `../../AGENTS.md` for project conventions.
   registry IDs. Translate imported edges and roots, preserve every live
   root during cleanup, and apply the returned operand mapping afterward.
 - `evaluate` returns a `ValRef`. Check both the payload and the reference
-  for writable expressions. Preserve nested selections. Automatic member
-  resolution during graph traversal is pending. `TypeSet` and other interface wrappers borrow
+  for writable expressions. Preserve nested selections. Run `checkTypes` with the
+  registry to resolve member labels before evaluation. `TypeSet` and other interface wrappers borrow
   the host object. See [Integration](docs/integration.md).
 - `Parallel` reads one snapshot and accumulates writes. `Choice` returns
   all alternatives. Guard checks, selection, and applying writes are
@@ -93,7 +93,8 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 - Compare member labels by name. Resolve the receiver's type first.
   Use `arithmetic::resolveMember(receiver, label, types)` to cache the
   index. Missing members are user-facing errors. The nested reference
-  test supplies a resolved index and does not exercise name lookup.
+  test in tests/expression.cpp supplies a resolved index. The MemberResolution
+  tests in tests/type.cpp cover automatic lookup and nested writes.
 - Existing template specialization uses `substitute` and `tidy`. The
   [checker](docs/type-checker.md#inline-folding-during-traversal)
   folds supported operations during its UpIterator walk. Pass all live
@@ -112,7 +113,7 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 
 The graph checker is live. See [operation coverage](docs/type-checker.md#operation-coverage)
 before assuming a [typing helper](arithmetic/type.cpp) is reachable.
-Automatic member lookup and contextual numeric binding remain pending.
+Member selection is checked during traversal. Contextual numeric binding remains pending.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 
 - Pass the variable signature vector directly to the full checker and

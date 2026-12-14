@@ -247,7 +247,7 @@ Reconsider those operations once their identities are known.
 
 The [checker](type-checker.md) accepts scalar constants, variables and
 identity, validity, wire and Boolean operations, constant arithmetic
-and concrete invocations. The checker folds constant
+and concrete invocations. It resolves member selections and folds constant
 operations in place and updates the supplied roots. Other rules remain
 standalone helpers.
 The [signature helpers](../arithmetic/type.h) operate on signatures
@@ -259,12 +259,12 @@ track these separately.
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, Boolean and wire binding | Unlimited-precision evaluation and numeric result binding |
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
-| Aggregates | Array signature checks, constant index and slice checks, member lookup given a receiver | Automatic resolution, structure checks and signature retention through evaluation |
+| Aggregates | Array signature checks, constant index and slice checks, member resolution during traversal | Graph dispatch for indexing and arrays, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
 The [architecture guide](architecture.md#expression-type-inference)
-explains the interaction with constant folding. [BUGS](../BUGS) T01–T06
+explains the interaction with constant folding. [BUGS](../BUGS) T01–T05
 lists reproducible discrepancies and diagnostic issues.
 
 [`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type
@@ -276,7 +276,6 @@ nested in aggregate constants.
 
 When an inner invocation fails, cleanup propagates the undefined operand
 to the enclosing invocation without repeating the diagnostic.
-Automatic member lookup is pending.
 See [the type-system tasks](../TODO) and the current
 [`invoke` failure behavior](#resolving-an-existing-value).
 
@@ -502,7 +501,12 @@ A missing member produces a user-facing compiler error. Selecting directly
 from a function or array also produces a compiler error. Index an array
 down to its element first. An unresolved receiver, missing registry,
 non-label operand or missing signature for a known member indicates an
-internal failure. Automatic lookup during graph traversal is pending.
+internal failure.
+
+For an expression graph, `checkTypes` performs this lookup for each
+selection in dependency order. In `a.b.c`, the signature of `b` determines
+which layout supplies `c`. The evaluator uses the saved positions to
+[preserve writable references](evaluation.md#member-selection).
 
 ### Construct a homogeneous array
 

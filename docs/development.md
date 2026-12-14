@@ -48,9 +48,10 @@ filenames.
 ## Troubleshooting builds
 
 The [type tests](../tests/type.cpp) record registry lookups and verify the
-returned signature IDs and bounds. The [member test](../tests/expression.cpp)
-supplies a resolved label because automatic [member resolution](evaluation.md#member-selection)
-is pending.
+returned signature IDs and bounds. Run `./test --gtest_filter=MemberResolution.*` for
+[member resolution](evaluation.md#member-selection) and nested writes.
+The [expression tests](../tests/expression.cpp) also cover evaluation
+with a manually resolved label.
 
 To isolate a compile error without replacing an existing archive, check
 one translation unit at a time.

@@ -167,12 +167,6 @@ T05  arithmetic/operation.cpp, TYPED_ARRAY
      Test validation before evaluation and retention of the signature
      across folding, including nested empty arrays.
 
-T06  arithmetic/type.cpp, resolveMember
-     With a registry present, a scalar INTEGER, REAL, BOOL or WIRE
-     receiver is described as a function because every scalar kind other
-     than TYPE takes the TERM diagnostic. Test literal, term and array
-     receivers separately.
-
 Open questions and incomplete features
 ---------------------------------------
 
@@ -182,5 +176,4 @@ Open questions and incomplete features
 * State::extendN appends valid Boolean false values. Confirm the intended
   fill value before changing it. The sibling cube's extendN fills empty
   masks, so the name alone does not establish neutrality.
-* Automatic member name resolution and general elastic replacement are
-  incomplete. See docs/evaluation.md and docs/rewriting.md.
+* General elastic replacement is incomplete. See docs/rewriting.md.

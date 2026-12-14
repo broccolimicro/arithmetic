@@ -1224,6 +1224,9 @@ TEST(SignatureSlice, ReportsUnresolvedReceiverAsInternalFailure) {
 
 struct MemberResolution : ArithmeticType {
 	int resolveMember(int type, string name) const {
+		if (type == 12 and name == "inner") {
+			return 1;
+		}
 		if (name == "data" and (type == 10 or type == 11)) {
 			return type == 10 ? 0 : 2;
 		}
@@ -1231,6 +1234,9 @@ struct MemberResolution : ArithmeticType {
 	}
 
 	Signature memberType(int type, int index) const {
+		if (type == 12 and index == 1) {
+			return Signature(Signature::TYPE, 11);
+		}
 		if (type == 10 and index == 0) {
 			return Signature(Signature::TYPE, 20, {4, 8});
 		}
@@ -1240,6 +1246,80 @@ struct MemberResolution : ArithmeticType {
 		return Signature(Signature::UNKNOWN);
 	}
 };
+
+TEST_F(MemberResolution, ChecksMemberAgainWithChangedLayout) {
+	Expression field = member(Expression::varOf(0), "data");
+	for (int id : {10, 11, 11}) {
+		Signature result = arithmetic::checkTypes(field, {{Signature::TYPE, id}}, *this);
+		ASSERT_FALSE(result.empty());
+		int index = id == 10 ? 0 : 2;
+		EXPECT_TRUE(result == memberType(id, index));
+		ASSERT_TRUE(field.top.isExpr());
+		EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.index, index);
+	}
+	EXPECT_TRUE(arithmetic::checkTypes(field, {{Signature::TYPE, 12}}, *this).empty());
+	EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.index, -1);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, ChecksNestedWritableMember) {
+	Expression field = member(member(Expression::varOf(0), "inner"), "data");
+	Signature result = arithmetic::checkTypes(field, {{Signature::TYPE, 12}}, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 21));
+
+	Value inner = Value::structOf("Inner", {1, 2, 3}, 11);
+	State values(0, Value::structOf("Outer", {0, inner}, 12));
+	ValRef selected = evaluate(field, field.top, values);
+	ASSERT_FALSE(selected.ref.isUndef());
+	EXPECT_TRUE(areSame(selected.val, Value::intOf(3)));
+	values.set(selected.ref, Value::intOf(4));
+	inner.arr[2] = Value::intOf(4);
+	EXPECT_TRUE(areSame(values.get(0), Value::structOf("Outer", {0, inner}, 12)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, ReportsMissingMemberOnceInChain) {
+	Expression field = member(member(Expression::varOf(0), "missing"), "data");
+	EXPECT_TRUE(arithmetic::checkTypes(field, {{Signature::TYPE, 12}}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, FoldsMemberBeforeTemplateLookup) {
+	Expression inner(Value::structOf("Inner", {1, 2, 3}, 11));
+	Expression expr = member(inner, "data");
+	Operand field = expr.top;
+	expr.push(Operation::INVOKE, {Operand(Value::typeOf("fixed")), field});
+	vector<Operand> roots = {field, expr.top};
+	auto results = arithmetic::checkTypes(expr, roots, {}, *this);
+	ASSERT_EQ(results.size(), 2u);
+	expectSignature(results[1], "fixed", {Value::intOf(3)});
+	EXPECT_TRUE(roots[1].isConst());
+	ASSERT_FALSE(results[0].empty());
+	EXPECT_TRUE(results[0] == Signature(Signature::TYPE, 21));
+	auto rechecked = arithmetic::checkTypes(expr, roots, {}, *this);
+	ASSERT_FALSE(rechecked[0].empty());
+	EXPECT_TRUE(rechecked[0] == results[0]);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, RejectsLiteralReceiverAndMalformedSelection) {
+	Expression literal = member(Expression::intOf(1), "data");
+	EXPECT_TRUE(arithmetic::checkTypes(literal, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+
+	Expression malformed(Operation::MEMBER, vector<Operand>{Operand::varOf(0)});
+	EXPECT_TRUE(arithmetic::checkTypes(malformed, {{Signature::TYPE, 10}}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(MemberResolution, RefreshesIndexAndPreservesMemberBounds) {
 	Value label = Value::labelOf("data", 9);

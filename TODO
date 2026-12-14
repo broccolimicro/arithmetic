@@ -91,7 +91,7 @@ when the source is constant. Keep the guard on the destination.
 A checked helper has its own tests. Graph integration, evaluation and
 host integration have separate checks. See docs/types.md for current
 behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T06 for the gaps between inference and evaluation.
+and BUGS T01-T05 for the gaps between inference and evaluation.
 
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -153,10 +153,11 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     Check scalar Boolean inputs and reject wire results in Boolean gates.
 [x] Recognize resolved named STRUCT operands by ID (T07). Check the
     same invocation twice and verify the second check needs no lookup.
-[ ] Connect MEMBER first. Resolve the label from the receiver signature
+[x] Connect MEMBER. Resolve the label from the receiver signature
     and save its index even when only the cache changed. Test nested
     selection, stale indices, writable locations and missing fields.
-    Diagnose literal receivers accurately (T06).
+    Diagnose literal receivers accurately (T06). Preserve the signature
+    of a constant field shared by a root and a template argument.
 [ ] Connect INDEX and slices, then TYPED_ARRAY. Separate type metadata
     from payloads and preserve the element type of an empty result (T05).
 [ ] Connect EQUAL, NOT_EQUAL and TERNARY. Track operand conversions

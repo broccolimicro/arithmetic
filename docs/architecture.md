@@ -210,8 +210,8 @@ run without those checks. For example, it accepts an integer in a Boolean
 gate even though the corresponding signature rule rejects that operand.
 
 The checker traverses reachable operations in dependency order and reads
-variable signatures by UID. Resolving member positions and binding exact
-constant results are planned. Each use can impose a different constraint. If a shared
+variable signatures by UID. It resolves member positions against each
+receiver type. Binding exact constant results is planned. Each use can impose a different constraint. If a shared
 `1 + 2` feeds comparisons with both `fixed<8>` and `fixed<16>`, recording
 one concrete signature on the shared node would lose one of those uses.
 The checker will [duplicate the evaluated constant](contextual-inference.md#shared-expressions)

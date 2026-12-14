@@ -243,19 +243,13 @@ bool Expression::isNull() const {
 }
 
 bool Expression::isConstant() const {
-	// TODO(edward.bingham) This is wrong. I should do constant propagation here
-	// then check if the top Expression is constant after constant propagation using quantified element elimination
-	// TODO(edward.bingham) implement quantified element elimination using cylindrical algebraic decomposition.
+	// Calls depend on their operands, including any receiver. Host support is checked at evaluation.
 	if (top.isVar() or top.isUndef() or (top.isConst() and top.cnst.isUnstable())) {
 		return false;
 	}
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
 		auto expr = getExpr(i->index);
-		if (expr->func == Operation::CALL) {
-			return false;
-		}
-
 		for (auto j = expr->operands.begin(); j != expr->operands.end(); j++) {
 			if (j->isVar() or j->isUndef() or (j->isConst() and j->cnst.isUnstable())) {
 				return false;

@@ -378,9 +378,11 @@ signature.
 When every operand is an unconstrained scalar `BOOL`, the result is
 also an unconstrained `BOOL`. An empty `TypeSet()` suffices.
 
-For concrete operands, every signature must match the registry's scalar
-`bool` signature, which is also the result. Mixed constant and concrete
-operands require contextual binding before this check.
+If any operand is concrete, the result is the registered scalar `bool`.
+Each operand must match that signature or be an unconstrained scalar
+`BOOL`. For example, given a registered `bool` variable `flag`, both
+`flag && true` and `false || flag` return its signature. These helpers
+infer the result without recording operand types in the expression graph.
 
 Wires, numbers, structures, arrays and terms produce a compiler error.
 An unresolved operand, an empty argument list or failure to resolve

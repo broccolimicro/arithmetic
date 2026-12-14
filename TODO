@@ -137,6 +137,8 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     and index by UID. Include roots with no stored operations.
 [x] Add Operand::getSignature for literals, variable UIDs and previously
     inferred expression signatures indexed by operation index.
+[x] Add static and member Operation::getSignature for IDENTITY. Preserve
+    the complete signature and propagate failed inputs without re-reporting.
 [ ] Populate the expression signature vector while traversing identity
     operations and preserve resolved type and term signatures.
 [ ] Connect the operation helpers below. Resolve member labels after

@@ -193,6 +193,9 @@ struct Operation {
 	bool hasUnresolvedIdentity() const;
 	bool isUndef() const;
 
+	static Signature getSignature(int func, vector<Signature> args, TypeSet types=TypeSet());
+	Signature getSignature(const vector<Signature> &variables, const vector<Signature> &expressions, TypeSet types=TypeSet()) const;
+
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller());
 	ValRef evaluate(State values, vector<ValRef> expressions, TypeSet types=TypeSet(), Caller caller=Caller()) const;
 	static Value evaluateConstExpr(int func, vector<Value> args, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());

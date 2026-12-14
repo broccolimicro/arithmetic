@@ -203,6 +203,50 @@ TEST(OperandTyping, DistinguishesFailedAndMissingExpressionResults) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(OperationTyping, IdentityPreservesCompleteSignatures) {
+	for (Signature input : {Signature(Signature::TYPE, 7, {4, 0}), Signature(Signature::TERM, 9),
+			Signature(Signature::INTEGER), Signature(Signature::REAL),
+			Signature(Signature::BOOL), Signature(Signature::WIRE)}) {
+		EXPECT_TRUE(Operation::getSignature(Operation::IDENTITY, {input}) == input);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(OperationTyping, IdentityReadsEachOperandSource) {
+	vector<Signature> variables = {{Signature::TERM, 3}};
+	vector<Signature> expressions = {{Signature::TYPE, 7, {2, 4}}};
+	Operation variable(Operand::varOf(0));
+	Operation expression(Operand::exprOf(0));
+	Operation literal(Operand::intOf(42));
+	EXPECT_TRUE(variable.getSignature(variables, expressions) == variables[0]);
+	EXPECT_TRUE(expression.getSignature(variables, expressions) == expressions[0]);
+	EXPECT_TRUE(literal.getSignature(variables, expressions) == Signature(Signature::INTEGER));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(OperationTyping, IdentityRejectsInvalidArity) {
+	Signature flag(Signature::BOOL);
+	for (auto args : {vector<Signature>{}, vector<Signature>{flag, flag}}) {
+		EXPECT_TRUE(Operation::getSignature(Operation::IDENTITY, args).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST(OperationTyping, IdentityPropagatesFailureWithoutRepeatingDiagnostics) {
+	vector<Signature> variables;
+	vector<Signature> expressions = {{Signature::UNKNOWN}};
+	Operation failed(Operand::exprOf(0));
+	EXPECT_TRUE(failed.getSignature(variables, expressions).empty());
+	EXPECT_TRUE(is_clean());
+	Operation missing(Operand::varOf(0));
+	EXPECT_TRUE(missing.getSignature(variables, expressions).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(RootTyping, PreservesUidSignaturesAndRepeatedRootOrder) {
 	vector<Signature> variables = {{Signature::TYPE, 17, {4, 0}}, {Signature::TERM, 3}};
 	Expression variable = Expression::varOf(1);

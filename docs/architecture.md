@@ -224,7 +224,7 @@ such changes. The pass order is still open. See [TODO](../TODO) section
 4.2 and [BUGS](../BUGS) T01–T03.
 
 The [checker](type-checker.md) currently supports scalar literals,
-variables, identity, validity and wire operations. It returns root
+variables, identity, validity, wire and Boolean operations. It returns root
 signatures without taking expected
 root types. The sublanguage checks each root in its statement context
 using a separate helper when needed. Intermediate signatures

@@ -6,7 +6,7 @@ and operand constraints are temporary. The graph must contain everything
 needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
-check scalar literals, variables, identity, validity and wire operations.
+check scalar literals, variables, identity, validity, wire and Boolean operations.
 They preserve the operands. In-place resolution
 and the sublanguage helper below are planned. Undefined roots, unsupported
 constant kinds and unsupported operations report internal failures.
@@ -79,6 +79,12 @@ because a bare `{}` can select the static overload's integer parameter.
 | `IDENTITY` | One | The complete input signature |
 | `VALIDITY`, `WIRE_NOT` | One | Scalar wire |
 | `WIRE_AND`, `WIRE_OR`, `WIRE_XOR` | One or more | Scalar wire |
+| `BOOLEAN_NOT` | One | Scalar Boolean |
+| `BOOLEAN_AND`, `BOOLEAN_OR`, `BOOLEAN_XOR` | One or more | Scalar Boolean |
+
+Boolean operations require scalar Boolean operands. Constants alone
+yield unconstrained `BOOL`. Mixing those constants with registered
+`bool` inputs yields registered `bool`. A wire input is a type error.
 
 Validity and wire operations accept mixed data types and reject terms.
 All-constant inputs yield unconstrained `WIRE` without a registry lookup.

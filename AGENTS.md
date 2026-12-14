@@ -85,9 +85,9 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   compiler failure, even for identical names. Skip duplicate elimination
   for operations containing unresolved identities until resolution.
 - Named structures require matching type IDs for equality. An empty
-  name and negative index identify an anonymous structure. It never
-  equals a named structure. Do not infer anonymous identity from member
-  values or layout. Its representation remains open.
+  name and negative index identify an anonymous structure. Prefer named
+  structures. Anonymous structures always compare unequal, share one sort
+  position and are excluded from duplicate elimination.
 - Compare member labels by name. Resolve the receiver's type first.
   The index caches a position in that layout. The nested reference
   test supplies a resolved index and does not exercise name lookup.

@@ -59,10 +59,13 @@ declared types differ, even though their payloads match.
 
 An empty type name together with a negative index identifies an anonymous
 structure. A nonempty name with a negative index denotes an unresolved
-named structure. An anonymous structure never equals a named one.
-Matching layouts or member values cannot establish equality between
-anonymous structures. The representation of a distinct anonymous
-identity remains open.
+named structure. Comparing an unresolved named structure reports an
+internal failure. Prefer named structures for ordinary data.
+
+Anonymous structures compare unequal to every structure, including
+themselves. They share a single sort position before resolved structures.
+Duplicate elimination skips operations with anonymous or unresolved
+structure constants, including those nested in aggregates.
 
 A member label compares by name. Its index caches a lookup in the
 containing type. Resolve the receiver's type first, then look up the
@@ -112,8 +115,7 @@ nested in aggregate constants.
 
 When an inner invocation fails, cleanup propagates the undefined operand
 to the enclosing invocation without repeating the diagnostic.
-Automatic member lookup is pending. Structure comparison still uses
-contents alone.
+Automatic member lookup is pending.
 See [the type-system tasks](../TODO) and the current
 [`invoke` failure behavior](#resolving-an-existing-value).
 

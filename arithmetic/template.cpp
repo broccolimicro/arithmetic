@@ -232,35 +232,23 @@ TypeTemplate fixedType() {
 }
 
 Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
-	if ((v0.type == Value::TYPE or v0.type == Value::STRUCT) and not types.empty()) {
-		v0.index = types.resolveType(v0.sval, params);
-		if (v0.index < 0) {
-			std::string typeName = v0.sval + "<";
-			for (size_t i = 0; i < params.size(); i++) {
-				if (i != 0) {
-					typeName += ",";
-				}
-				typeName += params[i].typeName();
-			}
-			typeName += ">";
-			error("", "type not found '" + typeName + "'", __FILE__, __LINE__);
+	if (not types.empty() and (v0.type == Value::TYPE or v0.type == Value::STRUCT or v0.type == Value::TERM)) {
+		bool term = v0.type == Value::TERM;
+		v0.index = term ? types.resolveTerm(v0.sval, params) : types.resolveType(v0.sval, params);
+		if (v0.index >= 0) {
+			return v0;
 		}
-		return v0;
-	} else if (v0.type == Value::TERM and not types.empty()) {
-		v0.index = types.resolveTerm(v0.sval, params);
-		if (v0.index < 0) {
-			std::string typeName = v0.sval + "<";
-			for (size_t i = 0; i < params.size(); i++) {
-				if (i != 0) {
-					typeName += ",";
-				}
-				typeName += params[i].typeName();
-			}
-			typeName += ">(...)";
 
-			error("", "term not found '" + typeName + "'", __FILE__, __LINE__);
+		string invocation = v0.sval + "<";
+		for (size_t i = 0; i < params.size(); ++i) {
+			if (i != 0) {
+				invocation += ", ";
+			}
+			invocation += params[i].to_string(false);
 		}
-		return v0;
+		invocation += ">";
+		internal("", (term ? "term not found " : "type not found ") + invocation, __FILE__, __LINE__);
+		return Value::undef();
 	}
 	error("", "template operator not defined for '" + v0.typeName() + "'", __FILE__, __LINE__);
 	return Value::X();

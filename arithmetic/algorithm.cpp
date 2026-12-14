@@ -763,6 +763,15 @@ static bool canFoldInvocation(const Operation &op) {
 	});
 }
 
+static bool failedInvocationInput(const Operation &original, const Operation &mapped) {
+	for (size_t i = 0; i < mapped.operands.size(); ++i) {
+		if (mapped.operands[i].isUndef() and original.operands[i].isExpr()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // tidy() does a few things:
 // 1. propagate constants
 // 2. remove reflexive operations
@@ -770,7 +779,7 @@ static bool canFoldInvocation(const Operation &op) {
 // 4. remove dangling operations
 // 5. merge successive commutative operations
 // 6. sort operands into a canonical order for commutative operations
-Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, bool rules) {
+Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, bool rules, bool requireConcrete) {
 	// Start from the top and do depth first search. That zips up the graph for
 	// us. First, we need a mapping of index in operations to exprIndex so we
 	// don't have to search for the exprIndex each time.
@@ -828,7 +837,14 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		bool unary = curr.func != Operation::INVOKE and curr.operands.size() == 1u;
 		if (curr.func == Operation::INVOKE and not types.empty() and canFoldInvocation(curr)) {
 			Value resolved = curr.evaluateConstExpr({}, types);
-			step.set(curr.op(), resolved.index < 0 ? Operand::undef() : Operand(resolved));
+			step.set(curr.op(), resolved.isUndef() ? Operand::undef() : Operand(resolved));
+		} else if (curr.func == Operation::INVOKE and failedInvocationInput(*currIter, curr)) {
+			// The inner invocation already reported the failure.
+			step.set(curr.op(), Operand::undef());
+		} else if (curr.func == Operation::INVOKE and requireConcrete) {
+			string reason = types.empty() ? "missing type registry" : "unresolved target or arguments";
+			internal("", "cannot resolve " + curr.to_string() + " (" + reason + ")", __FILE__, __LINE__);
+			step.set(curr.op(), Operand::undef());
 		} else if (unary and curr.operands[0].isConst()) {
 			// cout << "found const " << curr.op() << " = " << curr << endl;
 			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}, types).val);

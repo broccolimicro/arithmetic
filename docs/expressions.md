@@ -167,6 +167,8 @@ channel.tidy(types);
 On success, `channel.top` holds the resolved channel type. Cleanup defers
 invocations that still need a registry or concrete arguments. Calling
 `tidy()` without a registry also preserves zero-parameter invocations.
+Use `channel.tidy(types, true)` to [require concrete invocations](types.md#partial-and-final-resolution)
+once all bindings are available.
 
 ## Compose graphs explicitly
 

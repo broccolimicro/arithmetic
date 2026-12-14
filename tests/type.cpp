@@ -108,6 +108,9 @@ struct ArithmeticType : testing::Test {
 	vector<Lookup> lookups;
 
 	int resolveType(string name, vector<Value> params) {
+		if (name.empty()) {
+			return -1;
+		}
 		lookups.push_back({name, params});
 		return (int)lookups.size() - 1;
 	}
@@ -254,14 +257,46 @@ TEST_F(ArithmeticType, TidyResolvesTermsWithComputedArguments) {
 	EXPECT_TRUE(lookups.empty());
 }
 
-TEST_F(ArithmeticType, TidyClearsFailedInvocationAfterLookupError) {
-	Expression expr = invoke(Expression(Value::termOf("missing")), {Expression::intOf(8)});
+void expectInvocationFailure(Expression expr, TypeSet types, bool requireConcrete) {
 	ASSERT_TRUE(is_clean());
-	expr.tidy(*this);
+	expr.tidy(types, requireConcrete);
 	EXPECT_FALSE(is_clean());
-	flag_errors(-1);
-	EXPECT_TRUE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
 	EXPECT_TRUE(expr.isUndef());
+}
+
+TEST_F(ArithmeticType, RequireConcreteResolvesAndPreservesConstants) {
+	Expression expr = fixedInvocation();
+	expr.tidy(*this, true);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("fixed", 0)));
+	expr.tidy(TypeSet(), true);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("fixed", 0)));
+	EXPECT_EQ(lookups.size(), 1u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RequireConcreteRejectsDeferredInvocations) {
+	Expression data = invoke(Expression(Value::typeOf("fixed")), {Expression::varOf(0)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+	expectInvocationFailure(data, *this, true);
+	expectInvocationFailure(channel, *this, true);
+	expectInvocationFailure(fixedInvocation(), TypeSet(), true);
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, FailedLookupsReportOnceInEitherMode) {
+	Expression unnamed = invoke(Expression(Value::typeOf("")), {Expression::intOf(8)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {unnamed});
+	Expression term = invoke(Expression(Value::termOf("missing")), {Expression::intOf(8)});
+	for (bool requireConcrete : {false, true}) {
+		expectInvocationFailure(unnamed, *this, requireConcrete);
+		expectInvocationFailure(channel, *this, requireConcrete);
+		expectInvocationFailure(term, *this, requireConcrete);
+	}
+	EXPECT_TRUE(lookups.empty());
 }
 
 TEST(Invocation, PreservesTermTargetWithoutParameters) {

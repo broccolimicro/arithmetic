@@ -94,8 +94,10 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   Use `arithmetic::resolveMember(receiver, label, types)` to cache the
   index. Missing members are user-facing errors. The nested reference
   test supplies a resolved index and does not exercise name lookup.
-- Bind parameters with `substitute` and fold with `tidy` from the leaves
-  up. Resolve only concrete invocations. The `requireConcrete` flag on
+- Template specialization uses `substitute` and `tidy`. General cleanup
+  can erase invalid operand types or truncate constants before checking.
+  See [BUGS](BUGS) T01–T03 before changing pass order. Resolve only
+  concrete invocations. The `requireConcrete` flag on
   `tidy` defaults to false. Keep deferred invocations during partial
   passes. For unresolved dependencies on the final pass or a failed
   concrete lookup on any pass, report an internal diagnostic with the
@@ -109,6 +111,10 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 
 - Pass the variable signature vector directly to the full checker and
   index by UID. Keep variable lookup out of `TypeSet`.
+- A shared constant expression can require different concrete signatures
+  at different uses. Binding storage and pass ordering are open questions
+  in [TODO](TODO) section 4.2. Preserve the operand constraints separately
+  from the result type. The current helpers do not annotate the graph.
 - Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
   Propagate expected types into literal-only expressions across operators,
   assignments, calls and aggregate construction. For `fixed<8> x`, the

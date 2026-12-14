@@ -88,163 +88,133 @@ when the source is constant. Keep the guard on the destination.
 4. Complete the type system
 ---------------------------
 
-Use substitute followed by tidy to specialize expressions. The proposed
-next pass gathers operand constraints and propagates expected types back
-into numeric literals while checking compatibility and resolving members. See
-docs/types.md for the current division of work with the host registry.
+A checked helper has its own tests. Graph integration, evaluation and
+host integration have separate checks. See docs/types.md for current
+behavior, docs/typeset-proposal.md for the proposed registry contract,
+and BUGS T01-T06 for the gaps between inference and evaluation.
 
-Suggested implementation order
+4.1 Representation and identity
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Restore the build and update the tests for the current TypeSet and
-    Signature interfaces (B01-B03). Member evaluation uses resolved labels.
+[x] Restore the build and tests for TypeSet and Signature (B01-B03).
+[x] Compare resolved TYPE and TERM values by kind and registry ID. Report
+    unresolved comparisons as internal failures in areSame and order.
+[x] Compare named structure IDs before members. Anonymous structures
+    always compare unequal and share a sort position. Skip duplicate
+    elimination in Expression::push and tidy for anonymous structures
+    and unresolved identities, including those nested in constants.
+[x] Compare signatures by kind, registry ID and ordered bounds. Comparing
+    empty signatures reports an internal failure.
+[x] Represent unconstrained INTEGER, REAL, BOOL and WIRE constants without
+    registry IDs. Infer scalar literals independently of validity state.
+    Concrete data uses TYPE and a registry ID.
+[ ] Decide whether unconstrained signatures may carry bounds. Enforce
+    the decision consistently at construction and in the helpers.
+[ ] Decide how to represent array types in template values such as
+    chan<fixed<8>[4]>. Value::TYPE currently lacks Signature bounds.
 
-[x] Compare resolved TYPE and TERM values by kind and registry ID.
-    Diagnose unresolved comparisons in areSame and order. Skip duplicate
-    elimination for unresolved operands in Expression::push and tidy.
+4.2 Expression inference infrastructure
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Check declared structure identity before comparing member values.
-    Anonymous structures always compare unequal and share one sort position.
-    Skip duplicate elimination for unresolved and anonymous structures.
+[ ] Define how operation rules return operand constraints alongside the
+    result signature. For fixed<8> x, x == (1 + 2) must propagate fixed<8>
+    to the sum and both literals while returning registered bool.
+[ ] Decide whether to annotate the graph or return a separate mapping.
+    Test one shared constant expression used as fixed<8> and fixed<16>
+    in different contexts. Decide between per-use bindings, specialization
+    or cloning before committing to a storage format.
+[ ] Establish the order of substitution, invocation resolution, checking
+    and simplification. Preserve operand types until checked (T01).
+[ ] Implement a first traversal for literals, variables and identity.
+    Pass const std::vector<Signature> &variables directly to the checker
+    and index by UID. Include roots with no stored operations.
+[ ] Connect the operation helpers below. Resolve member labels after
+    inferring the receiver. Test a.b[i] + c, nested selections and
+    preservation of writable references. Diagnose literal receivers
+    accurately (T06).
 
-[x] Add an expression builder for INVOKE.
+4.3 Intrinsic operator rules
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Fold concrete INVOKE operations in Expression::tidy(types). Preserve
-    invocations awaiting bindings or a registry. Test substituting W = 7
-    into chan<fixed<W + 1>> and resolving the inner type first.
+[x] Preserve type and term signatures through ident. Infer validity and
+    wire NOT, AND, OR and XOR for data, rejecting terms. Mixed payloads
+    and shapes are legal. Any concrete operand yields registered wire.
+[x] Require scalar Boolean operands for NOT, AND, OR and XOR. Accept
+    BOOL constants with registered bool. All-constant Boolean and wire
+    operations keep unconstrained results.
+[x] Infer commonType for two scalar constants. Only INTEGER and REAL can
+    mix, yielding REAL. Bind BOOL and WIRE to matching registered scalars.
+[x] Infer equality and inequality for matching concrete data, compatible
+    constant pairs and mixed BOOL or WIRE comparisons. Compare aggregate
+    values recursively. See T02 and T04 for evaluation limitations.
+[x] Require scalar Boolean ternary conditions. Preserve matching concrete
+    branches. With three constants infer the common branch type.
+[ ] Handle mixed ternary branches and constant branches under a concrete
+    condition. Keep result inference separate from branch selection.
+[x] Resolve and cache a member index given a receiver signature. Diagnose
+    missing members as compiler errors. Evaluation uses resolved labels.
+[x] Check homogeneous payload signatures against an explicit array element
+    type in array(). Preserve empty dimensions. See T05 for evaluation.
+[x] Remove the outermost dimension for indexing. Check constant indices
+    and constant half-open slices, allowing empty slices. Reject invalid
+    ranges and preserve rank when slicing.
+[ ] Define scalar bit selection separately. Decide negative dimension
+    policy and dynamic slice lengths. Check index and bound types and
+    defer runtime range checks for nonconstant indices.
+[ ] Agree on narrow host queries for numeric families and parameters.
+    Bind integer literals to integer, fixed-point and real types. Real
+    literals accept fixed, ufixed and real types, never explicit integer
+    types even for 1.0. Test x == 0 and flag ? x : 1.5 for fixed<8> x.
+[ ] Specify truthiness, ordering, sign tests, negation, inverse, arithmetic,
+    integer division, modulo, shifts and explicit casts. Decide the result
+    of fixed<8> + fixed<16>. Keep operator typing intrinsic for now.
+[ ] Check structure construction by member count, order and signatures.
+    Bind constants in structure and array elements and preserve type IDs.
 
-[x] Forward TypeSet through graph and template constant evaluation,
-    including arguments, bounds and defaults.
+4.4 Templates and call resolution
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Forward CallerConstExpr through graph and template constant evaluation.
+[x] Build INVOKE. Substitute parameters and fold concrete invocations
+    through tidy(types), including chan<fixed<W + 1>> with W = 7.
+    Preserve deferred invocations during partial resolution. Diagnose
+    failed lookups and final unresolved dependencies with requireConcrete.
+[x] Forward TypeSet and CallerConstExpr through graph and template
+    constant evaluation, including arguments, bounds and defaults.
+    Ignore omitted defaults in InstanceTemplate::isConst. Classify CALL
+    and MEMBER_CALL by inputs including the receiver.
+[ ] Implement host parameter binding. Check arity and argument types,
+    bind UIDs, evaluate dependent defaults in order and diagnose missing
+    or circular bindings. Test Buffer<W, D = W * 2> and one shared ID for
+    fixed<8>, fixed<8, 0> and fixed<8, 0, 2>. Agree on specialization caching.
+[ ] Implement unified host resolution from docs/typeset-proposal.md.
+    TypeSet::checkTypes concerns calls only. Pass name, template values
+    and input signatures. Decide how selected parameter types flow back
+    to unconstrained arguments and how to report ambiguous overloads.
+[ ] Preserve a concrete term ID and ordered output signatures per call.
+    Handle standalone overloaded references, zero outputs and anonymous
+    tuples. Decide tuple storage and verify unpacking executes a call once.
+[ ] Connect resolved IDs to CALL, MEMBER_CALL, CAST and STRUCT (T04).
+    Replace label-only dispatch and test distinct foo<8>(x) and foo<16>(x)
+    specializations in both constant and runtime evaluation.
 
-[x] Add the requireConcrete flag and internal diagnostics for remaining
-    dependencies and failed lookups. See docs/types.md.
+4.5 Statement-level checking
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Ignore omitted defaults when checking InstanceTemplate::isConst.
+[ ] Validate assignments, writable destinations and guard types. Cover
+    wire assignments from vdd and gnd. The planned sync operator preserves
+    its first operand's signature and location.
+[ ] Check function arguments, return values and unpacking destinations.
+    Propagate expected types into literal expressions in each context.
 
-[x] Classify CALL and MEMBER_CALL by their inputs, including the receiver.
-    Check host support separately during evaluation.
+4.6 Evaluation and physical lowering
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Establish parameter binding. Check arity and argument types, bind
-    parameters to UIDs, evaluate dependent defaults in declaration order
-    and diagnose missing or circular bindings. Verify that fixed<8>,
-    fixed<8, 0> and fixed<8, 0, 2> share a specialization. Test a default
-    such as Buffer<W, D = W * 2>. Agree on who caches specializations.
-
-[x] Resolve a member label against a known receiver signature. Report
-    missing members as user-facing compiler errors.
-
-[x] Compare resolved signatures by kind, registry ID and ordered bounds.
-    Report empty operands as internal failures.
-
-[x] Remove the outermost dimension when indexing an array signature.
-
-[x] Check constant array indices against the outermost dimension before
-    removing it. Keep runtime index checks deferred.
-
-[x] Slice array signatures with constant half-open bounds. Permit empty
-    slices for templates and report out-of-bounds ranges as compiler errors.
-
-[ ] Define scalar bit selection separately from array indexing.
-
-[x] Infer a scalar wire signature for data validity and reject terms.
-
-[x] Type wire negation of data as ~isValid(x), producing a scalar wire.
-
-[x] Infer a scalar wire for wireAnd, wireOr and wireXor over one or more
-    data operands, including mixed payload types and shapes.
-
-[x] Preserve resolved type and term signatures through identity.
-
-[x] Require scalar bool signatures for Boolean NOT, AND, OR and XOR.
-
-[x] Require a scalar bool condition and identical data signatures for ternary branches.
-
-[x] Accept constant BOOL conditions without lookup. Infer the common
-    type of constant branches or preserve matching concrete branches.
-
-[x] Infer strict equality and inequality and compare aggregates recursively.
-
-[x] Represent unconstrained numeric expressions with nonempty INTEGER
-    and REAL signatures that need no registry ID.
-
-[x] Infer INT, REAL, BOOL and WIRE literal signatures independently of
-    validity state. Only constants use these unconstrained kinds.
-    Resolved data signatures use TYPE and a registry ID.
-
-[x] Infer the common type of two unconstrained scalar constants. Only
-    INTEGER and REAL can mix, yielding REAL in either order.
-
-[x] Infer unconstrained BOOL for equality and inequality between
-    compatible constants without consulting the registry.
-
-[x] Infer unconstrained BOOL for Boolean NOT, AND, OR and XOR on
-    scalar BOOL constants without consulting the registry.
-
-[x] Infer WIRE for validity and wire gates on constants. Allow mixed
-    inputs and resolve the result through the registry for concrete data.
-
-[x] Accept scalar BOOL constants alongside registered bool operands
-    in Boolean gates and return the registered bool signature.
-
-[x] Bind BOOL and WIRE constants to matching registered scalar types
-    for equality and inequality in either operand order.
-
-[ ] Apply constant binding to assignments, including vdd and gnd
-    assigned to wire destinations.
-
-[ ] Implement contextual numeric inference as specified in docs/types.md.
-    Keep unconstrained integers and reals distinct from empty signatures.
-    Test x == 0 and x == (1 + 2) with fixed<8> operands and a bool result.
-    Accept real literals for fixed and ufixed, reject them for explicit
-    integer types even when integral. Cover assignments, calls, aggregate
-    construction and ternary branches. Defer literal range and precision
-    checks to physical lowering.
-
-[ ] Pass const std::vector<Signature> &variables directly to the full
-    checker and index by UID. No variable lookup interface is needed.
-    Infer signatures for literals, variable UIDs and operation results,
-    including roots with no stored operations. Implement operator typing
-    intrinsically until encoding support exists. TypeSet::checkTypes
-    concerns calls only. For a.b[i] + c, resolve b against the signature of a,
-    obtain memberType, remove the indexed dimension and check addition.
-    Test nested selections and preservation of writable references.
-
-[ ] Review docs/typeset-proposal.md. Resolve calls in the host using
-    template values and exact input signatures. Return a concrete term
-    ID and ordered output signatures. Support unpacking tuple results.
-
-[ ] Connect resolved identifiers to consumers. CALL and MEMBER_CALL
-    currently expect LABEL and dispatch by string. CAST also expects
-    LABEL. Preserve TERM and TYPE specialization IDs through runtime and
-    constant evaluation. Verify foo<8>(x) and foo<16>(x) dispatch to
-    distinct specializations.
-
-[x] Require an explicit element type for array construction and check
-    homogeneous signatures. Preserve zero-length dimensions in inference.
-
-[ ] At physical lowering, represent empty payloads with a synchronization
-    wire. Decide the synchronization granularity for nested empty arrays.
-
-[ ] Integrate array construction, indexing, slice bounds and result shape,
-    structure member count, order and types, assignment compatibility,
-    writable destinations, call arguments and guard types. The planned
-    sync operator preserves its first operand's signature and location.
-
+[ ] Compare inferred types with folded and runtime values (T01-T05).
+    Preserve overload and aggregate identities. Decide ternary propagation
+    for neutral, unknown and unstable conditions before changing it.
+[ ] Defer literal range and precision checks to physical lowering. Avoid
+    losing precision during earlier constant evaluation.
+[ ] Lower empty payloads to synchronization wires. Decide synchronization
+    granularity for nested empty arrays.
 [ ] Run the arithmetic suite and verify registry integration with host
-    callers. Cover invalid inputs and diagnostics as well as successful
-    specialization, identity, member selection and dispatch.
-
-Open design questions
-
-- How should inference and overload resolution exchange unconstrained
-  numeric arguments and the concrete parameter types they adopt?
-- Which facts about built-in types do intrinsic typing rules need from
-  the host? What signature should fixed<8> + fixed<16> produce?
-- How should standalone overloaded term references and zero-output
-  calls be handled? How should the graph store tuple signatures?
-- Should type values carry array bounds for chan<fixed<8>[4]>? Signature
-  stores bounds but Value::TYPE carries only a name and ID. Decide on
-  negative dimensions and runtime slice lengths.
-- Should checking annotate the graph in place or return a separate
-  mapping of signatures and resolved operands?
+    callers, including diagnostics, specialization, selection and dispatch.

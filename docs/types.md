@@ -9,6 +9,9 @@ the expressions for width and length. A host registry chooses an ID for
 the fixed-point type given its width, offset, and radix. The resulting
 signature pairs that ID with the array bounds.
 
+See [implementation status](#implementation-status) for the boundary
+between the current helpers and the planned graph checker.
+
 ## Choose a representation
 
 | Question | Before evaluation | After evaluation |
@@ -103,8 +106,9 @@ Both failures return an empty signature.
 
 ## Contextual numeric literals
 
-These rules describe the planned expression type checker. The current
-signature helpers expect concrete operands. The full checker will take
+These rules describe the planned expression type checker. Several
+helpers already accept constants, but binding numeric literals to
+concrete types is still pending. The full checker will take
 a `const std::vector<Signature> &variables` argument and look up each
 variable directly by UID, including when the root is a single variable.
 The host registry does not supply variable bindings.
@@ -230,6 +234,23 @@ without triggering an illegal comparison or merging distinct invocations.
 Reconsider those operations once their identities are known.
 
 ### Implementation status
+
+The [signature helpers](../arithmetic/type.h) operate on signatures
+supplied by their caller. Evaluating an expression does not run a
+graph-wide type check. The milestones in [TODO](../TODO) section 4
+track these separately.
+
+| Area | Implemented | Pending |
+| --- | --- | --- |
+| Constants | Scalar kinds, common constant type, Boolean and wire binding | Numeric binding and propagation into shared subexpressions |
+| Operators | Identity, validity, wire and Boolean gates, equality, some ternary cases | Remaining ternary cases, truthiness, ordering, arithmetic and casts |
+| Aggregates | Array signature checks, constant index and slice checks, member lookup given a receiver | Automatic resolution, structure checks and signature retention through evaluation |
+| Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
+| Expressions and statements | Individual operation rules | Graph traversal, assignment and guard checking |
+
+The [architecture guide](architecture.md#expression-type-inference)
+explains the interaction with constant folding. [BUGS](../BUGS) T01–T06
+lists reproducible discrepancies and diagnostic issues.
 
 [`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type
 and term comparisons. After a diagnostic they return false and zero,
@@ -471,7 +492,8 @@ internal failure. Automatic lookup during graph traversal is pending.
 ### Construct a homogeneous array
 
 Pass the declared element signature first, even for an empty array.
-Every element must match its kind, registry ID and complete bounds.
+The signature helper checks that every element matches its kind,
+registry ID and complete bounds.
 
 ```cpp
 Signature bit(Signature::TYPE, 42);
@@ -485,6 +507,11 @@ indicates an internal failure. Both return an empty signature.
 An array of length zero still has a resolved signature and retains its
 element type. The synchronization wire for an empty payload belongs to
 physical lowering. Type inference preserves all dimensions.
+
+The `TYPED_ARRAY` evaluator checks the leading type tag and returns the
+payload alone. It does not call this helper. A successful evaluation
+therefore gives no guarantee of homogeneity. Retain the signature
+separately, especially for an empty array (see [BUGS](../BUGS) T05).
 
 ### Index an array signature
 

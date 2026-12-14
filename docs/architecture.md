@@ -201,6 +201,26 @@ a diagnostic and records `-1` for that dimension.
 See [Types and templates](types.md) for a working registry example, bound
 validation, and the built-in declarations.
 
+## Expression type inference
+
+Today callers can use the [signature helpers](types.md#implementation-status)
+to check individual operations. The evaluator consumes values and can
+run without those checks. For example, it accepts an integer in a Boolean
+gate even though the corresponding signature rule rejects that operand.
+
+The planned checker will traverse the expression graph, read variable
+signatures by UID, resolve member positions and propagate expected types
+into constants. Each use can impose a different constraint. If a shared
+`1 + 2` feeds comparisons with both `fixed<8>` and `fixed<16>`, recording
+one concrete signature on the shared node would lose one of those uses.
+How to store bindings remains open.
+
+Template specialization needs constant evaluation. General cleanup can
+also erase operand types by casting or folding constants. The checker
+must retain enough information to validate the original operands before
+such changes. The pass order is still open. See [TODO](../TODO) section
+4.2 and [BUGS](../BUGS) T01–T03.
+
 ## Integration points
 
 See the [integration guide](integration.md) for ownership rules and working host adapters.
@@ -208,7 +228,7 @@ See the [integration guide](integration.md) for ownership rules and working host
 | Interface | When to use it |
 | --- | --- |
 | [`ConstOperationSet` and `OperationSet`](../arithmetic/operation_set.h) | Expose operations stored in a host graph to read-only or mutating algorithms. Standalone expressions use `SimpleOperationSet`. |
-| [`TypeSet`](../arithmetic/type.h) | Supply name resolution, member lookup, and argument type checks from a host type registry. |
+| [`TypeSet`](../arithmetic/type.h) | Supply name resolution and member lookup. The existing `checkTypes` hook concerns calls only and is unused by the evaluator. |
 | [`Caller` and `CallerConstExpr`](../arithmetic/value.h) | Provide function and member-call behavior for runtime or constant operation evaluation. |
 | [`Minimizer`](../arithmetic/operation_set.h) | Run a custom graph transformation during minimization and return the operand mapping for its changes. |
 

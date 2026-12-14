@@ -111,13 +111,15 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 
 - Pass the variable signature vector directly to the full checker and
   index by UID. Keep variable lookup out of `TypeSet`.
-- A shared constant expression can require different concrete signatures
-  at different uses. Binding storage and pass ordering are open questions
-  in [TODO](TODO) section 4.2. Preserve the operand constraints separately
-  from the result type. The current helpers do not annotate the graph.
+- Read the [contextual inference proposal](docs/contextual-inference.md)
+  before designing the traversal. Duplicate evaluated constants for
+  distinct target signatures. Keep differently typed copies distinct
+  during cleanup. Preserve any unconstrained root. Never duplicate runtime
+  calls to bind constants. See [TODO](TODO) section 4.2 for implementation.
 - Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
-  Propagate expected types into literal-only expressions across operators,
-  assignments, calls and aggregate construction. For `fixed<8> x`, the
+  Evaluate constant expressions with unlimited precision before binding
+  their results. Sharing or duplicating a constant expression must never
+  impose the consumer's width on its intermediates. For `fixed<8> x`, the
   `0` in `x == 0` adopts `fixed<8>` while equality returns `bool`.
   `Signature::INTEGER` and `Signature::REAL` are nonempty despite ID -1.
   Check `empty()` for failure and keep compatibility separate from equality.

@@ -106,6 +106,9 @@ Both failures return an empty signature.
 
 ## Contextual numeric literals
 
+See the [contextual inference proposal](contextual-inference.md) for
+operand constraints, shared expressions and root expectations.
+
 These rules describe the planned expression type checker. Several
 helpers already accept constants, but binding numeric literals to
 concrete types is still pending. The full checker will take
@@ -137,14 +140,18 @@ Infer operand types separately from the operation's result. For example,
 given `x` of type `fixed<8>` and `flag` of type `bool`, these uses provide
 different contexts.
 
-| Expression | Type adopted by the literal | Expression result |
+| Expression | Binding of the constant result | Expression result |
 | --- | --- | --- |
 | `x == 0` | `0` adopts `fixed<8>` from `x` | `bool` |
 | `flag ? x : 1.5` | `1.5` adopts `fixed<8>` from the other branch | `fixed<8>` |
 | `1 + 2` alone | Both remain unconstrained integers | Unconstrained integer |
-| `x == (1 + 2)` | The sum receives `fixed<8>` and passes it to both literals | `bool` |
+| `x == (1 + 2)` | The exact integer result `3` adopts `fixed<8>` | `bool` |
 
-Carry expected types back into literal-only numeric subexpressions.
+Evaluate each unconstrained numeric constant expression with unlimited
+width and precision before binding its result. The consumer's width
+and precision never constrain the intermediate operations.
+When consumers need different types, duplicate the evaluated constant
+and bind each copy to its target. See [shared expressions](contextual-inference.md#shared-expressions).
 An assignment destination, a function parameter, an array's declared
 element type or a structure member can supply that context. Operators
 can also supply it through their operand rules. A Boolean condition
@@ -242,7 +249,7 @@ track these separately.
 
 | Area | Implemented | Pending |
 | --- | --- | --- |
-| Constants | Scalar kinds, common constant type, Boolean and wire binding | Numeric binding and propagation into shared subexpressions |
+| Constants | Scalar kinds, common constant type, Boolean and wire binding | Unlimited-precision evaluation and numeric result binding |
 | Operators | Identity, validity, wire and Boolean gates, equality, some ternary cases | Remaining ternary cases, truthiness, ordering, arithmetic and casts |
 | Aggregates | Array signature checks, constant index and slice checks, member lookup given a receiver | Automatic resolution, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |

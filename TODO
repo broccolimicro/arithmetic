@@ -116,13 +116,18 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
 4.2 Expression inference infrastructure
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+[x] Draft the inference contract and verification cases in
+    docs/contextual-inference.md. Constant roots remain unconstrained
+    without an expected type.
+[x] Establish evaluation before binding. For fixed<8> x, x == (1 + 2)
+    computes exact integer 3, binds 3 to fixed<8> and returns registered
+    bool. Duplicate the evaluated constant for distinct target types.
 [ ] Define how operation rules return operand constraints alongside the
-    result signature. For fixed<8> x, x == (1 + 2) must propagate fixed<8>
-    to the sum and both literals while returning registered bool.
-[ ] Decide whether to annotate the graph or return a separate mapping.
-    Test one shared constant expression used as fixed<8> and fixed<16>
-    in different contexts. Decide between per-use bindings, specialization
-    or cloning before committing to a storage format.
+    result signature. Stop contextual binding at constant results.
+[ ] Implement duplication at binding. Decide how to return updated roots
+    and store signatures on copies. Test one shared sum used as fixed<8>,
+    fixed<16> and an unconstrained root in both traversal orders. Verify
+    cleanup keeps differently typed copies distinct.
 [ ] Establish the order of substitution, invocation resolution, checking
     and simplification. Preserve operand types until checked (T01).
 [ ] Implement a first traversal for literals, variables and identity.
@@ -204,7 +209,7 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     wire assignments from vdd and gnd. The planned sync operator preserves
     its first operand's signature and location.
 [ ] Check function arguments, return values and unpacking destinations.
-    Propagate expected types into literal expressions in each context.
+    Bind evaluated constant results in each context.
 
 4.6 Evaluation and physical lowering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -212,8 +217,9 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
 [ ] Compare inferred types with folded and runtime values (T01-T05).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.
-[ ] Defer literal range and precision checks to physical lowering. Avoid
-    losing precision during earlier constant evaluation.
+[ ] Implement unlimited-precision numeric constant evaluation before
+    binding. Preserve precision from literal input through intermediate
+    operations. Defer representability checks to physical lowering.
 [ ] Lower empty payloads to synchronization wires. Decide synchronization
     granularity for nested empty arrays.
 [ ] Run the arithmetic suite and verify registry integration with host

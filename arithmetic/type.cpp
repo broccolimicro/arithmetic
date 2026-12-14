@@ -112,7 +112,10 @@ static Signature validityWire(TypeSet types) {
 }
 
 Signature isValid(Signature receiver, TypeSet types) {
-	return hasValidity(receiver) ? validityWire(types) : Signature(Signature::UNKNOWN);
+	if (not hasValidity(receiver)) {
+		return Signature(Signature::UNKNOWN);
+	}
+	return receiver.isUnconstrained() ? Signature(Signature::WIRE) : validityWire(types);
 }
 
 Signature wireNot(Signature receiver, TypeSet types) {
@@ -124,12 +127,14 @@ static Signature wireGate(const std::vector<Signature> &args, TypeSet types) {
 		internal("", "wire gate requires at least one operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
+	bool allConstants = true;
 	for (const Signature &arg : args) {
 		if (not hasValidity(arg)) {
 			return Signature(Signature::UNKNOWN);
 		}
+		allConstants = allConstants and arg.isUnconstrained();
 	}
-	return validityWire(types);
+	return allConstants ? Signature(Signature::WIRE) : validityWire(types);
 }
 
 Signature wireAnd(std::vector<Signature> args, TypeSet types) {

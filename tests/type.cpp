@@ -470,6 +470,37 @@ TEST_F(BooleanTyping, TernaryReportsUnresolvedInputsAsInternalFailures) {
 	expectFailure(ternary(flag, flag, flag, TypeSet()), false);
 }
 
+TEST(ConstantTyping, ValidityAndWireGatesInferWireWithoutRegistry) {
+	Signature wire(Signature::WIRE);
+	vector<Signature> constants = {wire, Signature(Signature::BOOL),
+		Signature(Signature::INTEGER), Signature(Signature::REAL)};
+	for (Signature value : constants) {
+		EXPECT_TRUE(isValid(value, TypeSet()) == wire);
+		EXPECT_TRUE(wireNot(value, TypeSet()) == wire);
+		for (Gate gate : wireGates) {
+			EXPECT_TRUE(gate({value}, TypeSet()) == wire);
+		}
+	}
+	for (Gate gate : wireGates) {
+		EXPECT_TRUE(gate(constants, TypeSet()) == wire);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, WireGatesResolveMixedConstantsAndConcreteData) {
+	Signature data(Signature::TYPE, 42, {4});
+	Signature flag(Signature::BOOL);
+	Signature number(Signature::INTEGER);
+	for (Gate gate : wireGates) {
+		size_t before = lookups.size();
+		expectSignature(gate({data, flag, number}, *this), "wire");
+		expectSignature(gate({flag, data, number}, *this), "wire");
+		expectSignature(gate({flag, number, data}, *this), "wire");
+		EXPECT_EQ(lookups.size(), before + 3);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticType, WireGatesResolveOneWireForMixedData) {
 	Signature wire = wireSignature().evaluateConst(*this);
 	Signature flag = boolSignature().evaluateConst(*this);

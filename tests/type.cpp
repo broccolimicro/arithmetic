@@ -204,6 +204,46 @@ TEST(SignatureIndex, ReportsUnresolvedReceiverAsInternalFailure) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(SignatureSlice, PreservesRankAndAcceptsEmptyRanges) {
+	Signature array(Signature::TYPE, 42, {4, 8});
+	for (int from = 0; from <= 4; ++from) {
+		for (int to = from; to <= 4; ++to) {
+			Signature result = arithmetic::slice(array, from, to);
+			EXPECT_EQ(result.kind, array.kind);
+			EXPECT_EQ(result.id, array.id);
+			EXPECT_EQ(result.bounds, (vector<int>{to - from, 8}));
+		}
+	}
+	EXPECT_EQ(array.bounds, (vector<int>{4, 8}));
+	Signature empty = arithmetic::slice(array, 4, 4);
+	EXPECT_EQ(arithmetic::slice(empty, 0, 0).bounds, (vector<int>{0, 8}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureSlice, RejectsInvalidRangesAndScalars) {
+	Signature array(Signature::TYPE, 42, {4});
+	auto expectError = [](Signature receiver, int from, int to) {
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(arithmetic::slice(receiver, from, to).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	};
+	expectError(array, -1, 2);
+	expectError(array, 3, 2);
+	expectError(array, 0, 5);
+	expectError(array, 5, 5);
+	expectError(Signature(Signature::TYPE, 42), 0, 0);
+}
+
+TEST(SignatureSlice, ReportsUnresolvedReceiverAsInternalFailure) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(arithmetic::slice(Signature(Signature::UNKNOWN), 0, 0).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 struct MemberResolution : ArithmeticType {
 	int resolveMember(int type, string name) const {
 		if (name == "data" and (type == 10 or type == 11)) {

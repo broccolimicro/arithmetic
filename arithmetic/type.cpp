@@ -29,6 +29,24 @@ Signature index(Signature receiver) {
 	return receiver;
 }
 
+Signature slice(Signature receiver, int from, int to) {
+	if (receiver.empty()) {
+		internal("", "cannot slice an unresolved signature", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (receiver.bounds.empty()) {
+		error("", "array slicing requires an array", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (from < 0 or to < from or to > receiver.bounds.front()) {
+		error("", "invalid slice [" + std::to_string(from) + ":" + std::to_string(to)
+			+ "] for array of length " + std::to_string(receiver.bounds.front()), __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	receiver.bounds.front() = to - from;
+	return receiver;
+}
+
 Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 	if (label.type != Value::LABEL) {
 		internal("", "member selection requires a label", __FILE__, __LINE__);

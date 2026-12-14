@@ -240,6 +240,21 @@ compiler error. An unresolved receiver produces an internal failure.
 Both return an empty signature. Scalar bit selection is a separate
 typing rule and remains pending.
 
+### Slice an array signature
+
+`arithmetic::slice(receiver, from, to)` takes a half-open range with
+constant endpoints. It returns a copy with the outermost bound set to
+`to - from`. The kind, registry ID and inner bounds stay unchanged.
+
+For an array with bounds `{4, 8}`, slicing from 1 to 3 yields `{2, 8}`.
+The range must satisfy `0 <= from <= to <= 4`. Equal endpoints are legal
+so template code can produce empty arrays, including `{0, 8}` at the end
+of the range. An outer dimension of length zero accepts only `[0, 0)`.
+
+Invalid ranges and scalar receivers produce a compiler error and an
+empty signature. The helper never clips endpoints. An unresolved receiver
+produces an internal failure and an empty signature.
+
 ### Resolving an existing value
 
 `invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)

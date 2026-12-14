@@ -136,6 +136,9 @@ Suggested implementation order
 
 [x] Remove the outermost dimension when indexing an array signature.
 
+[x] Slice array signatures with constant half-open bounds. Permit empty
+    slices for templates and report out-of-bounds ranges as compiler errors.
+
 [ ] Define scalar bit selection separately from array indexing.
 
 [ ] Infer signatures for literals, variable UIDs and operation results,

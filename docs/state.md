@@ -162,7 +162,7 @@ is `[U]`. The [value rules](values.md#combining-information) explain how
 aggregates and mixed encoding states combine.
 
 `areInterfering(a, b)` looks for a shared UID where both values are defined,
-neither is unknown, and `areSame` reports a difference. `interfere(a, b)`
+neither is unknown, and `sameData` reports a difference. `interfere(a, b)`
 returns a copy of `a` with each conflicting slot replaced by an unstable wire.
 It checks whole slots, so a disagreement in a valid array can invalidate
 the entire slot. Intersection can preserve the other elements.

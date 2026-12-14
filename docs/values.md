@@ -24,14 +24,25 @@ Use the named factories to make both explicit.
 | `REAL` | `Value::realOf(0.5)` | Double-precision `rval` |
 | `STRING` | `Value::stringOf("abc")` | Text in `sval` |
 | `ARRAY` | `Value::arrOf({1, 2})` | Elements in `arr` |
-| `STRUCT` | `Value::structOf("Point", {1, 2})` | Type name, optional type index, and ordered members in `arr` |
-| `LABEL` | `Value::labelOf("x")` | Member name and optional index |
-| `TYPE`, `TERM` | `Value::typeOf("bool")`, `Value::termOf("f")` | Name and optional resolved index |
+| `STRUCT` | `Value::structOf("Point", {1, 2})` | Type name, compile-time signature and ordered members in `arr` |
+| `LABEL` | `Value::labelOf("x")` | Member name and cached `memberIndex` |
+| `TYPE`, `TERM` | `Value::typeOf("bool")`, `Value::termOf("f")` | Name and compile-time signature |
 | `UNDEF` | `Value::undef()` | No value supplied |
 
-The numeric and Boolean payload fields share storage. Read only the field
+The numeric and Boolean payload fields share storage with `memberIndex`. Read only the field
 selected by `type`. Labels, types, and terms are identifiers. All four
 encoding-state predicates return false for them.
+
+`Value::signature` holds a [Signature](../arithmetic/signature.h) during
+compilation. It starts empty on ordinary literals. A resolved identifier,
+bound literal or folded selection can carry a concrete signature including
+all array dimensions. The value tag still determines how to read the
+payload. An integer literal bound to `fixed<8>` still uses `ival`.
+
+Simulation can copy a signature along with a value, but it may be stale.
+Runtime code must neither validate nor maintain these bindings. Compare
+simulator data with `sameData` and use `orderData` for state ordering.
+Both ignore signatures recursively.
 
 See [identity and resolution](types.md#identity-and-resolution) for the
 comparison rules for identifiers, named structures and anonymous structures.
@@ -156,12 +167,13 @@ Choose the comparison that matches the question.
 
 - `a == b` computes a Boolean **Value**. Matching valid Boolean, integer,
   real and string operands compare their data. Two valid wires compare
-  equal. Arrays and structures compare recursively, with nominal identity
-  for structures. Nonvalid inputs propagate unstable, neutral, then unknown
+  equal. Arrays and named structures compare their payloads recursively.
+  The compiler checks nominal compatibility before evaluation. Nonvalid inputs propagate unstable, neutral, then unknown
   in priority order. Mixed integer and real values currently produce a
   diagnostic and an unstable Boolean. See [equality inference](types.md#infer-equality-and-inequality).
 - `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
-  label names, or type and term indices. It compares valid arrays and
+  label names, or type and term identities. It distinguishes bound and
+  unbound constants and compares complete signatures, including bounds. It compares valid arrays and
   structures recursively by kind, length, and contents. Named structures
   must also have the same resolved type ID. Anonymous structures always
   compare unequal. Nonvalid scalars with the same state can match across kinds.

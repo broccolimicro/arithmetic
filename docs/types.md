@@ -87,8 +87,19 @@ rules](#contextual-numeric-literals). For example, binding `1.0` to
 literal to an integer type fails. A `BOOL` requires the registered
 `bool` and a `WIRE` requires the registered `wire`.
 
-The helper checks signatures only. It leaves the value and expression
-graph unchanged. Signature comparison never performs this binding.
+The signature overload checks compatibility without modifying a value.
+The `Value &` overload records a successful binding on a caller-owned
+copy. It preserves the payload and leaves the copy unchanged on failure.
+
+```cpp
+Value zero = Value::intOf(0);
+Value operand = zero;
+Signature bound = bindConstant(operand, target, types);
+```
+
+On success `operand.signature` equals `target` and `zero.signature` remains
+empty. Bind a fresh copy for another use. Signature comparison never
+performs this binding.
 
 Incompatible targets, including arrays and terms, produce compiler
 errors. An unresolved input, an unconstrained
@@ -185,23 +196,25 @@ the same specialization share an ID.
 
 Overload resolution uses the types of the function arguments. For example,
 `foo(bool)` and `foo(fixed<8>)` have distinct term IDs. Once resolved,
-compare identities by kind and registry ID. The original spelling can
+compare identities by kind, registry ID and ordered bounds. The original spelling can
 still help explain a diagnostic.
 
 **Any comparison involving an unresolved type or term is an internal
 compiler failure.** This includes equality and ordering, even if both
-names match or both indices are `-1`. A negative index records missing
-resolution and cannot establish identity.
+names match. An unresolved identifier carries an empty signature. Its
+bounds can already be known. For example, `Value::typeOf("fixed", -1, {4})`
+can be specialized with width 8 to pass `fixed<8>[4]` to another template.
+Resolution fills in the ID while preserving the bounds.
 
 ### Structures and member labels
 
-Named structures follow the same type identity rules. Two values must
+At compile time, named structures follow the same type identity rules. Two values must
 have the same resolved type before their members can establish equality.
 For example, `Point{1, 2}` and `Vector{1, 2}` compare unequal when their
 declared types differ, even though their payloads match.
 
-An empty type name together with a negative index identifies an anonymous
-structure. A nonempty name with a negative index denotes an unresolved
+An empty type name together with an empty signature identifies an anonymous
+structure. A nonempty name with an empty signature denotes an unresolved
 named structure. Comparing an unresolved named structure reports an
 internal failure. Prefer named structures for ordinary data.
 
@@ -210,7 +223,7 @@ themselves. They share a single sort position before resolved structures.
 Duplicate elimination skips operations with anonymous or unresolved
 structure constants, including those nested in aggregates.
 
-A member label compares by name. Its index caches a lookup in the
+A member label compares by name. Its `memberIndex` caches a lookup in the
 containing type. Resolve the receiver's type first, then look up the
 member name in that type. In `a.data` and `b.data`, the labels compare
 equal even if `data` occupies slot 0 in one type and slot 2 in the other.
@@ -477,7 +490,7 @@ operands or failure to resolve a required `bool` produce internal
 failures. Both helpers return an empty signature on failure.
 
 The intrinsic comparison recursively compares corresponding array
-elements and structure members. Structure identity is nominal. Two
+elements and structure members. Nominal identity is checked at compile time. Two
 empty arrays of the same type compare equal. A payload mismatch cannot
 mask an unstable, neutral or unknown member. These states take precedence
 in that order for valid aggregate containers. Inequality inverts a valid
@@ -517,7 +530,7 @@ Signature field = arithmetic::resolveMember(receiver, label, types);
 ```
 
 The helper looks up the name in the receiver's layout each time. On success,
-`label.index` holds the member position and `field` contains the complete
+`label.memberIndex` holds the member position and `field` contains the complete
 member signature, including array bounds. On failure the signature is empty
 and the label's index is cleared.
 
@@ -614,8 +627,8 @@ See [SEMANTICS](../SEMANTICS) for migration from exclusive endpoints.
 
 `invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)
 that already selects the lookup path. A `TYPE` or `STRUCT` uses `resolveType`.
-A `TERM` uses `resolveTerm`. The function returns a copy with its `index`
-updated. It does not try the other namespace on failure. A failed lookup
+A `TERM` uses `resolveTerm`. The function returns a copy with its `signature`
+resolved and any bounds preserved. It does not try the other namespace on failure. A failed lookup
 reports an internal failure with the name and arguments and returns
 `Value::undef()`. An unsupported kind
 or empty interface produces a diagnostic and an unstable wire.

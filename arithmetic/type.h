@@ -9,35 +9,6 @@
 
 namespace arithmetic {
 
-struct Signature {
-	enum Kind {
-		UNKNOWN = -1,
-		TYPE = 0,
-		TERM = 1,
-		INTEGER = 2,
-		REAL = 3,
-		BOOL = 4,
-		WIRE = 5,
-	};
-
-	Kind kind;
-	// Registry ID for TYPE or TERM. Unconstrained constant kinds use -1.
-	int id;
-	// Array dimensions, outermost first. Scalars have no bounds.
-	std::vector<int> bounds;
-
-	Signature(Kind kind, int id=-1, std::vector<int> bounds=std::vector<int>());
-	~Signature();
-
-	bool empty() const;
-	bool isUnconstrained() const;
-};
-
-// Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.
-bool operator==(Signature a, Signature b);
-bool operator!=(Signature a, Signature b);
-bool operator<(Signature a, Signature b);
-
 _INTERFACE_ARG(TypeSet,
 	(int, resolveType, (std::string type, std::vector<Value> params), (type, params)),
 	(int, resolveTerm, (std::string term, std::vector<Value> params), (term, params)),
@@ -55,6 +26,8 @@ Signature commonType(Signature lhs, Signature rhs);
 
 // Return the concrete target for a compatible scalar constant without converting its value.
 Signature bindConstant(Signature constant, Signature target, TypeSet types);
+// Bind a caller-owned literal copy. On failure leave the value unchanged.
+Signature bindConstant(Value &constant, Signature target, TypeSet types);
 
 // Identity preserves the complete signature of either a type or a term.
 Signature ident(Signature receiver);

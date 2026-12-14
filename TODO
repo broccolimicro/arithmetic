@@ -110,8 +110,9 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     Concrete data uses TYPE and a registry ID.
 [ ] Decide whether unconstrained signatures may carry bounds. Enforce
     the decision consistently at construction and in the helpers.
-[ ] Decide how to represent array types in template values such as
-    chan<fixed<8>[4]>. Value::TYPE currently lacks Signature bounds.
+[x] Embed Signature in Value. Preserve array type arguments such as
+    chan<fixed<8>[4]> and recheck folded fields, indices and empty slices.
+    Compare signatures during compilation and ignore them in simulation.
 
 4.2 Expression inference infrastructure
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -126,7 +127,8 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     intermediate signatures and constraints local to the checking pass.
 [ ] Implement operation rules that return operand constraints alongside the
     result signature. Stop contextual binding at constant results.
-[ ] Implement duplication at binding. Update roots and materialize
+[x] Bind individual literal copies and distinguish them during cleanup.
+[ ] Implement graph-wide duplication at binding. Update roots and materialize
     binding effects before discarding intermediate signatures. Test one
     shared sum used as fixed<8>, fixed<16> and an unconstrained root in
     both traversal orders. Verify cleanup preserves distinct bindings.

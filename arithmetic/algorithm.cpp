@@ -494,7 +494,7 @@ static Signature checkInvocation(const Operation &op, TypeSet types, Mapping<Ope
 		return Signature(Signature::UNKNOWN);
 	}
 	replacements.set(op.op(), Operand(resolved));
-	return Signature(resolved.type == Value::TERM ? Signature::TERM : Signature::TYPE, resolved.index);
+	return resolved.signature;
 }
 
 static Value foldCheckedConstant(const Operation &op, const Signature &result, TypeSet types) {
@@ -582,7 +582,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		if (not receiver.empty()) {
 			result = resolveMember(receiver, label, types);
 		} else if (label.type == Value::LABEL) {
-			label.index = -1;
+			label.memberIndex = -1;
 		}
 		// Label equality ignores the cached position, including a cleared index.
 		operations.setExpr(curr);
@@ -625,11 +625,10 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		if (value.isUndef()) {
 			return Signature(Signature::UNKNOWN);
 		}
+		if (not result.isUnconstrained()) {
+			value.signature = result;
+		}
 		replacements.set(curr.op(), Operand(value));
-	}
-	// A raw array value does not retain its declared element type or bounds.
-	if (curr.func == Operation::INDEX) {
-		curr.operands[0] = original.operands[0];
 	}
 	if (curr.func != Operation::MEMBER and curr.operands != original.operands) {
 		operations.setExpr(curr);
@@ -674,13 +673,6 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	results.reserve(roots.size());
 	for (Operand &root : roots) {
 		results.push_back(root.getSignature(variables, expressions));
-		// A folded selection can lose its declared type when rechecked.
-		if (root.isExpr() and replacements.fwd.count(root)) {
-			int func = operations.getExpr(root.index)->func;
-			if (func == Operation::MEMBER or func == Operation::INDEX) {
-				replacements.fwd.erase(root);
-			}
-		}
 		root = replacements.map(root);
 	}
 	eraseFoldedOperations(operations, replacements);
@@ -972,12 +964,12 @@ void substituteConst(OperationSet expr, Expression to) {
 
 static bool concreteParameter(const Value &value) {
 	if (value.type == Value::TYPE or value.type == Value::TERM) {
-		return value.index >= 0;
+		return not value.signature.empty();
 	}
 	if (not value.isValid() or value.isUndef()) {
 		return false;
 	}
-	if (value.type == Value::STRUCT and not value.sval.empty() and value.index < 0) {
+	if (value.type == Value::STRUCT and not value.sval.empty() and value.signature.empty()) {
 		return false;
 	}
 	return all_of(value.arr.begin(), value.arr.end(), concreteParameter);

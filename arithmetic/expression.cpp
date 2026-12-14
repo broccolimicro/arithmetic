@@ -615,7 +615,7 @@ int passesGuard(const State &encoding, const State &global, const Expression &gu
 		if (l.val.isUnstable() or g.val.isUnstable()
 			or (g.val.isNeutral() and l.val.isValid())
 			or (g.val.isValid() and l.val.isNeutral())
-			or (g.val.isValid() and l.val.isValid() and not areSame(g.val, l.val))) {
+			or (g.val.isValid() and l.val.isValid() and not sameData(g.val, l.val))) {
 			l = Value::X();
 		}
 

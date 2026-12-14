@@ -56,7 +56,8 @@ Use a registry when required by a reachable operation.
 
 [`Operand::getSignature(variables, expressions)`](../arithmetic/operation.h)
 mirrors `Operand::get`. Both signature vectors are passed by const
-reference and default to empty. Scalar constants use `scalarLiteral`, variables
+reference and default to empty. Bound constants use `Value::signature`. Unbound scalar constants use
+`scalarLiteral`, variables
 use their UID and expression references use the producing operation's
 `exprIndex`. An expression result can still be unconstrained. Resolved
 type and term values keep their registry IDs on subsequent checks.
@@ -87,11 +88,11 @@ with the same name compare equal regardless of index. A failed lookup
 clears the position. An invalid receiver in a chain produces one diagnostic.
 
 A constant field can supply its value to an enclosing template invocation.
-If the selection is also a requested root, the checker keeps the resolved
-selection there. Rechecking a bare payload such as `3` would infer
-`INTEGER` and lose the field's declared type. The checker also keeps indexed
-roots and their array sources so rechecking can recover element types
-and remaining dimensions.
+Checked folding stores the concrete result signature on the replacement
+value. A folded field, index or slice can therefore replace a requested
+root directly. Rechecking the constant reads `Value::signature` without
+another registry lookup, even for an empty slice with bounds `{0, 8}`.
+Simulation may leave that metadata stale.
 
 ## Inferring one operation
 

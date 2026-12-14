@@ -31,9 +31,9 @@ TEST(TemplateConstness, BuiltinsWithRequiredParametersAreConstant) {
 
 TEST(Identity, ComparesResolvedKindAndIndex) {
 	for (auto make : {Value::typeOf, Value::termOf}) {
-		Value a = make("a", 0);
-		Value alias = make("alias", 0);
-		Value other = make("a", 1);
+		Value a = make("a", 0, {});
+		Value alias = make("alias", 0, {});
+		Value other = make("a", 1, {});
 		EXPECT_TRUE(areSame(a, a));
 		EXPECT_TRUE(areSame(a, alias));
 		EXPECT_EQ(order(a, alias), 0);
@@ -48,6 +48,40 @@ TEST(Identity, ComparesResolvedKindAndIndex) {
 	EXPECT_FALSE(areSame(type, term));
 	EXPECT_NE(order(type, term), 0);
 	EXPECT_EQ(order(type, term), -order(term, type));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, IncludesBoundsAndIgnoresLabelPositions) {
+	Value row = Value::typeOf("word", 4, {8});
+	Value matrix = Value::typeOf("word", 4, {8, 2});
+	EXPECT_FALSE(areSame(row, matrix));
+	EXPECT_LT(order(row, matrix), 0);
+	EXPECT_TRUE(Operand(matrix).getSignature() == Signature(Signature::TYPE, 4, {8, 2}));
+	Value label = Value::labelOf("x", 2);
+	EXPECT_TRUE(areSame(label, Value::labelOf("x", 7)));
+	EXPECT_EQ(order(label, Value::labelOf("x", 7)), 0);
+	EXPECT_TRUE(label.signature.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, SimulationIgnoresBindingsRecursively) {
+	Value a = Value::intOf(3);
+	Value b = a;
+	a.signature = Signature(Signature::TYPE, 1);
+	b.signature = Signature(Signature::TYPE, 2);
+	EXPECT_TRUE((a == b).isTrue());
+	Expression guard = ident(Expression::varOf(0));
+	EXPECT_EQ(passesGuard(State(0, a), State(0, b), guard, nullptr), 1);
+	EXPECT_EQ(passesGuard(State(0, a), State(0, Value::intOf(4)), guard, nullptr), 0);
+	Value lhs = Value::arrOf({a});
+	Value rhs = Value::arrOf({b});
+	EXPECT_FALSE(areSame(lhs, rhs));
+	EXPECT_LT(order(lhs, rhs), 0);
+	EXPECT_TRUE(State(0, lhs) == State(0, rhs));
+	EXPECT_FALSE(State(0, lhs) < State(0, rhs));
+	EXPECT_TRUE(vacuousAssign(lhs, rhs, true));
+	remoteAssign(lhs, rhs, true);
+	EXPECT_TRUE(lhs.isValid());
 	EXPECT_TRUE(is_clean());
 }
 
@@ -792,6 +826,32 @@ TEST_F(BooleanTyping, BindsConstantsOnlyToMatchingRegisteredScalars) {
 	expectFailure(bindConstant(high, wire, *this), false);
 }
 
+TEST_F(BooleanTyping, BindsSeparateLiteralCopiesWithoutMergingThem) {
+	Value zero = Value::intOf(0);
+	Value a = zero;
+	Value b = zero;
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	ASSERT_TRUE(bindConstant(a, narrow, *this) == narrow);
+	ASSERT_TRUE(bindConstant(b, wide, *this) == wide);
+	EXPECT_TRUE(zero.signature.empty());
+	EXPECT_FALSE(areSame(zero, a));
+	EXPECT_FALSE(areSame(a, b));
+	EXPECT_TRUE(Operand(a).getSignature() == narrow);
+	EXPECT_TRUE(Operand(b).getSignature() == wide);
+	Expression expr;
+	expr.push(Operation::IDENTITY, {Operand(a)});
+	Operand first = expr.top;
+	expr.push(Operation::IDENTITY, {Operand(b)});
+	EXPECT_NE(first.index, expr.top.index);
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {}) == wide);
+	EXPECT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, b));
+	EXPECT_TRUE(is_clean());
+	expectFailure(bindConstant(zero, Signature(Signature::TYPE, boolId), *this), true);
+	EXPECT_TRUE(zero.signature.empty());
+}
+
 TEST_F(BooleanTyping, BindsNumericConstantsToCompatibleScalarTypes) {
 	Signature integer = scalarLiteral(Value::intOf(0));
 	Signature real = scalarLiteral(Value::realOf(1.0));
@@ -873,7 +933,7 @@ TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST(IntrinsicEquality, ComparesNestedDataByValueAndStructureId) {
+TEST(IntrinsicEquality, ComparesNestedPayloadsIndependentlyOfCompileTimeIdentity) {
 	Value data = Value::arrOf({Value::structOf("Packet", {true, Value::vdd(), Value::arrOf({1, 2})}, 3)});
 	Value other = data;
 	EXPECT_TRUE(areSame(data == other, Value::boolOf(true)));
@@ -882,8 +942,9 @@ TEST(IntrinsicEquality, ComparesNestedDataByValueAndStructureId) {
 	EXPECT_TRUE(areSame(data == other, Value::boolOf(false)));
 	EXPECT_TRUE(areSame(data != other, Value::boolOf(true)));
 	other = data;
-	other.arr[0].index = 4;
-	EXPECT_TRUE((data != other).isTrue());
+	other.arr[0].signature.id = 4;
+	EXPECT_FALSE(areSame(data, other));
+	EXPECT_TRUE((data == other).isTrue());
 	Value empty = Value::arrOf({});
 	EXPECT_TRUE((empty == empty).isTrue());
 	Value anonymous = Value::structOf("", {1});
@@ -1473,8 +1534,24 @@ TEST_F(MemberResolution, RechecksIndexedConstantMember) {
 		Signature result = arithmetic::checkTypes(element, {}, *this);
 		ASSERT_FALSE(result.empty());
 		EXPECT_TRUE(result == Signature(Signature::TYPE, 20));
-		EXPECT_TRUE(areSame(evaluateConstExpr(element, element.top), Value::intOf(5)));
+		ASSERT_TRUE(element.top.isConst());
+		EXPECT_TRUE(element.top.cnst.signature == result);
+		EXPECT_TRUE(sameData(evaluateConstExpr(element, element.top), Value::intOf(5)));
 	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, RechecksFoldedEmptySliceWithoutRegistry) {
+	Value matrix = Value::arrOf(vector<Value>(4, Value::arrOf(vector<Value>(8, Value::intOf(5)))));
+	Expression data = member(Expression(Value::structOf("Bundle", {matrix}, 10)), "data");
+	Expression empty = data(Operand::intOf(4), Operand::intOf(0));
+	Signature result = arithmetic::checkTypes(empty, {}, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 20, {0, 8}));
+	ASSERT_TRUE(empty.top.isConst());
+	EXPECT_TRUE(empty.top.cnst.arr.empty());
+	EXPECT_TRUE(empty.top.cnst.signature == result);
+	EXPECT_TRUE(arithmetic::checkTypes(empty, {}) == result);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -1494,10 +1571,10 @@ TEST_F(MemberResolution, ChecksMemberAgainWithChangedLayout) {
 		int index = id == 10 ? 0 : 2;
 		EXPECT_TRUE(result == memberType(id, index));
 		ASSERT_TRUE(field.top.isExpr());
-		EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.index, index);
+		EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.memberIndex, index);
 	}
 	EXPECT_TRUE(arithmetic::checkTypes(field, {{Signature::TYPE, 12}}, *this).empty());
-	EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.index, -1);
+	EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.memberIndex, -1);
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	EXPECT_TRUE(is_clean());
@@ -1536,7 +1613,10 @@ TEST_F(MemberResolution, FoldsMemberBeforeTemplateLookup) {
 	vector<Operand> roots = {field, expr.top};
 	auto results = arithmetic::checkTypes(expr, roots, {}, *this);
 	ASSERT_EQ(results.size(), 2u);
-	expectSignature(results[1], "fixed", {Value::intOf(3)});
+	ASSERT_TRUE(roots[0].isConst());
+	EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+	EXPECT_TRUE(sameData(roots[0].cnst, Value::intOf(3)));
+	expectSignature(results[1], "fixed", {roots[0].cnst});
 	EXPECT_TRUE(roots[1].isConst());
 	ASSERT_FALSE(results[0].empty());
 	EXPECT_TRUE(results[0] == Signature(Signature::TYPE, 21));
@@ -1563,14 +1643,14 @@ TEST_F(MemberResolution, RejectsLiteralReceiverAndMalformedSelection) {
 TEST_F(MemberResolution, RefreshesIndexAndPreservesMemberBounds) {
 	Value label = Value::labelOf("data", 9);
 	Signature first = arithmetic::resolveMember(Signature(Signature::TYPE, 10), label, *this);
-	EXPECT_EQ(label.index, 0);
+	EXPECT_EQ(label.memberIndex, 0);
 	EXPECT_EQ(first.kind, Signature::TYPE);
 	EXPECT_EQ(first.id, 20);
 	EXPECT_EQ(first.bounds, (vector<int>{4, 8}));
 
 	Signature second = arithmetic::resolveMember(Signature(Signature::TYPE, 11), label, *this);
 	EXPECT_EQ(label.sval, "data");
-	EXPECT_EQ(label.index, 2);
+	EXPECT_EQ(label.memberIndex, 2);
 	EXPECT_EQ(second.id, 21);
 	EXPECT_TRUE(second.bounds.empty());
 	EXPECT_TRUE(is_clean());
@@ -1582,7 +1662,7 @@ TEST_F(MemberResolution, ReportsInvalidSelectionsAsCompilerErrors) {
 		ASSERT_TRUE(is_clean());
 		Value label = Value::labelOf(receiver.kind == Signature::TYPE and receiver.bounds.empty() ? "absent" : "data", 0);
 		EXPECT_TRUE(arithmetic::resolveMember(receiver, label, *this).empty());
-		EXPECT_EQ(label.index, -1);
+		EXPECT_EQ(label.memberIndex, -1);
 		EXPECT_FALSE(is_clean());
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
@@ -1595,9 +1675,9 @@ TEST_F(MemberResolution, ReportsInvalidCompilerInputsAsInternalFailures) {
 	Value nonLabel = Value::typeOf("Point", 7);
 	ASSERT_TRUE(is_clean());
 	EXPECT_TRUE(arithmetic::resolveMember(Signature(Signature::UNKNOWN), label, *this).empty());
-	EXPECT_EQ(label.index, -1);
+	EXPECT_EQ(label.memberIndex, -1);
 	EXPECT_TRUE(arithmetic::resolveMember(receiver, nonLabel, *this).empty());
-	EXPECT_EQ(nonLabel.index, 7);
+	EXPECT_EQ(nonLabel.signature.id, 7);
 	EXPECT_TRUE(arithmetic::resolveMember(receiver, label, TypeSet()).empty());
 	flag_internal(-3);
 	EXPECT_TRUE(is_clean());
@@ -1658,7 +1738,7 @@ TEST_F(ArithmeticType, InvokesTemplateWithConstantCallResult) {
 	Expression expr = invoke(Expression(Value::typeOf("fixed")), {call("increment", {Expression::intOf(7)})});
 	Value result = evaluateConstExpr(expr, expr.top, *this, caller);
 	ASSERT_EQ(result.type, Value::TYPE);
-	expectSignature(Signature(Signature::TYPE, result.index), "fixed", {Value::intOf(8)});
+	expectSignature(result.signature, "fixed", {Value::intOf(8)});
 }
 
 Expression fixedInvocation() {
@@ -1678,6 +1758,15 @@ TEST_F(ArithmeticType, ChecksNestedInvocationsAfterSubstitutionWithoutTidy) {
 	expectSignature(Signature(Signature::TYPE, 0), "fixed", {Value::intOf(8)});
 	expectSignature(result, "chan", {Value::typeOf("fixed", 0)});
 	EXPECT_TRUE(arithmetic::checkTypes(channel, {}) == result);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, PreservesArrayTypeThroughSpecialization) {
+	Expression word = invoke(Expression(Value::typeOf("fixed", -1, {4})), {Expression::intOf(8)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {word});
+	Signature result = arithmetic::checkTypes(channel, {}, *this);
+	ASSERT_EQ(lookups.size(), 2u);
+	expectSignature(result, "chan", {Value::typeOf("fixed", 0, {4})});
 	EXPECT_TRUE(is_clean());
 }
 
@@ -1898,7 +1987,7 @@ TEST(Invocation, PreservesTermTargetWithoutParameters) {
 	const Value &target = root->operands[0].cnst;
 	EXPECT_EQ(target.type, Value::TERM);
 	EXPECT_EQ(target.sval, "f");
-	EXPECT_EQ(target.index, -1);
+	EXPECT_EQ(target.signature.id, -1);
 }
 
 TEST_F(ArithmeticType, PreservesInvocationParameterOrderAndDependencies) {
@@ -1910,7 +1999,7 @@ TEST_F(ArithmeticType, PreservesInvocationParameterOrderAndDependencies) {
 	inputs.push_back(Value::intOf(1));
 	Value result = evaluate(expr, expr.top, inputs, *this).val;
 	ASSERT_EQ(result.type, Value::TYPE);
-	expectFixedSignature(Signature(Signature::TYPE, result.index), "fixed", 8, -2, 2);
+	expectFixedSignature(result.signature, "fixed", 8, -2, 2);
 }
 
 TEST_F(ArithmeticType, EvaluatesNestedConstantInvocationsInsideOut) {
@@ -1936,7 +2025,7 @@ TEST_F(ArithmeticType, ResolvesConstantInstanceDefault) {
 	InstanceTemplate declaration("element", typeSignature(), fixedInvocation());
 	Instance instance = declaration.evaluateConst(*this);
 	ASSERT_EQ(instance.defaultValue.type, Value::TYPE);
-	expectSignature(Signature(Signature::TYPE, instance.defaultValue.index), "fixed", {Value::intOf(8)});
+	expectSignature(instance.defaultValue.signature, "fixed", {Value::intOf(8)});
 }
 
 TEST_F(ArithmeticType, ResolvesInvocationBeforeCheckingBoundKind) {

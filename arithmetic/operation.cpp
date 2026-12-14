@@ -114,19 +114,16 @@ Value Operand::getConst(vector<Value> expressions) const {
 Signature Operand::getSignature(const vector<Signature> &variables, const vector<Signature> &expressions) const {
 	switch (type) {
 	case CONST:
-		if (cnst.type == Value::TYPE or cnst.type == Value::TERM) {
-			if (cnst.index < 0) {
-				internal("", "unresolved identifier '" + cnst.sval + "'", __FILE__, __LINE__);
-				return Signature(Signature::UNKNOWN);
-			}
-			return Signature(cnst.type == Value::TYPE ? Signature::TYPE : Signature::TERM, cnst.index);
+		if (cnst.type == Value::STRUCT and (cnst.sval.empty() or cnst.signature.empty())) {
+			internal("", "expected a resolved named structure", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
 		}
-		if (cnst.type == Value::STRUCT) {
-			if (cnst.sval.empty() or cnst.index < 0) {
-				internal("", "expected a resolved named structure", __FILE__, __LINE__);
-				return Signature(Signature::UNKNOWN);
-			}
-			return Signature(Signature::TYPE, cnst.index);
+		if (cnst.isUnresolvedIdentity()) {
+			internal("", "unresolved identifier '" + cnst.sval + "'", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (not cnst.signature.empty()) {
+			return cnst.signature;
 		}
 		return scalarLiteral(cnst);
 	case VAR:
@@ -659,7 +656,7 @@ bool Operation::isStructured() const {
 
 static bool containsUnresolvedIdentity(const Value &value) {
 	// Neither anonymous nor unresolved named structures can be merged.
-	if (value.type == Value::STRUCT and value.index < 0) {
+	if (value.type == Value::STRUCT and value.signature.empty()) {
 		return true;
 	}
 	if (value.type == Value::ARRAY or value.type == Value::STRUCT) {

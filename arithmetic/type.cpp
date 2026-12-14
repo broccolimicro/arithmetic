@@ -196,6 +196,18 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 	return Signature(Signature::UNKNOWN);
 }
 
+Signature bindConstant(Value &constant, Signature target, TypeSet types) {
+	Signature literal = constant.signature.empty() ? scalarLiteral(constant) : constant.signature;
+	if (literal.empty()) {
+		return literal;
+	}
+	Signature bound = bindConstant(literal, target, types);
+	if (not bound.empty()) {
+		constant.signature = bound;
+	}
+	return bound;
+}
+
 static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
 	if (args.empty()) {
 		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);
@@ -363,7 +375,7 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 	}
 
 	// A previous lookup may have used a different layout.
-	label.index = -1;
+	label.memberIndex = -1;
 	if (receiver.empty() or types.empty()) {
 		internal("", "cannot resolve member '" + label.sval + "' without "
 			+ (receiver.empty() ? "a resolved receiver" : "a type registry"), __FILE__, __LINE__);
@@ -378,7 +390,7 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 		} else {
 			Signature member = types.memberType(receiver.id, index);
 			if (not member.empty()) {
-				label.index = index;
+				label.memberIndex = index;
 				return member;
 			}
 			internal("", "missing signature for member '" + label.sval + "' of type "

@@ -170,6 +170,47 @@ struct ArithmeticType : testing::Test {
 	}
 };
 
+TEST(SignatureComparison, OrdersByKindIdAndBounds) {
+	vector<Signature> ordered = {
+		{Signature::TYPE, 0},
+		{Signature::TYPE, 0, {1}},
+		{Signature::TYPE, 0, {4}},
+		{Signature::TYPE, 0, {4, 8}},
+		{Signature::TYPE, 0, {8, 4}},
+		{Signature::TYPE, 1},
+		{Signature::TERM, 0},
+		{Signature::TERM, 1}
+	};
+	for (size_t i = 0; i < ordered.size(); ++i) {
+		for (size_t j = 0; j < ordered.size(); ++j) {
+			EXPECT_EQ(ordered[i] == ordered[j], i == j);
+			EXPECT_EQ(ordered[i] != ordered[j], i != j);
+			EXPECT_EQ(ordered[i] < ordered[j], i < j);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureComparison, ReportsEmptyOperandsAsInternalFailures) {
+	Signature empty(Signature::UNKNOWN);
+	Signature resolved(Signature::TYPE, 0);
+	auto check = [](Signature a, Signature b) {
+		ASSERT_TRUE(is_clean());
+		EXPECT_FALSE(a == b);
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_FALSE(a != b);
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_FALSE(a < b);
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	};
+	check(empty, resolved);
+	check(resolved, empty);
+	check(empty, empty);
+}
+
 TEST(SignatureIndex, RemovesOneOuterDimensionWithoutChangingReceiver) {
 	Signature array(Signature::TYPE, 42, {4, 8});
 	Signature row = arithmetic::index(array);

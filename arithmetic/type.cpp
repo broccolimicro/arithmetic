@@ -2,6 +2,7 @@
 
 #include "algorithm.h"
 #include <common/message.h>
+#include <tuple>
 
 namespace arithmetic {
 
@@ -14,6 +15,26 @@ Signature::~Signature() {
 
 bool Signature::empty() const {
 	return id < 0 or kind < 0;
+}
+
+static bool comparable(const Signature &a, const Signature &b) {
+	if (a.empty() or b.empty()) {
+		internal("", "comparison involving an empty signature", __FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
+bool operator==(Signature a, Signature b) {
+	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) == std::tie(b.kind, b.id, b.bounds);
+}
+
+bool operator!=(Signature a, Signature b) {
+	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) != std::tie(b.kind, b.id, b.bounds);
+}
+
+bool operator<(Signature a, Signature b) {
+	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) < std::tie(b.kind, b.id, b.bounds);
 }
 
 Signature index(Signature receiver) {

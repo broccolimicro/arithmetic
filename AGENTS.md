@@ -95,10 +95,10 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   index. Missing members are user-facing errors. The nested reference
   test supplies a resolved index and does not exercise name lookup.
 - Existing template specialization uses `substitute` and `tidy`. The
-  [planned checker](docs/type-checker.md#inline-folding-during-traversal)
-  folds checked constants and resolves nested invocations in one
-  UpIterator walk after substitution. Reuse tidy's copy, remap, write-back
-  and deferred deletion pattern. Never require alternating passes.
+  [checker](docs/type-checker.md#inline-folding-during-traversal)
+  folds supported operations during its UpIterator walk. Pass all live
+  roots together and use the updated roots. Extend this pass to resolve
+  nested invocations after substitution. Never require alternating passes.
   Unchecked folding can erase errors or truncate constants (BUGS T01–T03).
   Resolve only
   concrete invocations. The `requireConcrete` flag on

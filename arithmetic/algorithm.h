@@ -143,7 +143,7 @@ struct Match {
 
 ostream &operator<<(ostream &os, Match m);
 
-// Check reachable operations in dependency order. Failed roots keep their position.
+// Check and fold reachable operations in dependency order. Supply all live roots.
 std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
 	const std::vector<Signature> &variables, TypeSet types=TypeSet());
 Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types=TypeSet());

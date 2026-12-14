@@ -302,6 +302,55 @@ TEST(RootTyping, WireGatesPropagateOneTermDiagnosticThroughSharedBranches) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(RootTyping, FoldsNestedConstantsIntoTheExpressionRoot) {
+	Expression expr;
+	Operand literal = expr.pushExpr(Operation(Operand::boolOf(false)));
+	Operand inverted = expr.pushExpr(Operation(Operation::BOOLEAN_NOT, {literal}));
+	Operand valid = expr.pushExpr(Operation(Operation::VALIDITY, {inverted}));
+	expr.top = expr.pushExpr(Operation(Operation::WIRE_NOT, {valid}));
+	EXPECT_TRUE(checkTypes(expr, {}) == Signature(Signature::WIRE));
+	EXPECT_TRUE(expr.top == Operand::gnd());
+	EXPECT_EQ(expr.size(), 0u);
+	EXPECT_TRUE(checkTypes(expr, {}) == Signature(Signature::WIRE));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, KeepsFoldedDependenciesOfUncheckedOperations) {
+	SimpleOperationSet ops;
+	Operand literal = ops.pushExpr(Operation(Operand::boolOf(true)));
+	Operand child = ops.pushExpr(Operation(Operation::BOOLEAN_NOT, {literal}));
+	Operand outside = ops.pushExpr(Operation(child));
+	vector<Operand> roots = {child};
+	EXPECT_TRUE(checkTypes(ops, roots, {}).front() == Signature(Signature::BOOL));
+	EXPECT_TRUE(roots.front() == Operand::boolOf(false));
+	ASSERT_NE(ops.getExpr(outside.index), nullptr);
+	EXPECT_TRUE(ops.getExpr(outside.index)->operands.front() == child);
+	ASSERT_NE(ops.getExpr(child.index), nullptr);
+	EXPECT_TRUE(ops.getExpr(child.index)->operands.front() == Operand::boolOf(true));
+	EXPECT_TRUE(areSame(evaluateConstExpr(ops, outside), Value::boolOf(false)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, RejectsInvalidConstantsBeforeFoldingAndStillRemapsValidRoots) {
+	SimpleOperationSet ops;
+	Operand number = ops.pushExpr(Operation(Operand::intOf(1)));
+	Operand invalid = ops.pushExpr(Operation(Operation::BOOLEAN_AND, {Operand::boolOf(true), number}));
+	Operand valid = ops.pushExpr(Operation(Operation::WIRE_XOR, {Operand::vdd(), Operand::gnd()}));
+	vector<Operand> roots = {valid, invalid, number, valid};
+	auto results = checkTypes(ops, roots, {});
+	ASSERT_EQ(results.size(), 4u);
+	EXPECT_TRUE(results[1].empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(roots[0] == Operand::vdd());
+	EXPECT_TRUE(roots[1] == invalid);
+	EXPECT_TRUE(roots[2] == Operand::intOf(1));
+	EXPECT_TRUE(roots[3] == roots[0]);
+	ASSERT_NE(ops.getExpr(invalid.index), nullptr);
+	EXPECT_NE(ops.getExpr(number.index), nullptr);
+}
+
 TEST(RootTyping, TraversesIdentityChainsWithoutChangingTheExpression) {
 	Expression expr;
 	Operand inner = expr.pushExpr(Operation(Operand::varOf(0)));
@@ -575,6 +624,12 @@ TEST_F(BooleanTyping, TraversesBooleanGatesWithMixedAndConstantInputs) {
 	EXPECT_TRUE(signatures[1] == flag);
 	EXPECT_TRUE(signatures[2] == flag);
 	EXPECT_TRUE(signatures[3] == Signature(Signature::BOOL));
+	EXPECT_TRUE(roots[3] == Operand::boolOf(false));
+	EXPECT_EQ(ops.getExpr(constants.index), nullptr);
+	ASSERT_NE(ops.getExpr(mixed.index), nullptr);
+	EXPECT_TRUE(ops.getExpr(mixed.index)->operands[0] == roots[3]);
+	EXPECT_TRUE(ops.getExpr(mixed.index)->operands[1] == Operand::varOf(0));
+	EXPECT_TRUE(arithmetic::checkTypes(ops, roots, {flag}, *this) == signatures);
 	EXPECT_TRUE(is_clean());
 }
 

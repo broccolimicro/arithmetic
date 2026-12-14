@@ -244,7 +244,9 @@ Reconsider those operations once their identities are known.
 ### Implementation status
 
 The [checker](type-checker.md) accepts scalar constants, variables and
-identity, validity, wire and Boolean operations. Other rules remain standalone helpers.
+identity, validity, wire and Boolean operations. The checker folds constant
+operations in place and updates the supplied roots. Other rules remain
+standalone helpers.
 The [signature helpers](../arithmetic/type.h) operate on signatures
 supplied by their caller. Evaluating an expression does not run a
 graph-wide type check. The milestones in [TODO](../TODO) section 4

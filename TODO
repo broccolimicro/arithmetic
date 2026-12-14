@@ -132,10 +132,12 @@ and BUGS T01-T06 for the gaps between inference and evaluation.
     both traversal orders. Verify cleanup preserves distinct bindings.
 [x] Establish pass order. Substitute first, then check, fold constants
     and resolve invocations in one dependency walk. Simplify afterward.
-[ ] Add tidy's copy, remap and write-back pattern to checkTypes. Check
+[x] Add tidy's copy, remap and write-back pattern to checkTypes. Check
     before folding (T01), preserve signatures by original index, update
     every root and defer deletion. Test a folded child shared by a root
-    and a runtime gate, then chan<fixed<W + 1>> after W = 7 without tidy.
+    and a runtime gate.
+[ ] Extend inline folding to numeric addition and template invocation.
+    Test chan<fixed<W + 1>> after W = 7 without tidy.
 [x] Implement both checkTypes overloads for bare literals and variables.
     Pass const std::vector<Signature> &variables directly to the checker
     and index by UID. Include roots with no stored operations.

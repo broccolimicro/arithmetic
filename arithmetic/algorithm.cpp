@@ -460,8 +460,27 @@ ostream &operator<<(ostream &os, Match m) {
 	return os;
 }
 
+static void eraseFoldedOperations(OperationSet operations, Mapping<Operand> &replacements) {
+	if (replacements.fwd.empty()) {
+		return;
+	}
+	// Failed or unchecked consumers may still reference a folded operation.
+	// Its own folded inputs have already been replaced with constants.
+	for (const Operand &ref : operations.exprIndex()) {
+		for (const Operand &arg : operations.getExpr(ref.index)->operands) {
+			if (arg.isExpr()) {
+				replacements.fwd.erase(arg);
+			}
+		}
+	}
+	for (const auto &entry : replacements.fwd) {
+		operations.eraseExpr(entry.first.index);
+	}
+}
+
 std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
 		const std::vector<Signature> &variables, TypeSet types) {
+	Mapping<Operand> replacements(Operand::undef(), true);
 	std::vector<Signature> expressions;
 	// A failed operation has an empty signature but has already been checked.
 	std::vector<bool> checked;
@@ -485,7 +504,19 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 				}
 			}
 			if (ready) {
+				// Check the original edges before replacing them with evaluated values.
 				expressions[index] = op->getSignature(variables, expressions, types);
+				if (not expressions[index].empty()) {
+					Operation curr = *op;
+					curr.apply(replacements);
+					if (all_of(curr.operands.begin(), curr.operands.end(),
+							[](const Operand &arg) { return arg.isConst(); })) {
+						replacements.set(curr.op(), Operand(curr.evaluateConstExpr({}, types)));
+					}
+					if (curr.operands != op->operands) {
+						operations.setExpr(curr);
+					}
+				}
 			}
 		}
 		// UpIterator diagnoses missing operations before yielding their indices.
@@ -494,9 +525,11 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 
 	std::vector<Signature> results;
 	results.reserve(roots.size());
-	for (const Operand &root : roots) {
+	for (Operand &root : roots) {
 		results.push_back(root.getSignature(variables, expressions));
+		root = replacements.map(root);
 	}
+	eraseFoldedOperations(operations, replacements);
 	return results;
 }
 

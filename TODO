@@ -134,6 +134,10 @@ Suggested implementation order
 [x] Resolve a member label against a known receiver signature. Report
     missing members as user-facing compiler errors.
 
+[x] Remove the outermost dimension when indexing an array signature.
+
+[ ] Define scalar bit selection separately from array indexing.
+
 [ ] Infer signatures for literals, variable UIDs and operation results,
     including roots with no stored operations. TypeSet::checkTypes
     returns only a bool. Provide a way to obtain operator and term result

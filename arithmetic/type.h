@@ -17,6 +17,7 @@ struct Signature {
 
 	Kind kind;
 	int id;
+	// Array dimensions, outermost first. Scalars have no bounds.
 	std::vector<int> bounds;
 
 	Signature(Kind kind, int id=-1, std::vector<int> bounds=std::vector<int>());
@@ -32,6 +33,9 @@ _INTERFACE_ARG(TypeSet,
 	(Signature, memberType, (int type, int member) const, (type, member)),
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
+
+// Return the element signature after one array index.
+Signature index(Signature receiver);
 
 // Refresh the label's cached index for this receiver and return the member signature.
 Signature resolveMember(Signature receiver, Value &label, TypeSet types);

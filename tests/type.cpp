@@ -170,6 +170,40 @@ struct ArithmeticType : testing::Test {
 	}
 };
 
+TEST(SignatureIndex, RemovesOneOuterDimensionWithoutChangingReceiver) {
+	Signature array(Signature::TYPE, 42, {4, 8});
+	Signature row = arithmetic::index(array);
+	EXPECT_EQ(array.bounds, (vector<int>{4, 8}));
+	EXPECT_EQ(row.kind, Signature::TYPE);
+	EXPECT_EQ(row.id, 42);
+	EXPECT_EQ(row.bounds, (vector<int>{8}));
+
+	Signature element = arithmetic::index(row);
+	EXPECT_EQ(element.kind, Signature::TYPE);
+	EXPECT_EQ(element.id, 42);
+	EXPECT_TRUE(element.bounds.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureIndex, ReportsExcessIndexAsCompilerError) {
+	ASSERT_TRUE(is_clean());
+	Signature element = arithmetic::index(Signature(Signature::TYPE, 42, {8}));
+	ASSERT_FALSE(element.empty());
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(arithmetic::index(element).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureIndex, ReportsUnresolvedReceiverAsInternalFailure) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(arithmetic::index(Signature(Signature::UNKNOWN)).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 struct MemberResolution : ArithmeticType {
 	int resolveMember(int type, string name) const {
 		if (name == "data" and (type == 10 or type == 11)) {

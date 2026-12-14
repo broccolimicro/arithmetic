@@ -199,10 +199,28 @@ directly.
 | `checkTypes(func, args)` | Check argument signatures for a function ID. |
 
 The last three methods in the example are stubs. Signature evaluation uses
-only the first two. **Automatic member name resolution is pending.**
-The current [member evaluator](evaluation.md#member-selection) expects a
-label with a resolved index. Supplying a registry alone does not populate
-that index.
+only the first two.
+
+### Resolve a member of a known type
+
+Given a resolved receiver signature and a populated registry, use the
+free function in [type.h](../arithmetic/type.h) before evaluating a selection.
+
+```cpp
+Value label = Value::labelOf("data");
+Signature field = arithmetic::resolveMember(receiver, label, types);
+```
+
+The helper looks up the name in the receiver's layout each time. On success,
+`label.index` holds the member position and `field` contains the complete
+member signature, including array bounds. On failure the signature is empty
+and the label's index is cleared.
+
+A missing member produces a user-facing compiler error. Selecting directly
+from a function or array also produces a compiler error. Index an array
+down to its element first. An unresolved receiver, missing registry,
+non-label operand or missing signature for a known member indicates an
+internal failure. Automatic lookup during graph traversal is pending.
 
 ### Resolving an existing value
 

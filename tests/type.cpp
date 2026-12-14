@@ -170,6 +170,68 @@ struct ArithmeticType : testing::Test {
 	}
 };
 
+struct MemberResolution : ArithmeticType {
+	int resolveMember(int type, string name) const {
+		if (name == "data" and (type == 10 or type == 11)) {
+			return type == 10 ? 0 : 2;
+		}
+		return -1;
+	}
+
+	Signature memberType(int type, int index) const {
+		if (type == 10 and index == 0) {
+			return Signature(Signature::TYPE, 20, {4, 8});
+		}
+		if (type == 11 and index == 2) {
+			return Signature(Signature::TYPE, 21);
+		}
+		return Signature(Signature::UNKNOWN);
+	}
+};
+
+TEST_F(MemberResolution, RefreshesIndexAndPreservesMemberBounds) {
+	Value label = Value::labelOf("data", 9);
+	Signature first = arithmetic::resolveMember(Signature(Signature::TYPE, 10), label, *this);
+	EXPECT_EQ(label.index, 0);
+	EXPECT_EQ(first.kind, Signature::TYPE);
+	EXPECT_EQ(first.id, 20);
+	EXPECT_EQ(first.bounds, (vector<int>{4, 8}));
+
+	Signature second = arithmetic::resolveMember(Signature(Signature::TYPE, 11), label, *this);
+	EXPECT_EQ(label.sval, "data");
+	EXPECT_EQ(label.index, 2);
+	EXPECT_EQ(second.id, 21);
+	EXPECT_TRUE(second.bounds.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(MemberResolution, ReportsInvalidSelectionsAsCompilerErrors) {
+	for (Signature receiver : {Signature(Signature::TYPE, 10), Signature(Signature::TYPE, 10, {2}),
+			Signature(Signature::TERM, 10)}) {
+		ASSERT_TRUE(is_clean());
+		Value label = Value::labelOf(receiver.kind == Signature::TYPE and receiver.bounds.empty() ? "absent" : "data", 0);
+		EXPECT_TRUE(arithmetic::resolveMember(receiver, label, *this).empty());
+		EXPECT_EQ(label.index, -1);
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(MemberResolution, ReportsInvalidCompilerInputsAsInternalFailures) {
+	Signature receiver(Signature::TYPE, 10);
+	Value label = Value::labelOf("data", 0);
+	Value nonLabel = Value::typeOf("Point", 7);
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(arithmetic::resolveMember(Signature(Signature::UNKNOWN), label, *this).empty());
+	EXPECT_EQ(label.index, -1);
+	EXPECT_TRUE(arithmetic::resolveMember(receiver, nonLabel, *this).empty());
+	EXPECT_EQ(nonLabel.index, 7);
+	EXPECT_TRUE(arithmetic::resolveMember(receiver, label, TypeSet()).empty());
+	flag_internal(-3);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(ConstantEvaluation, ArithmeticNeedsNoRegistry) {
 	Expression sum = Expression::intOf(7) + Expression::intOf(1);
 	expectInteger(evaluateConstExpr(sum, sum.top), 8);

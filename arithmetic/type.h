@@ -33,6 +33,9 @@ _INTERFACE_ARG(TypeSet,
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
 
+// Refresh the label's cached index for this receiver and return the member signature.
+Signature resolveMember(Signature receiver, Value &label, TypeSet types);
+
 struct Instance {
 	std::string name;
 	Signature type;

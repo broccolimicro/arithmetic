@@ -126,9 +126,11 @@ evaluated reference to determine whether a location was returned.
 The [member index](types.md#structures-and-member-labels) belongs to the
 receiver's layout. Resolve the receiver's type before looking up a label.
 
-**Member name resolution is pending.** `member(point, "x")` builds a
+`member(point, "x")` builds a
 `MEMBER` operation with a label. The current evaluator requires a structure
-and a label whose `index` already identifies a member. Passing a `TypeSet`
+and a label whose `index` already identifies a member. Use
+[`resolveMember`](types.md#resolve-a-member-of-a-known-type) with a known
+receiver signature to populate the label before evaluation. Passing a `TypeSet`
 does not fill in the missing index. An unresolved or out-of-range index
 produces a diagnostic and an unstable result.
 

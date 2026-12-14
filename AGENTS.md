@@ -64,8 +64,8 @@ checkout, also consult `../../AGENTS.md` for project conventions.
   registry IDs. Translate imported edges and roots, preserve every live
   root during cleanup, and apply the returned operand mapping afterward.
 - `evaluate` returns a `ValRef`. Check both the payload and the reference
-  for writable expressions. Preserve nested selections. Member name
-  resolution is pending. `TypeSet` and other interface wrappers borrow
+  for writable expressions. Preserve nested selections. Automatic member
+  resolution during graph traversal is pending. `TypeSet` and other interface wrappers borrow
   the host object. See [Integration](docs/integration.md).
 - `Parallel` reads one snapshot and accumulates writes. `Choice` returns
   all alternatives. Guard checks, selection, and applying writes are
@@ -89,7 +89,8 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   structures. Anonymous structures always compare unequal, share one sort
   position and are excluded from duplicate elimination.
 - Compare member labels by name. Resolve the receiver's type first.
-  The index caches a position in that layout. The nested reference
+  Use `arithmetic::resolveMember(receiver, label, types)` to cache the
+  index. Missing members are user-facing errors. The nested reference
   test supplies a resolved index and does not exercise name lookup.
 - Bind parameters with `substitute` and fold with `tidy` from the leaves
   up. Resolve only concrete invocations. The `requireConcrete` flag on

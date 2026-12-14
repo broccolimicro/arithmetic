@@ -72,7 +72,7 @@ Signature booleanAnd(std::vector<Signature> args, TypeSet types);
 Signature booleanOr(std::vector<Signature> args, TypeSet types);
 Signature booleanXor(std::vector<Signature> args, TypeSet types);
 
-// Equality compares matching data signatures and returns scalar bool.
+// Compatible constants yield unconstrained BOOL. Matching data types yield registered bool.
 Signature equal(Signature lhs, Signature rhs, TypeSet types);
 Signature notEqual(Signature lhs, Signature rhs, TypeSet types);
 

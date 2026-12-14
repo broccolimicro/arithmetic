@@ -197,6 +197,12 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 }
 
 Signature equal(Signature lhs, Signature rhs, TypeSet types) {
+	if (lhs.isUnconstrained() and rhs.isUnconstrained()) {
+		if (commonType(lhs, rhs).empty()) {
+			return Signature(Signature::UNKNOWN);
+		}
+		return Signature(Signature::BOOL);
+	}
 	if (lhs.empty() or rhs.empty()) {
 		internal("", "unresolved equality operand signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);

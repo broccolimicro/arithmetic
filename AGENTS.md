@@ -94,9 +94,13 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   Use `arithmetic::resolveMember(receiver, label, types)` to cache the
   index. Missing members are user-facing errors. The nested reference
   test supplies a resolved index and does not exercise name lookup.
-- Template specialization uses `substitute` and `tidy`. General cleanup
-  can erase invalid operand types or truncate constants before checking.
-  See [BUGS](BUGS) T01–T03 before changing pass order. Resolve only
+- Existing template specialization uses `substitute` and `tidy`. The
+  [planned checker](docs/type-checker.md#inline-folding-during-traversal)
+  folds checked constants and resolves nested invocations in one
+  UpIterator walk after substitution. Reuse tidy's copy, remap, write-back
+  and deferred deletion pattern. Never require alternating passes.
+  Unchecked folding can erase errors or truncate constants (BUGS T01–T03).
+  Resolve only
   concrete invocations. The `requireConcrete` flag on
   `tidy` defaults to false. Keep deferred invocations during partial
   passes. For unresolved dependencies on the final pass or a failed

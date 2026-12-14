@@ -104,8 +104,9 @@ invocation resolution.
 ## Checking and evaluation
 
 Preserve the original operands until their constraints have been checked.
-Substitute known template arguments and evaluate the dependencies needed
-for specialization. A term may still need call-site argument signatures
+Substitute known template arguments, then [fold checked constants inline](type-checker.md#inline-folding-during-traversal)
+as the checker visits dependencies. This lets enclosing invocations
+resolve without another cleanup pass. A term may still need call-site argument signatures
 before the host can select an overload. See the [call resolution proposal](typeset-proposal.md#interaction-with-substitution-and-cleanup).
 
 General `tidy()` currently folds and casts constants. Running it on an

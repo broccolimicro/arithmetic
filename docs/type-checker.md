@@ -164,25 +164,59 @@ the checker discards the signatures it used to select them. The current
 label-based call and structure evaluators still need migration. See the
 [call proposal](typeset-proposal.md) and [TODO](../TODO) section 4.4.
 
-### Applying constraints
+### Inline folding during traversal
 
-1. Walk reachable dependencies from every requested root. Keep variable
-   UIDs, operation indices and registry IDs separate. Diagnose invalid
-   references and cycles. Cache context-independent facts temporarily.
-2. Check the original operands before folding. Evaluate unconstrained
-   numeric constant expressions at unlimited precision. Resolve template
-   dependencies when available. Preserve term arguments until overload
-   selection has the required input signatures.
-3. Let each operation rule determine its operand requirements and result
-   separately. For `signal == gnd`, bind the constant to registered
-   `wire` and return registered `bool`. For `signal & 1`, use the
-   integer's validity without imposing a wire payload type.
-4. Materialize the binding at each internal consumer. Duplicate evaluated
-   constants for distinct targets. Resolve member positions and call
-   targets in the graph. Preserve shared runtime operations and writable
-   references. Remap all affected roots when replacing operations.
-5. Collect root signatures and discard the working data. Later evaluation
-   and cleanup must preserve resolved behavior without consulting that data.
+After substitution, one call to `checkTypes()` must check operands, fold
+constant expressions and resolve nested invocations. Callers should never
+have to alternate between `tidy()` and `checkTypes()`. The current checker
+already uses `UpIterator`. The planned change adds the mutation pattern
+used by [graph cleanup](../arithmetic/algorithm.cpp).
+
+Maintain the temporary signature vector and checked flags, plus an
+identity-by-default `Mapping<Operand>` from operation references to
+replacements. These answer different questions. A signature says the
+width expression is an integer. Its replacement supplies the value `8`.
+
+1. Start one `UpIterator` over all live roots. At each operation, keep
+   the original index and copy the operation before modifying it.
+   Skip repeated visits and propagate failed dependencies only once.
+2. Apply accumulated replacements to the copy with `Operation::apply`.
+   Use the original edges to retrieve already inferred signatures when
+   a replacement value alone would lose type information. For example,
+   an empty array value cannot identify its element type.
+3. Validate the current operation before folding it. Read labels and
+   invocation targets as metadata in their designated slots. Do not
+   send them through `scalarLiteral`. Check operand constraints separately
+   from the result. For `signal == gnd`, bind the constant to registered
+   `wire` and return registered `bool`. For `signal & 1`, validity suffices.
+4. Evaluate a checked constant operation immediately. Record its
+   replacement under the original operation reference so the next
+   consumer sees the value. Evaluate numeric constants at unlimited
+   precision and bind copies at individual consumers. A constant type
+   invocation can now resolve to a type value. Preserve a term's name
+   and template values until its call supplies the input signatures.
+5. For a surviving operation, write the checked copy back with
+   `setExpr`, including remapped operands and resolved member positions.
+   Preserve writable references and shared runtime calls. Record results
+   by original operation index. Avoid keeping pointers across mutations.
+6. After the walk, collect signatures in original root order and apply
+   the mapping to the roots, including repeated or fully folded roots.
+   Defer erasing replaced operations until all live references have been
+   redirected. Discard temporary signatures and mappings.
+
+For example, after substituting `W = 7` into `chan<fixed<W + 1>>`, the
+following work happens during the same traversal.
+
+| Visited operation | Inputs after remapping | Replacement visible to consumers |
+| --- | --- | --- |
+| Addition | `7`, `1` | Integer constant `8` |
+| Inner type invocation | `fixed`, `8` | Resolved `fixed<8>` type value |
+| Outer type invocation | `chan`, resolved inner type value | Resolved channel type value |
+
+Avoid calling `Operation::tidy()` on unchecked operands. It can coerce
+an integer to Boolean or truncate a numeric intermediate. Commutative
+flattening, duplicate elimination and general rewriting are separate
+optimizations. See [BUGS](../BUGS) T01–T03.
 
 For a shared `s = 1 + 2` requested through three roots, the checker can
 replace uses of `s` with individual constant operands. The middle column
@@ -203,8 +237,15 @@ distinction is open. A permanent table of intermediate types is unnecessary.
 
 ## First implementation and checks
 
-Extend the dispatcher to additional operations as their rules become
-available. Once the root helper exists, infer a Boolean constant and bind one copy.
+Test inline folding first with a constant Boolean child of a runtime
+gate. Check that the surviving gate contains the folded operand and
+that a second root referencing the same child becomes a constant.
+Reject `true && 1` before evaluating it. Once numeric addition and
+invocation are supported, check the nested channel example with no
+intervening cleanup. Assert that the registry sees the two lookups in
+dependency order and that a failed inner lookup suppresses the outer one.
+
+Once the root helper exists, infer a Boolean constant and bind one copy.
 Verify that a second copy stays unconstrained.
 Verify that a later consumer can use the resolved graph after the checker
 and its working data have gone out of scope.

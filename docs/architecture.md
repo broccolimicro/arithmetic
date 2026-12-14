@@ -217,11 +217,10 @@ The checker will [duplicate the evaluated constant](contextual-inference.md#shar
 for distinct target signatures. Each comparison receives its own typed
 copy of `3`. The addition retains unlimited intermediate precision.
 
-Template specialization needs constant evaluation. General cleanup can
-also erase operand types by casting or folding constants. The checker
-must retain enough information to validate the original operands before
-such changes. The pass order is still open. See [TODO](../TODO) section
-4.2 and [BUGS](../BUGS) T01–T03.
+After substitution, the checker will [fold checked constants inline](type-checker.md#inline-folding-during-traversal)
+so enclosing invocations receive their values during the same traversal.
+General simplification can follow checking. Calling unrestricted cleanup
+first can erase operand types. See [BUGS](../BUGS) T01–T03.
 
 The [checker](type-checker.md) currently supports scalar literals,
 variables, identity, validity, wire and Boolean operations. It returns root

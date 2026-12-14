@@ -246,6 +246,19 @@ and produces one scalar wire. A valid Boolean false has asserted validity,
 so wire negation of that value produces a low wire. Terms have no validity
 and are rejected.
 
+### Infer wire gate results
+
+`wireAnd(args, types)`, `wireOr(args, types)` and `wireXor(args, types)`
+combine the validity signals of their data operands. A single operand
+produces its validity wire. With multiple operands, the payload types
+and shapes can differ. For example, a point and an array of flags each
+contribute one validity signal. The result is always a scalar wire.
+
+The helpers check the inputs before looking up the result type. A term
+produces a compiler error. An empty operand list or an unresolved
+signature produces an internal failure. Each failure returns an empty
+signature.
+
 ### Resolve a member of a known type
 
 Given a resolved receiver signature and a populated registry, use the

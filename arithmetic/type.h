@@ -49,6 +49,11 @@ Signature isValid(Signature receiver, TypeSet types);
 // Wire negation inverts the operand's validity.
 Signature wireNot(Signature receiver, TypeSet types);
 
+// Wire gates combine the validity signals of one or more data operands.
+Signature wireAnd(std::vector<Signature> args, TypeSet types);
+Signature wireOr(std::vector<Signature> args, TypeSet types);
+Signature wireXor(std::vector<Signature> args, TypeSet types);
+
 // The declared element type is separate from the payload, even for empty arrays.
 Signature array(Signature elementType, const std::vector<Signature> &elements);
 

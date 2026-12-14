@@ -1346,6 +1346,108 @@ Expression fixedInvocation() {
 	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
 }
 
+TEST_F(ArithmeticType, ChecksNestedInvocationsAfterSubstitutionWithoutTidy) {
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
+	Expression data = invoke(Expression(Value::typeOf("fixed")), {width});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+	channel.substitute({0}, {Expression::intOf(7)});
+	Signature result = arithmetic::checkTypes(channel, {}, *this);
+	ASSERT_TRUE(channel.top.isConst());
+	EXPECT_TRUE(areSame(channel.top.cnst, Value::typeOf("chan", 1)));
+	EXPECT_EQ(channel.size(), 0u);
+	ASSERT_EQ(lookups.size(), 2u);
+	expectSignature(Signature(Signature::TYPE, 0), "fixed", {Value::intOf(8)});
+	expectSignature(result, "chan", {Value::typeOf("fixed", 0)});
+	EXPECT_TRUE(arithmetic::checkTypes(channel, {}) == result);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, SharesFoldedParametersAndResolvedIdentities) {
+	SimpleOperationSet ops;
+	Operand width = ops.pushExpr(Operation(Operation::MULTIPLY, {Operand::intOf(2), Operand::intOf(4)}));
+	Operand word = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("fixed"), width}));
+	Operand channel = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("chan"), word}));
+	Operand term = ops.pushExpr(Operation(Operation::INVOKE, {Value::termOf("foo"), width}));
+	vector<Operand> roots = {channel, term, width, word, channel};
+	auto results = arithmetic::checkTypes(ops, roots, {}, *this);
+	ASSERT_EQ(results.size(), roots.size());
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(ops.size(), 0u);
+	expectSignature(results[3], "fixed", {Value::intOf(8)});
+	expectSignature(results[0], "chan", {Value::typeOf("fixed", results[3].id)});
+	EXPECT_TRUE(results[1] == Signature(Signature::TERM, 42));
+	EXPECT_TRUE(areSame(roots[1].cnst, Value::termOf("foo", 42)));
+	EXPECT_TRUE(results[2] == Signature(Signature::INTEGER));
+	EXPECT_TRUE(roots[2] == Operand::intOf(8));
+	EXPECT_TRUE(results[4] == results[0]);
+	EXPECT_TRUE(roots[4] == roots[0]);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ChecksConstantArithmeticInTheCommonNumericKind) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression sum : {one + real, real + one}) {
+		EXPECT_TRUE(arithmetic::checkTypes(sum, {}) == Signature(Signature::REAL));
+		EXPECT_TRUE(sum.top == Operand::realOf(3.5));
+		EXPECT_EQ(sum.size(), 0u);
+	}
+	Expression value = -(Expression::intOf(9) - one) / Expression::intOf(3);
+	EXPECT_TRUE(arithmetic::checkTypes(value, {}) == Signature(Signature::INTEGER));
+	EXPECT_TRUE(value.top == Operand::intOf(-2));
+	Expression remainder = Expression::intOf(9) % Expression::intOf(4);
+	EXPECT_TRUE(arithmetic::checkTypes(remainder, {}) == Signature(Signature::INTEGER));
+	EXPECT_TRUE(remainder.top == Operand::intOf(1));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ChecksInvocationFailuresOnceBeforeLookingUpConsumers) {
+	Expression bad = invoke(Expression(Value::typeOf("")), {Expression::intOf(8)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {bad});
+	Expression deferred = invoke(Expression(Value::typeOf("fixed")), {Expression::varOf(0)});
+	Expression unknown = invoke(Expression(Value::typeOf("fixed")), {Expression::U(Value::INT)});
+	for (Expression expr : {channel, deferred, unknown}) {
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 7}}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	Expression missing = fixedInvocation();
+	EXPECT_TRUE(arithmetic::checkTypes(missing, {}).empty());
+	EXPECT_TRUE(missing.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, RejectsInvalidArithmeticBeforeTemplateLookup) {
+	Expression one = Expression::intOf(1);
+	Expression maxInt = Expression::intOf(std::numeric_limits<int64_t>::max());
+	Expression maxReal = Expression::realOf(std::numeric_limits<double>::max());
+	for (Expression width : {one + Expression::boolOf(true), maxInt + one,
+			maxReal * Expression::realOf(2.0), one / Expression::intOf(0), one % Expression::realOf(2.0)}) {
+		Expression expr = invoke(Expression(Value::typeOf("fixed")), {width});
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, DistinguishesResolvedTypeValuesFromData) {
+	Expression expr = isValid(fixedInvocation());
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	ASSERT_EQ(lookups.size(), 1u);
+	EXPECT_EQ(lookups.front().name, "fixed");
+}
+
 TEST_F(ArithmeticType, TidyDefersInvocationsWithoutRegistry) {
 	for (Expression expr : {fixedInvocation(), invoke(Expression(Value::typeOf("wire")), {})}) {
 		expr.tidy();

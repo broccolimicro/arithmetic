@@ -215,16 +215,18 @@ constant results are planned. Each use can impose a different constraint. If a s
 one concrete signature on the shared node would lose one of those uses.
 The checker will [duplicate the evaluated constant](contextual-inference.md#shared-expressions)
 for distinct target signatures. Each comparison receives its own typed
-copy of `3`. The addition retains unlimited intermediate precision.
+copy of `3`. Unlimited intermediate precision remains a design goal.
 
 The checker [folds checked constants inline](type-checker.md#inline-folding-during-traversal)
-and remaps roots and surviving consumers. Extending this mechanism to
-numeric expressions and nested invocations after substitution is planned.
+and remaps roots and surviving consumers. This includes constant
+arithmetic and nested invocations after substitution. See the
+[current precision limits](type-checker.md#constant-arithmetic-and-precision).
 General simplification can follow checking. Calling unrestricted cleanup
 first can erase operand types. See [BUGS](../BUGS) T01–T03.
 
 The [checker](type-checker.md) currently supports scalar literals,
-variables, identity, validity, wire and Boolean operations. It returns root
+variables, identity, validity, wire and Boolean operations, constant
+arithmetic and template invocations. It returns root
 signatures without taking expected
 root types. The sublanguage checks each root in its statement context
 using a separate helper when needed. Intermediate signatures

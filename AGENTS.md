@@ -97,8 +97,9 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 - Existing template specialization uses `substitute` and `tidy`. The
   [checker](docs/type-checker.md#inline-folding-during-traversal)
   folds supported operations during its UpIterator walk. Pass all live
-  roots together and use the updated roots. Extend this pass to resolve
-  nested invocations after substitution. Never require alternating passes.
+  roots together and use the updated roots. After substitution the same
+  walk folds constant arithmetic and resolves concrete invocations.
+  Use partial tidy for deferred templates. Never require alternating passes.
   Unchecked folding can erase errors or truncate constants (BUGS T01–T03).
   Resolve only
   concrete invocations. The `requireConcrete` flag on
@@ -128,8 +129,10 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   during cleanup. Preserve any unconstrained root. Never duplicate runtime
   calls to bind constants. See [TODO](TODO) section 4.2 for implementation.
 - Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
-  Evaluate constant expressions with unlimited precision before binding
-  their results. Sharing or duplicating a constant expression must never
+  Unlimited precision is deferred. Current checked folding uses int64_t
+  and double, promoting mixed constants to real. Do not introduce Boost
+  Multiprecision for this step. See TODO 4.6 for precision risks.
+  Sharing or duplicating a constant expression must never
   impose the consumer's width on its intermediates. For `fixed<8> x`, the
   `0` in `x == 0` adopts `fixed<8>` while equality returns `bool`.
   `Signature::INTEGER` and `Signature::REAL` are nonempty despite ID -1.
@@ -187,7 +190,7 @@ for the current interface.
   including array bounds. Parameter types supply context for literals.
   No implicit conversions. Return one concrete term ID and ordered output
   signatures. Preserve the ID through constant and runtime dispatch.
-- Today `tidy` can fold term invocations before input signatures are
+- Today `tidy` and `checkTypes` can fold term invocations before input signatures are
   known, and callers dispatch by name. Revisit both paths during migration.
   Two calls sharing `foo<8>` can select different overloads. Keep the
   selected ID at the call site and defer final resolution until input

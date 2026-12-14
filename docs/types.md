@@ -222,6 +222,24 @@ down to its element first. An unresolved receiver, missing registry,
 non-label operand or missing signature for a known member indicates an
 internal failure. Automatic lookup during graph traversal is pending.
 
+### Index an array signature
+
+`Signature::bounds` lists the outermost dimension first. Each call to
+`arithmetic::index` removes one dimension from a copy, preserving the
+kind and registry ID.
+
+```cpp
+Signature matrix(Signature::TYPE, 42, {4, 8});
+Signature row = arithmetic::index(matrix); // bounds {8}
+Signature element = arithmetic::index(row); // scalar, ID 42
+```
+
+The helper computes the result signature without evaluating the index
+or checking its range. An extra array index on a scalar produces a
+compiler error. An unresolved receiver produces an internal failure.
+Both return an empty signature. Scalar bit selection is a separate
+typing rule and remains pending.
+
 ### Resolving an existing value
 
 `invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)

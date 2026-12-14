@@ -16,6 +16,19 @@ bool Signature::empty() const {
 	return id < 0 or kind < 0;
 }
 
+Signature index(Signature receiver) {
+	if (receiver.empty()) {
+		internal("", "cannot index an unresolved signature", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (receiver.bounds.empty()) {
+		error("", "array indexing requires an array", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	receiver.bounds.erase(receiver.bounds.begin());
+	return receiver;
+}
+
 Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 	if (label.type != Value::LABEL) {
 		internal("", "member selection requires a label", __FILE__, __LINE__);

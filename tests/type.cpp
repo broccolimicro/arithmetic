@@ -264,6 +264,53 @@ TEST_F(BooleanTyping, ReportsMissingInputsAndRegistryAsInternalFailures) {
 	expectFailure(booleanNot(flag, *this), false);
 }
 
+TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature matrix(Signature::TYPE, point.id, {2, 3});
+	Signature term(Signature::TERM, point.id);
+	for (auto compare : {arithmetic::equal, arithmetic::notEqual}) {
+		for (Signature data : {flag, point, matrix, Signature(Signature::TYPE, point.id, {0})}) {
+			EXPECT_TRUE(compare(data, data, *this) == flag);
+		}
+		expectFailure(compare(point, flag, *this), true);
+		expectFailure(compare(matrix, Signature(Signature::TYPE, point.id, {3, 2}), *this), true);
+		expectFailure(compare(term, term, *this), true);
+		expectFailure(compare(Signature(Signature::UNKNOWN), point, *this), false);
+		expectFailure(compare(point, Signature(Signature::UNKNOWN), *this), false);
+		expectFailure(compare(point, point, TypeSet()), false);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(IntrinsicEquality, ComparesNestedDataByValueAndStructureId) {
+	Value data = Value::arrOf({Value::structOf("Packet", {true, Value::vdd(), Value::arrOf({1, 2})}, 3)});
+	Value other = data;
+	EXPECT_TRUE(areSame(data == other, Value::boolOf(true)));
+	EXPECT_TRUE(areSame(data != other, Value::boolOf(false)));
+	other.arr[0].arr[2].arr[1] = 3;
+	EXPECT_TRUE(areSame(data == other, Value::boolOf(false)));
+	EXPECT_TRUE(areSame(data != other, Value::boolOf(true)));
+	other = data;
+	other.arr[0].index = 4;
+	EXPECT_TRUE((data != other).isTrue());
+	Value empty = Value::arrOf({});
+	EXPECT_TRUE((empty == empty).isTrue());
+	Value anonymous = Value::structOf("", {1});
+	EXPECT_TRUE((anonymous != anonymous).isTrue());
+}
+
+TEST(IntrinsicEquality, MismatchDoesNotMaskNonValidMembers) {
+	Value data = Value::arrOf({1, 2});
+	for (Value member : {Value::X(Value::INT), Value::U(Value::INT), Value::gnd(Value::INT)}) {
+		Value other = Value::arrOf({0, member});
+		for (Value result : {data == other, data != other}) {
+			EXPECT_EQ(result.type, Value::BOOL);
+			EXPECT_EQ(result.state, member.state);
+		}
+	}
+}
+
 TEST_F(BooleanTyping, TernaryPreservesBranchSignature) {
 	Signature flag(Signature::TYPE, boolId);
 	Signature word = fixedSignature(8).evaluateConst(*this);

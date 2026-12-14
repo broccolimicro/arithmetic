@@ -60,6 +60,10 @@ Signature booleanAnd(std::vector<Signature> args, TypeSet types);
 Signature booleanOr(std::vector<Signature> args, TypeSet types);
 Signature booleanXor(std::vector<Signature> args, TypeSet types);
 
+// Equality compares matching data signatures and returns scalar bool.
+Signature equal(Signature lhs, Signature rhs, TypeSet types);
+Signature notEqual(Signature lhs, Signature rhs, TypeSet types);
+
 // A scalar bool selects between two identical data signatures.
 Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types);
 

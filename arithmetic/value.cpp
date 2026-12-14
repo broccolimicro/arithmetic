@@ -1094,6 +1094,9 @@ Value operator%(Value v0, Value v1) {
 }
 
 Value operator==(Value v0, Value v1) {
+	if (not checkIdentities(v0, v1)) {
+		return Value::X(Value::BOOL);
+	}
 	if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X(Value::BOOL);
 	} else if (v0.isNeutral() or v1.isNeutral()) {
@@ -1101,7 +1104,28 @@ Value operator==(Value v0, Value v1) {
 	} else if (v0.isUnknown() or v1.isUnknown()) {
 		return Value::U(Value::BOOL);
 	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::STRING and v1.type == Value::STRING) {
+		if (v0.type == Value::WIRE and v1.type == Value::WIRE) {
+			return Value::boolOf(true);
+		} else if (v0.type == Value::BOOL and v1.type == Value::BOOL) {
+			return Value::boolOf(v0.bval == v1.bval);
+		} else if (v0.type == v1.type and (v0.type == Value::ARRAY or v0.type == Value::STRUCT)) {
+			if (v0.arr.size() != v1.arr.size() or
+					(v0.type == Value::STRUCT and (v0.index < 0 or v0.index != v1.index))) {
+				return Value::boolOf(false);
+			}
+			// A payload mismatch cannot mask a later non-valid member.
+			Value result = Value::boolOf(true);
+			for (size_t i = 0; i < v0.arr.size(); ++i) {
+				Value member = v0.arr[i] == v1.arr[i];
+				if (member.isUnstable()) {
+					return member;
+				}
+				if (member.isNeutral() or (result.isValid() and (member.isUnknown() or not member.bval))) {
+					result = member;
+				}
+			}
+			return result;
+		} else if (v0.type == Value::STRING and v1.type == Value::STRING) {
 			return Value::boolOf(v0.sval == v1.sval);
 		} else if (v0.type == Value::INT and v1.type == Value::INT) {
 			return Value::boolOf(v0.ival == v1.ival);
@@ -1114,23 +1138,11 @@ Value operator==(Value v0, Value v1) {
 }
 
 Value operator!=(Value v0, Value v1) {
-	if (v0.isUnstable() or v1.isUnstable()) {
-		return Value::X(Value::BOOL);
-	} else if (v0.isNeutral() or v1.isNeutral()) {
-		return Value::gnd(Value::BOOL);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(Value::BOOL);
-	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::STRING and v1.type == Value::STRING) {
-			return Value::boolOf(v0.sval != v1.sval);
-		} else if (v0.type == Value::INT and v1.type == Value::INT) {
-			return Value::boolOf(v0.ival != v1.ival);
-		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
-			return Value::boolOf(v0.rval != v1.rval);
-		}
+	Value result = v0 == v1;
+	if (result.isValid()) {
+		result.bval = not result.bval;
 	}
-	printf("error: 'operator!=' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X(Value::BOOL);
+	return result;
 }
 
 Value operator<(Value v0, Value v1) {

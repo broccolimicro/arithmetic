@@ -103,10 +103,21 @@ Signature wireXor(std::vector<Signature> args, TypeSet types) {
 	return wireGate(args, types);
 }
 
+static Signature scalarBool(TypeSet types) {
+	if (types.empty()) {
+		internal("", "cannot infer Boolean result without a type registry", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result(Signature::TYPE, types.resolveType("bool", {}));
+	if (result.empty()) {
+		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
+	}
+	return result;
+}
+
 static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
-	if (args.empty() or types.empty()) {
-		internal("", args.empty() ? "Boolean operator requires an operand" :
-			"cannot infer Boolean result without a type registry", __FILE__, __LINE__);
+	if (args.empty()) {
+		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	for (const Signature &arg : args) {
@@ -115,9 +126,8 @@ static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) 
 			return Signature(Signature::UNKNOWN);
 		}
 	}
-	Signature result(Signature::TYPE, types.resolveType("bool", {}));
+	Signature result = scalarBool(types);
 	if (result.empty()) {
-		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
 		return result;
 	}
 	for (size_t i = 0; i < args.size(); ++i) {
@@ -143,6 +153,22 @@ Signature booleanOr(std::vector<Signature> args, TypeSet types) {
 
 Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 	return booleanGate(args, types);
+}
+
+Signature equal(Signature lhs, Signature rhs, TypeSet types) {
+	if (lhs.empty() or rhs.empty()) {
+		internal("", "unresolved equality operand signature", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (lhs.kind != Signature::TYPE or rhs.kind != Signature::TYPE or lhs != rhs) {
+		error("", "equality requires the same data type and array dimensions", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return scalarBool(types);
+}
+
+Signature notEqual(Signature lhs, Signature rhs, TypeSet types) {
+	return arithmetic::equal(lhs, rhs, types);
 }
 
 Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types) {

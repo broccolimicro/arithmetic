@@ -276,6 +276,22 @@ These rules apply during signature inference. The value evaluator still
 supports conversions through `boolOf`. Check operand types before folding
 expressions that could erase those conversions.
 
+### Infer equality and inequality
+
+`equal(lhs, rhs, types)` and `notEqual(lhs, rhs, types)` return the
+scalar `bool` signature. Both operands must be data with the same
+registry ID and ordered array bounds. Incompatible operands and terms
+produce compiler errors. Unresolved operands or failure to resolve
+the built-in `bool` produce internal failures. Both return an empty
+signature on failure.
+
+The intrinsic comparison recursively compares corresponding array
+elements and structure members. Structure identity is nominal. Two
+empty arrays of the same type compare equal. A payload mismatch cannot
+mask an unstable, neutral or unknown member. These states take precedence
+in that order for valid aggregate containers. Inequality inverts a valid
+Boolean result and preserves all other states.
+
 ### Infer a ternary result
 
 For `condition ? a : b`, call `ternary(condition, a, b, types)` with

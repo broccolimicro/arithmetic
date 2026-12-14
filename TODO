@@ -160,6 +160,8 @@ Suggested implementation order
 
 [x] Require a scalar bool condition and identical data signatures for ternary branches.
 
+[x] Infer strict equality and inequality and compare aggregates recursively.
+
 [ ] Infer signatures for literals, variable UIDs and operation results,
     including roots with no stored operations. Implement operator typing
     intrinsically until encoding support exists. TypeSet::checkTypes

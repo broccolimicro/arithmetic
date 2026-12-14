@@ -74,11 +74,17 @@ current value is `true`. Use the variable's declared signature for
 inference. Calling `scalarLiteral` on its runtime value would lose that
 identity.
 
-The planned checker will give constants a concrete type from context
-before calling helpers that require resolved operands. For example,
-in `flag == true`, the literal adopts the declared type of `flag`
-and equality returns the registered Boolean signature. Signature
-comparison alone never performs this binding.
+### Bind a constant to a concrete type
+
+`bindConstant(constant, target, types)` returns the target signature
+when a scalar `BOOL` matches the registered `bool` or a scalar `WIRE`
+matches the registered `wire`. Signature comparison alone never performs
+this binding. The helper leaves the expression graph unchanged.
+
+Incompatible targets, including arrays and terms, produce compiler
+errors. Numeric binding is pending. An unresolved input, an unconstrained
+target or a failed registry lookup produces an internal failure.
+All failures return an empty signature.
 
 ### Find a common constant operand type
 
@@ -402,8 +408,11 @@ For example, `1 == 2.5` has common operand type `REAL` and result kind
 `BOOL`.
 
 Two concrete data operands must share a registry ID and ordered array
-bounds. Their result is the registered scalar `bool`. A constant paired
-with a concrete operand still needs contextual binding before this check.
+bounds. Their result is the registered scalar `bool`. With one concrete
+operand, either helper calls `bindConstant` on the other operand.
+For example, in `flag == true` the literal adopts the registered `bool`
+type of `flag`. In `gnd != signal` the constant adopts the registered
+`wire` type of `signal`. Both comparisons return registered `bool`.
 Incompatible operands and terms produce compiler errors. Unresolved
 operands or failure to resolve a required `bool` produce internal
 failures. Both helpers return an empty signature on failure.

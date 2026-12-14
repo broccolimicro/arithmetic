@@ -52,6 +52,9 @@ Signature scalarLiteral(const Value &value);
 // Find the common operand type of two unconstrained scalar constants.
 Signature commonType(Signature lhs, Signature rhs);
 
+// Bind a BOOL or WIRE constant to its registered scalar type.
+Signature bindConstant(Signature constant, Signature target, TypeSet types);
+
 // Identity preserves the complete signature of either a type or a term.
 Signature ident(Signature receiver);
 

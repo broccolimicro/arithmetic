@@ -187,8 +187,11 @@ Suggested implementation order
 [x] Accept scalar BOOL constants alongside registered bool operands
     in Boolean gates and return the registered bool signature.
 
-[ ] Bind Boolean and wire literals from context before checking concrete
-    signatures. Cover flag == true and wire assignments from vdd and gnd.
+[x] Bind BOOL and WIRE constants to matching registered scalar types
+    for equality and inequality in either operand order.
+
+[ ] Apply constant binding to assignments, including vdd and gnd
+    assigned to wire destinations.
 
 [ ] Implement contextual numeric inference as specified in docs/types.md.
     Keep unconstrained integers and reals distinct from empty signatures.

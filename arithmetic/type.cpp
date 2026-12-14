@@ -98,15 +98,15 @@ Signature commonType(Signature lhs, Signature rhs) {
 	return Signature(Signature::UNKNOWN);
 }
 
-static Signature validityWire(TypeSet types) {
+static Signature scalarWire(TypeSet types) {
 	if (types.empty()) {
-		internal("", "cannot infer validity without a type registry", __FILE__, __LINE__);
+		internal("", "cannot resolve wire without a type registry", __FILE__, __LINE__);
 	} else {
 		int wire = types.resolveType("wire", {});
 		if (wire >= 0) {
 			return Signature(Signature::TYPE, wire);
 		}
-		internal("", "cannot resolve the built-in wire type for validity", __FILE__, __LINE__);
+		internal("", "cannot resolve the built-in wire type", __FILE__, __LINE__);
 	}
 	return Signature(Signature::UNKNOWN);
 }
@@ -115,7 +115,7 @@ Signature isValid(Signature receiver, TypeSet types) {
 	if (not hasValidity(receiver)) {
 		return Signature(Signature::UNKNOWN);
 	}
-	return receiver.isUnconstrained() ? Signature(Signature::WIRE) : validityWire(types);
+	return receiver.isUnconstrained() ? Signature(Signature::WIRE) : scalarWire(types);
 }
 
 Signature wireNot(Signature receiver, TypeSet types) {
@@ -134,7 +134,7 @@ static Signature wireGate(const std::vector<Signature> &args, TypeSet types) {
 		}
 		allConstants = allConstants and arg.isUnconstrained();
 	}
-	return allConstants ? Signature(Signature::WIRE) : validityWire(types);
+	return allConstants ? Signature(Signature::WIRE) : scalarWire(types);
 }
 
 Signature wireAnd(std::vector<Signature> args, TypeSet types) {
@@ -159,6 +159,26 @@ static Signature scalarBool(TypeSet types) {
 		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
 	}
 	return result;
+}
+
+Signature bindConstant(Signature constant, Signature target, TypeSet types) {
+	if (not constant.isUnconstrained() or target.empty() or target.isUnconstrained()) {
+		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (constant.kind != Signature::BOOL and constant.kind != Signature::WIRE) {
+		error("", "numeric constant binding is not supported yet", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (target.kind == Signature::TYPE and target.bounds.empty() and constant.bounds.empty()) {
+		Signature expected = constant.kind == Signature::BOOL ? scalarBool(types) : scalarWire(types);
+		if (expected.empty() or expected == target) {
+			return expected;
+		}
+	}
+	error("", constant.kind == Signature::BOOL ? "Boolean constant requires scalar bool" :
+		"wire constant requires scalar wire", __FILE__, __LINE__);
+	return Signature(Signature::UNKNOWN);
 }
 
 static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
@@ -214,6 +234,15 @@ Signature equal(Signature lhs, Signature rhs, TypeSet types) {
 	if (lhs.empty() or rhs.empty()) {
 		internal("", "unresolved equality operand signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
+	}
+	if (lhs.isUnconstrained() or rhs.isUnconstrained()) {
+		Signature constant = lhs.isUnconstrained() ? lhs : rhs;
+		Signature target = lhs.isUnconstrained() ? rhs : lhs;
+		Signature bound = bindConstant(constant, target, types);
+		if (bound.empty() or constant.kind == Signature::BOOL) {
+			return bound;
+		}
+		return scalarBool(types);
 	}
 	if (lhs.kind != Signature::TYPE or rhs.kind != Signature::TYPE or lhs != rhs) {
 		error("", "equality requires the same data type and array dimensions", __FILE__, __LINE__);

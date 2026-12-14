@@ -124,8 +124,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Wire NOT, AND, OR and XOR operate on each data operand's validity.
   Mixed types and shapes are legal. The result is one scalar wire.
   [Boolean operators](docs/types.md#infer-boolean-operator-results)
-  require scalar `bool` inputs and return scalar `bool`. Resolve built-in
-  IDs through the host. The evaluator still calls `boolOf`, so check
+  require scalar `bool` inputs and return scalar `bool`. Use `Signature::BOOL`
+  and `Signature::WIRE` for concrete intrinsic signatures, including
+  parameterless declarations. Neither requires a registry lookup. The evaluator still calls `boolOf`, so check
   types before folding can hide invalid operands. Truthiness is separate.
 - Report incompatible source operands as compiler errors. Unresolved
   signatures, missing required registries and zero-input gates indicate

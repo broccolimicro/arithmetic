@@ -165,6 +165,9 @@ Suggested implementation order
 [x] Represent unconstrained numeric expressions with nonempty INTEGER
     and REAL signatures that need no registry ID.
 
+[x] Infer INT, REAL, BOOL and WIRE literal signatures independently of
+    validity state. All four kinds are independent of the registry.
+
 [ ] Implement contextual numeric inference as specified in docs/types.md.
     Keep unconstrained integers and reals distinct from empty signatures.
     Test x == 0 and x == (1 + 2) with fixed<8> operands and a bool result.
@@ -211,7 +214,7 @@ Open design questions
 
 - How should inference and overload resolution exchange unconstrained
   numeric arguments and the concrete parameter types they adopt?
-- Does the host own every concrete type ID, including primitive types?
+- Which other primitive types, if any, should join BOOL and WIRE as intrinsic kinds?
 - Which facts about built-in types do intrinsic typing rules need from
   the host? What signature should fixed<8> + fixed<16> produce?
 - How should standalone overloaded term references and zero-output

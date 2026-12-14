@@ -24,6 +24,20 @@ bool SignatureTemplate::isConst() const {
 	return true;
 }
 
+static Signature resolveSignature(const std::string &name, const std::vector<Value> &params, TypeSet types) {
+	if (params.empty() and name == "bool") {
+		return Signature(Signature::BOOL);
+	}
+	if (params.empty() and name == "wire") {
+		return Signature(Signature::WIRE);
+	}
+	Signature result(Signature::TYPE, types.resolveType(name, params));
+	if (result.empty()) {
+		result = Signature(Signature::TERM, types.resolveTerm(name, params));
+	}
+	return result;
+}
+
 Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	// First evaluate the parameters
 	std::vector<Value> params;
@@ -31,11 +45,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types, caller));
 	}
 
-	// Then look up the type
-	Signature result(Signature::TYPE, types.resolveType(name, params));
-	if (result.empty()) {
-		result = Signature(Signature::TERM, types.resolveTerm(name, params));
-	}
+	Signature result = resolveSignature(name, params, types);
 
 	if (result.empty()) {
 		std::string typeName = name + "<";
@@ -73,11 +83,7 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 		params.push_back(arithmetic::evaluate(param, param.top, values, types, caller).val);
 	}
 
-	// Then look up the type
-	Signature result(Signature::TYPE, types.resolveType(name, params));
-	if (result.empty()) {
-		result = Signature(Signature::TERM, types.resolveTerm(name, params));
-	}
+	Signature result = resolveSignature(name, params, types);
 
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {

@@ -459,6 +459,15 @@ TEST_F(ArithmeticType, ValidityRequiresResolvedInputAndRegistry) {
 	EXPECT_TRUE(lookups.empty());
 }
 
+TEST(SignatureIdentity, OnlyConstantKindsAreUnconstrained) {
+	EXPECT_FALSE(Signature(Signature::UNKNOWN).isUnconstrained());
+	EXPECT_FALSE(Signature(Signature::TYPE, 0).isUnconstrained());
+	EXPECT_FALSE(Signature(Signature::TERM, 0).isUnconstrained());
+	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		EXPECT_TRUE(Signature(kind).isUnconstrained());
+	}
+}
+
 TEST(SignatureIdentity, PreservesUnconstrainedConstantsWithoutRegistryIds) {
 	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
 		Signature constant(kind);

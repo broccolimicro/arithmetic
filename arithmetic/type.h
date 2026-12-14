@@ -30,6 +30,7 @@ struct Signature {
 	~Signature();
 
 	bool empty() const;
+	bool isUnconstrained() const;
 };
 
 // Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.

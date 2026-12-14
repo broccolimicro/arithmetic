@@ -7,7 +7,7 @@ needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
 check scalar literals, resolved named structures, variables, identity, validity, wire and Boolean
-operations, member selections, array indexing and slicing, constant
+operations, member selections, typed arrays, indexing, slicing, constant
 arithmetic and concrete template invocations.
 They fold checked constants in place. Pass all live roots together and
 use the updated operands in `roots` or `expression.top` afterward.
@@ -76,13 +76,15 @@ are skipped. Missing operations and cycles report internal failures.
 | --- | --- |
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
 | Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
-| Standalone helpers only | Typed arrays, equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
+| Array construction | `TYPED_ARRAY` [binds literals and checks homogeneous elements](types.md#construct-a-homogeneous-array). |
+| Standalone helpers only | Equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
 | Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and calls. |
 
 The checker must distinguish a type identifier from a data instance
 even when both have the same `TYPE` signature. It currently rejects a
-type identifier in ordinary data positions. Adding `TYPED_ARRAY` will
-require recognizing its first operand as type metadata. For `MEMBER`,
+type identifier in ordinary data positions. In `TYPED_ARRAY`, only the
+first operand takes a type identifier. The checker uses the original
+edges for signatures and the remapped operands for binding. For `MEMBER`,
 the checker writes the refreshed position back explicitly because labels
 with the same name compare equal regardless of index. A failed lookup
 clears the position. An invalid receiver in a chain produces one diagnostic.
@@ -299,9 +301,9 @@ an integer to Boolean or truncate a numeric intermediate. Commutative
 flattening, duplicate elimination and general rewriting are separate
 optimizations. See [BUGS](../BUGS) T01–T03.
 
-Once the graph records bindings, for a shared `s = 1 + 2` requested through three roots, the checker can
-replace uses of `s` with individual constant operands. The middle column
-shows the binding decision made during checking.
+For a shared `s = 1 + 2`, typed arrays already bind independent copies of
+`3` while a standalone root stays unconstrained. The following table
+shows the same policy planned for equality once it joins graph dispatch.
 
 | Requested root | Constant at that use | Returned signature |
 | --- | --- | --- |

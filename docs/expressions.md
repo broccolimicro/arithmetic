@@ -143,8 +143,8 @@ Expression pair = arithmetic::array(elementType, {Expression::intOf(1), Expressi
 
 The parser form `arithmetic::array(args)` expects the element type in
 `args[0]`. Both forms build `TYPED_ARRAY`. Evaluation excludes the type
-from the payload. The [signature helper](types.md#construct-a-homogeneous-array)
-checks homogeneity when the element signatures are available.
+from the payload. Run [`checkTypes`](types.md#construct-a-homogeneous-array)
+before evaluation to bind literals and verify homogeneity.
 `Operation::ARRAY` is deprecated. Using it produces a compile-time warning.
 When migrating, supply the element type before the existing payload.
 Changing the opcode alone would treat the first payload value as a type.

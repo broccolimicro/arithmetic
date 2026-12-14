@@ -159,14 +159,6 @@ T04  arithmetic/expression.cpp, construct and arithmetic/operation.cpp, STRUCT
      resolved structure type ID through construction. A label's cached
      member position cannot establish type identity.
 
-T05  arithmetic/operation.cpp, TYPED_ARRAY
-     Evaluation checks the leading TYPE tag and drops that operand.
-     A declared bool array with payload [true, 1] evaluates successfully
-     although the signature helper requires homogeneous elements. An
-     empty array payload alone cannot recover its declared element type.
-     Test validation before evaluation and retention of the signature
-     across folding, including nested empty arrays.
-
 Open questions and incomplete features
 ---------------------------------------
 

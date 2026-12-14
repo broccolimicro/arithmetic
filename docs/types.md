@@ -127,9 +127,8 @@ See the [contextual inference proposal](contextual-inference.md) for
 operand constraints and shared expressions. The sublanguage checks
 root compatibility separately using the proposed [root helper](type-checker.md#checking-a-root-in-the-sublanguage).
 
-The signature helper can bind numeric literals. Applying those bindings
-to individual uses in a graph is still pending.
-The checker takes
+The checker binds numeric literals at each typed array element. Other
+consumers still need graph integration. The checker takes
 a `const std::vector<Signature> &variables` argument and looks up each
 variable directly by UID, including when the root is a single variable.
 The host registry does not supply variable bindings.
@@ -267,8 +266,8 @@ Reconsider those operations once their identities are known.
 
 The [checker](type-checker.md) accepts scalar constants, variables and
 identity, validity, wire and Boolean operations, constant arithmetic
-and concrete invocations. It resolves member selections and folds constant
-operations in place and updates the supplied roots. Other rules remain
+and concrete invocations. It checks typed arrays, indexing, slicing and
+member selections, folds constants in place and updates the supplied roots. Other rules remain
 standalone helpers.
 The [signature helpers](../arithmetic/type.h) operate on signatures
 supplied by their caller. Evaluating an expression does not run a
@@ -277,14 +276,14 @@ track these separately.
 
 | Area | Implemented | Pending |
 | --- | --- | --- |
-| Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited-precision evaluation and materializing bindings in the graph |
+| Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
-| Aggregates | Array signature checks, member resolution, indexing and slicing during traversal | Graph dispatch for array construction, structure checks and signature retention through evaluation |
+| Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
 The [architecture guide](architecture.md#expression-type-inference)
-explains the interaction with constant folding. [BUGS](../BUGS) T01–T05
+explains the interaction with constant folding. [BUGS](../BUGS) T01–T04
 lists reproducible discrepancies and diagnostic issues.
 
 [`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type
@@ -564,10 +563,26 @@ An array of length zero still has a resolved signature and retains its
 element type. The synchronization wire for an empty payload belongs to
 physical lowering. Type inference preserves all dimensions.
 
-The `TYPED_ARRAY` evaluator checks the leading type tag and returns the
-payload alone. It does not call this helper. A successful evaluation
-therefore gives no guarantee of homogeneity. Retain the signature
-separately, especially for an empty array (see [BUGS](../BUGS) T05).
+In an expression, the first operand must resolve to a type identifier.
+A variable of the same type cannot serve as the declaration. The checker
+binds compatible scalar literals on copies of the payload operands, then
+checks the complete signatures with the helper above. Concrete elements
+must match exactly. A `fixed<16>` variable cannot initialize a `fixed<8>`
+element, even though both types accept the literal `1.5`.
+
+For example, an empty array of four-element rows retains both dimensions.
+
+```cpp
+Expression rowType(Value::typeOf("fixed", 42, {4}));
+Expression rows = arithmetic::array(rowType, {});
+Signature result = checkTypes(rows, {});
+assert(result == Signature(Signature::TYPE, 42, {0, 4}));
+assert(rows.top.isConst() && rows.top.cnst.signature == result);
+```
+
+When a payload includes a variable, the operation keeps its bound
+constants for evaluation. The evaluator drops the leading type operand
+and returns the payload. It assumes checking already succeeded.
 
 ### Index an array signature
 

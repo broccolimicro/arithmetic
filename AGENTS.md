@@ -121,8 +121,8 @@ The graph checker is live. See [operation coverage](docs/type-checker.md#operati
 before assuming a [typing helper](arithmetic/type.cpp) is reachable.
 Member selection is checked during traversal. `bindConstant` checks
 numeric compatibility and returns the exact target signature. Its value
-overload binds a caller-owned copy without changing the payload. Applying
-bindings to individual graph uses remains pending.
+overload binds a caller-owned copy without changing the payload. Typed
+arrays apply this to each remapped operand independently.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 
 - Pass the variable signature vector directly to the full checker and
@@ -178,7 +178,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - [Array construction](docs/types.md#construct-a-homogeneous-array)
   requires an explicit element type and homogeneous payloads. Operand
   zero of `TYPED_ARRAY` supplies the type and contributes no data or
-  length. Deprecated `Operation::ARRAY` groups raw values in Flow.
+  length. Use the original edges for signatures and bind only copies in
+  the remapped operation. Deprecated `Operation::ARRAY` groups raw values in Flow.
 - Bounds are outermost first. Indexing removes one dimension. Check
   folded indices and defer variable bounds to evaluation. Use the host's
   `TypeSet::builtinKind(id)` to classify concrete scalar types. Signed and

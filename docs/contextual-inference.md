@@ -113,7 +113,7 @@ General `tidy()` currently folds and casts constants. Running it on an
 unchecked expression can turn `true && 1` into a valid Boolean value
 and remove the evidence of an error. Any early evaluation must preserve
 the facts needed to check the original expression. Fold using the checked
-operand and result types. See [BUGS](../BUGS) T01–T05.
+operand and result types. See [BUGS](../BUGS) T01–T04.
 
 Report incompatible operands at the offending use. A failure in one use
 must not invalidate an independently compatible use of the same constant.

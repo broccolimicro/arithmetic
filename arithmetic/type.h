@@ -46,6 +46,9 @@ Signature ident(Signature receiver);
 // Validity of a data value has a scalar wire signature.
 Signature isValid(Signature receiver, TypeSet types);
 
+// Wire negation inverts the operand's validity.
+Signature wireNot(Signature receiver, TypeSet types);
+
 // The declared element type is separate from the payload, even for empty arrays.
 Signature array(Signature elementType, const std::vector<Signature> &elements);
 

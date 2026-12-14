@@ -63,6 +63,10 @@ Signature isValid(Signature receiver, TypeSet types) {
 	return Signature(Signature::UNKNOWN);
 }
 
+Signature wireNot(Signature receiver, TypeSet types) {
+	return isValid(receiver, types);
+}
+
 Signature array(Signature elementType, const std::vector<Signature> &elements) {
 	if (elementType.empty()) {
 		internal("", "unresolved array element type", __FILE__, __LINE__);

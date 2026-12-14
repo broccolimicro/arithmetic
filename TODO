@@ -156,6 +156,8 @@ Suggested implementation order
 
 [x] Preserve resolved type and term signatures through identity.
 
+[x] Require scalar bool signatures for Boolean NOT, AND, OR and XOR.
+
 [ ] Infer signatures for literals, variable UIDs and operation results,
     including roots with no stored operations. Implement operator typing
     intrinsically until encoding support exists. TypeSet::checkTypes

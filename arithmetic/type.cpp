@@ -103,6 +103,48 @@ Signature wireXor(std::vector<Signature> args, TypeSet types) {
 	return wireGate(args, types);
 }
 
+static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
+	if (args.empty() or types.empty()) {
+		internal("", args.empty() ? "Boolean operator requires an operand" :
+			"cannot infer Boolean result without a type registry", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	for (const Signature &arg : args) {
+		if (arg.empty()) {
+			internal("", "unresolved Boolean operand signature", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+	}
+	Signature result(Signature::TYPE, types.resolveType("bool", {}));
+	if (result.empty()) {
+		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
+		return result;
+	}
+	for (size_t i = 0; i < args.size(); ++i) {
+		if (args[i] != result) {
+			error("", "Boolean operator requires scalar bool at operand " + std::to_string(i + 1), __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+	}
+	return result;
+}
+
+Signature booleanNot(Signature receiver, TypeSet types) {
+	return booleanGate({receiver}, types);
+}
+
+Signature booleanAnd(std::vector<Signature> args, TypeSet types) {
+	return booleanGate(args, types);
+}
+
+Signature booleanOr(std::vector<Signature> args, TypeSet types) {
+	return booleanGate(args, types);
+}
+
+Signature booleanXor(std::vector<Signature> args, TypeSet types) {
+	return booleanGate(args, types);
+}
+
 Signature array(Signature elementType, const std::vector<Signature> &elements) {
 	if (elementType.empty()) {
 		internal("", "unresolved array element type", __FILE__, __LINE__);

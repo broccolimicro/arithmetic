@@ -80,12 +80,18 @@ identity.
 ### Bind a constant to a concrete type
 
 `bindConstant(constant, target, types)` returns the target signature
-when a scalar `BOOL` matches the registered `bool` or a scalar `WIRE`
-matches the registered `wire`. Signature comparison alone never performs
-this binding. The helper leaves the expression graph unchanged.
+for a compatible scalar constant. For numeric constants the helper
+queries `types.builtinKind(target.id)` and applies the [numeric literal
+rules](#contextual-numeric-literals). For example, binding `1.0` to
+`fixed<8>` returns the exact registry ID of `fixed<8>`. Binding that same
+literal to an integer type fails. A `BOOL` requires the registered
+`bool` and a `WIRE` requires the registered `wire`.
+
+The helper checks signatures only. It leaves the value and expression
+graph unchanged. Signature comparison never performs this binding.
 
 Incompatible targets, including arrays and terms, produce compiler
-errors. Numeric binding is pending. An unresolved input, an unconstrained
+errors. An unresolved input, an unconstrained
 target or a failed registry lookup produces an internal failure.
 All failures return an empty signature.
 
@@ -110,7 +116,8 @@ See the [contextual inference proposal](contextual-inference.md) for
 operand constraints and shared expressions. The sublanguage checks
 root compatibility separately using the proposed [root helper](type-checker.md#checking-a-root-in-the-sublanguage).
 
-Binding numeric literals to concrete types is still pending.
+The signature helper can bind numeric literals. Applying those bindings
+to individual uses in a graph is still pending.
 The checker takes
 a `const std::vector<Signature> &variables` argument and looks up each
 variable directly by UID, including when the root is a single variable.
@@ -257,7 +264,7 @@ track these separately.
 
 | Area | Implemented | Pending |
 | --- | --- | --- |
-| Constants | Scalar kinds, common constant type, Boolean and wire binding | Unlimited-precision evaluation and numeric result binding |
+| Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited-precision evaluation and materializing bindings in the graph |
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
 | Aggregates | Array signature checks, member resolution, indexing and slicing during traversal | Graph dispatch for array construction, structure checks and signature retention through evaluation |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
@@ -463,7 +470,8 @@ bounds. Their result is the registered scalar `bool`. With one concrete
 operand, either helper calls `bindConstant` on the other operand.
 For example, in `flag == true` the literal adopts the registered `bool`
 type of `flag`. In `gnd != signal` the constant adopts the registered
-`wire` type of `signal`. Both comparisons return registered `bool`.
+`wire` type of `signal`. For `fixed<8> x`, the helper binds `0` in
+`x == 0` to `fixed<8>`. All three comparisons return registered `bool`.
 Incompatible operands and terms produce compiler errors. Unresolved
 operands or failure to resolve a required `bool` produce internal
 failures. Both helpers return an empty signature on failure.

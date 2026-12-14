@@ -166,15 +166,30 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (constant.kind != Signature::BOOL and constant.kind != Signature::WIRE) {
-		error("", "numeric constant binding is not supported yet", __FILE__, __LINE__);
+	if (target.kind != Signature::TYPE or not target.bounds.empty() or not constant.bounds.empty()) {
+		error("", "constant binding requires scalar data", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (target.kind == Signature::TYPE and target.bounds.empty() and constant.bounds.empty()) {
-		Signature expected = constant.kind == Signature::BOOL ? scalarBool(types) : scalarWire(types);
-		if (expected.empty() or expected == target) {
-			return expected;
+	if (constant.kind == Signature::INTEGER or constant.kind == Signature::REAL) {
+		if (types.empty()) {
+			internal("", "cannot bind a numeric constant without a type registry", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
 		}
+		Signature::Kind kind = types.builtinKind(target.id);
+		if (kind == Signature::UNKNOWN) {
+			internal("", "unknown constant target type " + std::to_string(target.id), __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (kind == Signature::REAL or (kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
+			return target;
+		}
+		error("", constant.kind == Signature::INTEGER ? "integer constant requires a numeric type" :
+			"real constant requires a real or fixed-point type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature expected = constant.kind == Signature::BOOL ? scalarBool(types) : scalarWire(types);
+	if (expected.empty() or expected == target) {
+		return expected;
 	}
 	error("", constant.kind == Signature::BOOL ? "Boolean constant requires scalar bool" :
 		"wire constant requires scalar wire", __FILE__, __LINE__);

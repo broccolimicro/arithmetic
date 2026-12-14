@@ -183,12 +183,13 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
 [x] Infer commonType for two scalar constants. Only INTEGER and REAL can
     mix, yielding REAL. Bind BOOL and WIRE to matching registered scalars.
 [x] Infer equality and inequality for matching concrete data, compatible
-    constant pairs and mixed BOOL or WIRE comparisons. Compare aggregate
+    constant pairs and compatible constant/concrete pairs. Compare aggregate
     values recursively. See T02 and T04 for evaluation limitations.
 [x] Require scalar Boolean ternary conditions. Preserve matching concrete
     branches. With three constants infer the common branch type.
 [ ] Handle mixed ternary branches and constant branches under a concrete
-    condition. Keep result inference separate from branch selection.
+    condition. Test flag ? x : 1.5 for fixed<8> x. Keep result inference
+    separate from branch selection.
 [x] Resolve and cache a member index given a receiver signature. Diagnose
     missing members as compiler errors. Evaluation uses resolved labels.
 [x] Check homogeneous payload signatures against an explicit array element
@@ -200,9 +201,9 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     policy.
 [x] Classify signed and unsigned integers as INTEGER, and fixed, ufixed
     and real as REAL through builtinKind. Preserve concrete IDs.
-[ ] Bind integer literals to integer, fixed-point and real types. Real
+[x] Bind integer literals to integer, fixed-point and real signatures. Real
     literals accept fixed, ufixed and real types, never explicit integer
-    types even for 1.0. Test x == 0 and flag ? x : 1.5 for fixed<8> x.
+    types even for 1.0. Test x == 0 for fixed<8> x.
 [x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV
     and INTMOD in the checker. INTMOD requires integer constants.
 [ ] Specify truthiness, ordering, sign tests, inverse, casts and the

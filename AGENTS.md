@@ -115,7 +115,9 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
 
 The graph checker is live. See [operation coverage](docs/type-checker.md#operation-coverage)
 before assuming a [typing helper](arithmetic/type.cpp) is reachable.
-Member selection is checked during traversal. Contextual numeric binding remains pending.
+Member selection is checked during traversal. `bindConstant` checks
+numeric compatibility and returns the exact target signature. Applying
+bindings to individual graph uses remains pending.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 
 - Pass the variable signature vector directly to the full checker and

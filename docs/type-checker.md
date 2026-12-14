@@ -173,7 +173,9 @@ arithmetic::Signature checkAssignmentSource(
 For `flag = true`, inference returns `BOOL`. The separate check binds
 `true` to the registered Boolean destination. For `x = 1 + 2`, inference
 returns `INTEGER` and leaves the evaluated `3` available for binding.
-Numeric binding and unlimited-precision evaluation remain pending.
+`bindConstant` can check the numeric result against a target signature.
+Materializing that binding in the graph and unlimited-precision
+evaluation remain pending.
 A sublanguage that needs only the inferred signature stops after
 `checkTypes`.
 
@@ -296,7 +298,7 @@ an integer to Boolean or truncate a numeric intermediate. Commutative
 flattening, duplicate elimination and general rewriting are separate
 optimizations. See [BUGS](../BUGS) T01–T03.
 
-Once numeric binding is implemented, for a shared `s = 1 + 2` requested through three roots, the checker can
+Once the graph records bindings, for a shared `s = 1 + 2` requested through three roots, the checker can
 replace uses of `s` with individual constant operands. The middle column
 shows the binding decision made during checking.
 

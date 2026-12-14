@@ -150,7 +150,7 @@ struct ArithmeticType : testing::Test {
 	}
 	int resolveMember(int, string) const { return -1; }
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
-	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed };
+	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed, Real };
 	Signature::Kind builtinKind(int type) const {
 		switch (type) {
 		case SignedInteger:
@@ -158,6 +158,7 @@ struct ArithmeticType : testing::Test {
 			return Signature::INTEGER;
 		case Fixed:
 		case UFixed:
+		case Real:
 			return Signature::REAL;
 		case 42:
 			return Signature::TYPE;
@@ -516,6 +517,20 @@ struct BooleanTyping : ArithmeticType {
 		return ArithmeticType::resolveType(name, params);
 	}
 
+	Signature::Kind builtinKind(int type) const {
+		if (type == boolId) {
+			return Signature::BOOL;
+		}
+		if (type == wireId) {
+			return Signature::WIRE;
+		}
+		if (type >= 0 and (size_t)type < lookups.size()) {
+			const string &name = lookups[type].name;
+			return name == "fixed" or name == "ufixed" ? Signature::REAL : Signature::TYPE;
+		}
+		return ArithmeticType::builtinKind(type);
+	}
+
 	void expectFailure(Signature result, bool compilerError) {
 		EXPECT_TRUE(result.empty());
 		EXPECT_FALSE(is_clean());
@@ -775,6 +790,51 @@ TEST_F(BooleanTyping, BindsConstantsOnlyToMatchingRegisteredScalars) {
 	expectFailure(bindConstant(literal, flag, TypeSet()), false);
 	wireId = -1;
 	expectFailure(bindConstant(high, wire, *this), false);
+}
+
+TEST_F(BooleanTyping, BindsNumericConstantsToCompatibleScalarTypes) {
+	Signature integer = scalarLiteral(Value::intOf(0));
+	Signature real = scalarLiteral(Value::realOf(1.0));
+	for (int id : {SignedInteger, UnsignedInteger, Fixed, UFixed, Real}) {
+		Signature target(Signature::TYPE, id);
+		EXPECT_TRUE(bindConstant(integer, target, *this) == target);
+		if (id == SignedInteger or id == UnsignedInteger) {
+			expectFailure(bindConstant(real, target, *this), true);
+		} else {
+			EXPECT_TRUE(bindConstant(real, target, *this) == target);
+		}
+	}
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsInvalidNumericBindings) {
+	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature fixed(Signature::TYPE, Fixed);
+	for (Signature literal : {Signature(Signature::INTEGER), Signature(Signature::REAL)}) {
+		for (Signature target : {point, Signature(Signature::TYPE, boolId), Signature(Signature::TYPE, wireId),
+				Signature(Signature::TYPE, Fixed, {0}), Signature(Signature::TERM, Fixed)}) {
+			expectFailure(bindConstant(literal, target, *this), true);
+		}
+		expectFailure(bindConstant(Signature(literal.kind, -1, {1}), fixed, *this), true);
+		expectFailure(bindConstant(literal, fixed, TypeSet()), false);
+		expectFailure(bindConstant(literal, Signature(Signature::TYPE, 99), *this), false);
+	}
+}
+
+TEST_F(BooleanTyping, NumericEqualityBindsOperandsAndReturnsRegisteredBool) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature x = fixedSignature(8).evaluateConst(*this);
+	Signature y = fixedSignature(16).evaluateConst(*this);
+	Signature zero = scalarLiteral(Value::intOf(0));
+	EXPECT_TRUE(bindConstant(zero, x, *this) == x);
+	EXPECT_TRUE(bindConstant(zero, y, *this) == y);
+	for (auto compare : {arithmetic::equal, arithmetic::notEqual}) {
+		EXPECT_TRUE(compare(x, zero, *this) == flag);
+		EXPECT_TRUE(compare(Signature(Signature::REAL), x, *this) == flag);
+		expectFailure(compare(x, y, *this), true);
+	}
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(BooleanTyping, MixedEqualityBindsEitherOperandAndReturnsRegisteredBool) {

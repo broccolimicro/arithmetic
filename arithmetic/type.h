@@ -21,7 +21,7 @@ struct Signature {
 	};
 
 	Kind kind;
-	// Registry ID for TYPE or TERM. Intrinsic kinds use -1.
+	// Registry ID for TYPE or TERM. Unconstrained constant kinds use -1.
 	int id;
 	// Array dimensions, outermost first. Scalars have no bounds.
 	std::vector<int> bounds;
@@ -32,7 +32,7 @@ struct Signature {
 	bool empty() const;
 };
 
-// Both signatures must be nonempty. Intrinsic kinds compare without a registry.
+// Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.
 bool operator==(Signature a, Signature b);
 bool operator!=(Signature a, Signature b);
 bool operator<(Signature a, Signature b);
@@ -45,35 +45,35 @@ _INTERFACE_ARG(TypeSet,
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
 
-// Infer INT, REAL, BOOL or WIRE from the value tag alone.
+// Infer an unconstrained scalar constant from its value tag alone.
 Signature scalarLiteral(const Value &value);
 
 // Identity preserves the complete signature of either a type or a term.
 Signature ident(Signature receiver);
 
 // Validity of a data value has a scalar wire signature.
-Signature isValid(Signature receiver);
+Signature isValid(Signature receiver, TypeSet types);
 
 // Wire negation inverts the operand's validity.
-Signature wireNot(Signature receiver);
+Signature wireNot(Signature receiver, TypeSet types);
 
 // Wire gates combine the validity signals of one or more data operands.
-Signature wireAnd(std::vector<Signature> args);
-Signature wireOr(std::vector<Signature> args);
-Signature wireXor(std::vector<Signature> args);
+Signature wireAnd(std::vector<Signature> args, TypeSet types);
+Signature wireOr(std::vector<Signature> args, TypeSet types);
+Signature wireXor(std::vector<Signature> args, TypeSet types);
 
 // Boolean operators require scalar bool operands and produce a scalar bool.
-Signature booleanNot(Signature receiver);
-Signature booleanAnd(std::vector<Signature> args);
-Signature booleanOr(std::vector<Signature> args);
-Signature booleanXor(std::vector<Signature> args);
+Signature booleanNot(Signature receiver, TypeSet types);
+Signature booleanAnd(std::vector<Signature> args, TypeSet types);
+Signature booleanOr(std::vector<Signature> args, TypeSet types);
+Signature booleanXor(std::vector<Signature> args, TypeSet types);
 
 // Equality compares matching data signatures and returns scalar bool.
-Signature equal(Signature lhs, Signature rhs);
-Signature notEqual(Signature lhs, Signature rhs);
+Signature equal(Signature lhs, Signature rhs, TypeSet types);
+Signature notEqual(Signature lhs, Signature rhs, TypeSet types);
 
 // A scalar bool selects between two identical data signatures.
-Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse);
+Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types);
 
 // The declared element type is separate from the payload, even for empty arrays.
 Signature array(Signature elementType, const std::vector<Signature> &elements);

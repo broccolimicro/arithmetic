@@ -77,15 +77,28 @@ Signature scalarLiteral(const Value &value) {
 	}
 }
 
-Signature isValid(Signature receiver) {
-	return hasValidity(receiver) ? Signature(Signature::WIRE) : Signature(Signature::UNKNOWN);
+static Signature validityWire(TypeSet types) {
+	if (types.empty()) {
+		internal("", "cannot infer validity without a type registry", __FILE__, __LINE__);
+	} else {
+		int wire = types.resolveType("wire", {});
+		if (wire >= 0) {
+			return Signature(Signature::TYPE, wire);
+		}
+		internal("", "cannot resolve the built-in wire type for validity", __FILE__, __LINE__);
+	}
+	return Signature(Signature::UNKNOWN);
 }
 
-Signature wireNot(Signature receiver) {
-	return isValid(receiver);
+Signature isValid(Signature receiver, TypeSet types) {
+	return hasValidity(receiver) ? validityWire(types) : Signature(Signature::UNKNOWN);
 }
 
-static Signature wireGate(const std::vector<Signature> &args) {
+Signature wireNot(Signature receiver, TypeSet types) {
+	return isValid(receiver, types);
+}
+
+static Signature wireGate(const std::vector<Signature> &args, TypeSet types) {
 	if (args.empty()) {
 		internal("", "wire gate requires at least one operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -95,22 +108,34 @@ static Signature wireGate(const std::vector<Signature> &args) {
 			return Signature(Signature::UNKNOWN);
 		}
 	}
-	return Signature(Signature::WIRE);
+	return validityWire(types);
 }
 
-Signature wireAnd(std::vector<Signature> args) {
-	return wireGate(args);
+Signature wireAnd(std::vector<Signature> args, TypeSet types) {
+	return wireGate(args, types);
 }
 
-Signature wireOr(std::vector<Signature> args) {
-	return wireGate(args);
+Signature wireOr(std::vector<Signature> args, TypeSet types) {
+	return wireGate(args, types);
 }
 
-Signature wireXor(std::vector<Signature> args) {
-	return wireGate(args);
+Signature wireXor(std::vector<Signature> args, TypeSet types) {
+	return wireGate(args, types);
 }
 
-static Signature booleanGate(const std::vector<Signature> &args) {
+static Signature scalarBool(TypeSet types) {
+	if (types.empty()) {
+		internal("", "cannot infer Boolean result without a type registry", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result(Signature::TYPE, types.resolveType("bool", {}));
+	if (result.empty()) {
+		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
+	}
+	return result;
+}
+
+static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
 	if (args.empty()) {
 		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -121,7 +146,10 @@ static Signature booleanGate(const std::vector<Signature> &args) {
 			return Signature(Signature::UNKNOWN);
 		}
 	}
-	Signature result(Signature::BOOL);
+	Signature result = scalarBool(types);
+	if (result.empty()) {
+		return result;
+	}
 	for (size_t i = 0; i < args.size(); ++i) {
 		if (args[i] != result) {
 			error("", "Boolean operator requires scalar bool at operand " + std::to_string(i + 1), __FILE__, __LINE__);
@@ -131,51 +159,47 @@ static Signature booleanGate(const std::vector<Signature> &args) {
 	return result;
 }
 
-Signature booleanNot(Signature receiver) {
-	return booleanGate({receiver});
+Signature booleanNot(Signature receiver, TypeSet types) {
+	return booleanGate({receiver}, types);
 }
 
-Signature booleanAnd(std::vector<Signature> args) {
-	return booleanGate(args);
+Signature booleanAnd(std::vector<Signature> args, TypeSet types) {
+	return booleanGate(args, types);
 }
 
-Signature booleanOr(std::vector<Signature> args) {
-	return booleanGate(args);
+Signature booleanOr(std::vector<Signature> args, TypeSet types) {
+	return booleanGate(args, types);
 }
 
-Signature booleanXor(std::vector<Signature> args) {
-	return booleanGate(args);
+Signature booleanXor(std::vector<Signature> args, TypeSet types) {
+	return booleanGate(args, types);
 }
 
-static bool concreteData(const Signature &s) {
-	return s.kind == Signature::TYPE or s.kind == Signature::BOOL or s.kind == Signature::WIRE;
-}
-
-Signature equal(Signature lhs, Signature rhs) {
+Signature equal(Signature lhs, Signature rhs, TypeSet types) {
 	if (lhs.empty() or rhs.empty()) {
 		internal("", "unresolved equality operand signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not concreteData(lhs) or lhs != rhs) {
+	if (lhs.kind != Signature::TYPE or rhs.kind != Signature::TYPE or lhs != rhs) {
 		error("", "equality requires the same data type and array dimensions", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	return Signature(Signature::BOOL);
+	return scalarBool(types);
 }
 
-Signature notEqual(Signature lhs, Signature rhs) {
-	return arithmetic::equal(lhs, rhs);
+Signature notEqual(Signature lhs, Signature rhs, TypeSet types) {
+	return arithmetic::equal(lhs, rhs, types);
 }
 
-Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse) {
+Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types) {
 	if (whenTrue.empty() or whenFalse.empty()) {
 		internal("", "unresolved ternary branch signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (booleanGate({condition}).empty()) {
+	if (booleanGate({condition}, types).empty()) {
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not concreteData(whenTrue) or whenTrue != whenFalse) {
+	if (whenTrue.kind != Signature::TYPE or whenFalse.kind != Signature::TYPE or whenTrue != whenFalse) {
 		error("", "ternary branches must have the same data type and array dimensions", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -187,7 +211,7 @@ Signature array(Signature elementType, const std::vector<Signature> &elements) {
 		internal("", "unresolved array element type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not concreteData(elementType)) {
+	if (elementType.kind != Signature::TYPE) {
 		error("", "array construction requires an element type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}

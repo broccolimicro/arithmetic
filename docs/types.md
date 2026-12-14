@@ -26,16 +26,10 @@ host namespace. Constructing either with a negative ID produces an empty
 `UNKNOWN` signature. Keep the template if you also need the original
 name or argument expressions.
 
-`Signature(Signature::INTEGER)` and `Signature(Signature::REAL)` represent
-unconstrained numeric literals and expressions. The constructor stores
-`-1` in place of a registry ID for both kinds. They are nonempty and
-`ident` preserves them. Use `empty()` to check for failure.
-
-`Signature::BOOL` and `Signature::WIRE` are concrete intrinsic kinds.
-They also use ID `-1`. Parameterless `bool` and `wire` declarations,
-literals and operator results share these kinds. Bounds still distinguish
-scalars from arrays. Explicit `Value::TYPE` invocations retain their
-separate registry-based identity rules.
+The four constant kinds `INTEGER`, `REAL`, `BOOL` and `WIRE` represent
+unconstrained scalar constants. They are nonempty and use ID `-1`.
+Use `empty()` to check for failure. A resolved data type always uses
+`TYPE` and a registry ID, including for `bool` and `wire`.
 
 ## Compare signatures
 
@@ -65,11 +59,24 @@ both yield `Signature::REAL`.
 | --- | --- |
 | `INT` | Unconstrained `INTEGER` |
 | `REAL` | Unconstrained `REAL` |
-| `BOOL` | Intrinsic `Signature::BOOL` |
-| `WIRE` | Intrinsic `Signature::WIRE` |
+| `BOOL` | Unconstrained `Signature::BOOL` |
+| `WIRE` | Unconstrained `Signature::WIRE` |
 
 No scalar literal needs a registry. Passing any other tag to this
 helper reports an internal failure and returns an empty signature.
+
+For example, `true` and `false` start as `Signature::BOOL`, while
+`vdd` and `gnd` start as `Signature::WIRE`. A variable declared as
+`bool` has kind `TYPE` and the registry's Boolean ID, even when its
+current value is `true`. Use the variable's declared signature for
+inference. Calling `scalarLiteral` on its runtime value would lose that
+identity.
+
+The planned checker will give constants a concrete type from context
+before calling helpers that require resolved operands. For example,
+in `flag == true`, the literal adopts the declared type of `flag`
+and equality returns the registered Boolean signature. Signature
+comparison alone never performs this binding.
 
 ## Contextual numeric literals
 
@@ -282,8 +289,8 @@ more bound expressions.
 methods with the signatures shown above, including the two `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
-interface for signature lookups except for parameterless `bool` and
-`wire`. Expressions in array bounds may still require the registry.
+interface for signature evaluation because it calls the lookup methods
+directly.
 
 | Method | Host responsibility |
 | --- | --- |
@@ -308,19 +315,20 @@ failure and an empty result.
 
 ### Infer the validity result
 
-`arithmetic::isValid(receiver)` returns a scalar `Signature::WIRE`. A structure or array
+`arithmetic::isValid(receiver, types)` resolves the built-in `wire` type
+through the registry and returns a scalar signature. A structure or array
 has one aggregate validity signal, even when a dimension has length zero.
 This helper infers the result type without evaluating the signal.
 
 A term denotes behavior and has no data validity of its own. Applying
-validity to a term produces a compiler error. An unresolved input
-produces an internal failure.
+validity to a term produces a compiler error. An unresolved input, missing
+registry or missing built-in wire type produces an internal failure.
 All failures return an empty signature.
 
 ### Infer wire negation
 
 For data, `~x` means `~isValid(x)`. The signature helper
-`arithmetic::wireNot(receiver)` therefore uses the same typing rule
+`arithmetic::wireNot(receiver, types)` therefore uses the same typing rule
 as `isValid`. Negating an array or structure inverts its aggregate validity
 and produces one scalar wire. A valid Boolean false has asserted validity,
 so wire negation of that value produces a low wire. Terms have no validity
@@ -328,26 +336,28 @@ and are rejected.
 
 ### Infer wire gate results
 
-`wireAnd(args)`, `wireOr(args)` and `wireXor(args)`
+`wireAnd(args, types)`, `wireOr(args, types)` and `wireXor(args, types)`
 combine the validity signals of their data operands. A single operand
 produces its validity wire. With multiple operands, the payload types
 and shapes can differ. For example, a point and an array of flags each
 contribute one validity signal. The result is always a scalar wire.
 
-A term
+The helpers check the inputs before looking up the result type. A term
 produces a compiler error. An empty operand list or an unresolved
 signature produces an internal failure. Each failure returns an empty
 signature.
 
 ### Infer Boolean operator results
 
-`booleanNot(receiver)` accepts one scalar `bool`. The helpers
-`booleanAnd(args)`, `booleanOr(args)` and
-`booleanXor(args)` accept one or more scalar `bool` operands.
-Each returns a scalar `Signature::BOOL`.
+`booleanNot(receiver, types)` accepts one scalar `bool`. The helpers
+`booleanAnd(args, types)`, `booleanOr(args, types)` and
+`booleanXor(args, types)` accept one or more scalar `bool` operands.
+Each returns the registry's scalar `bool` signature.
 
-Every operand must have kind `BOOL` and no array bounds. Wires, numbers, structures, arrays and terms
-produce a compiler error. An unresolved operand or empty argument list produces an internal failure.
+Every operand must match the built-in type ID, have kind `TYPE` and
+have no array bounds. Wires, numbers, structures, arrays and terms
+produce a compiler error. An unresolved operand, missing registry,
+missing built-in type or empty argument list produces an internal failure.
 All failures return an empty signature.
 
 These rules apply during signature inference. The value evaluator still
@@ -356,10 +366,11 @@ expressions that could erase those conversions.
 
 ### Infer equality and inequality
 
-`equal(lhs, rhs)` and `notEqual(lhs, rhs)` return the
+`equal(lhs, rhs, types)` and `notEqual(lhs, rhs, types)` return the
 scalar `bool` signature. Both operands must be data with the same
-kind, registry ID where applicable and ordered array bounds. Incompatible operands and terms
-produce compiler errors. Unresolved operands produce internal failures. Both return an empty
+registry ID and ordered array bounds. Incompatible operands and terms
+produce compiler errors. Unresolved operands or failure to resolve
+the built-in `bool` produce internal failures. Both return an empty
 signature on failure.
 
 The intrinsic comparison recursively compares corresponding array
@@ -371,16 +382,17 @@ Boolean result and preserves all other states.
 
 ### Infer a ternary result
 
-For `condition ? a : b`, call `ternary(condition, a, b)` with
+For `condition ? a : b`, call `ternary(condition, a, b, types)` with
 the three operand signatures. The condition must be a scalar `bool`.
 A wire cannot serve as the condition. Both branches must be data with
-identical concrete signatures, including ordered array bounds. The result
+the same registry ID and identical ordered array bounds. The result
 preserves that signature, including any zero-length dimensions.
 
 For example, selecting between two `int[2][3]` values returns
 `int[2][3]`. Changing one branch to `int[3][2]` produces a compiler
 error. Terms and invalid conditions also produce compiler errors.
-Unresolved operands cause an internal failure. All failures return an empty signature.
+Unresolved operands or a missing registry or built-in `bool` cause an
+internal failure. All failures return an empty signature.
 
 ### Resolve a member of a known type
 
@@ -500,8 +512,8 @@ int main() {
 }
 ```
 
-To evaluate the extended declaration, provide a registry for `ufixed`
-and put the desired length at UID 0. If that slot holds
+To evaluate the extended declaration, provide a registry for `ufixed`,
+`bool`, and `wire`, and put the desired length at UID 0. If that slot holds
 12, the resulting `data` member has bounds `{12}` while the declared
 default for `size` remains 8.
 
@@ -553,7 +565,7 @@ as allocation sizes.
 
 ## Built-in declarations
 
-The helpers construct templates. The host supplies registry entries for types other than intrinsic `bool` and `wire` signatures.
+The helpers construct templates. The host supplies their registry entries.
 
 | Name | Signature helper | Definition helper | Parameters |
 | --- | --- | --- | --- |

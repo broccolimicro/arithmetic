@@ -125,7 +125,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   signature reports an internal failure. Equality includes kind, ID and
   ordered bounds. `ident` preserves all three, including for terms.
 - Wire NOT, AND, OR and XOR operate on each data operand's validity.
-  Mixed types and shapes are legal. The result is one scalar wire.
+  Mixed types and shapes are legal. Validity and wire gates yield
+  unconstrained `WIRE` for all-constant inputs. Any concrete operand
+  yields registered scalar `wire` without binding the other operands.
   [Boolean operators](docs/types.md#infer-boolean-operator-results)
   require scalar `bool` inputs and return scalar `bool`. Reserve `INTEGER`,
   `REAL`, `BOOL` and `WIRE` for unconstrained constants. Only call

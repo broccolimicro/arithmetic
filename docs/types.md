@@ -332,14 +332,15 @@ failure and an empty result.
 
 ### Infer the validity result
 
-`arithmetic::isValid(receiver, types)` resolves the built-in `wire` type
-through the registry and returns a scalar signature. A structure or array
+`arithmetic::isValid(receiver, types)` returns an unconstrained `WIRE`
+for any unconstrained constant without querying the registry. Concrete
+data yields the registered scalar `wire` signature. A structure or array
 has one aggregate validity signal, even when a dimension has length zero.
 This helper infers the result type without evaluating the signal.
 
 A term denotes behavior and has no data validity of its own. Applying
-validity to a term produces a compiler error. An unresolved input, missing
-registry or missing built-in wire type produces an internal failure.
+validity to a term produces a compiler error. An unresolved input or
+failure to resolve a required concrete `wire` produces an internal failure.
 All failures return an empty signature.
 
 ### Infer wire negation
@@ -358,6 +359,11 @@ combine the validity signals of their data operands. A single operand
 produces its validity wire. With multiple operands, the payload types
 and shapes can differ. For example, a point and an array of flags each
 contribute one validity signal. The result is always a scalar wire.
+
+All-constant inputs yield an unconstrained `WIRE` without a registry
+lookup. If any operand is concrete, the result is the registered
+`wire`. Constants can mix directly with concrete data in any order
+because validity requires no common payload type.
 
 The helpers check the inputs before looking up the result type. A term
 produces a compiler error. An empty operand list or an unresolved

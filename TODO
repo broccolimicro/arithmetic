@@ -184,6 +184,9 @@ Suggested implementation order
 [x] Infer WIRE for validity and wire gates on constants. Allow mixed
     inputs and resolve the result through the registry for concrete data.
 
+[x] Accept scalar BOOL constants alongside registered bool operands
+    in Boolean gates and return the registered bool signature.
+
 [ ] Bind Boolean and wire literals from context before checking concrete
     signatures. Cover flag == true and wire assignments from vdd and gnd.
 

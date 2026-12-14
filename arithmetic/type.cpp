@@ -174,12 +174,13 @@ static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) 
 		}
 		allConstants = allConstants and arg.isUnconstrained();
 	}
-	Signature result = allConstants ? Signature(Signature::BOOL) : scalarBool(types);
+	const Signature literal(Signature::BOOL);
+	Signature result = allConstants ? literal : scalarBool(types);
 	if (result.empty()) {
 		return result;
 	}
 	for (size_t i = 0; i < args.size(); ++i) {
-		if (args[i] != result) {
+		if (args[i] != result and args[i] != literal) {
 			error("", "Boolean operator requires scalar bool at operand " + std::to_string(i + 1), __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}

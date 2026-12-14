@@ -325,12 +325,26 @@ TEST_F(BooleanTyping, ConstantGatesRequireOnlyScalarBooleanConstants) {
 			expectFailure(gate({flag, other, flag}, TypeSet()), true);
 		}
 	}
-	Signature concrete(Signature::TYPE, boolId);
 	for (Gate gate : booleanGates) {
-		expectFailure(gate({flag, concrete}, *this), true);
-		expectFailure(gate({concrete, flag}, *this), true);
 		expectFailure(gate({flag, Signature(Signature::UNKNOWN)}, TypeSet()), false);
 	}
+}
+
+TEST_F(BooleanTyping, MixedGatesInferRegisteredBoolInEitherOrder) {
+	Signature literal(Signature::BOOL);
+	Signature concrete(Signature::TYPE, boolId);
+	for (Gate gate : booleanGates) {
+		EXPECT_TRUE(gate({literal, concrete}, *this) == concrete);
+		EXPECT_TRUE(gate({concrete, literal}, *this) == concrete);
+		EXPECT_TRUE(gate({literal, concrete, literal}, *this) == concrete);
+		expectFailure(gate({literal, concrete}, TypeSet()), false);
+		for (Signature other : {Signature(Signature::WIRE), Signature(Signature::INTEGER),
+				Signature(Signature::REAL), Signature(Signature::BOOL, -1, {1}),
+				Signature(Signature::TYPE, boolId + 1)}) {
+			expectFailure(gate({literal, other, concrete}, *this), true);
+		}
+	}
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(BooleanTyping, ReturnsScalarBoolForEveryArity) {

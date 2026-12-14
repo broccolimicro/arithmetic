@@ -158,8 +158,9 @@ Choose the comparison that matches the question.
   two Booleans, produce a diagnostic and an unstable Boolean.
 - `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
   label names, or type and term indices. It compares valid arrays and
-  structures recursively by kind, length, and contents. Structure names
-  are ignored. Nonvalid scalars with the same state can match across kinds.
+  structures recursively by kind, length, and contents. Named structures
+  must also have the same resolved type ID. Anonymous structures always
+  compare unequal. Nonvalid scalars with the same state can match across kinds.
 - `a.isSubsetOf(b)` tests containment. For instance, a known integer is a
   subset of an unknown integer. Matching arrays and structures of equal
   length are checked element by element.

@@ -101,8 +101,9 @@ struct Value {
 		// used for REAL
 		double rval;
 	};
-	// used for STRUCT, TYPE, and TERM
-	int index;
+	// Registry ID for STRUCT, TYPE and TERM or cached member position for LABEL.
+	// Negative means unassigned, including anonymous structures.
+	int index = -1;
 	// used for STRING, LABEL, STRUCT, TYPE, TERM
 	string sval;
 

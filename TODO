@@ -102,9 +102,9 @@ Suggested implementation order
     Diagnose unresolved comparisons in areSame and order. Skip duplicate
     elimination for unresolved operands in Expression::push and tidy.
 
-[ ] Check declared structure identity before comparing member values.
-    Keep member label indices as cached layout information. Establish
-    how anonymous structure identity is represented.
+[x] Check declared structure identity before comparing member values.
+    Anonymous structures always compare unequal and share one sort position.
+    Skip duplicate elimination for unresolved and anonymous structures.
 
 [x] Add an expression builder for INVOKE.
 

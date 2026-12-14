@@ -51,9 +51,38 @@ TEST(Identity, ComparesResolvedKindAndIndex) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(Identity, ComparesStructureTypeBeforeMembers) {
+	Value point = Value::structOf("Point", {1, 2}, 0);
+	Value alias = Value::structOf("Position", {1, 2}, 0);
+	Value changed = Value::structOf("Point", {1, 3}, 0);
+	Value other = Value::structOf("Vector", {1, 2}, 1);
+	EXPECT_TRUE(areSame(point, point));
+	EXPECT_TRUE(areSame(point, alias));
+	EXPECT_EQ(order(point, alias), 0);
+	EXPECT_FALSE(areSame(point, changed));
+	EXPECT_LT(order(point, changed), 0);
+	EXPECT_FALSE(areSame(point, other));
+	EXPECT_LT(order(changed, other), 0);
+	EXPECT_GT(order(other, changed), 0);
+	EXPECT_FALSE(areSame(Value::arrOf({point}), Value::arrOf({other})));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, AnonymousStructuresShareOnlySortPosition) {
+	Value anonymous = Value::structOf("", {1, 2});
+	Value named = Value::structOf("Point", {1, 2}, 0);
+	EXPECT_FALSE(areSame(anonymous, anonymous));
+	EXPECT_FALSE(areSame(anonymous, named));
+	EXPECT_FALSE(areSame(named, anonymous));
+	EXPECT_EQ(order(anonymous, Value::structOf("", {3})), 0);
+	EXPECT_LT(order(anonymous, named), 0);
+	EXPECT_GT(order(named, anonymous), 0);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(Identity, ReportsUnresolvedComparisons) {
-	for (Value unresolved : {Value::typeOf("T"), Value::termOf("f")}) {
-		for (Value other : {unresolved, Value::typeOf("T", 0), Value::termOf("f", 0)}) {
+	for (Value unresolved : {Value::typeOf("T"), Value::termOf("f"), Value::structOf("T", {1})}) {
+		for (Value other : {unresolved, Value::typeOf("T", 0), Value::termOf("f", 0), Value::structOf("T", {1}, 0)}) {
 			for (bool reverse : {false, true}) {
 				Value a = reverse ? other : unresolved;
 				Value b = reverse ? unresolved : other;
@@ -71,8 +100,9 @@ TEST(Identity, ReportsUnresolvedComparisons) {
 	}
 }
 
-TEST(Identity, DefersOnlyUnresolvedDuplicates) {
-	for (Value pending : {Value::typeOf("T"), Value::termOf("f"), Value::arrOf({Value::typeOf("T")})}) {
+TEST(Identity, SkipsUnresolvedAndAnonymousDuplicates) {
+	for (Value pending : {Value::typeOf("T"), Value::termOf("f"), Value::arrOf({Value::typeOf("T")}),
+			Value::structOf("T", {1}), Value::structOf("", {1}), Value::arrOf({Value::structOf("T", {1})})}) {
 		Expression expr;
 		expr.push(Operation::INVOKE, {pending, Operand::varOf(0)});
 		Operand first = expr.top;

@@ -59,7 +59,7 @@ TEST(Expression, IntegerSlicesUseBothBounds) {
 }
 
 TEST(Expression, MemberSelectionPreservesNestedReferences) {
-	Value bundle = Value::structOf("Bundle", {Value::arrOf({11, 22}), Value::intOf(33)});
+	Value bundle = Value::structOf("Bundle", {Value::arrOf({11, 22}), Value::intOf(33)}, 0);
 	State values(0, bundle);
 	Value label = Value::labelOf("field", 0);
 	Expression field(Operation::MEMBER, vector<Operand>{Operand::varOf(0), label});
@@ -69,7 +69,7 @@ TEST(Expression, MemberSelectionPreservesNestedReferences) {
 	EXPECT_TRUE(areSame(selected.val, Value::intOf(22)));
 	EXPECT_TRUE(areSame(values.get(selected.ref), selected.val));
 	values.set(selected.ref, Value::intOf(44));
-	EXPECT_TRUE(areSame(values.get(0), Value::structOf("Bundle", {Value::arrOf({11, 44}), Value::intOf(33)})));
+	EXPECT_TRUE(areSame(values.get(0), Value::structOf("Bundle", {Value::arrOf({11, 44}), Value::intOf(33)}, 0)));
 	Value constant = Operation::evaluateConstExpr(Operation::MEMBER, {bundle, label});
 	EXPECT_TRUE(areSame(constant, Value::arrOf({11, 22})));
 }

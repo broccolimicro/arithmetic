@@ -643,7 +643,7 @@ ostream &operator<<(ostream &os, ValRef lval) {
 }
 
 bool Value::isUnresolvedIdentity() const {
-	return (type == TYPE or type == TERM) and index < 0;
+	return (type == TYPE or type == TERM or (type == STRUCT and not sval.empty())) and index < 0;
 }
 
 static bool checkIdentities(const Value &a, const Value &b) {
@@ -651,7 +651,8 @@ static bool checkIdentities(const Value &a, const Value &b) {
 		return true;
 	}
 	const Value &v = a.isUnresolvedIdentity() ? a : b;
-	internal("", "comparison involving unresolved " + string(v.type == Value::TYPE ? "type" : "term")
+	string kind = v.type == Value::STRUCT ? "structure" : (v.type == Value::TYPE ? "type" : "term");
+	internal("", "comparison involving unresolved " + kind
 		+ " '" + v.sval + "'", __FILE__, __LINE__);
 	return false;
 }
@@ -663,7 +664,11 @@ bool areSame(Value v0, Value v1) {
 	if (v0.type == Value::TYPE or v0.type == Value::TERM or v1.type == Value::TYPE or v1.type == Value::TERM) {
 		return v0.type == v1.type and v0.index == v1.index;
 	}
-	if ((v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval == v1.sval)
+	if (v0.type == Value::STRUCT or v1.type == Value::STRUCT) {
+		if (v0.type != v1.type or v0.index < 0 or v0.index != v1.index or v0.state != v1.state) {
+			return false;
+		}
+	} else if ((v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval == v1.sval)
 		or (v0.type != Value::LABEL
 			and (v0.state == v1.state and (not v0.isValid()
 		or (v0.type == Value::WIRE and v1.type == Value::WIRE)
@@ -701,6 +706,15 @@ int order(Value v0, Value v1) {
 
 	if (v0.type == Value::TYPE or v0.type == Value::TERM) {
 		return (v0.index > v1.index) - (v0.index < v1.index);
+	}
+	if (v0.type == Value::STRUCT) {
+		// Anonymous structures share a sort position but never compare equal.
+		if (v0.index < 0 and v1.index < 0) {
+			return 0;
+		}
+		if (v0.index != v1.index) {
+			return v0.index < v1.index ? -1 : 1;
+		}
 	}
 
 	if (v0.state < v1.state) {

@@ -1251,6 +1251,102 @@ TEST(ArrayConstruction, RequiresExplicitType) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, ChecksTypedArrayConstantsAndEmptyShapes) {
+	Expression flag(Value::typeOf("bool", boolId));
+	Expression pair = arithmetic::array(flag, {Expression::boolOf(true), Expression::boolOf(false)});
+	Signature result = arithmetic::checkTypes(pair, {}, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, boolId, {2}));
+	ASSERT_TRUE(pair.top.isConst());
+	ASSERT_EQ(pair.top.cnst.arr.size(), 2u);
+	EXPECT_TRUE(sameData(pair.top.cnst, Value::arrOf({true, false})));
+	for (const Value &element : pair.top.cnst.arr) {
+		EXPECT_TRUE(element.signature == Signature(Signature::TYPE, boolId));
+	}
+	EXPECT_TRUE(arithmetic::checkTypes(pair, {}) == result);
+
+	Expression empty = arithmetic::array(flag, {});
+	Expression rows = arithmetic::array(Expression(Value::typeOf("bool", boolId, {0})), {empty, empty});
+	result = arithmetic::checkTypes(rows, {});
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, boolId, {2, 0}));
+	ASSERT_TRUE(rows.top.isConst());
+	ASSERT_EQ(rows.top.cnst.arr.size(), 2u);
+	EXPECT_TRUE(rows.top.cnst.arr[0].signature == Signature(Signature::TYPE, boolId, {0}));
+	EXPECT_TRUE(arithmetic::checkTypes(rows, {}) == result);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ResolvesArrayElementTypeBeforeBindingPayload) {
+	Expression word = invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
+	Expression pair = arithmetic::array(word, {Expression::intOf(1), Expression::realOf(2.5)});
+	Signature result = arithmetic::checkTypes(pair, {}, *this);
+	expectSignature(result, "fixed", {Value::intOf(8)}, {2});
+	ASSERT_TRUE(pair.top.isConst());
+	ASSERT_EQ(pair.top.cnst.arr.size(), 2u);
+	for (const Value &element : pair.top.cnst.arr) {
+		EXPECT_TRUE(element.signature == Signature(Signature::TYPE, result.id));
+	}
+	EXPECT_TRUE(sameData(pair.top.cnst, Value::arrOf({1, 2.5})));
+	EXPECT_TRUE(arithmetic::checkTypes(pair, {}) == result);
+
+	Expression empty = arithmetic::array(Expression(Value::typeOf("fixed", result.id, {4})), {});
+	Signature shape = arithmetic::checkTypes(empty, {});
+	ASSERT_FALSE(shape.empty());
+	EXPECT_TRUE(shape == Signature(Signature::TYPE, result.id, {0, 4}));
+	ASSERT_TRUE(empty.top.isConst());
+	EXPECT_TRUE(empty.top.cnst.arr.empty());
+	EXPECT_TRUE(arithmetic::checkTypes(empty, {}) == shape);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, BindsSharedArrayElementsIndependently) {
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	for (bool reverse : {false, true}) {
+		SimpleOperationSet ops;
+		Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));
+		Operand a = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow.id), sum}));
+		Operand b = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", wide.id), sum, Operand::varOf(0)}));
+		vector<Operand> roots = reverse ? vector<Operand>{b, sum, a} : vector<Operand>{a, sum, b};
+		auto results = arithmetic::checkTypes(ops, roots, {wide}, *this);
+		ASSERT_EQ(results.size(), 3u);
+		ASSERT_TRUE(roots[reverse ? 2 : 0].isConst());
+		const Value &folded = roots[reverse ? 2 : 0].cnst;
+		ASSERT_EQ(folded.arr.size(), 1u);
+		EXPECT_TRUE(folded.arr[0].signature == narrow);
+		ASSERT_TRUE(roots[1].isConst());
+		EXPECT_TRUE(roots[1].cnst.signature.empty());
+		EXPECT_TRUE(areSame(roots[1].cnst, Value::intOf(3)));
+		const Operation *runtime = ops.getExpr(b.index);
+		ASSERT_NE(runtime, nullptr);
+		EXPECT_TRUE(runtime->operands[1].cnst.signature == wide);
+		EXPECT_TRUE(results[reverse ? 0 : 2] == Signature(Signature::TYPE, wide.id, {2}));
+		EXPECT_TRUE(arithmetic::checkTypes(ops, roots, {wide}) == results);
+		EXPECT_TRUE(sameData(evaluate(ops, b, State(0, Value::intOf(4))).val, Value::arrOf({3, 4})));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsInvalidTypedArraysBeforeFolding) {
+	Expression flag(Value::typeOf("bool", boolId));
+	Expression x = Expression::varOf(0);
+	Expression y = Expression::varOf(1);
+	Expression word(Value::typeOf("fixed", Fixed));
+	Expression row(Value::typeOf("fixed", Fixed, {4}));
+	for (Expression expr : {arithmetic::array(flag, {Expression::boolOf(true), Expression::intOf(1)}),
+			arithmetic::array(flag, {flag}), arithmetic::array(x, {x}), arithmetic::array(word, {x, y}),
+			arithmetic::array(row, {x}), arithmetic::array(word, {Expression(Value::termOf("f", Fixed))})}) {
+		expectFailure(arithmetic::checkTypes(expr, {{Signature::TYPE, Fixed}, {Signature::TYPE, UFixed}}, *this), true);
+		EXPECT_TRUE(expr.top.isExpr());
+	}
+	Expression pending = arithmetic::array(Expression(Value::typeOf("fixed")), {});
+	expectFailure(arithmetic::checkTypes(pending, {}, *this), false);
+	Expression failed = invoke(Expression(Value::typeOf("")), {});
+	Expression parent = arithmetic::array(failed, {Expression::intOf(1)});
+	expectFailure(arithmetic::checkTypes(parent, {}, *this), false);
+}
+
 TEST(SignatureIndex, RemovesOneOuterDimensionWithoutChangingReceiver) {
 	Signature array(Signature::TYPE, 42, {4, 8});
 	Signature row = arithmetic::index(array);

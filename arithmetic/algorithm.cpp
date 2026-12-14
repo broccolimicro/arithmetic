@@ -545,6 +545,46 @@ static bool checkIndexOperand(Signature position, const Operand &operand, TypeSe
 	return true;
 }
 
+static Signature checkArray(const Operation &original, Operation &curr, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types) {
+	if (curr.operands.empty()) {
+		error("", "array construction requires an element type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature element = original.operands.front().getSignature(variables, expressions);
+	if (element.empty()) {
+		return element;
+	}
+	const Operand &decl = curr.operands.front();
+	if (not decl.isConst() or decl.cnst.type != Value::TYPE or element.kind != Signature::TYPE) {
+		error("", "array construction requires an element type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+
+	vector<Signature> elements;
+	elements.reserve(curr.operands.size() - 1);
+	for (size_t i = 1; i < curr.operands.size(); ++i) {
+		Signature item = original.operands[i].getSignature(variables, expressions);
+		if (item.empty()) {
+			return item;
+		}
+		if (item.isUnconstrained()) {
+			// Bind the remapped copy for this use only, even when the source is shared.
+			Operand &arg = curr.operands[i];
+			if (not arg.isConst()) {
+				internal("", "array element constant was not folded", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			item = bindConstant(arg.cnst, element, types);
+			if (item.empty()) {
+				return item;
+			}
+		}
+		elements.push_back(item);
+	}
+	return array(element, elements);
+}
+
 static Signature checkOperation(OperationSet operations, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		TypeSet types, Mapping<Operand> &replacements) {
@@ -566,13 +606,18 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 	}
 
 	// A type identifier carries its specialization ID, but is not a data instance.
-	if (curr.func != Operation::IDENTITY and any_of(curr.operands.begin(), curr.operands.end(),
-			[](const Operand &arg) { return arg.isConst() and arg.cnst.type == Value::TYPE; })) {
-		error("", "expected data, found a type identifier", __FILE__, __LINE__);
-		return Signature(Signature::UNKNOWN);
+	size_t firstData = curr.func == Operation::TYPED_ARRAY ? 1 : 0;
+	for (size_t i = firstData; i < curr.operands.size(); ++i) {
+		const Operand &arg = curr.operands[i];
+		if (curr.func != Operation::IDENTITY and arg.isConst() and arg.cnst.type == Value::TYPE) {
+			error("", "expected data, found a type identifier", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
 	}
 	Signature result(Signature::UNKNOWN);
-	if (curr.func == Operation::MEMBER) {
+	if (curr.func == Operation::TYPED_ARRAY) {
+		result = checkArray(original, curr, variables, expressions, types);
+	} else if (curr.func == Operation::MEMBER) {
 		if (curr.operands.size() != 2 or not curr.operands[1].isConst()) {
 			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);
 			return result;

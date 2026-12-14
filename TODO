@@ -91,7 +91,7 @@ when the source is constant. Keep the guard on the destination.
 A checked helper has its own tests. Graph integration, evaluation and
 host integration have separate checks. See docs/types.md for current
 behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T05 for the gaps between inference and evaluation.
+and BUGS T01-T04 for the gaps between inference and evaluation.
 
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -128,7 +128,7 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
 [ ] Implement operation rules that return operand constraints alongside the
     result signature. Stop contextual binding at constant results.
 [x] Bind individual literal copies and distinguish them during cleanup.
-[ ] Implement graph-wide duplication at binding. Update roots and materialize
+[ ] Extend per-use binding beyond typed arrays. Update roots and materialize
     binding effects before discarding intermediate signatures. Test one
     shared sum used as fixed<8>, fixed<16> and an unconstrained root in
     both traversal orders. Verify cleanup preserves distinct bindings.
@@ -167,8 +167,8 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     allow a variable integer start. Check empty slices and nested writes.
 [ ] Audit sibling importers that pass INDEX operands through unchanged.
     Translate exclusive endpoints where required. See SEMANTICS.
-[ ] Connect TYPED_ARRAY. Separate type metadata
-    from payloads and preserve the element type of an empty result (T05).
+[x] Connect TYPED_ARRAY. Bind each constant use separately, check exact
+    element signatures and retain nested empty dimensions (T05).
 [ ] Connect EQUAL, NOT_EQUAL and TERNARY. Track operand conversions
     independently of the result. Test mixed numeric equality and a
     Boolean condition with numeric branches (T02, T03).
@@ -195,7 +195,7 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
 [x] Resolve and cache a member index given a receiver signature. Diagnose
     missing members as compiler errors. Evaluation uses resolved labels.
 [x] Check homogeneous payload signatures against an explicit array element
-    type in array(). Preserve empty dimensions. See T05 for evaluation.
+    type in array(). Preserve empty dimensions.
 [x] Remove the outermost dimension for indexing. Check constant indices
     and start/length slices, allowing empty slices. Reject invalid
     ranges and preserve rank when slicing.
@@ -213,7 +213,7 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
     integer division, modulo and shifts. Decide the result
     of fixed<8> + fixed<16>. Keep operator typing intrinsic for now.
 [ ] Check structure construction by member count, order and signatures.
-    Bind constants in structure and array elements and preserve type IDs.
+    Bind constants in structure fields and preserve type IDs.
 
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -258,7 +258,7 @@ and BUGS T01-T05 for the gaps between inference and evaluation.
 [ ] Make mixed arithmetic agree across checked folding, tidy and
     template evaluation (T02). Record the kind and value passed to
     resolveType for T<1 + 2.5> and T<2.5 + 1> before comparing IDs.
-[ ] Compare inferred types with folded and runtime values (T01-T05).
+[ ] Compare inferred types with folded and runtime values (T01-T04).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.
 [ ] Deferred: implement unlimited-precision numeric constant evaluation

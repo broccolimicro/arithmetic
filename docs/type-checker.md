@@ -6,7 +6,7 @@ and operand constraints are temporary. The graph must contain everything
 needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
-check scalar literals, variables, identity, validity, wire and Boolean
+check scalar literals, resolved named structures, variables, identity, validity, wire and Boolean
 operations, constant arithmetic and concrete template invocations.
 They fold checked constants in place. Pass all live roots together and
 use the updated operands in `roots` or `expression.top` afterward.
@@ -211,9 +211,11 @@ Standalone term specialization currently uses the name and template
 values only. Overload selection from runtime argument signatures and
 automatic member resolution remain pending.
 
-A named structure used as an invocation target exposes a gap. The
-checker returns the resolved type ID, but checking the folded structure
-again fails in `scalarLiteral` ([BUGS](../BUGS) T07).
+A folded named structure retains its registry ID. On subsequent checks,
+`Operand::getSignature` returns `TYPE` with that ID without a registry
+lookup. Anonymous structures and named structures without a resolved ID
+still report an internal failure. Checking the `STRUCT` construction
+operation and validating its fields remain separate work.
 
 ### What survives checking
 

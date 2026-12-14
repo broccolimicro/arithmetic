@@ -1362,6 +1362,29 @@ TEST_F(ArithmeticType, ChecksNestedInvocationsAfterSubstitutionWithoutTidy) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticType, RechecksFoldedStructureWithoutRegistry) {
+	Expression point = invoke(Expression(Value::structOf("Point", {1})), {Expression::intOf(8)});
+	Signature result = arithmetic::checkTypes(point, {}, *this);
+	ASSERT_EQ(lookups.size(), 1u);
+	expectSignature(result, "Point", {Value::intOf(8)});
+	ASSERT_TRUE(point.top.isConst());
+	EXPECT_TRUE(areSame(point.top.cnst, Value::structOf("Point", {1}, result.id)));
+	Signature rechecked = arithmetic::checkTypes(point, {});
+	ASSERT_FALSE(rechecked.empty());
+	EXPECT_TRUE(rechecked == result);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RejectsStructuresWithoutResolvedIdentity) {
+	for (Expression expr : {Expression::structOf("Point", {1}), Expression::structOf("", {1})}) {
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
 TEST_F(ArithmeticType, SharesFoldedParametersAndResolvedIdentities) {
 	SimpleOperationSet ops;
 	Operand width = ops.pushExpr(Operation(Operation::MULTIPLY, {Operand::intOf(2), Operand::intOf(4)}));

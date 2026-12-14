@@ -127,7 +127,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Handle metadata in `checkOperation` before generic signature dispatch.
   For MEMBER, write back the resolved label explicitly. Label equality
   ignores its index, so an operand comparison can miss that update.
-  Test rechecking a folded root (T07) and record registry arguments,
+  Test rechecking a folded root without a registry and record registry arguments,
   since comparing IDs alone can miss a conversion error (T02).
 - When implementing contextual binding, duplicate evaluated constants for
   distinct target signatures. Keep differently typed copies distinct

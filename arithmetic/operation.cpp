@@ -121,6 +121,13 @@ Signature Operand::getSignature(const vector<Signature> &variables, const vector
 			}
 			return Signature(cnst.type == Value::TYPE ? Signature::TYPE : Signature::TERM, cnst.index);
 		}
+		if (cnst.type == Value::STRUCT) {
+			if (cnst.sval.empty() or cnst.index < 0) {
+				internal("", "expected a resolved named structure", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			return Signature(Signature::TYPE, cnst.index);
+		}
 		return scalarLiteral(cnst);
 	case VAR:
 		if (index >= variables.size()) {

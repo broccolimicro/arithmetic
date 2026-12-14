@@ -91,7 +91,7 @@ when the source is constant. Keep the guard on the destination.
 A checked helper has its own tests. Graph integration, evaluation and
 host integration have separate checks. See docs/types.md for current
 behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T07 for the gaps between inference and evaluation.
+and BUGS T01-T06 for the gaps between inference and evaluation.
 
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -151,7 +151,7 @@ and BUGS T01-T07 for the gaps between inference and evaluation.
     nested mixed inputs and propagate shared failures without duplicates.
 [x] Dispatch BOOLEAN_NOT, BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR.
     Check scalar Boolean inputs and reject wire results in Boolean gates.
-[ ] Recognize resolved named STRUCT operands by ID (T07). Check the
+[x] Recognize resolved named STRUCT operands by ID (T07). Check the
     same invocation twice and verify the second check needs no lookup.
 [ ] Connect MEMBER first. Resolve the label from the receiver signature
     and save its index even when only the cache changed. Test nested

@@ -60,6 +60,9 @@ Signature booleanAnd(std::vector<Signature> args, TypeSet types);
 Signature booleanOr(std::vector<Signature> args, TypeSet types);
 Signature booleanXor(std::vector<Signature> args, TypeSet types);
 
+// A scalar bool selects between two identical data signatures.
+Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types);
+
 // The declared element type is separate from the payload, even for empty arrays.
 Signature array(Signature elementType, const std::vector<Signature> &elements);
 

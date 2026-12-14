@@ -264,6 +264,39 @@ TEST_F(BooleanTyping, ReportsMissingInputsAndRegistryAsInternalFailures) {
 	expectFailure(booleanNot(flag, *this), false);
 }
 
+TEST_F(BooleanTyping, TernaryPreservesBranchSignature) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	for (Signature data : {word, Signature(Signature::TYPE, word.id, {2, 3}),
+			Signature(Signature::TYPE, word.id, {0})}) {
+		EXPECT_TRUE(ternary(flag, data, data, *this) == data);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, TernaryRequiresScalarBoolAndMatchingData) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature term(Signature::TERM, boolId);
+	for (Signature condition : {wireSignature().evaluateConst(*this), word, term,
+			Signature(Signature::TYPE, boolId, {1})}) {
+		expectFailure(ternary(condition, word, word, *this), true);
+	}
+	expectFailure(ternary(flag, word, flag, *this), true);
+	expectFailure(ternary(flag, term, term, *this), true);
+	Signature matrix(Signature::TYPE, word.id, {2, 3});
+	expectFailure(ternary(flag, matrix, Signature(Signature::TYPE, word.id, {3, 2}), *this), true);
+}
+
+TEST_F(BooleanTyping, TernaryReportsUnresolvedInputsAsInternalFailures) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature unknown(Signature::UNKNOWN);
+	expectFailure(ternary(unknown, flag, flag, *this), false);
+	expectFailure(ternary(flag, unknown, flag, *this), false);
+	expectFailure(ternary(flag, flag, unknown, *this), false);
+	expectFailure(ternary(flag, flag, flag, TypeSet()), false);
+}
+
 TEST_F(ArithmeticType, WireGatesResolveOneWireForMixedData) {
 	Signature wire = wireSignature().evaluateConst(*this);
 	Signature flag = boolSignature().evaluateConst(*this);

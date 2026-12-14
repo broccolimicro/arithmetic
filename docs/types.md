@@ -276,6 +276,20 @@ These rules apply during signature inference. The value evaluator still
 supports conversions through `boolOf`. Check operand types before folding
 expressions that could erase those conversions.
 
+### Infer a ternary result
+
+For `condition ? a : b`, call `ternary(condition, a, b, types)` with
+the three operand signatures. The condition must be a scalar `bool`.
+A wire cannot serve as the condition. Both branches must be data with
+the same registry ID and identical ordered array bounds. The result
+preserves that signature, including any zero-length dimensions.
+
+For example, selecting between two `int[2][3]` values returns
+`int[2][3]`. Changing one branch to `int[3][2]` produces a compiler
+error. Terms and invalid conditions also produce compiler errors.
+Unresolved operands or a missing registry or built-in `bool` cause an
+internal failure. All failures return an empty signature.
+
 ### Resolve a member of a known type
 
 Given a resolved receiver signature and a populated registry, use the

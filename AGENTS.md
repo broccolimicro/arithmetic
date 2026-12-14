@@ -101,6 +101,35 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   concrete lookup on any pass, report an internal diagnostic with the
   invocation and its arguments before replacing it with `UNDEF`.
 
+### Signature inference
+
+The [typing helpers](arithmetic/type.cpp) cover individual operations.
+Graph-wide inference and automatic member resolution remain pending.
+Follow the expression builder names and add cases to [type tests](tests/type.cpp).
+
+- Check `Signature::empty()` before comparison. Comparing an empty
+  signature reports an internal failure. Equality includes kind, ID and
+  ordered bounds. `ident` preserves all three, including for terms.
+- Wire NOT, AND, OR and XOR operate on each data operand's validity.
+  Mixed types and shapes are legal. The result is one scalar wire.
+  [Boolean operators](docs/types.md#infer-boolean-operator-results)
+  require scalar `bool` inputs and return scalar `bool`. Resolve built-in
+  IDs through the host. The evaluator still calls `boolOf`, so check
+  types before folding can hide invalid operands. Truthiness is separate.
+- Report incompatible source operands as compiler errors. Unresolved
+  signatures, missing required registries and zero-input gates indicate
+  internal failures. Return an empty signature after either diagnostic.
+- [Array construction](docs/types.md#construct-a-homogeneous-array)
+  requires an explicit element type and homogeneous payloads. Operand
+  zero of `TYPED_ARRAY` supplies the type and contributes no data or
+  length. Deprecated `Operation::ARRAY` groups raw values in Flow.
+- Bounds are outermost first. Indexing removes one dimension. Check
+  constant indices and defer runtime range checks. Half-open slices
+  preserve rank, allow empty ranges and reject out-of-bounds endpoints.
+  Preserve zero-length dimensions through inference. The synchronization
+  wire fallback belongs to physical lowering. Scalar bit selection and
+  dynamic slice typing remain pending.
+
 ### TypeSet and call resolution
 
 Read the [TypeSet proposal](docs/typeset-proposal.md) before changing

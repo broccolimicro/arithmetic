@@ -145,6 +145,21 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 	return booleanGate(args, types);
 }
 
+Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types) {
+	if (whenTrue.empty() or whenFalse.empty()) {
+		internal("", "unresolved ternary branch signature", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (booleanGate({condition}, types).empty()) {
+		return Signature(Signature::UNKNOWN);
+	}
+	if (whenTrue.kind != Signature::TYPE or whenFalse.kind != Signature::TYPE or whenTrue != whenFalse) {
+		error("", "ternary branches must have the same data type and array dimensions", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return whenTrue;
+}
+
 Signature array(Signature elementType, const std::vector<Signature> &elements) {
 	if (elementType.empty()) {
 		internal("", "unresolved array element type", __FILE__, __LINE__);

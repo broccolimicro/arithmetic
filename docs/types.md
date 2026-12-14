@@ -40,6 +40,56 @@ into ordered containers. If either operand is empty, all three operators
 report an internal failure and return false for recovery. Discard that
 result.
 
+## Contextual numeric literals
+
+These rules describe the planned expression type checker. The current
+signature helpers expect concrete operands. The full checker will take
+a `const std::vector<Signature> &variables` argument and look up each
+variable directly by UID, including when the root is a single variable.
+The host registry does not supply variable bindings.
+
+Numeric literals have unlimited width and precision for type inference.
+They constrain neither the width nor the precision of other operands.
+Track whether a literal is integer or real until its use supplies a
+compatible concrete type. An unconstrained literal is a valid intermediate
+result. An empty signature still indicates a failure.
+
+| Literal | Explicit integer type, if provided | Fixed-point (`fixed` or `ufixed`) | Real type |
+| --- | --- | --- | --- |
+| Integer, such as `1` | Yes | Yes | Yes |
+| Real, such as `1.0` | No | Yes | Yes |
+
+The literal's category matters even when its value is integral. Both
+signed and unsigned fixed-point types accept real literals regardless
+of their offset. Physical lowering checks whether the chosen encoding
+can represent the literal, including its range and fractional precision.
+This inference rule does not increase the precision of the current
+`Value` evaluator.
+
+### Propagate the expected type
+
+Infer operand types separately from the operation's result. For example,
+given `x` of type `fixed<8>` and `flag` of type `bool`, these uses provide
+different contexts.
+
+| Expression | Type adopted by the literal | Expression result |
+| --- | --- | --- |
+| `x == 0` | `0` adopts `fixed<8>` from `x` | `bool` |
+| `flag ? x : 1.5` | `1.5` adopts `fixed<8>` from the other branch | `fixed<8>` |
+| `1 + 2` alone | Both remain unconstrained integers | Unconstrained integer |
+| `x == (1 + 2)` | The sum receives `fixed<8>` and passes it to both literals | `bool` |
+
+Carry expected types back into literal-only numeric subexpressions.
+An assignment destination, a function parameter, an array's declared
+element type or a structure member can supply that context. Operators
+can also supply it through their operand rules. A Boolean condition
+still requires a scalar `bool`.
+
+Once literals have a type, apply the usual strict checks. Already typed
+values keep their signatures. For example, accepting `0` beside `x` does
+not allow a variable of another fixed-point specialization to compare
+equal to `x` through an implicit cast.
+
 ## Identity and resolution
 
 This section describes the **intended compiler contract**. The current

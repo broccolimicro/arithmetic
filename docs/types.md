@@ -261,15 +261,19 @@ kind and registry ID.
 
 ```cpp
 Signature matrix(Signature::TYPE, 42, {4, 8});
-Signature row = arithmetic::index(matrix); // bounds {8}
-Signature element = arithmetic::index(row); // scalar, ID 42
+Signature row = arithmetic::index(matrix, 2); // bounds {8}
+Signature element = arithmetic::index(row, 7); // scalar, ID 42
 ```
 
-The helper computes the result signature without evaluating the index
-or checking its range. An extra array index on a scalar produces a
-compiler error. An unresolved receiver produces an internal failure.
-Both return an empty signature. Scalar bit selection is a separate
-typing rule and remains pending.
+Pass a known index as an `int64_t` to check it against the current
+outer dimension. The matrix accepts indices 0 through 3 and the row
+accepts 0 through 7. A zero-length dimension has no valid constant index.
+For a runtime index, use `arithmetic::index(matrix)` to infer the row
+signature and defer the range check.
+
+An out-of-bounds constant or an extra array index on a scalar produces
+a compiler error. An unresolved receiver produces an internal failure.
+All failures return an empty signature. Scalar bit selection remains pending.
 
 ### Slice an array signature
 

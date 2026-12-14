@@ -139,6 +139,9 @@ Suggested implementation order
 
 [x] Remove the outermost dimension when indexing an array signature.
 
+[x] Check constant array indices against the outermost dimension before
+    removing it. Keep runtime index checks deferred.
+
 [x] Slice array signatures with constant half-open bounds. Permit empty
     slices for templates and report out-of-bounds ranges as compiler errors.
 

@@ -39,6 +39,9 @@ _INTERFACE_ARG(TypeSet,
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
 
+// The declared element type is separate from the payload, even for empty arrays.
+Signature array(Signature elementType, const std::vector<Signature> &elements);
+
 // Return the element signature after one array index.
 Signature index(Signature receiver);
 

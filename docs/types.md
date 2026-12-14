@@ -235,6 +235,24 @@ down to its element first. An unresolved receiver, missing registry,
 non-label operand or missing signature for a known member indicates an
 internal failure. Automatic lookup during graph traversal is pending.
 
+### Construct a homogeneous array
+
+Pass the declared element signature first, even for an empty array.
+Every element must match its kind, registry ID and complete bounds.
+
+```cpp
+Signature bit(Signature::TYPE, 42);
+Signature empty = arithmetic::array(bit, {}); // bounds {0}
+Signature rows = arithmetic::array(empty, {empty, empty}); // bounds {2, 0}
+```
+
+Construction prepends the number of payload elements to the declared
+bounds. A mismatch produces a compiler error. An unresolved signature
+indicates an internal failure. Both return an empty signature.
+An array of length zero still has a resolved signature and retains its
+element type. The synchronization wire for an empty payload belongs to
+physical lowering. Type inference preserves all dimensions.
+
 ### Index an array signature
 
 `Signature::bounds` lists the outermost dimension first. Each call to

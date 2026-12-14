@@ -133,6 +133,24 @@ returns the member label as an expression and updates the receiver to the
 base. On failure it returns an undefined expression and leaves the root
 unchanged. See the [member tests](../tests/expression.cpp).
 
+## Construct an array
+
+```cpp
+Expression elementType(Value::typeOf("fixed", 42));
+Expression empty = arithmetic::array(elementType, {});
+Expression pair = arithmetic::array(elementType, {Expression::intOf(1), Expression::intOf(2)});
+```
+
+The parser form `arithmetic::array(args)` expects the element type in
+`args[0]`. Both forms build `TYPED_ARRAY`. Evaluation excludes the type
+from the payload. The [signature helper](types.md#construct-a-homogeneous-array)
+checks homogeneity when the element signatures are available.
+`Operation::ARRAY` is deprecated. Using it produces a compile-time warning.
+When migrating, supply the element type before the existing payload.
+Changing the opcode alone would treat the first payload value as a type.
+The original opcode remains available internally as `LEGACY_ARRAY` for
+raw grouping in existing graphs.
+
 ## Build a template invocation
 
 `invoke(target, params)` builds an `INVOKE` expression. The first operand

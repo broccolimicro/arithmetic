@@ -399,7 +399,8 @@ void Operation::loadOperators() {
 		set(OpType::CALL, Operator("", "(", ",", ")", Operator::STRUCTURED));
 		set(OpType::CAST, Operator("(", ")", "", ""));
 
-		set(OpType::ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
+		set(OpType::TYPED_ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
+		set(OpType::LEGACY_ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
 		set(OpType::INDEX, Operator("", "[", ":", "]", Operator::STRUCTURED));
 
 		set(OpType::STRUCT, Operator("", "{", ",", "}", Operator::STRUCTURED));
@@ -935,12 +936,13 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
 			return Value::X();
 		}
-	} else if (func == Operation::ARRAY) { // concat arrays
-		vector<Value> arr;
-		for (size_t i = 0; i < args.size(); i++) {
-			arr.push_back(args[i].val);
+	} else if (func == Operation::LEGACY_ARRAY or func == Operation::TYPED_ARRAY) {
+		vector<Value> values;
+		values.reserve(args.size());
+		for (const auto &arg : args) {
+			values.push_back(arg.val);
 		}
-		return Value::arrOf(arr);
+		return Operation::evaluateConstExpr(func, values);
 	} else if (func == Operation::INDEX) {
 		if (args.size() == 2) {
 			return index(args[0], args[1].val);
@@ -1296,12 +1298,14 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
 			return Value::X();
 		}
-	} else if (func == Operation::ARRAY) { // concat arrays
-		vector<Value> arr;
-		for (size_t i = 0; i < args.size(); i++) {
-			arr.push_back(args[i]);
+	} else if (func == Operation::TYPED_ARRAY) {
+		if (args.empty() or args.front().type != Value::TYPE) {
+			error("", "array construction requires an element type", __FILE__, __LINE__);
+			return Value::undef();
 		}
-		return Value::arrOf(arr);
+		return Value::arrOf(vector<Value>(args.begin() + 1, args.end()));
+	} else if (func == Operation::LEGACY_ARRAY) {
+		return Value::arrOf(args);
 	} else if (func == Operation::INDEX) {
 		if (args.size() == 2) {
 			return index(args[0], args[1]);

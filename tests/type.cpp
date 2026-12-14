@@ -112,7 +112,7 @@ TEST(Identity, SkipsUnresolvedAndAnonymousDuplicates) {
 		expr.push(Operation::INVOKE, {Value::typeOf("T", 0), Operand::varOf(0)});
 		Operand resolved = expr.top;
 		Operand alias = expr.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("alias", 0), Operand::varOf(0)}));
-		expr.push(Operation::ARRAY, {first, second, resolved, alias});
+		expr.push(Operation::LEGACY_ARRAY, {first, second, resolved, alias});
 		expr.tidy();
 		ASSERT_TRUE(expr.top.isExpr());
 		auto root = expr.getExpr(expr.top.index);
@@ -209,6 +209,57 @@ TEST(SignatureComparison, ReportsEmptyOperandsAsInternalFailures) {
 	check(empty, resolved);
 	check(resolved, empty);
 	check(empty, empty);
+}
+
+TEST(ArrayConstruction, PreservesDeclaredTypeAndInnerBounds) {
+	Signature bit(Signature::TYPE, 42);
+	Signature empty = arithmetic::array(bit, {});
+	EXPECT_TRUE(empty == Signature(Signature::TYPE, 42, {0}));
+	EXPECT_TRUE(arithmetic::array(empty, {empty, empty}) == Signature(Signature::TYPE, 42, {2, 0}));
+	Signature row = arithmetic::array(bit, {bit, bit, bit});
+	EXPECT_TRUE(row == Signature(Signature::TYPE, 42, {3}));
+	EXPECT_TRUE(arithmetic::array(row, {row, row}) == Signature(Signature::TYPE, 42, {2, 3}));
+	EXPECT_TRUE(bit.bounds.empty());
+}
+
+TEST(ArrayConstruction, RejectsIncompatibleAndUnresolvedElements) {
+	Signature row(Signature::TYPE, 42, {3});
+	for (Signature other : {Signature(Signature::TYPE, 41, {3}), Signature(Signature::TYPE, 42, {4}),
+			Signature(Signature::TERM, 42, {3})}) {
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(arithmetic::array(row, {row, other}).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(arithmetic::array(row, {Signature(Signature::UNKNOWN)}).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(ArrayConstruction, ExcludesTypeFromPayloadAndKeepsEmptyDeclaration) {
+	Expression type(Value::typeOf("fixed", 42));
+	Expression empty = arithmetic::array(type, {});
+	empty.tidy();
+	ASSERT_TRUE(empty.top.isExpr());
+	EXPECT_TRUE(areSame(evaluateConstExpr(empty, empty.top), Value::arrOf({})));
+	Expression expr = arithmetic::array(type, {Expression::varOf(0), Expression::intOf(2)});
+	EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(0, Value::intOf(1))).val, Value::arrOf({1, 2})));
+	Expression parsed = arithmetic::array({type, Expression::intOf(3)});
+	EXPECT_TRUE(areSame(evaluateConstExpr(parsed, parsed.top), Value::arrOf({3})));
+	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::LEGACY_ARRAY, {1, 2}), Value::arrOf({1, 2})));
+}
+
+TEST(ArrayConstruction, RequiresExplicitType) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(arithmetic::array(vector<Expression>{}).isUndef());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	Expression expr = arithmetic::array({Expression::intOf(1), Expression::intOf(2)});
+	EXPECT_TRUE(evaluateConstExpr(expr, expr.top).isUndef());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
 }
 
 TEST(SignatureIndex, RemovesOneOuterDimensionWithoutChangingReceiver) {

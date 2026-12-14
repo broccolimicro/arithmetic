@@ -49,6 +49,9 @@ _INTERFACE_ARG(TypeSet,
 // Infer an unconstrained scalar constant from its value tag alone.
 Signature scalarLiteral(const Value &value);
 
+// Find the common operand type of two unconstrained scalar constants.
+Signature commonType(Signature lhs, Signature rhs);
+
 // Identity preserves the complete signature of either a type or a term.
 Signature ident(Signature receiver);
 

@@ -80,6 +80,21 @@ in `flag == true`, the literal adopts the declared type of `flag`
 and equality returns the registered Boolean signature. Signature
 comparison alone never performs this binding.
 
+### Find a common constant operand type
+
+`commonType(lhs, rhs)` takes two unconstrained scalar signatures.
+Matching kinds keep their kind. An `INTEGER` and a `REAL` yield `REAL`
+in either order. A `BOOL` pairs only with another `BOOL`, and a `WIRE`
+pairs only with another `WIRE`. This rule applies when operands need a
+common type. Wire gates still accept mixed data through validity.
+
+For example, the operands of `1 == 2.5` share the type `REAL`. The
+equality operator determines the Boolean result separately.
+
+Incompatible constants produce a compiler error. Passing a resolved,
+empty or array signature to this scalar helper is an internal failure.
+Both failures return an empty signature.
+
 ## Contextual numeric literals
 
 These rules describe the planned expression type checker. The current

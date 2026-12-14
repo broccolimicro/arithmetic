@@ -78,11 +78,16 @@ relevant template parameters are concrete. For `chan<fixed<W + 1>>`,
 binding `W` to 7 allows the compiler to fold the width to 8, resolve
 `fixed<8>`, then resolve the enclosing channel.
 
-A planned Boolean flag selects partial or final resolution.
+`expr.tidy(types)` defaults to partial resolution (`requireConcrete=false`).
+Use `expr.tidy(types, true)` to require every reachable invocation to
+resolve. The graph-level signature is
+`tidy(ops, roots, types, rules, requireConcrete)`. The flag applies to
+template invocations. Ordinary runtime variables can remain in the graph.
 
 | Invocation state | Partial pass | Final pass |
 | --- | --- | --- |
 | Still depends on an unbound parameter | Keep the invocation for a later pass. | Report an internal failure and replace the invocation with `UNDEF`. |
+| No registry supplied | Keep the invocation. | Report an internal failure and replace the invocation with `UNDEF`. |
 | Concrete and lookup succeeds | Fold to the resolved value. | Fold to the resolved value. |
 | Concrete and lookup fails | Report an internal failure and replace the invocation with `UNDEF`. | Same as the partial pass. |
 
@@ -105,11 +110,10 @@ respectively, for recovery. Discard those results. `Expression::push` and
 constant operands from duplicate elimination, including identifiers
 nested in aggregate constants.
 
-`Expression::tidy(types)` folds concrete invocations in a partial pass.
-A failed registry lookup currently reports a regular error through
-`invoke`, then cleanup replaces the invocation with an undefined operand.
-The final-pass flag, internal resolution diagnostics and automatic member
-lookup are pending. Structure comparison still uses contents alone.
+When an inner invocation fails, cleanup propagates the undefined operand
+to the enclosing invocation without repeating the diagnostic.
+Automatic member lookup is pending. Structure comparison still uses
+contents alone.
 See [the type-system tasks](../TODO) and the current
 [`invoke` failure behavior](#resolving-an-existing-value).
 
@@ -204,7 +208,8 @@ that index.
 that already selects the lookup path. A `TYPE` or `STRUCT` uses `resolveType`.
 A `TERM` uses `resolveTerm`. The function returns a copy with its `index`
 updated. It does not try the other namespace on failure. A failed lookup
-reports a diagnostic and leaves a negative index. An unsupported kind
+reports an internal failure with the name and arguments and returns
+`Value::undef()`. An unsupported kind
 or empty interface produces a diagnostic and an unstable wire.
 
 ## Evaluate instances and type definitions

@@ -159,7 +159,7 @@ void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Express
 Expression replaceUnknown(Expression from, Operand value);
 void substituteConst(OperationSet expr, Expression to);
 
-Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types=TypeSet(), bool rules=false);
+Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types=TypeSet(), bool rules=false, bool requireConcrete=false);
 
 vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &rules, size_t count=0, bool fwd=true, bool bwd=true);
 void replace(OperationSet expr, const RuleSet &rules, Match token); 

@@ -117,7 +117,7 @@ Suggested implementation order
 
 [x] Forward CallerConstExpr through graph and template constant evaluation.
 
-[ ] Add the final-resolution flag and internal diagnostics for remaining
+[x] Add the requireConcrete flag and internal diagnostics for remaining
     dependencies and failed lookups. See docs/types.md.
 
 [x] Ignore omitted defaults when checking InstanceTemplate::isConst.

@@ -92,8 +92,8 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   The index caches a position in that layout. The nested reference
   test supplies a resolved index and does not exercise name lookup.
 - Bind parameters with `substitute` and fold with `tidy` from the leaves
-  up. Resolve only concrete invocations. A planned Boolean flag selects
-  partial or final resolution. Keep deferred invocations during partial
+  up. Resolve only concrete invocations. The `requireConcrete` flag on
+  `tidy` defaults to false. Keep deferred invocations during partial
   passes. For unresolved dependencies on the final pass or a failed
   concrete lookup on any pass, report an internal diagnostic with the
   invocation and its arguments before replacing it with `UNDEF`.

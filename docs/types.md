@@ -237,6 +237,15 @@ validity to a term produces a compiler error. An unresolved input, missing
 registry or missing built-in wire type produces an internal failure.
 All failures return an empty signature.
 
+### Infer wire negation
+
+For data, `~x` means `~isValid(x)`. The signature helper
+`arithmetic::wireNot(receiver, types)` therefore uses the same typing rule
+as `isValid`. Negating an array or structure inverts its aggregate validity
+and produces one scalar wire. A valid Boolean false has asserted validity,
+so wire negation of that value produces a low wire. Terms have no validity
+and are rejected.
+
 ### Resolve a member of a known type
 
 Given a resolved receiver signature and a populated registry, use the

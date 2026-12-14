@@ -40,6 +40,9 @@ _INTERFACE_ARG(TypeSet,
 	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
 );
 
+// Identity preserves the complete signature of either a type or a term.
+Signature ident(Signature receiver);
+
 // Validity of a data value has a scalar wire signature.
 Signature isValid(Signature receiver, TypeSet types);
 

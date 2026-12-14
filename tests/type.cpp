@@ -170,6 +170,22 @@ struct ArithmeticType : testing::Test {
 	}
 };
 
+TEST(SignatureIdentity, PreservesResolvedTypesTermsAndBounds) {
+	for (Signature input : {Signature(Signature::TYPE, 0), Signature(Signature::TERM, 42),
+			Signature(Signature::TYPE, 7, {4, 8}), Signature(Signature::TYPE, 7, {0})}) {
+		EXPECT_TRUE(ident(input) == input);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureIdentity, ReportsUnresolvedInputAsInternalFailure) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(ident(Signature(Signature::UNKNOWN)).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticType, ValidityOfDataIsOneWire) {
 	for (Signature input : {wireSignature().evaluateConst(*this), boolSignature().evaluateConst(*this),
 			fixedSignature(8).evaluateConst(*this), SignatureTemplate("Point").evaluateConst(*this)}) {

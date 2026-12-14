@@ -215,6 +215,13 @@ directly.
 The last three methods in the example are stubs. Signature evaluation uses
 only the first two.
 
+### Infer the identity result
+
+`arithmetic::ident(receiver)` preserves the kind, registry ID and all
+array bounds of a resolved signature. It accepts both types and terms
+without a registry lookup. An unresolved signature produces an internal
+failure and an empty result.
+
 ### Infer the validity result
 
 `arithmetic::isValid(receiver, types)` resolves the built-in `wire` type

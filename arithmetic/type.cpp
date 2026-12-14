@@ -38,6 +38,14 @@ bool operator<(Signature a, Signature b) {
 	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) < std::tie(b.kind, b.id, b.bounds);
 }
 
+Signature ident(Signature receiver) {
+	if (receiver.empty()) {
+		internal("", "cannot infer identity for an unresolved signature", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return receiver;
+}
+
 Signature isValid(Signature receiver, TypeSet types) {
 	if (receiver.empty()) {
 		internal("", "cannot infer validity for an unresolved signature", __FILE__, __LINE__);

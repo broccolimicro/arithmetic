@@ -1,9 +1,56 @@
 # Contextual type inference
 
-**Design proposal.** The [signature helpers](types.md#implementation-status)
-work on individual operations today. This document describes what the
-planned checker must preserve. The [API proposal](type-checker.md)
-describes how to resolve the graph and return only root signatures.
+This document records the intended rules. See the [checker guide](type-checker.md)
+for current coverage and [TODO](../TODO) section 4 for remaining work.
+
+## Encoding and constancy
+
+An unconstrained signature leaves the output encoding open. Constancy
+answers a separate question about when the value is known. For a runtime
+Boolean `flag`, each expression below remains a runtime selection.
+
+| Expression | Inferred result |
+| --- | --- |
+| `flag ? 1 : 2` | `INTEGER` |
+| `flag ? 1.0 : 2.0` | `REAL` |
+| `flag ? true : false` | `BOOL` |
+| `flag ? vdd : gnd` | `WIRE` |
+| `flag ? 1 : 2.0` | Compiler error without an explicit cast |
+
+The condition must be scalar Boolean. Its encoding imposes no constraint
+on the branches. A concrete branch can supply a compatible target for the
+other branch. Check both branches even when the condition is constant.
+For `fixed<8> x` assigned `flag ? 1 : 2`, the destination supplies the
+encoding. Preserve the runtime selection and check each literal against
+the target. Never read a runtime expression as a folded literal.
+
+## Numeric compatibility and diagnostics
+
+Unconstrained integer and real operands require an explicit cast to mix.
+Reject `1 + 2.0` and `1 == 1.0` before folding. A common concrete target
+can accept both categories independently. For example, a `fixed<8>` array
+can accept both `1` and `2.0` as elements.
+
+`fixed` and `ufixed` are registered concrete types with width, offset
+(default 0) and radix (default 2). Their signatures use `TYPE` and a registry ID.
+There is no unconstrained fixed-point kind. Floating point is not a
+built-in type. An integer literal cannot bind implicitly to a future
+floating-point target.
+
+At binding, warn on precision loss or overflow for either integer or
+real constants. Keep the target signature. The spacing between adjacent
+values is `radix^offset`. Divide the evaluated constant by that spacing.
+A fractional result indicates precision loss. Check the scaled value
+against the target's range using its width, radix and signedness.
+
+For example, `1.5` is
+exact in `fixed<8,-1>`, loses precision in `fixed<8>`, and `3` loses
+precision in `fixed<8,1>`. The value `256` overflows `ufixed<8>`.
+With radix 10, `fixed<8,-1,10>` has spacing 0.1. A decimal literal such
+as `0.1` is exactly representable there. The current `double` payload
+can lose that distinction before binding. Avoid introducing additional
+rounding when testing representability. These warnings do not choose a
+rounding or overflow policy.
 
 ## What a use of an expression needs
 
@@ -90,7 +137,7 @@ order. They include planned behavior beyond today's helpers.
 
 A consumer can constrain a constant expression only according to the
 operator's rules. For example, an expected registered `bool` on the
-result of `1 == 2.5` leaves the numeric operands with common kind `REAL`.
+result of `1 == 2` leaves the numeric operands with common kind `INTEGER`.
 It supplies no numeric width. Do not guess an encoding from the host
 machine's integer or floating-point representation.
 
@@ -119,7 +166,7 @@ Report incompatible operands at the offending use. A failure in one use
 must not invalidate an independently compatible use of the same constant.
 Report missing required registry entries and broken graph references as
 internal failures. Avoid repeating diagnostics while propagating a failed
-child result. Defer literal range and precision checks to physical lowering.
+child result. Warn about fixed-point range and precision loss when binding the evaluated constant.
 
 ## Verification cases
 
@@ -135,8 +182,8 @@ child result. Defer literal range and precision checks to physical lowering.
   Only the integer use fails. Repeat in reverse order.
 - Reject unequal concrete branch types even when the condition is
   constant. Check that the selected branch cannot hide an invalid operand.
-- Reject `true && 1` before folding. Compare checked and folded results
-  for mixed numeric constants and verify that empty arrays retain their
+- Reject `true && 1` before folding. Reject mixed numeric constants
+  without an explicit cast and verify that empty arrays retain their
   element signature.
 
 The [checker guide](type-checker.md) describes how callers receive root

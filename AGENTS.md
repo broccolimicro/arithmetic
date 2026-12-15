@@ -146,22 +146,19 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   during cleanup. Preserve any unconstrained root. Never duplicate runtime
   calls to bind constants. See [TODO](TODO) section 4.2 for implementation.
 - Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
-  Unlimited precision is deferred. Current checked folding uses int64_t
-  and double, promoting mixed arithmetic to real. Numeric equality uses
-  exact represented values without a tolerance. Pass mixed operands
-  directly to equality to avoid rounding the integer. Do not introduce Boost
-  Multiprecision for this step. See TODO 4.6 for precision risks.
-  Sharing or duplicating a constant expression must never
-  impose the consumer's width on its intermediates. For `fixed<8> x`, the
-  `0` in `x == 0` adopts `fixed<8>` while equality returns `bool`.
-  `Signature::INTEGER` and `Signature::REAL` are nonempty despite ID -1.
-  Check `empty()` for failure and keep compatibility separate from equality.
-  Integer literals accept all numeric families. Real literals accept real types
-  and both `fixed` and `ufixed`, never explicit integer types. Defer
-  literal range and precision checks to physical lowering.
-- Use `commonType` for two unconstrained scalar operands that must agree.
-  Only `INTEGER` and `REAL` can mix, yielding `REAL`. Infer the operation
-  result separately.
+  The [revised contract](docs/contextual-inference.md#encoding-and-constancy)
+  supersedes the current promotion tests. Reject mixed INTEGER and REAL
+  without explicit casts before folding. Exact payload comparison remains
+  useful for compatible concrete operands. Unlimited precision is deferred.
+- `fixed` and `ufixed` are concrete TYPE specializations. Do not add a
+  FIXED unconstrained kind. Keep width, offset (default 0) and radix
+  (default 2). Spacing is `radix^offset`. Account for signedness when
+  checking range. Warn on precision loss and overflow
+  when binding either literal category. Floating point is not built in.
+- Unconstrained means the encoding is open. A runtime Boolean condition
+  can select two INTEGER, REAL, BOOL or WIRE branches and preserve their
+  common kind. Never infer constancy from `isUnconstrained()` or duplicate
+  runtime behavior to bind a use.
 - Check `Signature::empty()` before comparison. Comparing an empty
   signature reports an internal failure. Equality includes kind, ID and
   ordered bounds. `ident` preserves all three, including for terms.
@@ -171,7 +168,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   yields registered scalar `wire` without binding the other operands.
   [Boolean operators](docs/types.md#infer-boolean-operator-results)
   require scalar `bool` inputs and return scalar `bool`. Reserve `INTEGER`,
-  `REAL`, `BOOL` and `WIRE` for unconstrained constants. Only call
+  `REAL`, `BOOL` and `WIRE` for unconstrained expressions. Only call
   `scalarLiteral` on constants. Resolved data signatures always use
   `TYPE` with a registry ID, including Boolean and wire results.
   The evaluator still calls `boolOf`, so check
@@ -187,7 +184,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Bounds are outermost first. Indexing removes one dimension. Check
   folded indices and defer variable bounds to evaluation. Use the host's
   `TypeSet::builtinKind(id)` to classify concrete scalar types. Signed and
-  unsigned integers return `INTEGER`. Real, fixed and ufixed return `REAL`.
+  unsigned integers return `INTEGER`. The current fixed and ufixed adapters return `REAL`.
   Keep the original registry ID for equality. Only `INTEGER` qualifies
   as an index. Integer literals require no registry. Three-input `INDEX`
   takes a receiver, integer start and constant integer length. A variable

@@ -183,8 +183,10 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
 [x] Require scalar Boolean operands for NOT, AND, OR and XOR. Accept
     BOOL constants with registered bool. All-constant Boolean and wire
     operations keep unconstrained results.
-[x] Infer commonType for two scalar constants. Only INTEGER and REAL can
-    mix, yielding REAL. Bind BOOL and WIRE to matching registered scalars.
+[ ] Reject mixed INTEGER and REAL in commonType and constant arithmetic
+    before folding. Update promotion tests for arithmetic, equality and
+    ternary branches. Require explicit casts even for 1 and 1.0 (T02).
+    Keep exact payload comparisons for compatible concrete values.
 [x] Infer equality and inequality for matching concrete data, compatible
     constant pairs and compatible constant/concrete pairs. Compare aggregate
     values recursively. See T04 for structure construction limitations.
@@ -192,9 +194,12 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     Preserve signal states and avoid rounding large integers to double.
 [x] Require scalar Boolean ternary conditions. Preserve matching concrete
     branches. With three constants infer the common branch type.
-[ ] Handle mixed ternary branches and constant branches under a concrete
-    condition. Test flag ? x : 1.5 for fixed<8> x. Keep result inference
-    separate from branch selection.
+[ ] Infer branch types independently of the Boolean condition. Test
+    runtime selections of INTEGER, REAL, BOOL and WIRE branches. Bind
+    a compatible branch to its concrete peer. Reject mixed literal kinds.
+[ ] Separate unconstrained encodings from constancy in checkArray,
+    equality, gates and root binding. Do not require runtime selections
+    to fold. Test fixed<8> x assigned flag ? 1 : 2.
 [x] Resolve and cache a member index given a receiver signature. Diagnose
     missing members as compiler errors. Evaluation uses resolved labels.
 [x] Check homogeneous payload signatures against an explicit array element
@@ -204,11 +209,11 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     ranges and preserve rank when slicing.
 [ ] Define scalar bit selection separately. Decide negative dimension
     policy.
-[x] Classify signed and unsigned integers as INTEGER, and fixed, ufixed
-    and real as REAL through builtinKind. Preserve concrete IDs.
-[x] Bind integer literals to integer, fixed-point and real signatures. Real
-    literals accept fixed, ufixed and real types, never explicit integer
-    types even for 1.0. Test x == 0 for fixed<8> x.
+[ ] Obtain fixed-point width, offset, radix and signedness by concrete
+    ID at binding. Keep declarations in the host. Check spacing using
+    radix^offset and cover nonbinary radices in tests. Warn on precision loss and overflow for both integer and
+    real constants. Test exact, fractional, positive-offset and range
+    boundaries. No implicit integer binding to future floating point.
 [x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV
     and INTMOD in the checker. INTMOD requires integer constants.
 [ ] Specify truthiness, ordering, sign tests, inverse, casts and the
@@ -258,9 +263,8 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
 4.6 Evaluation and physical lowering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Make mixed arithmetic agree across checked folding, tidy and
-    template evaluation (T02). Record the kind and value passed to
-    resolveType for T<1 + 2.5> and T<2.5 + 1> before comparing IDs.
+[ ] Prevent unchecked folding from hiding mixed numeric type errors
+    (T02). Neither T<1 + 2.5> nor T<2.5 + 1> should reach resolveType.
 [ ] Compare inferred types with folded and runtime values (T01-T04).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.
@@ -268,9 +272,8 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     before binding. Current int64_t and double folding can overflow or
     silently round. Preserve precision from literal input through
     intermediate operations and registry parameters. Test (2^100 + 1)
-    - 2^100 = 1 (mathematical notation) and mixed real/integer operands.
-    Defer encoding representability checks to physical lowering. No
-    multiprecision dependency has been selected.
+    - 2^100 = 1 (mathematical notation) and explicitly cast operands.
+    No multiprecision dependency has been selected.
 [ ] Lower empty payloads to synchronization wires. Decide synchronization
     granularity for nested empty arrays.
 [ ] Run the arithmetic suite and verify registry integration with host

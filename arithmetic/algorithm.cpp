@@ -572,8 +572,6 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 	return array(element, elements);
 }
 
-static bool concreteParameter(const Value &value);
-
 static Signature checkCall(Operation &call, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types) {
 	Signature failed(Signature::UNKNOWN);
@@ -594,7 +592,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 	if (target.type == Value::LABEL) {
 		vector<Value> params;
 		for (size_t i = 1; i < first; ++i) {
-			if (not operands[i].isConst() or not concreteParameter(operands[i].cnst)) {
+			if (not operands[i].isConst() or not isConcreteParameter(operands[i].cnst)) {
 				error("", "expected a constant template argument for " + target.sval, __FILE__, __LINE__);
 				return failed;
 			}
@@ -1125,19 +1123,6 @@ void substituteConst(OperationSet expr, Expression to) {
 	}
 }
 
-static bool concreteParameter(const Value &value) {
-	if (value.type == Value::TYPE or value.type == Value::TERM) {
-		return not value.signature.empty();
-	}
-	if (not value.isValid() or value.isUndef()) {
-		return false;
-	}
-	if (value.type == Value::STRUCT and not value.sval.empty() and value.signature.empty()) {
-		return false;
-	}
-	return all_of(value.arr.begin(), value.arr.end(), concreteParameter);
-}
-
 static bool canFoldInvocation(const Operation &op) {
 	if (op.operands.empty() or not op.operands.front().isConst()) {
 		return false;
@@ -1148,7 +1133,7 @@ static bool canFoldInvocation(const Operation &op) {
 		return false;
 	}
 	return all_of(next(op.operands.begin()), op.operands.end(), [](const Operand &arg) {
-		return arg.isConst() and concreteParameter(arg.cnst);
+		return arg.isConst() and isConcreteParameter(arg.cnst);
 	});
 }
 

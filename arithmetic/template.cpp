@@ -37,6 +37,19 @@ static bool appendBound(Signature &result, const Value &size) {
 	return true;
 }
 
+bool isConcreteParameter(const Value &value) {
+	if (value.type == Value::TYPE or value.type == Value::TERM) {
+		return not value.signature.empty();
+	}
+	if (not value.isValid() or value.isUndef()) {
+		return false;
+	}
+	if (value.type == Value::STRUCT and not value.sval.empty() and value.signature.empty()) {
+		return false;
+	}
+	return all_of(value.arr.begin(), value.arr.end(), isConcreteParameter);
+}
+
 static bool containsTerm(const Value &value) {
 	return value.type == Value::TERM or any_of(value.arr.begin(), value.arr.end(), containsTerm);
 }
@@ -73,13 +86,17 @@ static Signature resolveSignature(const string &name, const vector<Value> &param
 }
 
 Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
-	// First evaluate the parameters
+	// Check a copy because folding rewrites the graph and its root.
 	std::vector<Value> params;
-	for (const auto &param : this->params) {
-		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types, caller));
-		if (params.back().isUndef()) {
+	for (Expression param : this->params) {
+		if (param.top.isExpr() and checkTypes(param, {}, types, caller).empty()) {
 			return Signature(Signature::UNKNOWN);
 		}
+		if (not param.top.isConst() or not isConcreteParameter(param.top.cnst)) {
+			error("", "expected a constant template argument for " + name, __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		params.push_back(param.top.cnst);
 	}
 
 	Signature result = resolveSignature(name, params, types);

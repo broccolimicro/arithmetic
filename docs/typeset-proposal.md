@@ -29,26 +29,18 @@ Move declaration processing to the host before removing those structures.
 Avoid introducing an arithmetic-owned `Term` declaration. A result that
 contains output signatures for one call is sufficient.
 
-## Resolve a call in one request
+## Resolve a call and query its outputs
 
-Today's `checkTypes(func, args)` was intended to check **function calls**.
-Its Boolean result cannot identify the selected overload or describe its
-outputs. Today's `resolveTerm(name, params)` lacks the runtime argument
-signatures needed to disambiguate overloaded functions.
-
-Replace those two steps for calls with one host query. A possible interface
-is shown below, omitting the library's interface macros.
+The host selects and validates an overload in `resolveTerm`. This replaces
+the current name-only specialization step and the registry's Boolean
+`TypeSet::checkTypes`. The graph checker `arithmetic::checkTypes` remains.
 
 ```cpp
-struct ResolvedCall {
-    int termId = -1;
-    std::vector<Signature> outputs;
-};
-
 struct TypeSet {
     int resolveType(std::string name, std::vector<Value> params);
-    ResolvedCall resolveTerm(std::string name, std::vector<Value> params,
-                             std::vector<Signature> args, bool member);
+    int resolveTerm(Signature receiver, std::string name,
+                    std::vector<Value> params, std::vector<Signature> args);
+    std::vector<Signature> termOutputs(int termId) const;
 
     int resolveMember(int type, std::string name) const;
     Signature memberType(int type, int member) const;
@@ -56,58 +48,74 @@ struct TypeSet {
 };
 ```
 
-- `params` holds concrete template **values**. `args` holds the **signatures**
-  of the runtime inputs. Resolution never needs their runtime payloads.
-- For an explicit member call, put the receiver first in `args`, following
-  the [current calling convention](evaluation.md#calls-and-type-services).
-  The proposed `member` flag preserves the distinction from a free call.
-- The request can use the existing `INTEGER`, `REAL`, `BOOL` and `WIRE`
-  signature kinds for unconstrained arguments. A selected parameter
-  supplies context for a [numeric literal](types.md#contextual-numeric-literals)
-  or literal-only expression. For example, a `fixed<8>` parameter accepts
-  `1.5`. The example response above still lacks a way to return selected
-  parameter signatures to the checker. That interface remains open.
-- Match concrete arguments exactly by kind, registry ID, rank and ordered bounds. Aliases
-  already share IDs. No implicit casts, widening or reshaping.
-- A successful ID identifies one concrete specialization and overload.
-  Repeating the same lookup returns the same ID. A negative ID indicates
-  failure. An empty output list alone cannot indicate failure.
-- Report missing or ambiguous overloads to the user with the name,
-  template arguments and input signatures. Decide which side formats
-  diagnostics so each failure is reported once.
+The suggested `termOutputs` query returns signatures in declaration order.
+Only query a successful ID. A negative ID signals failure. An empty output
+list describes a successful call with no outputs. A later check of a
+resolved call can recover its outputs directly from its ID.
 
-For example, suppose the host provides the following two implementations.
+For free calls the receiver signature is empty. For member calls the
+first runtime argument is the receiver. Both member builders use this
+convention. Extract its signature for lookup and pass only the remaining
+signatures in `args`. Keep the receiver first for execution. A member call
+with no runtime arguments lacks a receiver.
 
-| Call | Template values | Input signatures | Selected ID | Outputs |
-| --- | --- | --- | --- | --- |
-| `foo<8>(flag)` | `8` | `bool` | 17 | `bool` |
-| `foo<8>(word)` | `8` | `fixed<8>` | 23 | `fixed<8>`, `bool` |
+| Call | Receiver | Template values | Arguments | ID | Outputs by ID |
+| --- | --- | --- | --- | --- | --- |
+| `foo<8>(flag)` | empty | `8` | `bool` | 17 | `bool` |
+| `foo<8>(word)` | empty | `8` | `fixed<8>` | 23 | `fixed<8>`, `bool` |
+| `channel.send<8>(word)` | `Channel` | `8` | `fixed<8>` | 31 | none |
 
-The IDs are illustrative. If `word` has type `fixed<16>`, neither row
-matches. Arithmetic must not silently narrow it to select ID 23.
+The IDs are illustrative. The same specialization and overload always
+return the same ID. Match concrete signatures exactly, including ordered
+bounds. The host validates unconstrained arguments against the selected
+parameters. Report missing or ambiguous matches once. No input signature
+list comes back to arithmetic.
 
-### Interaction with substitution and cleanup
+**Diagnostic boundary.** A signature alone cannot distinguish `1` from
+`257` when both are unconstrained integers. For a call accepting
+`ufixed<8>`, overload selection can accept both, but only the latter
+overflows. Warn when the available value and target information establish
+a loss. Skip the warning when lookup has only signatures. Keep the
+ID-only return contract.
 
-For `foo<W>(x)`, substituting `W = 8` makes the template argument concrete.
-The call still needs the signature of `x`. In particular, an unknown input
-list is different from the known empty input list in `foo<8>()`.
+## Compile-time parameters
 
-1. Keep folding type invocations such as `fixed<8>` as soon as their
-   template arguments are concrete.
-2. Preserve the name and template values of a term invocation until the
-   call site supplies the input signatures. Do not allocate an overload-set
-   ID. Two calls sharing the same `foo<8>` expression can select different
-   implementations.
-3. Resolve each call with the complete request. Associate the concrete
-   term ID and output signatures with that call. Carry the ID through
-   runtime and constant dispatch so the host can execute the chosen circuit.
+Keep the existing declarations for both `fixed` and `ufixed`. Width uses
+`ufixed<16>`, offset uses `fixed<32>` and radix uses `ufixed<8>`. Offset
+defaults to 0 and radix to 2. Apply ordinary fixed-point binding to these
+parameters. For example, `8.0` is exact for width, while `8.5` warrants a
+precision warning when binding to `ufixed<16>`. The warning does not
+specify how to round the value.
 
-This requires revisiting [invocation folding](../arithmetic/algorithm.cpp),
-the type-to-term fallback in [signature evaluation](../arithmetic/template.cpp)
-and the name-based [caller interfaces](../arithmetic/value.h).
-Schedule final `requireConcrete` checks after the call has had access to its
-input signatures. How to handle a standalone overloaded term reference
-without a call site remains open.
+## Interaction with substitution and cleanup
+
+Reserve `INVOKE` for types. Store the name, template expressions and
+runtime operands together in `CALL` or `MEMBER_CALL`. An integer
+`Operation::numParams` counts template operands immediately after the
+target. It excludes the receiver. Default it to zero. Include it in
+comparison, ordering and graph copies so `f<1>(2)` and `f(1, 2)` stay
+distinct even though their flat operands match.
+
+| Stage | Operands for `channel.send<W>(word)` | Parameter count |
+| --- | --- | --- |
+| Built | `[send, W, channel, word]` | 1 |
+| After substitution and checked folding | `[send, 8, channel, word]` | 1 |
+| Resolved | `[TERM(31), channel, word]` | 0 |
+
+1. Fold template expressions to values and infer runtime signatures in
+   the existing dependency walk. Preserve a deferred call during partial
+   substitution. Keep nested type invocations eligible for folding.
+2. Resolve the complete call. On success replace the target with the
+   concrete term, erase the template operands and reset the count.
+   The ID identifies the specialization. Preserve shared dependencies
+   that other roots still use.
+3. Query outputs by ID. Both constant and runtime dispatch use the same
+   ID and receive only runtime arguments, including any receiver.
+
+Migrate the term fallback in `SignatureTemplate`, early term folding in
+`tidy` and the name-based caller interfaces together with the call builders.
+Passing terms as template parameters is deferred. If supported later,
+term signatures will include argument types to identify the overload.
 
 ## Represent multiple outputs
 
@@ -119,14 +127,14 @@ signatures describe the data produced by that circuit.
   order. Preserve a separate signature for each position, including bounds.
   Unpacking checks arity and each destination's signature.
 
-For example, unpacking the second call above into `(data, ready)` binds
+For example, unpacking the result of `foo<8>(word)` into `(data, ready)` binds
 `data` to output 0 and `ready` to output 1. Evaluate the call once and
 project both results from that evaluation. A tuple can contain different
 types and must preserve the existing [anonymous structure identity
 rules](types.md#structures-and-member-labels).
 
 The current `Signature` describes a single kind, ID and shape. The proposed
-`outputs` vector conveys tuple information across the interface. How the
+`termOutputs(id)` result conveys tuple information across the interface. How the
 graph stores and unpacks that information, and whether a zero-output term
 can appear in a value expression, remain open.
 
@@ -135,7 +143,7 @@ can appear in a value expression, remain open.
 **Current direction.** Until encoding support exists, arithmetic implements
 operator typing intrinsically. For example, validity produces a scalar
 wire for data and rejects terms. Truthiness should use an intrinsic rule
-for supported operand types. Neither operation should use `checkTypes`.
+for supported operand types. Neither operation needs registry call validation.
 If a rule needs to distinguish built-in families or inspect fixed-point
 parameters, define a narrow query for those facts. The exact query and
 numeric result rules still need design.
@@ -150,10 +158,21 @@ For structures, intrinsic member-wise equality is the default. A custom
 `operator==` term will override that default once operator terms are
 supported. Resolve it through the same host interface as other terms.
 
+## First integration test
+
+Use a recording host with stable IDs. Check `foo<8>(1)` with a single
+`fixed<8>` parameter and Boolean output. Verify one selection, a separate
+output query, removal of the template argument and identical dispatch IDs
+in both evaluators. Recheck the resolved operation without repeating
+selection. Reject an ambiguous literal call before querying outputs.
+
 ## Migration checks
 
-- Resolve overloads with identical template values and different input
-  signatures, including two uses of a shared term expression.
+- Resolve two calls with identical template values and different argument
+  signatures. Share the template expression across both calls and a root.
+- Test both member builders with the same receiver, including a method
+  with no further arguments. Check that the receiver appears exactly once.
+- Keep `f<1>(2)` distinct from `f(1, 2)` through graph cleanup.
 - Reject mismatched widths, dimensions and arities without converting
   inputs. Verify that aliases still select the same implementation.
 - Verify that constant and runtime dispatch receive the same concrete ID.

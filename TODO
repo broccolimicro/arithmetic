@@ -91,7 +91,25 @@ when the source is constant. Keep the guard on the destination.
 A checked helper has its own tests. Graph integration, evaluation and
 host integration have separate checks. See docs/types.md for current
 behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T04 for the gaps between inference and evaluation.
+and BUGS T01-T04 and T08-T09 for the gaps between inference and evaluation.
+
+Recommended order across the sections below
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1. Test and fix declaration bounds that leave a usable signature after
+   an error (T09). Keep zero-length dimensions valid.
+2. Cover unchecked declaration expressions (T08) and cleanup (T01-T02).
+   Test that invalid template arguments never reach the registry.
+3. Centralize binding at each use. Test equality and typed arrays with
+   the same literal before adding fixed-point warnings. Separate open
+   encodings from folded values. Test a runtime selection shared by two
+   different targets before finalizing the root helper interface.
+4. Prove the host boundary with one checked call. Use a registry fixture
+   with stable IDs, host input validation and a separate output query. Trace a
+   shared specialization through two overloads and both evaluators.
+   Then integrate a real host and extend to tuples and unpacking.
+5. Complete the remaining intrinsic and statement rules below. Exercise
+   a complete assignment through a sublanguage before declaring success.
 
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -211,8 +229,9 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     policy.
 [ ] Obtain fixed-point width, offset, radix and signedness by concrete
     ID at binding. Keep declarations in the host. Check spacing using
-    radix^offset and cover nonbinary radices in tests. Warn on precision loss and overflow for both integer and
-    real constants. Test exact, fractional, positive-offset and range
+    radix^offset and cover nonbinary radices in tests. Warn for integer
+    and real constants when available information proves precision loss
+    or overflow. Test exact, fractional, positive-offset and range
     boundaries. No implicit integer binding to future floating point.
 [x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV
     and INTMOD in the checker. INTMOD requires integer constants.
@@ -234,17 +253,25 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     constant evaluation, including arguments, bounds and defaults.
     Ignore omitted defaults in InstanceTemplate::isConst. Classify CALL
     and MEMBER_CALL by inputs including the receiver.
+[ ] Check declaration parameters, defaults and bounds (T08-T09).
+    Keep existing fixed-point parameter declarations. Test width 8.0
+    without a precision warning and 8.5 with one when binding is known.
 [ ] Implement host parameter binding. Check arity and argument types,
     bind UIDs, evaluate dependent defaults in order and diagnose missing
     or circular bindings. Test Buffer<W, D = W * 2> and one shared ID for
     fixed<8>, fixed<8, 0> and fixed<8, 0, 2>. Agree on specialization caching.
-[ ] Implement unified host resolution from docs/typeset-proposal.md.
-    TypeSet::checkTypes concerns calls only. Pass name, template values
-    and input signatures. Decide how selected parameter types flow back
-    to unconstrained arguments and how to report ambiguous overloads.
-[ ] Preserve a concrete term ID and ordered output signatures per call.
-    Handle standalone overloaded references, zero outputs and anonymous
-    tuples. Decide tuple storage and verify unpacking executes a call once.
+[ ] Reserve INVOKE for types. Add an integer template parameter count
+    to Operation and extend CALL and MEMBER_CALL builders. Preserve the
+    boundary through copying, ordering, deduplication and substitution.
+    Test f<1>(2) versus f(1, 2) and both member builders.
+[ ] Replace registry checkTypes with validation in resolveTerm. Split
+    the first runtime argument out as the member receiver for lookup.
+    Return only the ID and query ordered outputs by ID. Skip value-dependent
+    warnings during signature-only lookup.
+[ ] Strip template operands after resolution, clear the count and test
+    repeated checking without reselection. Preserve runtime arguments.
+    Decide zero-output expression rules and test tuple unpacking once.
+    Defer term template arguments until signatures include input types.
 [ ] Connect resolved IDs to CALL, MEMBER_CALL, CAST and STRUCT (T04).
     Replace label-only dispatch and test distinct foo<8>(x) and foo<16>(x)
     specializations in both constant and runtime evaluation.
@@ -265,7 +292,7 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
 
 [ ] Prevent unchecked folding from hiding mixed numeric type errors
     (T02). Neither T<1 + 2.5> nor T<2.5 + 1> should reach resolveType.
-[ ] Compare inferred types with folded and runtime values (T01-T04).
+[ ] Compare inferred types with folded and runtime values (T01-T04 and T08-T09).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.
 [ ] Deferred: implement unlimited-precision numeric constant evaluation

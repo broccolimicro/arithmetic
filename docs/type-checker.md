@@ -138,6 +138,13 @@ a specific concrete data type, it can call a separate arithmetic helper.
 The proposed helper accepts the updated operand and its inferred
 signature so it can bind a constant without traversing the graph again.
 
+**Limit of this sketch.** For `flag ? 1 : 2` the root can be an expression
+index with an unconstrained `INTEGER` signature. Neither argument gives
+the helper access to the branches. To bind them after inference, give
+the helper access to the graph or preserve a way to reach those uses.
+Test two destinations with different concrete types sharing the same
+selection. Preserve the runtime condition and avoid duplicating calls.
+
 ```cpp
 namespace arithmetic {
 
@@ -274,8 +281,9 @@ width expression is an integer. Its replacement supplies the value `8`.
 4. Evaluate a checked constant operation immediately. Record its
    replacement under the original operation reference so the next
    consumer sees the value. A concrete type invocation can now resolve
-   to a type value. Future overload resolution will need to preserve a
-   term's name and template values until its call supplies the inputs.
+   to a type value. The [call proposal](typeset-proposal.md) keeps
+   template arguments on the call until selection, then discards them
+   and queries the output signatures by concrete term ID.
 5. For a surviving operation, write the checked copy back with
    `setExpr`, including remapped operands and resolved member positions.
    Preserve writable references and shared runtime calls. Record results

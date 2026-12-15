@@ -226,7 +226,9 @@ the current interface.
   and reuses selected IDs. Both callers receive a term ID and runtime
   arguments, including the receiver once. An unresolved call is an
   internal failure. Constant declarations check parameters,
-  bounds and defaults on copies using checkConstant. Precheck calls in
+  bounds and defaults on copies using checkConstant. InstanceTemplate
+  binds scalar literal defaults and checks typed data defaults exactly.
+  A scalar type default retains the selected specialization ID. Precheck calls in
   state-dependent declarations. Graph evaluateConstExpr accepts only
   values, identities and resolved calls. Fold computations with checkTypes.
 - TypeSet::isConstExpr(id) explicitly permits constant execution for

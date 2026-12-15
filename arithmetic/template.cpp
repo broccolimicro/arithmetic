@@ -159,9 +159,32 @@ bool InstanceTemplate::isConst(TypeSet types) const {
 }
 
 Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
-	return Instance(name,
-		type.evaluateConst(types, caller),
-		defaultValue.isUndef() ? arithmetic::Value::undef() : checkConstant(defaultValue, types, caller, "default for " + name));
+	Instance result(name, type.evaluateConst(types, caller));
+	if (result.type.empty() or defaultValue.isUndef()) {
+		return result;
+	}
+
+	Value value = checkConstant(defaultValue, types, caller, "default for " + name);
+	if (value.isUndef()) {
+		return result;
+	}
+
+	// A type value carries the selected specialization's ID, not the ID of "type".
+	if (type.name == "type" or value.type == Value::TYPE) {
+		if (type.name != "type" or not result.type.bounds.empty() or value.type != Value::TYPE) {
+			error("", "incompatible default for " + name, __FILE__, __LINE__);
+			return result;
+		}
+	} else if (value.signature.empty() or value.signature.isUnconstrained()) {
+		if (bindConstant(value, result.type, types).empty()) {
+			return result;
+		}
+	} else if (value.signature != result.type) {
+		error("", "incompatible default for " + name, __FILE__, __LINE__);
+		return result;
+	}
+	result.defaultValue = std::move(value);
+	return result;
 }
 
 Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {

@@ -256,6 +256,13 @@ struct TermRegistry : ArithmeticType {
 		{33, port, "select", {Value::intOf(8)}, {word}, {word}},
 	};
 
+	int resolveType(string name, vector<Value> params) {
+		if (name == "Word" and params.empty()) {
+			return word.id;
+		}
+		return ArithmeticType::resolveType(name, params);
+	}
+
 	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
 		++selections;
 		for (const Entry &entry : entries) {
@@ -2357,7 +2364,7 @@ TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
 	}
 	SignatureTemplate buffer("buffer", {width}, {bound});
 	TypeTemplate declaration("Block",
-		{InstanceTemplate("size", ufixedSignature(16), initial)},
+		{InstanceTemplate("size", SignatureTemplate("Word"), initial)},
 		{InstanceTemplate("data", buffer)});
 	EXPECT_FALSE(declaration.isConst());
 	EXPECT_TRUE(declaration.isConst(*this));
@@ -2708,6 +2715,58 @@ TEST_F(ArithmeticType, ChecksSuppliedDefaultsBeforeEvaluation) {
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
 	}
+}
+
+TEST_F(BooleanTyping, BindsLiteralDefaultsOnCopies) {
+	for (Expression literal : {Expression::intOf(8), Expression::realOf(2.5)}) {
+		InstanceTemplate declaration("x", fixedSignature(8), literal);
+		Instance result = declaration.evaluateConst(*this);
+		ASSERT_FALSE(result.defaultValue.isUndef());
+		EXPECT_TRUE(result.defaultValue.signature == result.type);
+		EXPECT_TRUE(sameData(result.defaultValue, literal.top.cnst));
+		EXPECT_TRUE(declaration.defaultValue.top.cnst.signature.empty());
+	}
+	InstanceTemplate flag("flag", boolSignature(), Expression::boolOf(true));
+	Instance result = flag.evaluateConst(*this);
+	EXPECT_TRUE(result.defaultValue.signature == result.type);
+	EXPECT_TRUE(InstanceTemplate("x", fixedSignature(8)).evaluateConst(*this).defaultValue.isUndef());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsIncompatibleDefaultKindsAndBounds) {
+	Value array = Value::arrOf({Value::boolOf(true)});
+	array.signature = Signature(Signature::TYPE, boolId, {1});
+	for (const auto &declaration : {
+			InstanceTemplate("flag", boolSignature(), Expression::intOf(1)),
+			InstanceTemplate("element", typeSignature(), Expression::intOf(1)),
+			InstanceTemplate("x", fixedSignature(8), fixedInvocation()),
+			InstanceTemplate("flags", SignatureTemplate("bool", {}, {Expression::intOf(2)}), Expression(array))}) {
+		Instance result = declaration.evaluateConst(*this);
+		EXPECT_FALSE(result.type.empty());
+		EXPECT_TRUE(result.defaultValue.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TermRegistry, RequiresExactTypeForFoldedDefault) {
+	RecordingCaller caller;
+	Expression initial = call("increment", {Expression::intOf(7)});
+	InstanceTemplate declaration("size", SignatureTemplate("Word"), initial);
+	Instance result = declaration.evaluateConst(*this, caller);
+	EXPECT_TRUE(result.defaultValue.signature == word);
+	EXPECT_TRUE(is_clean());
+	InstanceTemplate mismatch("size", ufixedSignature(16), initial);
+	EXPECT_TRUE(mismatch.evaluateConst(*this, caller).defaultValue.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	InstanceTemplate missing("size", SignatureTemplate(""), initial);
+	EXPECT_TRUE(missing.evaluateConst(*this, caller).type.empty());
+	EXPECT_EQ(caller.calls, vector<int>({7, 7}));
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(ArithmeticType, ResolvesConstantInstanceDefault) {

@@ -666,7 +666,18 @@ or empty interface produces a diagnostic and an unstable wire.
 A `TypeTemplate` contains parameter declarations followed by member
 declarations. Each `InstanceTemplate` has a name, a signature template,
 and an optional default expression. Evaluating it produces an `Instance`.
-An omitted default becomes `Value::undef()`.
+An omitted default becomes `Value::undef()`. During constant evaluation,
+the declared type must resolve before the default runs. An unconstrained
+scalar binds to that type using the same rules as an array element.
+A folded call or other typed value must already match the declaration,
+including all array bounds. For example, an integer literal can initialize
+`fixed<8>`, while a call returning `fixed<16>` cannot.
+
+A scalar `type` declaration accepts a resolved type value and preserves
+the selected specialization's ID. A type value cannot initialize data.
+An incompatible default produces a compiler error and leaves the resolved
+declaration with an undefined default. The original expression stays
+available for another specialization.
 
 The following declaration describes a block with a size parameter and
 a Boolean member. Constructing and inspecting the template requires no

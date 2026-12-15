@@ -200,19 +200,19 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Trace binding through equality and typed arrays separately. Equality
   writes the signature directly, bypassing the Value binding overload.
 - For registry integration tests use stable specialization IDs. The
-  ArithmeticType fixture allocates a fresh ID per lookup to record calls.
+  ArithmeticType fixture records type lookups with fresh IDs. Its
+  TermRegistry subclass supplies stable term IDs for concrete overloads.
 
 ### TypeSet and call resolution
 
 Read the [TypeSet proposal](docs/typeset-proposal.md) before changing
-the registry or typing operators. The design direction is agreed. The
-proposed C++ signatures are illustrative. Check [type.h](arithmetic/type.h)
-for the current interface.
+the registry or typing operators. See [type.h](arithmetic/type.h) for
+the current interface.
 
 - Keep declaration processing in the host. Ask for concrete IDs, member
   positions and signatures. Avoid fetching full Type or Term definitions
   into arithmetic. Migrate existing declaration consumers before removal.
-- `TypeSet::checkTypes` was intended for function calls only. Implement
+- Use `TypeSet::resolveTerm` for function calls. Implement
   operator typing intrinsically in arithmetic for now. Once encoding
   types exist, custom operators can use ordinary terms with reserved
   names such as `operator+`.
@@ -223,7 +223,7 @@ for the current interface.
 - The host validates inputs in resolveTerm and returns only an ID.
   Query ordered outputs separately by ID. Drop template operands and
   reset the count on success. Dispatch by ID in both evaluators.
-  Today calls still use names. The old resolveTerm interface is unused.
+  Today calls still use names. Graph checking has yet to use resolveTerm.
 - Keep fixed/ufixed template parameters fixed-point. Apply the same
   warning policy to template arguments and data. Defer term-valued template parameters
   until term signatures include argument types.

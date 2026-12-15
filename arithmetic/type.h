@@ -9,13 +9,17 @@
 
 namespace arithmetic {
 
+// A free call has an empty receiver. For methods, args excludes the receiver.
+// The host validates inputs and returns a stable term ID or a negative ID on failure.
+// Query successful IDs only. Outputs follow declaration order and may be empty.
 _INTERFACE_ARG(TypeSet,
 	(int, resolveType, (std::string type, std::vector<Value> params), (type, params)),
-	(int, resolveTerm, (std::string term, std::vector<Value> params), (term, params)),
+	(int, resolveTerm, (Signature receiver, std::string name, std::vector<Value> params, std::vector<Signature> args),
+		(receiver, name, params, args)),
+	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
 	(int, resolveMember, (int type, string name) const, (type, name)),
 	(Signature, memberType, (int type, int member) const, (type, member)),
-	(Signature::Kind, builtinKind, (int type) const, (type)),
-	(bool, checkTypes, (int func, std::vector<Signature> args), (func, args))
+	(Signature::Kind, builtinKind, (int type) const, (type))
 );
 
 // Infer an unconstrained scalar constant from its value tag alone.

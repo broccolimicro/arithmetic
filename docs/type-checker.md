@@ -48,8 +48,9 @@ expected root type. A constant root can therefore return `INTEGER`,
 is legal in its enclosing statement. Operations inside the expression
 still impose their own operand constraints.
 
-The free function checks expressions. The current `TypeSet::checkTypes`
-hook concerns calls only. The variable vector is indexed directly by UID.
+The free function checks expressions. The registry exposes `resolveTerm`
+and `termOutputs` for call checking. Graph integration is pending.
+The variable vector is indexed directly by UID.
 Use a registry when required by a reachable operation.
 
 ## Looking up an operand signature

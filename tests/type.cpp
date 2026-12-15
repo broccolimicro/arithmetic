@@ -179,7 +179,7 @@ struct ArithmeticType : testing::Test {
 		return (int)lookups.size() - 1;
 	}
 
-	int resolveTerm(string, vector<Value>) {
+	int resolveTerm(Signature, string, vector<Value>, vector<Signature>) {
 		ADD_FAILURE() << "type resolution must not look up terms";
 		return -1;
 	}
@@ -201,7 +201,10 @@ struct ArithmeticType : testing::Test {
 			return Signature::UNKNOWN;
 		}
 	}
-	bool checkTypes(int, vector<Signature>) { return false; }
+	vector<Signature> termOutputs(int) const {
+		ADD_FAILURE() << "unexpected term output query";
+		return {};
+	}
 
 	void expectSignature(const Signature &signature, string name, vector<Value> params = {}, vector<int> bounds = {}) {
 		ASSERT_EQ(signature.kind, Signature::TYPE);
@@ -220,6 +223,85 @@ struct ArithmeticType : testing::Test {
 		expectSignature(signature, name, {Value::intOf(width), Value::intOf(offset), Value::intOf(radix)});
 	}
 };
+
+struct TermRegistry : ArithmeticType {
+	const Signature freeCall{Signature::UNKNOWN};
+	const Signature flag{Signature::TYPE, 1};
+	const Signature word{Signature::TYPE, Fixed};
+	const Signature channel{Signature::TYPE, 2};
+	const Signature port{Signature::TYPE, 3};
+
+	struct Entry {
+		int id;
+		Signature receiver;
+		string name;
+		vector<Value> params;
+		vector<Signature> args;
+		vector<Signature> outputs;
+	};
+
+	const vector<Entry> entries = {
+		{17, freeCall, "foo", {Value::intOf(8)}, {flag}, {flag}},
+		{23, freeCall, "foo", {Value::intOf(8)}, {word}, {word, flag}},
+		{24, freeCall, "foo", {Value::intOf(16)}, {flag}, {flag}},
+		{31, channel, "send", {Value::intOf(8)}, {word}, {}},
+		{32, port, "send", {Value::intOf(8)}, {word}, {flag}},
+	};
+
+	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
+		for (const Entry &entry : entries) {
+			if (receiver.empty() != entry.receiver.empty() or (not receiver.empty() and receiver != entry.receiver)) {
+				continue;
+			}
+			if (name == entry.name and args == entry.args
+				and std::equal(params.begin(), params.end(), entry.params.begin(), entry.params.end(),
+					[](const Value &a, const Value &b) { return areSame(a, b); })) {
+				return entry.id;
+			}
+		}
+		return -1;
+	}
+
+	vector<Signature> termOutputs(int id) const {
+		for (const Entry &entry : entries) {
+			if (entry.id == id) {
+				return entry.outputs;
+			}
+		}
+		ADD_FAILURE() << "unknown term ID " << id;
+		return {};
+	}
+};
+
+TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
+	TypeSet types(*this);
+	vector<Value> width = {Value::intOf(8)};
+	int first = types.resolveTerm(freeCall, "foo", width, {flag});
+	int second = types.resolveTerm(freeCall, "foo", width, {word});
+	EXPECT_EQ(first, 17);
+	EXPECT_EQ(second, 23);
+	EXPECT_EQ(types.resolveTerm(freeCall, "foo", {Value::intOf(16)}, {flag}), 24);
+	EXPECT_EQ(types.resolveTerm(freeCall, "foo", width, {flag}), first);
+	EXPECT_TRUE(types.termOutputs(first) == vector<Signature>({flag}));
+	EXPECT_TRUE(types.termOutputs(second) == vector<Signature>({word, flag}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
+	TypeSet types(*this);
+	vector<Value> width = {Value::intOf(8)};
+	int send = types.resolveTerm(channel, "send", width, {word});
+	EXPECT_EQ(send, 31);
+	EXPECT_TRUE(types.termOutputs(send).empty());
+	EXPECT_EQ(types.resolveTerm(port, "send", width, {word}), 32);
+	EXPECT_LT(types.resolveTerm(freeCall, "send", width, {word}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", width, {channel, word}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", width, {flag}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", width, {{Signature::TYPE, Fixed, {1}}}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", {}, {word}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "missing", width, {word}), 0);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(ArithmeticType, ChecksBareScalarExpressionsWithoutRegistryLookup) {
 	Expression integer = Expression::intOf(3);

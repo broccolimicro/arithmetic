@@ -240,7 +240,11 @@ struct TermRegistry : ArithmeticType {
 		vector<Signature> outputs;
 	};
 
+	int selections = 0;
+	mutable vector<int> queries;
 	const vector<Entry> entries = {
+		{10, freeCall, "ready", {}, {}, {flag}},
+		{11, freeCall, "test", {}, {{Signature::INTEGER}}, {flag}},
 		{17, freeCall, "foo", {Value::intOf(8)}, {flag}, {flag}},
 		{23, freeCall, "foo", {Value::intOf(8)}, {word}, {word, flag}},
 		{24, freeCall, "foo", {Value::intOf(16)}, {flag}, {flag}},
@@ -249,6 +253,7 @@ struct TermRegistry : ArithmeticType {
 	};
 
 	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
+		++selections;
 		for (const Entry &entry : entries) {
 			if (receiver.empty() != entry.receiver.empty() or (not receiver.empty() and receiver != entry.receiver)) {
 				continue;
@@ -263,6 +268,7 @@ struct TermRegistry : ArithmeticType {
 	}
 
 	vector<Signature> termOutputs(int id) const {
+		queries.push_back(id);
 		for (const Entry &entry : entries) {
 			if (entry.id == id) {
 				return entry.outputs;
@@ -301,6 +307,93 @@ TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
 	EXPECT_LT(types.resolveTerm(channel, "send", {}, {word}), 0);
 	EXPECT_LT(types.resolveTerm(channel, "missing", width, {word}), 0);
 	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, ChecksNestedCallsAndReusesSelectedIds) {
+	Expression width = Expression::intOf(7) + Expression::intOf(1);
+	Expression expr = call("foo", {call("ready", {})}, {width});
+	for (int pass = 0; pass < 2; ++pass) {
+		queries.clear();
+		EXPECT_TRUE(checkTypes(expr, {}, *this) == flag);
+		EXPECT_EQ(selections, 2);
+		EXPECT_EQ(queries, vector<int>({10, 17}));
+		ASSERT_EQ(expr.size(), 2u);
+		const Operation &outer = *expr.getExpr(expr.top.index);
+		ASSERT_EQ(outer.operands.size(), 2u);
+		EXPECT_EQ(outer.numParams, 0u);
+		EXPECT_TRUE(areSame(outer.operands[0].cnst, Value::termOf("foo", 17)));
+		ASSERT_TRUE(outer.operands[1].isExpr());
+		const Operation &inner = *expr.getExpr(outer.operands[1].index);
+		ASSERT_EQ(inner.operands.size(), 1u);
+		EXPECT_TRUE(areSame(inner.operands[0].cnst, Value::termOf("ready", 10)));
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TermRegistry, KeepsFoldedRuntimeArgumentsWithoutExecutingCall) {
+	Expression expr = call("test", {Expression::intOf(1) + Expression::intOf(2)});
+	EXPECT_TRUE(checkTypes(expr, {}, *this) == flag);
+	ASSERT_EQ(expr.size(), 1u);
+	const Operation &op = *expr.getExpr(expr.top.index);
+	ASSERT_EQ(op.operands.size(), 2u);
+	EXPECT_TRUE(areSame(op.operands[0].cnst, Value::termOf("test", 11)));
+	EXPECT_TRUE(op.operands[1] == Operand::intOf(3));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, PreservesMemberReceiverOnceForBothBuilders) {
+	Expression recv = Expression::varOf(0);
+	Expression data = Expression::varOf(1);
+	Expression width = Expression::intOf(8);
+	for (Expression expr : {memberCall(recv, "send", {data}, {width}),
+			memberCall("send", {recv, data}, {width})}) {
+		EXPECT_TRUE(checkTypes(expr, {port, word}, *this) == flag);
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.func, Operation::MEMBER_CALL);
+		EXPECT_EQ(op.numParams, 0u);
+		ASSERT_EQ(op.operands.size(), 3u);
+		EXPECT_TRUE(areSame(op.operands[0].cnst, Value::termOf("send", 32)));
+		EXPECT_TRUE(op.operands[1] == recv.top);
+		EXPECT_TRUE(op.operands[2] == data.top);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TermRegistry, RejectsZeroOutputsAndDefersTupleSupport) {
+	Expression data = Expression::varOf(1);
+	Expression width = Expression::intOf(8);
+	for (Expression expr : {memberCall(Expression::varOf(0), "send", {data}, {width}),
+			call("foo", {data}, {width})}) {
+		EXPECT_TRUE(checkTypes(expr, {channel, word}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.numParams, 1u);
+		EXPECT_EQ(op.operands[0].cnst.type, Value::LABEL);
+	}
+	EXPECT_EQ(queries, vector<int>({31, 23}));
+}
+
+TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnce) {
+	Expression variable = Expression::varOf(0);
+	Expression width = Expression::intOf(8);
+	for (Expression expr : {memberCall("send", {}, {width}), call("foo", {variable}, {variable}),
+			call("foo", {variable}, {Expression(Value::termOf("foo", 17))}),
+			call("foo", {Expression(Value::typeOf("bool", 1))}, {width})}) {
+		EXPECT_TRUE(checkTypes(expr, {flag}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selections, 0);
+	Expression nested = call("foo", {call("missing", {})}, {width});
+	EXPECT_TRUE(checkTypes(nested, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(queries.empty());
 }
 
 TEST_F(ArithmeticType, ChecksBareScalarExpressionsWithoutRegistryLookup) {

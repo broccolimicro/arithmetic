@@ -70,6 +70,8 @@ SignatureTemplate fixedSignature(Expression width, Expression offset=Expression:
 TypeTemplate ufixedType();
 TypeTemplate fixedType();
 
+// Reject unsupported term values, including those nested in aggregates.
+bool checkTemplateParameters(const std::vector<Value> &params);
 Value invoke(Value v0, std::vector<Value> params, TypeSet types);
 
 }

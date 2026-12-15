@@ -49,7 +49,7 @@ is legal in its enclosing statement. Operations inside the expression
 still impose their own operand constraints.
 
 The free function checks expressions. The registry exposes `resolveTerm`
-and `termOutputs` for call checking. Graph integration is pending.
+and `termOutputs` for single-output call checking.
 The variable vector is indexed directly by UID.
 Use a registry when required by a reachable operation.
 
@@ -79,7 +79,8 @@ are skipped. Missing operations and cycles report internal failures.
 | Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
 | Array construction | `TYPED_ARRAY` [binds literals and checks homogeneous elements](types.md#construct-a-homogeneous-array). |
 | Standalone helpers only | Partial ternary inference. The graph checker does not yet handle `TERNARY`. |
-| Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and calls. |
+| Calls | `CALL` and `MEMBER_CALL` resolve a concrete term with one output. |
+| Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and multiple call outputs. |
 
 The checker must distinguish a type identifier from a data instance
 even when both have the same `TYPE` signature. It currently rejects a
@@ -229,7 +230,23 @@ lookups and duplicate diagnostics. For partial specialization use
 
 A term target stays symbolic during partial cleanup and fails final
 checking. Use `CALL` or `MEMBER_CALL` to represent a parameterized call.
-Overload selection from runtime argument signatures remains pending.
+The checker folds template operands and passes their values, the
+receiver signature and the remaining runtime argument signatures to
+`resolveTerm`. A free call has an empty receiver. A negative ID produces
+a compiler error and skips the output query. Failed dependencies also
+suppress selection of the enclosing call.
+
+For example, `call("foo", {x}, {width})` with `width = 7 + 1` and a
+Boolean variable `x` can resolve to term 17. After `termOutputs(17)`
+returns one signature, the checker stores `[TERM(17), x]` and clears
+`numParams`. A member receiver stays first among the runtime operands.
+Rechecking queries the outputs by ID without selecting an overload again.
+
+A zero-input call such as `ready()` can produce a value. Using a term
+with zero outputs in an expression is a compiler error. Tuple results
+are currently unsupported. The checker leaves calls in the graph even
+when all inputs are constant. [Evaluation](evaluation.md#calls-and-type-services)
+still requires a label and cannot execute the selected IDs yet.
 
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry
@@ -240,7 +257,7 @@ operation and validating its fields remain separate work.
 ### What survives checking
 
 The table describes the intended lifetime of each result. Contextual
-copies and call selection remain planned.
+copies remain planned.
 
 | Information | Lifetime |
 | --- | --- |

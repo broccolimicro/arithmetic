@@ -41,9 +41,9 @@ static bool containsTerm(const Value &value) {
 	return value.type == Value::TERM or any_of(value.arr.begin(), value.arr.end(), containsTerm);
 }
 
-static bool validTypeParameters(const vector<Value> &params) {
+bool checkTemplateParameters(const vector<Value> &params) {
 	if (any_of(params.begin(), params.end(), containsTerm)) {
-		error("", "terms are not supported as type parameters", __FILE__, __LINE__);
+		error("", "terms are not supported as template parameters", __FILE__, __LINE__);
 		return false;
 	}
 	return true;
@@ -62,7 +62,7 @@ static string typeName(const string &name, const vector<Value> &params) {
 }
 
 static Signature resolveSignature(const string &name, const vector<Value> &params, TypeSet types) {
-	if (not validTypeParameters(params)) {
+	if (not checkTemplateParameters(params)) {
 		return Signature(Signature::UNKNOWN);
 	}
 	Signature result(Signature::TYPE, types.resolveType(name, params));
@@ -255,7 +255,7 @@ TypeTemplate fixedType() {
 
 Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
 	if (not types.empty() and (v0.type == Value::TYPE or v0.type == Value::STRUCT)) {
-		if (not validTypeParameters(params)) {
+		if (not checkTemplateParameters(params)) {
 			return Value::undef();
 		}
 		int id = types.resolveType(v0.sval, params);

@@ -2269,18 +2269,67 @@ TEST_F(TermRegistry, RejectsUnresolvedCallsBeforeDispatch) {
 
 TEST_F(TermRegistry, FailedCallStopsEnclosingLookupAndDispatch) {
 	RecordingCaller caller;
-	Expression bad = call("increment", {Expression::intOf(3)});
+	Expression bad = call("missing", {});
 	Expression nested(Operation::MEMBER_CALL, vector<Expression>{Expression(Value::termOf("twice", 8)), bad});
 	SignatureTemplate declaration("buffer", {nested});
-	for (bool constant : {true, false}) {
-		Signature sig = constant ? declaration.evaluateConst(*this, caller) : declaration.evaluate(State(), *this, caller);
-		EXPECT_TRUE(sig.empty());
-		EXPECT_FALSE(is_clean());
-		flag_internal(-1);
-		ASSERT_TRUE(is_clean());
-	}
+	EXPECT_TRUE(declaration.evaluateConst(*this, caller).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(declaration.evaluate(State(), *this, caller).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
 	EXPECT_TRUE(caller.calls.empty());
 	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(TermRegistry, ChecksConstantDeclarationCallsOnACopy) {
+	RecordingCaller caller;
+	SignatureTemplate declaration("fixed", {call("increment", {Expression::intOf(7)})});
+	Signature result = declaration.evaluateConst(*this, caller);
+	Value eight = Value::intOf(8);
+	eight.signature = word;
+	expectSignature(result, "fixed", {eight});
+	EXPECT_EQ(caller.calls, vector<int>({7}));
+	EXPECT_EQ(selections, 1);
+	const Expression &original = declaration.params.front();
+	ASSERT_TRUE(original.top.isExpr());
+	EXPECT_EQ(original.getExpr(original.top.index)->operands.front().cnst.type, Value::LABEL);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RejectsNonconstantDeclarationParametersBeforeTypeLookup) {
+	RecordingCaller caller;
+	Expression runtime = call("foo", {call("ready", {})}, {Expression::intOf(16)});
+	SignatureTemplate declaration("buffer", {runtime});
+	EXPECT_TRUE(declaration.evaluateConst(*this, caller).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_EQ(caller.calls, vector<int>({10}));
+	SignatureTemplate missingCaller("buffer", {call("ready", {})});
+	EXPECT_TRUE(missingCaller.evaluateConst(*this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, ChecksDeclarationArithmeticBeforeTypeLookup) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression arg : {one + real, real + one, Expression::U(Value::INT), Expression::varOf(0)}) {
+		SignatureTemplate declaration("fixed", {arg});
+		EXPECT_TRUE(declaration.evaluateConst(*this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(lookups.empty());
+	}
+	SignatureTemplate valid("fixed", {Expression::intOf(7) + one});
+	expectSignature(valid.evaluateConst(*this), "fixed", {Value::intOf(8)});
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
@@ -2302,7 +2351,11 @@ TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
 		ASSERT_EQ(result.params.size(), 1u);
 		expectInteger(result.params[0].defaultValue, 10);
 		ASSERT_EQ(result.members.size(), 1u);
-		expectSignature(result.members[0].type, "buffer", {Value::intOf(8)}, {4});
+		Value eight = Value::intOf(8);
+		if (constant) {
+			eight.signature = word;
+		}
+		expectSignature(result.members[0].type, "buffer", {eight}, {4});
 	}
 	EXPECT_TRUE(is_clean());
 }

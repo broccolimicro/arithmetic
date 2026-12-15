@@ -710,22 +710,26 @@ All three template classes expose the same two evaluation paths.
 
 | Method | Expression evaluation | Suitable inputs |
 | --- | --- | --- |
-| `evaluateConst(types, caller)` | `evaluateConstExpr` | Literal arguments and computations independent of state |
+| `evaluateConst(types, caller)` | `checkTypes` for parameter expressions, `evaluateConstExpr` for bounds and defaults | Literal arguments and computations independent of state |
 | `evaluate(values, types, caller)` | `evaluate` followed by reading `.val` | State-dependent parameters, bounds, defaults, and host calls |
 
-Both paths resolve signatures through `TypeSet`. Constant evaluation passes
-the registry into arguments, bounds and defaults. For `chan<fixed<8>>`,
-the inner invocation resolves first and the channel lookup receives the
-resolved type value. The optional `CallerConstExpr` handles function and
-member calls in those same expressions. Check call expressions before
-storing them as parameters, bounds or defaults. For `fixed<increment(7)>`,
-run `checkTypes(width, {}, types)` on the `increment(7)` expression first.
-On success, use the updated `width` in the declaration. During evaluation
-the caller computes the width by ID before the registry resolves the type.
-Supplying a caller leaves `isConst()` classification unchanged.
+Both paths resolve signatures through `TypeSet`. For constant declarations,
+`SignatureTemplate::evaluateConst` checks and folds a copy of each parameter
+expression. It uses the resulting value directly, including its inferred
+signature. Literal values and folded results must be concrete, including
+any elements of aggregates. An invalid parameter stops the enclosing type
+lookup. For example, neither `fixed<1 + 2.5>` nor `fixed<2.5 + 1>` reaches
+the registry as a request for `fixed`.
 
-Neither declaration evaluator selects terms. An unresolved call reports
-an internal failure. A failed parameter stops the lookup. Both paths
+For `fixed<increment(7)>`, supply a `CallerConstExpr` and a registry that
+marks the selected term eligible. The checker selects and executes the
+call once, then passes the resulting `8` to `resolveType`. The original
+declaration retains its call expression. A runtime-only call or missing
+constant caller leaves the parameter nonconstant and produces a compiler
+error. Nested type arguments such as `chan<fixed<8>>` resolve inside out.
+
+Check calls in bounds, defaults and state-dependent declarations before
+evaluation. Those paths still execute expressions directly. Both paths
 diagnose a missing type and skip its bounds.
 
 `isConst(types)` inspects expressions without executing them. A signature

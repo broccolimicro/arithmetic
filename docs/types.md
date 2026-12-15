@@ -4,7 +4,7 @@ A declaration can depend on values that become available only when a host
 program supplies parameters. For example, a buffer might contain eight
 elements of a fixed-point type whose width is supplied by the caller.
 
-The library separates three pieces of that declaration. A template holds
+The current implementation separates three pieces of that declaration. A template holds
 the expressions for width and length. A host registry chooses an ID for
 the fixed-point type given its width, offset, and radix. The resulting
 signature pairs that ID with the array bounds.
@@ -29,8 +29,9 @@ host namespace. Constructing either with a negative ID produces an empty
 `UNKNOWN` signature. Keep the template if you also need the original
 name or argument expressions.
 
-The four constant kinds `INTEGER`, `REAL`, `BOOL` and `WIRE` represent
-unconstrained scalar constants. They are nonempty and use ID `-1`.
+The four kinds `INTEGER`, `REAL`, `BOOL` and `WIRE` describe unconstrained
+encodings. They are nonempty and use ID `-1`. A runtime expression can
+also have an unconstrained encoding under the [inference contract](contextual-inference.md#encoding-and-constancy).
 Use `isUnconstrained()` to identify these four kinds and `empty()` to
 check for failure. Both return false for resolved types and terms.
 A resolved data type always uses
@@ -109,13 +110,10 @@ All failures return an empty signature.
 ### Find a common constant operand type
 
 `commonType(lhs, rhs)` takes two unconstrained scalar signatures.
-Matching kinds keep their kind. An `INTEGER` and a `REAL` yield `REAL`
-in either order. A `BOOL` pairs only with another `BOOL`, and a `WIRE`
-pairs only with another `WIRE`. This rule applies when operands need a
-common type. Wire gates still accept mixed data through validity.
-
-For example, the operands of `1 == 2.5` share the type `REAL`. The
-equality operator determines the Boolean result separately.
+The agreed rule requires matching kinds wherever operands need a common
+type. Mixing `INTEGER` and `REAL` requires an explicit cast. Wire gates
+still accept mixed data through validity. The current helper still promotes
+mixed numeric operands to `REAL` (see [BUGS](../BUGS) T02).
 
 Incompatible constants produce a compiler error. Passing a resolved,
 empty or array signature to this scalar helper is an internal failure.
@@ -139,17 +137,16 @@ Track whether a literal is integer or real until its use supplies a
 compatible concrete type. An unconstrained literal is a valid intermediate
 result. An empty signature still indicates a failure.
 
-| Literal | Explicit integer type, if provided | Fixed-point (`fixed` or `ufixed`) | Real type |
+| Literal | Explicit integer type | Concrete `fixed` or `ufixed` | Future floating-point type |
 | --- | --- | --- | --- |
-| Integer, such as `1` | Yes | Yes | Yes |
+| Integer, such as `1` | Yes | Yes | No |
 | Real, such as `1.0` | No | Yes | Yes |
 
-The literal's category matters even when its value is integral. Both
-signed and unsigned fixed-point types accept real literals regardless
-of their offset. Physical lowering checks whether the chosen encoding
-can represent the literal, including its range and fractional precision.
-This inference rule does not increase the precision of the current
-`Value` evaluator.
+There is currently no floating-point built-in. The [binding contract](contextual-inference.md#numeric-compatibility-and-diagnostics)
+requires warnings for precision loss and overflow when binding either
+kind of literal to fixed point. The checker does not yet issue these
+warnings. Its current `REAL` classification alone cannot supply the
+width, offset, radix or signedness of a registered target.
 
 ### Propagate the expected type
 
@@ -383,7 +380,7 @@ directly.
 | `checkTypes(func, args)` | Check argument signatures for a function call. |
 
 `builtinKind` returns a `Signature::Kind`. Signed and unsigned integers
-of any width return `INTEGER`. Real, `fixed` and `ufixed` types return
+of any width return `INTEGER`. The current `fixed` and `ufixed` adapters return
 `REAL`. Boolean and wire types return `BOOL` and `WIRE` respectively.
 Other registered data types return `TYPE`. An invalid ID returns
 `UNKNOWN` and indicates an internal failure.
@@ -481,8 +478,9 @@ different concrete types.
 For two unconstrained constants, `equal(lhs, rhs, types)` and
 `notEqual(lhs, rhs, types)` check compatibility with `commonType` and
 return an unconstrained `Signature::BOOL`. An empty `TypeSet()` suffices.
-For example, `1 == 2.5` has common operand type `REAL` and result kind
-`BOOL`.
+For example, `1 == 2` has operand kind `INTEGER` and result kind `BOOL`.
+The current helper also accepts `1 == 2.5`, which the revised contract
+requires it to reject without an explicit cast (T02).
 
 Two concrete data operands must share a registry ID and ordered array
 bounds. Their result is the registered scalar `bool`. With one concrete
@@ -511,13 +509,15 @@ the registered `bool`. A wire cannot serve as the condition.
 
 When all three operands are constants, both branches must be compatible
 even if the condition is known. The result is their `commonType`.
-For example, `true ? 1 : 2.5` yields an unconstrained `REAL`.
+The current helper accepts `true ? 1 : 2.5`. The agreed rule rejects that
+combination without a cast.
 
 Either kind of Boolean condition can select two concrete data branches
 with the same registry ID and identical ordered array bounds. The result
 preserves that signature, including any zero-length dimensions.
-Mixed constant and concrete branches, or constant branches under a
-concrete condition, still require contextual binding.
+The helper still needs to handle a concrete condition selecting two
+unconstrained branches. The [intended result](contextual-inference.md#encoding-and-constancy)
+depends on the branches alone.
 
 For example, selecting between two `int[2][3]` values returns
 `int[2][3]`. Changing one branch to `int[3][2]` produces a compiler

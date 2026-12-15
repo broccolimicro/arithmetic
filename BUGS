@@ -131,8 +131,14 @@ T01  arithmetic/operation.cpp, Operation::tidy and arithmetic/algorithm.cpp, tid
      Test diagnostics before and after cleanup, including a constant
      paired with a variable. Preserve necessary template evaluation.
 
-T02  arithmetic/value.cpp, mixed numeric arithmetic
-     commonType(INTEGER, REAL) gives REAL. Standalone addition
+T02  arithmetic/type.cpp, arithmetic/operation.cpp and arithmetic/value.cpp
+     The agreed typing rules reject mixed unconstrained INTEGER and REAL
+     without an explicit cast. commonType and checked arithmetic still
+     promote them, so even 1 == 1.0 passes checking. Reject these uses
+     before folding. Preserve valid bindings to a concrete fixed-point
+     type and exact comparison of compatible payloads.
+
+     Standalone addition
      converts the right operand to the left kind, so
      1 + 2.5 yields integer 3 and 2.5 + 1 yields real 3.5. Checked
      arithmetic promotes both operands and yields real 3.5 either way.
@@ -144,7 +150,7 @@ T02  arithmetic/value.cpp, mixed numeric arithmetic
      and runtime evaluation.
 
 T03  arithmetic/operation.cpp, TERNARY
-     Constant inference for true ? 1 : 2.5 yields REAL. Evaluation returns
+     Constant inference for true ? 1 : 2.5 should reject mixed kinds but yields REAL. Evaluation returns
      INT 1 directly. Both evaluation paths select the raw branch using
      Value::operator bool(). U(BOOL) ? 1 : 3 selects INT 3. The intended
      propagation of U, N and X remains open. Test these states separately

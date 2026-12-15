@@ -185,6 +185,10 @@ A sublanguage that needs only the inferred signature stops after
 
 ## Constant arithmetic and precision
 
+The following describes current behavior. The [revised typing rules](contextual-inference.md#numeric-compatibility-and-diagnostics)
+require a cast before mixing unconstrained integer and real operands.
+A fixed-point target can still accept either literal independently.
+
 The checker promotes mixed integer and real operands to `REAL` before
 folding. Both `1 + 2.5` and `2.5 + 1` yield real `3.5`. This promotion is
 local to checked folding. It does not change the standalone

@@ -286,8 +286,14 @@ Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, 
 	if (booleanGate({condition}, types).empty()) {
 		return Signature(Signature::UNKNOWN);
 	}
-	if (condition.isUnconstrained() and whenTrue.isUnconstrained() and whenFalse.isUnconstrained()) {
+	if (whenTrue.isUnconstrained() and whenFalse.isUnconstrained()) {
 		return commonType(whenTrue, whenFalse);
+	}
+	if (whenTrue.isUnconstrained()) {
+		return bindConstant(whenTrue, whenFalse, types);
+	}
+	if (whenFalse.isUnconstrained()) {
+		return bindConstant(whenFalse, whenTrue, types);
 	}
 	if (whenTrue.kind != Signature::TYPE or whenFalse.kind != Signature::TYPE or whenTrue != whenFalse) {
 		error("", "ternary branches must have the same data type and array dimensions", __FILE__, __LINE__);

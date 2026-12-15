@@ -210,7 +210,7 @@ Recommended order across the sections below
     Preserve signal states and avoid rounding large integers to double.
 [x] Require scalar Boolean ternary conditions. Preserve matching concrete
     branches. With three constants infer the common branch type.
-[ ] Infer branch types independently of the Boolean condition. Test
+[x] Infer branch types independently of the Boolean condition. Test
     runtime selections of INTEGER, REAL, BOOL and WIRE branches. Bind
     a compatible branch to its concrete peer. Reject mixed literal kinds.
 [ ] Separate unconstrained encodings from constancy in checkArray,

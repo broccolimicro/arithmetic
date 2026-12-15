@@ -58,7 +58,7 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types);
 Signature equal(Signature lhs, Signature rhs, TypeSet types);
 Signature notEqual(Signature lhs, Signature rhs, TypeSet types);
 
-// A constant bool can select compatible constants or matching concrete data.
+// A scalar Boolean selects between branches whose signatures determine the result.
 Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, TypeSet types);
 
 // The declared element type is separate from the payload, even for empty arrays.

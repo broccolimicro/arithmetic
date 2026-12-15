@@ -78,7 +78,7 @@ are skipped. Missing operations and cycles report internal failures.
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
 | Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
 | Array construction | `TYPED_ARRAY` [binds literals and checks homogeneous elements](types.md#construct-a-homogeneous-array). |
-| Standalone helpers only | Partial ternary inference. The graph checker does not yet handle `TERNARY`. |
+| Standalone helpers only | Ternary signature inference. The graph checker does not yet handle `TERNARY`. |
 | Calls | `CALL` and `MEMBER_CALL` resolve a concrete term with one output. |
 | Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and multiple call outputs. |
 

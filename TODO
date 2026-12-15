@@ -186,7 +186,9 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     mix, yielding REAL. Bind BOOL and WIRE to matching registered scalars.
 [x] Infer equality and inequality for matching concrete data, compatible
     constant pairs and compatible constant/concrete pairs. Compare aggregate
-    values recursively. See T02 and T04 for evaluation limitations.
+    values recursively. See T04 for structure construction limitations.
+[x] Compare mixed integer and real values exactly in both evaluators.
+    Preserve signal states and avoid rounding large integers to double.
 [x] Require scalar Boolean ternary conditions. Preserve matching concrete
     branches. With three constants infer the common branch type.
 [ ] Handle mixed ternary branches and constant branches under a concrete

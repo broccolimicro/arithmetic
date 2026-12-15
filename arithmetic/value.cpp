@@ -1,6 +1,7 @@
 #include "expression.h"
 
 #include <common/message.h>
+#include <cmath>
 #include <sstream>
 
 namespace arithmetic
@@ -1110,6 +1111,13 @@ Value operator%(Value v0, Value v1) {
 	return Value::X(v0.type);
 }
 
+static bool equalIntegerReal(int64_t integer, double real) {
+	// Converting the integer to double can round it. Check the exact int64_t
+	// range before converting the real, with 2^63 excluded at the upper end.
+	return real >= -0x1p63 and real < 0x1p63 and std::trunc(real) == real
+		and static_cast<int64_t>(real) == integer;
+}
+
 Value operator==(Value v0, Value v1) {
 	if ((v0.type == Value::TYPE or v0.type == Value::TERM or v1.type == Value::TYPE or v1.type == Value::TERM)
 			and not checkIdentities(v0, v1)) {
@@ -1149,6 +1157,10 @@ Value operator==(Value v0, Value v1) {
 			return Value::boolOf(v0.ival == v1.ival);
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
 			return Value::boolOf(v0.rval == v1.rval);
+		} else if (v0.type == Value::INT and v1.type == Value::REAL) {
+			return Value::boolOf(equalIntegerReal(v0.ival, v1.rval));
+		} else if (v0.type == Value::REAL and v1.type == Value::INT) {
+			return Value::boolOf(equalIntegerReal(v1.ival, v0.rval));
 		}
 	}
 	printf("error: 'operator==' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());

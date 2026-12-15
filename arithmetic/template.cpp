@@ -77,6 +77,9 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 	std::vector<Value> params;
 	for (const auto &param : this->params) {
 		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types, caller));
+		if (params.back().isUndef()) {
+			return Signature(Signature::UNKNOWN);
+		}
 	}
 
 	Signature result = resolveSignature(name, params, types);
@@ -87,7 +90,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
 		Value sz = arithmetic::evaluateConstExpr(bound, bound.top, types, caller);
-		if (not appendBound(result, sz)) {
+		if (sz.isUndef() or not appendBound(result, sz)) {
 			return Signature(Signature::UNKNOWN);
 		}
 	}
@@ -100,6 +103,9 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 	std::vector<Value> params;
 	for (const auto &param : this->params) {
 		params.push_back(arithmetic::evaluate(param, param.top, values, types, caller).val);
+		if (params.back().isUndef()) {
+			return Signature(Signature::UNKNOWN);
+		}
 	}
 
 	Signature result = resolveSignature(name, params, types);
@@ -110,7 +116,7 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
 		Value sz = arithmetic::evaluate(bound, bound.top, values, types, caller).val;
-		if (not appendBound(result, sz)) {
+		if (sz.isUndef() or not appendBound(result, sz)) {
 			return Signature(Signature::UNKNOWN);
 		}
 	}

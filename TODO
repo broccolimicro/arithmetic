@@ -273,7 +273,7 @@ Recommended order across the sections below
     Reject zero-output calls in expressions. Permit zero inputs.
 [ ] Support multiple outputs and test tuple unpacking with one execution.
     Defer term template arguments until signatures include input types.
-[ ] Connect resolved IDs to CALL and MEMBER_CALL (T10).
+[x] Connect resolved IDs to CALL and MEMBER_CALL (T10).
     Replace label-only dispatch and test distinct foo<8>(x) and foo<16>(x)
     specializations in both constant and runtime evaluation.
 [ ] Connect resolved IDs to CAST and STRUCT (T04).

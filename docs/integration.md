@@ -9,7 +9,7 @@ more responsibilities.
 | --- | --- | --- |
 | Own an operation graph | `ConstOperationSet`, `OperationSet` | Graph algorithms such as `evaluate`, `tidy`, and `minimize` |
 | Resolve parameterized names | `TypeSet` | Template evaluation and `INVOKE` |
-| Execute named functions | `Caller`, `CallerConstExpr` | Runtime and constant evaluation |
+| Execute selected terms | `Caller`, `CallerConstExpr` | Runtime and constant evaluation |
 | Supply printable variable names | `ucs::ConstNetlist` | `Expression::to_string` and `Reference::to_string` |
 | Run a custom optimization | `Minimizer` | `minimize` or `minimized` |
 
@@ -122,32 +122,47 @@ reasonably compact because the evaluator sizes its result vector by index.
 
 ## Execute a host function
 
-An expression stores a call as a label followed by its arguments. The
-runtime evaluator removes the label and passes its text, evaluated arguments,
-and a member-call flag to the [caller interface](../arithmetic/value.h).
+Use `checkTypes` to select a term before evaluation. The registry and
+[caller](../arithmetic/value.h) must agree on the ID. This example uses
+one host for both interfaces. Term 17 doubles a value of type 1.
 
 ```cpp
 #include <arithmetic/algorithm.h>
-#include <arithmetic/expression.h>
 #include <cassert>
 
+using namespace arithmetic;
+
 struct Functions {
-    arithmetic::ValRef evaluateCall(std::string name,
-                                   std::vector<arithmetic::ValRef> args,
-                                   bool member) {
-        using namespace arithmetic;
-        if (member || name != "twice" || args.size() != 1 ||
-            args[0].val.type != Value::INT) {
-            return Value::X();
+    int resolveTerm(Signature receiver, std::string name,
+                    std::vector<Value> params, std::vector<Signature> args) {
+        if (receiver.empty() && name == "twice" && params.empty() &&
+            args.size() == 1 && args[0] == Signature(Signature::TYPE, 1)) {
+            return 17;
         }
+        return -1;
+    }
+
+    std::vector<Signature> termOutputs(int id) const {
+        assert(id == 17);
+        return {{Signature::TYPE, 1}};
+    }
+
+    int resolveType(std::string, std::vector<Value>) { return -1; }
+    int resolveMember(int, std::string) const { return -1; }
+    Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
+    Signature::Kind builtinKind(int) const { return Signature::UNKNOWN; }
+
+    ValRef evaluateCall(int id, std::vector<ValRef> args) {
+        assert(id == 17 && args.size() == 1);
         return args[0].val + args[0].val;
     }
 };
 
 int main() {
-    using namespace arithmetic;
     Functions functions;
     Expression expr = call("twice", {Expression::varOf(0)});
+    Signature output = checkTypes(expr, {{Signature::TYPE, 1}}, functions);
+    assert(output == Signature(Signature::TYPE, 1));
     State inputs(0, Value::intOf(6));
     ValRef result = evaluate(expr, expr.top, inputs, TypeSet(), functions);
     assert(areSame(result.val, Value::intOf(12)));
@@ -167,7 +182,7 @@ Check the entry point before relying on host dispatch.
   forward a `TypeSet` only.
 - Constant graph, operation and template evaluators accept a
   `CallerConstExpr` that implements
-  `Value evaluateCallConstExpr(std::string, std::vector<Value>, bool)`.
+  `Value evaluateCallConstExpr(int, std::vector<Value>)`.
 - A `TypeSet` supplies lookup services. A `Caller` executes a function.
   See [Types and templates](types.md#provide-a-typeset) for a registry
   example. Pass the registry to `checkTypes` for automatic

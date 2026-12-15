@@ -162,11 +162,12 @@ struct ValRef {
 
 ostream &operator<<(ostream &os, ValRef lval);
 
+// The selected ID identifies the implementation. Member receivers are argument zero.
 _INTERFACE_ARG(Caller,
-	(ValRef, evaluateCall, (std::string term, vector<ValRef> args, bool member), (term, args, member)));
+	(ValRef, evaluateCall, (int termId, vector<ValRef> args), (termId, args)));
 
 _INTERFACE_ARG(CallerConstExpr,
-	(Value, evaluateCallConstExpr, (std::string term, vector<Value> args, bool member), (term, args, member)));
+	(Value, evaluateCallConstExpr, (int termId, vector<Value> args), (termId, args)));
 
 bool areSame(Value v0, Value v1);
 int order(Value v0, Value v1);

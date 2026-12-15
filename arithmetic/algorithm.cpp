@@ -832,6 +832,10 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
 		exprs[i->exprIndex] = i->evaluate(values, exprs, types, caller);
+		if ((i->func == Operation::CALL or i->func == Operation::MEMBER_CALL)
+			and exprs[i->exprIndex].val.isUndef()) {
+			return Value::undef();
+		}
 		prev = i->exprIndex;
 	}
 
@@ -854,6 +858,10 @@ Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types, Calle
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
 		exprs[i->exprIndex] = i->evaluateConstExpr(exprs, types, caller);
+		if ((i->func == Operation::CALL or i->func == Operation::MEMBER_CALL)
+			and exprs[i->exprIndex].isUndef()) {
+			return Value::undef();
+		}
 		prev = i->exprIndex;
 	}
 

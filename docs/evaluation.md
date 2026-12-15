@@ -189,29 +189,25 @@ graph, use [structural cleanup or minimization](architecture.md#symbolic-transfo
 
 ## Calls and type services
 
-The [caller interfaces](../arithmetic/value.h) let the host execute named
-functions. For a runtime `CALL` or `MEMBER_CALL`, the evaluator takes the
-term name from the first label, removes the label from the argument list,
-and calls `caller.evaluateCall(term, args, member)`.
+Run [graph checking](type-checker.md#graph-resolution) before evaluating
+a call. It replaces the label with a concrete term and consumes the
+template parameters. Both [caller interfaces](../arithmetic/value.h)
+receive that term's ID and only the runtime arguments.
 
-- `call("f", {x})` passes the evaluated `x` and sets `member` to false.
-- `memberCall(obj, "f", {x})` passes the receiver first, followed by `x`,
-  and sets `member` to true.
+- `Caller::evaluateCall(int termId, vector<ValRef> args)` receives values
+  and locations. It can return a reference by returning a complete `ValRef`.
+- `CallerConstExpr::evaluateCallConstExpr(int termId, vector<Value> args)`
+  receives plain values and returns a `Value`.
 
-Only execute label-based calls with `numParams == 0`. The graph checker
-replaces a selected label with a concrete `TERM`. Neither evaluator
-accepts that target yet. Both evaluators currently
-forward every operand after the label as a runtime argument. Evaluating
-an unresolved parameterized call would pass template values to the host
-and shift the receiver position for member calls.
+For `memberCall(obj, "f", {x}, {width})` the host receives the selected
+ID and the arguments `[obj, x]`. The ID identifies the method and its
+specialization. Neither evaluator needs a registry to dispatch it.
+See the [host example](integration.md#execute-a-host-function).
 
-Runtime arguments and the return value are `ValRef` objects. The host can
-inspect argument locations and decide whether to return a reference.
-A missing caller produces a diagnostic and an unstable result.
-For constant calls, the graph forwards the same `CallerConstExpr` to each
-operation. Its `evaluateCallConstExpr` method receives plain values.
-Use `evaluateConstExpr(expr, expr.top, TypeSet(), caller)` when the graph
-calls a function without performing registry lookups.
+An unresolved target, leftover template parameters, a missing member
+receiver or a missing caller causes an internal failure and returns
+`UNDEF`. A failed call stops graph evaluation before an enclosing call
+can use its result.
 
 `INVOKE` uses [`TypeSet`](../arithmetic/type.h) to resolve a parameterized
 type or named structure. `CAST` dispatches a named [value conversion](values.md#conversions).

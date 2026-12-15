@@ -766,6 +766,20 @@ Signature Operation::getSignature(const vector<Signature> &variables, const vect
 	return Operation::getSignature(func, std::move(args), types);
 }
 
+static bool validCall(const Value *target, bool missingReceiver, bool missingCaller) {
+	if (target == nullptr or target->type != Value::TERM or target->signature.kind != Signature::TERM
+		or target->signature.empty()) {
+		internal("", "expected a resolved term before call evaluation", __FILE__, __LINE__);
+		return false;
+	}
+	if (missingReceiver or missingCaller) {
+		internal("", missingReceiver ? "missing member call receiver" : "missing caller for " + target->sval,
+			__FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
 ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller caller) {
 	if (func == Operation::VALIDITY) {
 		if (args.size() != 1u) {
@@ -1034,21 +1048,13 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		}
 		return (args[0].val %  args[1].val);
 	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
-		if (args.empty()) {
-			printf("internal:%s:%d: call (()) operator expected term\n", __FILE__, __LINE__);
-			return Value::X();
+		const Value *target = args.empty() ? nullptr : &args.front().val;
+		if (not validCall(target, func == Operation::MEMBER_CALL and args.size() < 2, caller.empty())) {
+			return Value::undef();
 		}
-		if (args[0].val.type != Value::LABEL) {
-			printf("internal:%s:%d: call (()) operator expected term, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
-			return Value::X();
-		}
-		string term = args[0].val.sval;
+		int termId = target->signature.id;
 		args.erase(args.begin());
-		if (caller.empty()) {
-			printf("internal:%s:%d: function calls (%s(%s)) not implemented\n", __FILE__, __LINE__, term.c_str(), ::to_string(args).c_str());
-			return Value::X();
-		}
-		return caller.evaluateCall(term, args, (func == Operation::MEMBER_CALL));
+		return caller.evaluateCall(termId, std::move(args));
 	} else if (func == Operation::CAST) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
@@ -1119,6 +1125,10 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 }
 
 ValRef Operation::evaluate(State values, vector<ValRef> expressions, TypeSet types, Caller caller) const {
+	if (numParams != 0) {
+		internal("", "call still has template parameters during evaluation", __FILE__, __LINE__);
+		return Value::undef();
+	}
 	vector<ValRef> args;
 	args.reserve(operands.size());
 	for (int i = 0; i < (int)operands.size(); i++) {
@@ -1396,21 +1406,13 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		}
 		return (args[0] %  args[1]);
 	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
-		if (args.empty()) {
-			printf("internal:%s:%d: call (()) operator expected term\n", __FILE__, __LINE__);
-			return Value::X();
+		const Value *target = args.empty() ? nullptr : &args.front();
+		if (not validCall(target, func == Operation::MEMBER_CALL and args.size() < 2, caller.empty())) {
+			return Value::undef();
 		}
-		if (args[0].type != Value::LABEL) {
-			printf("internal:%s:%d: call (()) operator expected term, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
-			return Value::X();
-		}
-		string term = args[0].sval;
+		int termId = target->signature.id;
 		args.erase(args.begin());
-		if (caller.empty()) {
-			printf("internal:%s:%d: function calls (%s(%s)) not implemented\n", __FILE__, __LINE__, term.c_str(), ::to_string(args).c_str());
-			return Value::X();
-		}
-		return caller.evaluateCallConstExpr(term, args, (func == Operation::MEMBER_CALL));
+		return caller.evaluateCallConstExpr(termId, std::move(args));
 	} else if (func == Operation::CAST) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
@@ -1481,6 +1483,10 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 }
 
 Value Operation::evaluateConstExpr(vector<Value> expressions, TypeSet types, CallerConstExpr caller) const {
+	if (numParams != 0) {
+		internal("", "call still has template parameters during evaluation", __FILE__, __LINE__);
+		return Value::undef();
+	}
 	vector<Value> args;
 	args.reserve(operands.size());
 	for (int i = 0; i < (int)operands.size(); i++) {

@@ -216,9 +216,9 @@ for the current interface.
   operator typing intrinsically in arithmetic for now. Once encoding
   types exist, custom operators can use ordinary terms with reserved
   names such as `operator+`.
-- Planned interface: reserve INVOKE for types. CALL and MEMBER_CALL own
-  their template operands. An integer on Operation counts them after the
-  target. The first runtime argument of either member builder is the
+- CALL and MEMBER_CALL own their template operands. Operation::numParams
+  counts them after the target. Reserve INVOKE for types once checked
+  call resolution is available. The first runtime argument of either member builder is the
   receiver. Split it out for lookup and retain it once for execution.
 - The host validates inputs in resolveTerm and returns only an ID.
   Query ordered outputs separately by ID. Drop template operands and

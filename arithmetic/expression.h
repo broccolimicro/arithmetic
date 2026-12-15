@@ -54,7 +54,7 @@ struct Expression {
 
 	Operand append(Expression arg);
 	vector<Operand> append(vector<Expression> arg);
-	Expression &push(int func, vector<Operand> args);
+	Expression &push(int func, vector<Operand> args, size_t numParams=0);
 
 	bool isUndef() const;
 	bool isNull() const;
@@ -176,9 +176,9 @@ Expression wireXor(vector<Expression> e0);
 Expression add(vector<Expression> e0);
 Expression mult(vector<Expression> e0);
 
-Expression memberCall(Expression recv, string funcName, vector<Expression> args);
-Expression memberCall(string funcName, vector<Expression> args);
-Expression call(string funcName, vector<Expression> args);
+Expression memberCall(Expression recv, string funcName, vector<Expression> args, vector<Expression> params={});
+Expression memberCall(string funcName, vector<Expression> args, vector<Expression> params={});
+Expression call(string funcName, vector<Expression> args, vector<Expression> params={});
 Expression invoke(Expression target, vector<Expression> params);
 Expression cast(string typeName, Expression e0);
 Expression construct(string typeName, vector<Expression> args);

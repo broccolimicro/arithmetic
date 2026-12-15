@@ -630,6 +630,7 @@ void Operation::loadOperators() {
 
 void Operation::set(int func, vector<Operand> args) {
 	this->func = (OpType)func;
+	numParams = 0;
 	this->operands = args;
 }
 
@@ -1648,9 +1649,7 @@ void Operation::tidy() {
 	}
 }
 
-std::string Operation::to_string(bool debug, ucs::ConstNetlist nets) const {
-	std::string result;
-	result += "e" + ::to_string(exprIndex) + " = ";
+string Operation::format(const vector<string> &args) const {
 	Operator op;
 	if (func >= 0 and func < (int)Operation::operators.size()) {
 		op = Operation::operators[func];
@@ -1659,31 +1658,38 @@ std::string Operation::to_string(bool debug, ucs::ConstNetlist nets) const {
 		printf("error: unrecognized operator\n");
 	}
 
-	result += op.prefix;
-	if (not operands.empty()) {
-		result += operands[0].to_string(debug, nets);
-	}
-
-	if (not op.trigger.empty()) {
-		result += op.trigger;
-	} else if (operands.size() > 1u) {
-		result += op.infix;
-	}
-
-	for (int i = 1; i < (int)operands.size(); i++) {
-		if (i != 1) {
+	string result = op.prefix;
+	for (size_t i = 0; i < args.size(); i++) {
+		result += args[i];
+		if (i == 0 and numParams != 0) {
+			result += "<";
+		} else if (i == numParams and not op.trigger.empty()) {
+			if (numParams != 0) {
+				result += ">";
+			}
+			result += op.trigger;
+		} else if (i+1 < args.size()) {
 			result += op.infix;
 		}
-		result += operands[i].to_string(debug, nets);
 	}
-	result += op.postfix;
+	return result + op.postfix;
+}
+
+std::string Operation::to_string(bool debug, ucs::ConstNetlist nets) const {
+	std::string result;
+	result += "e" + ::to_string(exprIndex) + " = ";
+	vector<string> args;
+	for (const Operand &arg : operands) {
+		args.push_back(arg.to_string(debug, nets));
+	}
+	result += format(args);
 	result += "  (" + ::to_string(func) + ")";
 	return result;
 }
 
 
 bool operator==(Operation o0, Operation o1) {
-	if (o0.func != o1.func or
+	if (o0.func != o1.func or o0.numParams != o1.numParams or
 		o0.operands.size() != o1.operands.size()) {
 		return false;
 	}

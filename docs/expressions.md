@@ -84,7 +84,17 @@ still applies, so parenthesize comparisons before combining them.
 | Boolean logic | `!a`, `a && b`, `a \|\| b`, `booleanXor(a, b)` |
 | Signal tests | `isValid(a)`, `isTrue(a)` |
 | Named calls | `call("f", {a, b})`, `memberCall(a, "f", {b})` |
+| Parameterized calls | `call("f", {a, b}, {width})`, `memberCall(a, "f", {b}, {width})` |
 | Conversion | `cast("real", a)` |
+
+Pass runtime arguments first. The optional final template parameter list
+defaults to `{}`. Both `memberCall(a, "f", {b}, {width})` and
+`memberCall("f", {a, b}, {width})` store `[f, width, a, b]`.
+`Operation::numParams` counts only the operands between the target and
+the first runtime argument. The receiver occupies that first argument
+slot. The formatter prints both forms as `(f<width>(a,b))` when those
+names are available. Use these overloads for graph construction only
+until [term resolution](typeset-proposal.md) consumes the parameters.
 
 The [operator implementations](../arithmetic/expression.cpp) map division
 to `Operation::INTDIV` and remainder to `Operation::INTMOD`. For multiple

@@ -259,10 +259,10 @@ Recommended order across the sections below
     bind UIDs, evaluate dependent defaults in order and diagnose missing
     or circular bindings. Test Buffer<W, D = W * 2> and one shared ID for
     fixed<8>, fixed<8, 0> and fixed<8, 0, 2>. Agree on specialization caching.
-[ ] Reserve INVOKE for types. Add an integer template parameter count
-    to Operation and extend CALL and MEMBER_CALL builders. Preserve the
-    boundary through copying, ordering, deduplication and substitution.
-    Test f<1>(2) versus f(1, 2) and both member builders.
+[x] Add Operation::numParams and extend CALL and MEMBER_CALL builders.
+    Preserve the boundary through copying, comparison, deduplication,
+    rewrite matching and substitution. Test both member builders.
+[ ] Reserve INVOKE for types when checked calls support specialization.
 [ ] Replace registry checkTypes with validation in resolveTerm. Split
     the first runtime argument out as the member receiver for lookup.
     Return only the ID and query ordered outputs by ID. Skip value-dependent

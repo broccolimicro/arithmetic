@@ -179,6 +179,8 @@ struct Operation {
 	static void loadOperators();
 
 	OpType func;
+	// CALL and MEMBER_CALL store template parameters immediately after the target.
+	size_t numParams = 0;
 	vector<Operand> operands;
 
 	// The expression index to map this operation to
@@ -214,6 +216,7 @@ struct Operation {
 
 	void tidy();
 
+	string format(const vector<string> &args) const;
 	std::string to_string(bool debug=false, ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
 };
 

@@ -26,6 +26,61 @@ TEST(Expression, CallConstnessDependsOnInputs) {
 	EXPECT_FALSE(invoke(fixed, {call("foo", {variable})}).isConstant());
 }
 
+TEST(Expression, CallParameterBoundary) {
+	Expression one = Expression::intOf(1);
+	Expression two = Expression::intOf(2);
+	Expression plain = call("f", {one, two});
+	Expression specialized = call("f", {two}, {one});
+	Expression noArgs = call("f", {}, {one, two});
+	EXPECT_EQ(plain.to_string(), "(f(1,2))");
+	EXPECT_EQ(specialized.to_string(), "(f<1>(2))");
+	EXPECT_EQ(noArgs.to_string(), "(f<1,2>())");
+	EXPECT_NE(specialized.to_string(true).find("f<i:1>(i:2)"), string::npos);
+	EXPECT_FALSE(areSame(plain, specialized));
+	EXPECT_FALSE(areSame(specialized, noArgs));
+
+	Expression combined = call("g", {plain, specialized, noArgs, specialized});
+	combined.tidy();
+	ASSERT_EQ(combined.size(), 4u);
+	const auto &args = combined.getExpr(combined.top.index)->operands;
+	ASSERT_EQ(args.size(), 5u);
+	EXPECT_EQ(args[2], args[4]);
+	for (size_t i = 0; i < 3; i++) {
+		ASSERT_TRUE(args[i+1].isExpr());
+		EXPECT_EQ(combined.getExpr(args[i+1].index)->numParams, i);
+	}
+
+	Expression empty = call("f", {});
+	empty.tidy();
+	EXPECT_EQ(empty.to_string(), "(f())");
+}
+
+TEST(Expression, MemberCallTemplateSubstitution) {
+	Expression width = Expression::varOf(0);
+	Expression receiver = Expression::intOf(3);
+	Expression arg = Expression::intOf(4);
+	Expression expr = memberCall(receiver, "send", {arg}, {width});
+	EXPECT_TRUE(areSame(expr, memberCall("send", {receiver, arg}, {width})));
+	EXPECT_FALSE(expr.isConstant());
+	Expression copy = expr;
+	copy.substitute({0}, {Expression::intOf(8)});
+	copy.tidy();
+	EXPECT_TRUE(copy.isConstant());
+	EXPECT_EQ(copy.to_string(), "(send<8>(3,4))");
+	EXPECT_FALSE(expr.isConstant());
+	EXPECT_EQ(memberCall(receiver, "send", {arg}).to_string(), "(send(3,4))");
+}
+
+TEST(Expression, CallParameterRewriteMatching) {
+	Expression x = Expression::varOf(0);
+	Expression one = Expression::intOf(1);
+	Expression plain = call("f", {one, x});
+	Expression specialized = call("f", {x}, {one});
+	RuleSet rules({specialized > x});
+	EXPECT_TRUE(arithmetic::search(plain, {plain.top}, rules).empty());
+	EXPECT_FALSE(arithmetic::search(specialized, {specialized.top}, rules).empty());
+}
+
 TEST(Expression, ArraySliceReadAndWrite) {
 	Value array = Value::arrOf({10, 20, 30, 40});
 	Expression slice(Operation::INDEX, vector<Operand>{Operand::varOf(0), Operand::intOf(1), Operand::intOf(3)});

@@ -199,9 +199,10 @@ vector<Operand> Expression::append(vector<Expression> arg) {
 	return result;
 }
 
-Expression &Expression::push(int func, vector<Operand> args) {
+Expression &Expression::push(int func, vector<Operand> args, size_t numParams) {
 	// add to operations list if doesn't exist
 	Operation arg(func, args);
+	arg.numParams = numParams;
 	if (not arg.hasUnresolvedIdentity()) {
 		for (Operand index : exprIndex()) {
 			auto candidate = getExpr(index.index);
@@ -441,7 +442,7 @@ bool areSame(Expression e0, Expression e1) {
 		const Operation &o0 = i.get();
 		const Operation &o1 = j.get();
 
-		if (o0.func != o1.func or
+		if (o0.func != o1.func or o0.numParams != o1.numParams or
 			o0.operands.size() != o1.operands.size()) {
 			return false;
 		}
@@ -562,26 +563,25 @@ Expression wireXor(vector<Expression> e0) { Expression e; return e.push(Operatio
 Expression add(vector<Expression> e0)        { Expression e; return e.push(Operation::ADD,         e.append(e0)); }
 Expression mult(vector<Expression> e0)       { Expression e; return e.push(Operation::MULTIPLY,    e.append(e0)); }
 
-Expression memberCall(Expression recv, string funcName, vector<Expression> args) {
+static Expression buildCall(Operation::OpType func, const string &name, const vector<Expression> &args, vector<Expression> params) {
+	size_t numParams = params.size();
+	params.insert(params.begin(), Expression::labelOf(name));
+	params.insert(params.end(), args.begin(), args.end());
+	Expression result;
+	return result.push(func, result.append(params), numParams);
+}
+
+Expression memberCall(Expression recv, string funcName, vector<Expression> args, vector<Expression> params) {
 	args.insert(args.begin(), recv);
-	args.insert(args.begin(), Expression::labelOf(funcName));
-
-	Expression result;
-	return result.push(Operation::MEMBER_CALL, result.append(args));
+	return memberCall(funcName, std::move(args), std::move(params));
 }
 
-Expression memberCall(string funcName, vector<Expression> args) {
-	args.insert(args.begin(), Expression::labelOf(funcName));
-
-	Expression result;
-	return result.push(Operation::MEMBER_CALL, result.append(args));
+Expression memberCall(string funcName, vector<Expression> args, vector<Expression> params) {
+	return buildCall(Operation::MEMBER_CALL, funcName, args, std::move(params));
 }
 
-Expression call(string funcName, vector<Expression> args) {
-	args.insert(args.begin(), Expression::labelOf(funcName));
-
-	Expression result;
-	return result.push(Operation::CALL, result.append(args));
+Expression call(string funcName, vector<Expression> args, vector<Expression> params) {
+	return buildCall(Operation::CALL, funcName, args, std::move(params));
 }
 
 Expression invoke(Expression target, vector<Expression> params) {

@@ -89,12 +89,14 @@ specify how to round the value.
 
 ## Interaction with substitution and cleanup
 
-Reserve `INVOKE` for types. Store the name, template expressions and
-runtime operands together in `CALL` or `MEMBER_CALL`. An integer
-`Operation::numParams` counts template operands immediately after the
-target. It excludes the receiver. Default it to zero. Include it in
-comparison, ordering and graph copies so `f<1>(2)` and `f(1, 2)` stay
-distinct even though their flat operands match.
+The [call builders](expressions.md) now store the name, template
+expressions and runtime operands together in `CALL` or `MEMBER_CALL`.
+`Operation::numParams` defaults to zero and counts template operands
+immediately after the target. It excludes the receiver. Comparison and
+graph copies preserve the distinction between `f<1>(2)` and `f(1, 2)`.
+Any future canonical ordering must include the count.
+
+Reserving `INVOKE` for types and resolving calls by ID remain planned.
 
 | Stage | Operands for `channel.send<W>(word)` | Parameter count |
 | --- | --- | --- |

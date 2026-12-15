@@ -710,12 +710,12 @@ All three template classes expose the same two evaluation paths.
 
 | Method | Expression evaluation | Suitable inputs |
 | --- | --- | --- |
-| `evaluateConst(types, caller)` | `checkTypes` for parameter expressions, `evaluateConstExpr` for bounds and defaults | Literal arguments and computations independent of state |
+| `evaluateConst(types, caller)` | `checkTypes` for parameters and bounds, `evaluateConstExpr` for defaults | Literal arguments and computations independent of state |
 | `evaluate(values, types, caller)` | `evaluate` followed by reading `.val` | State-dependent parameters, bounds, defaults, and host calls |
 
 Both paths resolve signatures through `TypeSet`. For constant declarations,
 `SignatureTemplate::evaluateConst` checks and folds a copy of each parameter
-expression. It uses the resulting value directly, including its inferred
+and bound expression. It uses the resulting value directly, including its inferred
 signature. Literal values and folded results must be concrete, including
 any elements of aggregates. An invalid parameter stops the enclosing type
 lookup. For example, neither `fixed<1 + 2.5>` nor `fixed<2.5 + 1>` reaches
@@ -728,7 +728,7 @@ declaration retains its call expression. A runtime-only call or missing
 constant caller leaves the parameter nonconstant and produces a compiler
 error. Nested type arguments such as `chan<fixed<8>>` resolve inside out.
 
-Check calls in bounds, defaults and state-dependent declarations before
+Check calls in defaults and state-dependent declarations before
 evaluation. Those paths still execute expressions directly. Both paths
 diagnose a missing type and skip its bounds.
 
@@ -741,6 +741,11 @@ A type checks all parameter and member instances. For example, `fixedType()`
 is constant even though callers must supply its width.
 
 ### Bound validation
+
+After resolving the type, `evaluateConst` checks each bound in declaration
+order. For example, `wire[7 + 1]` and `wire[increment(7)]` both yield
+eight elements when the caller can fold `increment`. Mixed arithmetic
+such as `wire[1 + 2.5]` fails before integer and range validation.
 
 Both signature evaluators accept valid `Value::INT` dimensions from zero
 through `INT_MAX`, inclusive. The first invalid bound produces a compiler

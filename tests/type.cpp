@@ -1326,7 +1326,37 @@ TEST_F(BooleanTyping, ConstantConditionPreservesMatchingConcreteBranches) {
 	EXPECT_TRUE(ternary(flag, word, word, TypeSet()) == word);
 	EXPECT_TRUE(ternary(flag, matrix, matrix, TypeSet()) == matrix);
 	expectFailure(ternary(flag, word, matrix, TypeSet()), true);
-	expectFailure(ternary(flag, word, Signature(Signature::INTEGER), TypeSet()), true);
+	expectFailure(ternary(flag, word, Signature(Signature::INTEGER), TypeSet()), false);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RuntimeConditionPreservesUnconstrainedBranches) {
+	Signature flag(Signature::TYPE, boolId);
+	for (Signature::Kind kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		Signature branch(kind);
+		EXPECT_TRUE(ternary(flag, branch, branch, *this) == branch);
+	}
+	expectFailure(ternary(flag, Signature(Signature::INTEGER), Signature(Signature::REAL), *this), true);
+	expectFailure(ternary(flag, Signature(Signature::WIRE), Signature(Signature::BOOL), *this), true);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, TernaryBindsEitherBranchToItsConcretePeer) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature wire(Signature::TYPE, wireId);
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature other = fixedSignature(16).evaluateConst(*this);
+	for (Signature condition : {flag, Signature(Signature::BOOL)}) {
+		for (Signature literal : {Signature(Signature::INTEGER), Signature(Signature::REAL)}) {
+			EXPECT_TRUE(ternary(condition, word, literal, *this) == word);
+			EXPECT_TRUE(ternary(condition, literal, word, *this) == word);
+		}
+		EXPECT_TRUE(ternary(condition, Signature(Signature::BOOL), flag, *this) == flag);
+		EXPECT_TRUE(ternary(condition, wire, Signature(Signature::WIRE), *this) == wire);
+		expectFailure(ternary(condition, word, other, *this), true);
+		expectFailure(ternary(condition, flag, Signature(Signature::INTEGER), *this), true);
+		expectFailure(ternary(condition, Signature(Signature::BOOL), wire, *this), true);
+	}
 	EXPECT_TRUE(is_clean());
 }
 

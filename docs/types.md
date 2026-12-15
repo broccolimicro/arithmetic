@@ -273,7 +273,7 @@ track these separately.
 | Area | Implemented | Pending |
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
-| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
+| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and standalone ternary inference | Graph-level ternary checking, truthiness, ordering, concrete arithmetic and casts |
 | Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
 | Templates and calls | Substitution, invocation folding, overload selection and dispatch by specialization ID | Dependent defaults and tuple results |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
@@ -512,17 +512,18 @@ the three operand signatures. The condition must be a scalar Boolean.
 A constant `BOOL` needs no registry. A concrete condition must match
 the registered `bool`. A wire cannot serve as the condition.
 
-When all three operands are constants, both branches must be compatible
-even if the condition is known. The result is their `commonType`.
-The helper rejects `true ? 1 : 2.5` because the branches have different
-unconstrained kinds.
+The branches determine the result even when the condition is known.
+Two unconstrained branches use `commonType`. With a runtime Boolean
+`flag`, the expression `flag ? 1 : 2` has an unconstrained `INTEGER`
+signature and a [runtime value](contextual-inference.md#encoding-and-constancy).
+Both `true ? 1 : 2.5` and `flag ? 1 : 2.5` fail because the branch
+kinds differ.
 
-Either kind of Boolean condition can select two concrete data branches
-with the same registry ID and identical ordered array bounds. The result
+For one unconstrained branch, `bindConstant` checks compatibility with
+the concrete branch in either position. Selecting between a `fixed<8>`
+value and `0` yields `fixed<8>`. Two concrete data branches must have
+the same registry ID and identical ordered array bounds. The result
 preserves that signature, including any zero-length dimensions.
-The helper still needs to handle a concrete condition selecting two
-unconstrained branches. The [intended result](contextual-inference.md#encoding-and-constancy)
-depends on the branches alone.
 
 For example, selecting between two `int[2][3]` values returns
 `int[2][3]`. Changing one branch to `int[3][2]` produces a compiler

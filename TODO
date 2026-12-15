@@ -255,7 +255,8 @@ Recommended order across the sections below
     calls with constant inputs inline when checkTypes receives a caller.
 [x] Check constant declaration parameters before type lookup (T08).
 [x] Check constant declaration bounds before range validation (T08).
-[x] Check supplied constant declaration defaults.
+[x] Check supplied constant declaration defaults and bind literals to the
+    declared type. Require exact signatures for typed data defaults.
 [ ] Establish how state-dependent declarations receive variable signatures (T08).
 [ ] Check precision when binding fixed-point template arguments.
     Keep existing fixed-point parameter declarations. Test width 8.0

@@ -254,7 +254,8 @@ Recommended order across the sections below
 [x] Require TypeSet::isConstExpr for constant calls. Fold eligible
     calls with constant inputs inline when checkTypes receives a caller.
 [x] Check constant declaration parameters before type lookup (T08).
-[ ] Check constant declaration defaults and bounds (T08). Establish
+[x] Check constant declaration bounds before range validation (T08).
+[ ] Check constant declaration defaults (T08). Establish
     how state-dependent declarations receive variable signatures.
 [ ] Check precision when binding fixed-point template arguments.
     Keep existing fixed-point parameter declarations. Test width 8.0

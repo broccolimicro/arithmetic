@@ -85,18 +85,25 @@ static Signature resolveSignature(const string &name, const vector<Value> &param
 	return result;
 }
 
+// Check a copy because folding rewrites the graph and its root.
+static Value checkConstant(Expression expr, TypeSet types, CallerConstExpr caller, const string &context) {
+	if (expr.top.isExpr() and checkTypes(expr, {}, types, caller).empty()) {
+		return Value::undef();
+	}
+	if (not expr.top.isConst() or not isConcreteParameter(expr.top.cnst)) {
+		error("", "expected a constant " + context, __FILE__, __LINE__);
+		return Value::undef();
+	}
+	return expr.top.cnst;
+}
+
 Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
-	// Check a copy because folding rewrites the graph and its root.
 	std::vector<Value> params;
-	for (Expression param : this->params) {
-		if (param.top.isExpr() and checkTypes(param, {}, types, caller).empty()) {
+	for (const auto &param : this->params) {
+		params.push_back(checkConstant(param, types, caller, "template argument for " + name));
+		if (params.back().isUndef()) {
 			return Signature(Signature::UNKNOWN);
 		}
-		if (not param.top.isConst() or not isConcreteParameter(param.top.cnst)) {
-			error("", "expected a constant template argument for " + name, __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		params.push_back(param.top.cnst);
 	}
 
 	Signature result = resolveSignature(name, params, types);
@@ -106,7 +113,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
-		Value sz = arithmetic::evaluateConstExpr(bound, bound.top, types, caller);
+		Value sz = checkConstant(bound, types, caller, "array bound for " + name);
 		if (sz.isUndef() or not appendBound(result, sz)) {
 			return Signature(Signature::UNKNOWN);
 		}

@@ -2711,6 +2711,45 @@ TEST_F(ArithmeticType, EvaluatesSignatureParametersAndBoundsSeparately) {
 	expectSignature(signature, "buffer", {Value::intOf(9)}, {4, 2});
 }
 
+TEST_F(ArithmeticType, ChecksConstantBoundArithmeticBeforeRangeValidation) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression bound : {one + real, real + one, Expression::varOf(0)}) {
+		SignatureTemplate declaration("wire", {}, {one, bound});
+		Signature result = declaration.evaluateConst(*this);
+		EXPECT_TRUE(result.empty());
+		EXPECT_TRUE(result.bounds.empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	SignatureTemplate valid("wire", {}, {Expression::intOf(7) + one});
+	expectSignature(valid.evaluateConst(*this), "wire", {}, {8});
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, ChecksConstantBoundsOnCopiesAndStopsAtFirstFailure) {
+	RecordingCaller caller;
+	Expression seven = Expression::intOf(7);
+	Expression bound = call("increment", {seven});
+	SignatureTemplate valid("wire", {}, {bound});
+	expectSignature(valid.evaluateConst(*this, caller), "wire", {}, {8});
+	EXPECT_EQ(caller.calls, vector<int>({7}));
+	const Expression &original = valid.bounds.front();
+	ASSERT_TRUE(original.top.isExpr());
+	EXPECT_EQ(original.getExpr(original.top.index)->operands.front().cnst.type, Value::LABEL);
+
+	SignatureTemplate invalid("wire", {}, {seven, call("test", {seven}), bound});
+	Signature result = invalid.evaluateConst(*this, caller);
+	EXPECT_TRUE(result.empty());
+	EXPECT_TRUE(result.bounds.empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(selections, 2);
+	EXPECT_EQ(caller.calls, vector<int>({7}));
+}
+
 TEST_F(ArithmeticType, AcceptsZeroAndMaximumArrayBounds) {
 	const int maximum = std::numeric_limits<int>::max();
 	SignatureTemplate declaration("wire", {}, {Expression::intOf(0), Expression::intOf(maximum)});

@@ -263,10 +263,11 @@ Recommended order across the sections below
     Preserve the boundary through copying, comparison, deduplication,
     rewrite matching and substitution. Test both member builders.
 [x] Reserve INVOKE and SignatureTemplate for types. Reject term parameters.
-[ ] Replace registry checkTypes with validation in resolveTerm. Split
-    the first runtime argument out as the member receiver for lookup.
-    Return only the ID and query ordered outputs by ID. Skip value-dependent
-    warnings during signature-only lookup.
+[x] Replace registry checkTypes with resolveTerm and termOutputs.
+    Exercise stable IDs, receiver selection, overloads and ordered outputs.
+[ ] Connect graph checking to resolveTerm. Split the first runtime
+    argument out as the member receiver. Query ordered outputs only on
+    success. Skip value-dependent warnings during signature-only lookup.
 [ ] Strip template operands after resolution, clear the count and test
     repeated checking without reselection. Preserve runtime arguments.
     Decide zero-output expression rules and test tuple unpacking once.

@@ -317,13 +317,14 @@ struct Registry {
         return -1;
     }
 
-    int resolveTerm(std::string, std::vector<Value>) { return -1; }
+    int resolveTerm(Signature, std::string, std::vector<Value>,
+                    std::vector<Signature>) { return -1; }
+    std::vector<Signature> termOutputs(int) const { return {}; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
     Signature::Kind builtinKind(int type) const {
         return type == 42 ? Signature::REAL : Signature::UNKNOWN;
     }
-    bool checkTypes(int, std::vector<Signature>) { return false; }
 };
 
 int main() {
@@ -372,11 +373,11 @@ directly.
 | Method | Host responsibility |
 | --- | --- |
 | `resolveType(name, params)` | Look up or create the ID for a type specialization. |
-| `resolveTerm(name, params)` | Legacy interface requirement, currently unused. |
+| `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
+| `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
 | `builtinKind(type)` | Classify a registered type ID for intrinsic operations. |
-| `checkTypes(func, args)` | Check argument signatures for a function call. |
 
 `builtinKind` returns a `Signature::Kind`. Signed and unsigned integers
 of any width return `INTEGER`. The current `fixed` and `ufixed` adapters return
@@ -389,11 +390,15 @@ The query leaves the concrete signature unchanged. For example,
 registry IDs. Compare their original signatures for type equality.
 Array dimensions belong to the signature and are checked separately.
 
-The [TypeSet proposal](typeset-proposal.md) describes unified call
-resolution and the planned division of responsibilities with the host.
+For a free call, pass `Signature(Signature::UNKNOWN)` as the receiver.
+For a member call, pass the receiver separately and exclude it from
+`args`. The host uses the template values and argument signatures to
+select the overload. Query outputs only after a successful lookup.
+An empty output vector means the selected term produces no outputs.
 
-The last three methods in the example are stubs. Signature evaluation uses
-only the first two.
+The example only implements type lookup and classification. See the
+[call resolution design](typeset-proposal.md) for examples and the
+remaining work to connect the registry to expression checking.
 
 ### Infer the identity result
 

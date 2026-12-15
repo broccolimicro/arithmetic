@@ -1,8 +1,8 @@
 # Proposal for TypeSet and call resolution
 
-**Status: design proposal.** The [current registry interface](types.md#provide-a-typeset)
-remains in use. The responsibilities below reflect the agreed direction.
-The C++ method names and return types are suggestions for review.
+The [registry interface](types.md#provide-a-typeset) now exposes term
+selection and output queries. The graph checker and evaluators still
+need to adopt the call resolution steps below.
 
 ## Keep declarations in the host
 
@@ -32,7 +32,7 @@ contains output signatures for one call is sufficient.
 ## Resolve a call and query its outputs
 
 The host selects and validates an overload in `resolveTerm`. This replaces
-the current name-only specialization step and the registry's Boolean
+the former name-only specialization step and the registry's Boolean
 `TypeSet::checkTypes`. The graph checker `arithmetic::checkTypes` remains.
 
 ```cpp
@@ -48,7 +48,7 @@ struct TypeSet {
 };
 ```
 
-The suggested `termOutputs` query returns signatures in declaration order.
+The `termOutputs` query returns signatures in declaration order.
 Only query a successful ID. A negative ID signals failure. An empty output
 list describes a successful call with no outputs. A later check of a
 resolved call can recover its outputs directly from its ID.

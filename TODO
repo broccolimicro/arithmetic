@@ -169,7 +169,7 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     Translate exclusive endpoints where required. See SEMANTICS.
 [x] Connect TYPED_ARRAY. Bind each constant use separately, check exact
     element signatures and retain nested empty dimensions (T05).
-[x] Connect EQUAL and NOT_EQUAL. Preserve exact mixed numeric constants
+[x] Connect EQUAL and NOT_EQUAL. Preserve exact numeric payloads
     and keep operand bindings distinct from the Boolean result.
 [ ] Connect TERNARY. Track branch conversions independently of the
     condition. Test a Boolean condition with numeric branches (T03).
@@ -183,7 +183,7 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
 [x] Require scalar Boolean operands for NOT, AND, OR and XOR. Accept
     BOOL constants with registered bool. All-constant Boolean and wire
     operations keep unconstrained results.
-[ ] Reject mixed INTEGER and REAL in commonType and constant arithmetic
+[x] Reject mixed INTEGER and REAL in commonType and constant arithmetic
     before folding. Update promotion tests for arithmetic, equality and
     ternary branches. Require explicit casts even for 1 and 1.0 (T02).
     Keep exact payload comparisons for compatible concrete values.

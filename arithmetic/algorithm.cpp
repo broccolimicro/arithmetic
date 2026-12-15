@@ -502,8 +502,7 @@ static Value foldCheckedConstant(const Operation &op, const Signature &result, T
 	args.reserve(op.operands.size());
 	bool valid = true;
 	for (const Operand &arg : op.operands) {
-		// Numeric Value operators otherwise convert to the left operand's kind.
-		args.push_back(result.kind == Signature::REAL ? realOf(arg.cnst) : arg.cnst);
+		args.push_back(arg.cnst);
 		valid = valid and arg.cnst.isValid();
 	}
 	Value value = Operation::evaluateConstExpr(op.func, std::move(args), types);

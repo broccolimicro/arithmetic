@@ -110,10 +110,9 @@ All failures return an empty signature.
 ### Find a common constant operand type
 
 `commonType(lhs, rhs)` takes two unconstrained scalar signatures.
-The agreed rule requires matching kinds wherever operands need a common
+The helper requires matching kinds wherever operands need a common
 type. Mixing `INTEGER` and `REAL` requires an explicit cast. Wire gates
-still accept mixed data through validity. The current helper still promotes
-mixed numeric operands to `REAL` (see [BUGS](../BUGS) T02).
+still accept mixed data through validity.
 
 Incompatible constants produce a compiler error. Passing a resolved,
 empty or array signature to this scalar helper is an internal failure.
@@ -479,8 +478,7 @@ For two unconstrained constants, `equal(lhs, rhs, types)` and
 `notEqual(lhs, rhs, types)` check compatibility with `commonType` and
 return an unconstrained `Signature::BOOL`. An empty `TypeSet()` suffices.
 For example, `1 == 2` has operand kind `INTEGER` and result kind `BOOL`.
-The current helper also accepts `1 == 2.5`, which the revised contract
-requires it to reject without an explicit cast (T02).
+The checker rejects `1 == 2.5` without an explicit cast.
 
 Two concrete data operands must share a registry ID and ordered array
 bounds. Their result is the registered scalar `bool`. With one concrete
@@ -509,8 +507,8 @@ the registered `bool`. A wire cannot serve as the condition.
 
 When all three operands are constants, both branches must be compatible
 even if the condition is known. The result is their `commonType`.
-The current helper accepts `true ? 1 : 2.5`. The agreed rule rejects that
-combination without a cast.
+The helper rejects `true ? 1 : 2.5` because the branches have different
+unconstrained kinds.
 
 Either kind of Boolean condition can select two concrete data branches
 with the same registry ID and identical ordered array bounds. The result

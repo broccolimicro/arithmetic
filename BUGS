@@ -131,30 +131,17 @@ T01  arithmetic/operation.cpp, Operation::tidy and arithmetic/algorithm.cpp, tid
      Test diagnostics before and after cleanup, including a constant
      paired with a variable. Preserve necessary template evaluation.
 
-T02  arithmetic/type.cpp, arithmetic/operation.cpp and arithmetic/value.cpp
-     The agreed typing rules reject mixed unconstrained INTEGER and REAL
-     without an explicit cast. commonType and checked arithmetic still
-     promote them, so even 1 == 1.0 passes checking. Reject these uses
-     before folding. Preserve valid bindings to a concrete fixed-point
-     type and exact comparison of compatible payloads.
-
-     Standalone addition
-     converts the right operand to the left kind, so
-     1 + 2.5 yields integer 3 and 2.5 + 1 yields real 3.5. Checked
-     arithmetic promotes both operands and yields real 3.5 either way.
-
-     Verified with two copies of T<1 + 2.5> and a recording TypeSet.
-     tidy(types) passes INT 3 to resolveType. checkTypes passes REAL 3.5.
-     The host can select different specializations for the same source.
-     Compare both orders through cleanup, checking, template evaluation
-     and runtime evaluation.
+T02  arithmetic/algorithm.cpp, tidy and unchecked arithmetic
+     checkTypes rejects T<1 + 2.5> and T<2.5 + 1> before registry lookup.
+     Unchecked cleanup can still hide the error. Standalone addition
+     converts the right operand to the left kind. Running tidy first can
+     therefore pass INT 3 or REAL 3.5 to resolveType. Preserve the original
+     operands until the checker has validated their kinds.
 
 T03  arithmetic/operation.cpp, TERNARY
-     Constant inference for true ? 1 : 2.5 should reject mixed kinds but yields REAL. Evaluation returns
-     INT 1 directly. Both evaluation paths select the raw branch using
-     Value::operator bool(). U(BOOL) ? 1 : 3 selects INT 3. The intended
-     propagation of U, N and X remains open. Test these states separately
-     from branch type conversion.
+     Both evaluation paths select the raw branch using Value::operator
+     bool(). U(BOOL) ? 1 : 3 selects INT 3. The intended propagation of
+     U, N and X remains open. Test these states independently of typing.
 
 T04  arithmetic/expression.cpp, construct and arithmetic/operation.cpp, STRUCT
      Both evaluators take a LABEL and build a named structure without a

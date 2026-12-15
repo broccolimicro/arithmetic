@@ -90,10 +90,6 @@ Signature commonType(Signature lhs, Signature rhs) {
 	if (lhs.kind == rhs.kind) {
 		return lhs;
 	}
-	if ((lhs.kind == Signature::INTEGER and rhs.kind == Signature::REAL)
-			or (lhs.kind == Signature::REAL and rhs.kind == Signature::INTEGER)) {
-		return Signature(Signature::REAL);
-	}
 	error("", "incompatible constant operand types", __FILE__, __LINE__);
 	return Signature(Signature::UNKNOWN);
 }

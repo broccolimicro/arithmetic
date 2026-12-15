@@ -17,6 +17,7 @@ _INTERFACE_ARG(TypeSet,
 	(int, resolveTerm, (Signature receiver, std::string name, std::vector<Value> params, std::vector<Signature> args),
 		(receiver, name, params, args)),
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
+	(bool, isConstExpr, (int termId) const, (termId)),
 	(int, resolveMember, (int type, string name) const, (type, name)),
 	(Signature, memberType, (int type, int member) const, (type, member)),
 	(Signature::Kind, builtinKind, (int type) const, (type))

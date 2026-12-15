@@ -41,6 +41,7 @@ struct TypeSet {
     int resolveTerm(Signature receiver, std::string name,
                     std::vector<Value> params, std::vector<Signature> args);
     std::vector<Signature> termOutputs(int termId) const;
+    bool isConstExpr(int termId) const;
 
     int resolveMember(int type, std::string name) const;
     Signature memberType(int type, int member) const;
@@ -52,6 +53,10 @@ The `termOutputs` query returns signatures in declaration order.
 Only query a successful ID. A negative ID signals failure. An empty output
 list describes a successful call with no outputs. A later check of a
 resolved call can recover its outputs directly from its ID.
+
+`isConstExpr(id)` records permission to execute a specialization at
+compile time. A host can provide a constant evaluator while withholding
+permission for stateful terms. See [call folding](type-checker.md#folding-eligible-calls).
 
 For free calls the receiver signature is empty. For member calls the
 first runtime argument is the receiver. Both member builders use this

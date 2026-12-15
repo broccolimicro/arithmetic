@@ -276,9 +276,10 @@ updates roots.
 - `expr.top.isConst()` checks for a literal root. `expr.isConstant()` scans
   the stored graph for variables, undefined operands and unstable literals.
   A graph like `x - x` still contains a variable before simplification.
-  Calls with constant arguments and a constant receiver, if present,
-  count as constant. For example, `foo(8)` passes this check even when
-  no host caller is available. Executing it requires a selected ID and a
+  Use `expr.isConstant(types)` for calls. Each target must be resolved,
+  the registry must approve its ID through `isConstExpr`, and all inputs
+  including a receiver must be constant. This query does not execute any
+  calls. Execution also requires a
   [constant caller](evaluation.md#calls-and-type-services).
 
 ## Build guards from states

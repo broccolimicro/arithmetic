@@ -9,20 +9,20 @@
 using namespace arithmetic;
 using namespace std;
 
-TEST(Expression, CallConstnessDependsOnInputs) {
+TEST(Expression, UnresolvedCallsAreNotConstant) {
 	Expression literal = Expression::intOf(8);
 	Expression variable = Expression::varOf(0);
 	Expression receiver = Expression::structOf("Point", {1, 2});
 	Expression fixed(Value::typeOf("fixed"));
 
-	EXPECT_TRUE(call("foo", {literal}).isConstant());
+	EXPECT_FALSE(call("foo", {literal}).isConstant());
 	EXPECT_FALSE(call("foo", {variable}).isConstant());
-	EXPECT_TRUE(call("foo", {call("bar", {literal})}).isConstant());
+	EXPECT_FALSE(call("foo", {call("bar", {literal})}).isConstant());
 	EXPECT_FALSE(call("foo", {call("bar", {variable})}).isConstant());
-	EXPECT_TRUE(memberCall(receiver, "foo", {literal}).isConstant());
+	EXPECT_FALSE(memberCall(receiver, "foo", {literal}).isConstant());
 	EXPECT_FALSE(memberCall(variable, "foo", {literal}).isConstant());
 	EXPECT_FALSE(memberCall(receiver, "foo", {variable}).isConstant());
-	EXPECT_TRUE(invoke(fixed, {call("foo", {literal})}).isConstant());
+	EXPECT_FALSE(invoke(fixed, {call("foo", {literal})}).isConstant());
 	EXPECT_FALSE(invoke(fixed, {call("foo", {variable})}).isConstant());
 }
 
@@ -65,7 +65,7 @@ TEST(Expression, MemberCallTemplateSubstitution) {
 	Expression copy = expr;
 	copy.substitute({0}, {Expression::intOf(8)});
 	copy.tidy();
-	EXPECT_TRUE(copy.isConstant());
+	EXPECT_FALSE(copy.isConstant());
 	EXPECT_EQ(copy.to_string(), "(send<8>(3,4))");
 	EXPECT_FALSE(expr.isConstant());
 	EXPECT_EQ(memberCall(receiver, "send", {arg}).to_string(), "(send(3,4))");

@@ -654,7 +654,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 
 static Signature checkOperation(OperationSet operations, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
-		TypeSet types, Mapping<Operand> &replacements) {
+		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
 	Operation curr = original;
 	curr.apply(replacements);
 	if (curr.func == Operation::INVOKE or curr.func == Operation::CALL or curr.func == Operation::MEMBER_CALL) {
@@ -662,9 +662,30 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 			return arg.isExpr() and expressions[arg.index].empty();
 		});
 		if (curr.func != Operation::INVOKE) {
-			// Calls remain executable operations even when every input is constant.
 			Signature result = failed ? Signature(Signature::UNKNOWN) : checkCall(curr, variables, expressions, types);
 			operations.setExpr(curr);
+			if (result.empty() or caller.empty()) {
+				return result;
+			}
+			vector<Value> args;
+			for (size_t i = 1; i < curr.operands.size(); ++i) {
+				const Operand &arg = curr.operands[i];
+				if (not arg.isConst() or arg.cnst.isUnstable()) {
+					return result;
+				}
+				args.push_back(arg.cnst);
+			}
+			int id = curr.operands.front().cnst.signature.id;
+			if (not types.isConstExpr(id)) {
+				return result;
+			}
+			Value value = caller.evaluateCallConstExpr(id, std::move(args));
+			if (value.isUndef()) {
+				replacements.set(curr.op(), Operand::undef());
+				return Signature(Signature::UNKNOWN);
+			}
+			value.signature = result;
+			replacements.set(curr.op(), Operand(value));
 			return result;
 		}
 		// Redirect folded dependencies before cleanup, even on a failed lookup.
@@ -771,7 +792,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 }
 
 std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
-		const std::vector<Signature> &variables, TypeSet types) {
+		const std::vector<Signature> &variables, TypeSet types, CallerConstExpr caller) {
 	Mapping<Operand> replacements(Operand::undef(), true);
 	std::vector<Signature> expressions;
 	// A failed operation has an empty signature but has already been checked.
@@ -796,7 +817,7 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 				}
 			}
 			if (ready) {
-				expressions[index] = checkOperation(operations, *op, variables, expressions, types, replacements);
+				expressions[index] = checkOperation(operations, *op, variables, expressions, types, caller, replacements);
 			}
 		}
 		// UpIterator diagnoses missing operations before yielding their indices.
@@ -813,9 +834,9 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	return results;
 }
 
-Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types) {
+Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types, CallerConstExpr caller) {
 	std::vector<Operand> roots = {expression.top};
-	auto results = checkTypes(expression, roots, variables, types);
+	auto results = checkTypes(expression, roots, variables, types, caller);
 	expression.top = roots.front();
 	return results.front();
 }

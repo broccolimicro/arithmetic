@@ -18,7 +18,7 @@ struct SignatureTemplate {
 	std::vector<Expression> params;
 	std::vector<Expression> bounds;
 
-	bool isConst() const;
+	bool isConst(TypeSet types=TypeSet()) const;
 	Signature evaluateConst(TypeSet types, CallerConstExpr caller=CallerConstExpr()) const;
 	Signature evaluate(State values, TypeSet types, Caller caller) const;
 };
@@ -31,7 +31,7 @@ struct InstanceTemplate {
 	SignatureTemplate type;
 	Expression defaultValue;
 
-	bool isConst() const;
+	bool isConst(TypeSet types=TypeSet()) const;
 	Instance evaluateConst(TypeSet types, CallerConstExpr caller=CallerConstExpr()) const;
 	Instance evaluate(State values, TypeSet types, Caller caller) const;
 };
@@ -44,7 +44,7 @@ struct TypeTemplate {
 	std::vector<InstanceTemplate> params;
 	std::vector<InstanceTemplate> members;
 
-	bool isConst() const;
+	bool isConst(TypeSet types=TypeSet()) const;
 	Type evaluateConst(TypeSet types, CallerConstExpr caller=CallerConstExpr()) const;
 	Type evaluate(State values, TypeSet types, Caller caller) const;
 };

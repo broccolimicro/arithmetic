@@ -201,6 +201,7 @@ struct ArithmeticType : testing::Test {
 			return Signature::UNKNOWN;
 		}
 	}
+	bool isConstExpr(int) const { return false; }
 	vector<Signature> termOutputs(int) const {
 		ADD_FAILURE() << "unexpected term output query";
 		return {};
@@ -268,6 +269,10 @@ struct TermRegistry : ArithmeticType {
 			}
 		}
 		return -1;
+	}
+
+	bool isConstExpr(int id) const {
+		return id == 7 or id == 8 or id == 10 or id == 17;
 	}
 
 	vector<Signature> termOutputs(int id) const {
@@ -2149,15 +2154,75 @@ struct RecordingCaller {
 	}
 };
 
-TEST_F(TermRegistry, DispatchesSpecializationsByIdWithoutRegistry) {
+TEST_F(TermRegistry, EligibilityDependsOnSpecializationAndOnlyLimitsConstantDispatch) {
 	RecordingCaller caller;
 	for (int width : {8, 16}) {
 		Expression expr = call("foo", {call("ready", {})}, {Expression::intOf(width)});
 		ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
-		EXPECT_TRUE(areSame(evaluateConstExpr(expr, expr.top, TypeSet(), caller), Value::boolOf(true)));
+		EXPECT_FALSE(expr.isConstant());
+		EXPECT_EQ(expr.isConstant(*this), width == 8);
 		EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(), TypeSet(), caller).val, Value::boolOf(true)));
+		caller.calls.clear();
+		ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == flag);
+		if (width == 8) {
+			EXPECT_EQ(caller.calls, vector<int>({10, 17}));
+			ASSERT_TRUE(expr.top.isConst());
+			EXPECT_TRUE(expr.top.cnst.signature == flag);
+			EXPECT_EQ(expr.size(), 0u);
+		} else {
+			EXPECT_EQ(caller.calls, vector<int>({10}));
+			ASSERT_TRUE(expr.top.isExpr());
+			EXPECT_EQ(expr.size(), 1u);
+			EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, caller).isUndef());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			EXPECT_EQ(caller.calls, vector<int>({10}));
+		}
+		EXPECT_TRUE(is_clean());
+		caller.calls.clear();
 	}
-	EXPECT_EQ(caller.calls, vector<int>({10, 17, 10, 17, 10, 24, 10, 24}));
+	EXPECT_EQ(selections, 4);
+}
+
+TEST_F(TermRegistry, RequiresRegistryForDirectConstantDispatch) {
+	RecordingCaller caller;
+	Expression expr = call("ready", {});
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
+	EXPECT_TRUE(evaluateConstExpr(expr, expr.top, TypeSet(), caller).isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(caller.calls.empty());
+}
+
+TEST_F(TermRegistry, KeepsEligibleCallsWithRuntimeInputs) {
+	RecordingCaller caller;
+	Expression expr = call("foo", {Expression::varOf(0)}, {Expression::intOf(8)});
+	EXPECT_TRUE(checkTypes(expr, {flag}, *this, caller) == flag);
+	EXPECT_TRUE(expr.top.isExpr());
+	EXPECT_FALSE(expr.isConstant(*this));
+	EXPECT_TRUE(caller.calls.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, FoldsSharedMemberCallBeforeEnclosingInvocation) {
+	RecordingCaller caller;
+	SimpleOperationSet ops;
+	Operand three = Operand::intOf(3);
+	Operand four = ops.pushExpr(Operation(Operation::CALL, {Operand::labelOf("increment"), three}));
+	Operand width = ops.pushExpr(Operation(Operation::MEMBER_CALL, {Operand::labelOf("twice"), four}));
+	Operand fixed = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("fixed"), width}));
+	vector<Operand> roots = {fixed, width, width};
+	auto results = checkTypes(ops, roots, {}, *this, caller);
+	EXPECT_EQ(caller.calls, vector<int>({7, 8}));
+	ASSERT_EQ(lookups.size(), 1u);
+	ASSERT_EQ(lookups[0].params.size(), 1u);
+	expectInteger(lookups[0].params[0], 8);
+	EXPECT_TRUE(lookups[0].params[0].signature == word);
+	EXPECT_TRUE(results[0] == Signature(Signature::TYPE, 0));
+	EXPECT_TRUE(results[1] == word);
+	EXPECT_TRUE(roots[1] == roots[2]);
+	EXPECT_EQ(ops.size(), 0u);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -2165,7 +2230,7 @@ TEST_F(TermRegistry, EvaluatesReceiverBeforeMemberCall) {
 	RecordingCaller caller;
 	Expression expr = memberCall(call("increment", {Expression::intOf(3)}), "twice", {});
 	ASSERT_TRUE(checkTypes(expr, {}, *this) == word);
-	expectInteger(evaluateConstExpr(expr, expr.top, TypeSet(), caller), 8);
+	expectInteger(evaluateConstExpr(expr, expr.top, *this, caller), 8);
 	expectInteger(evaluate(expr, expr.top, State(), TypeSet(), caller).val, 8);
 	EXPECT_EQ(caller.calls, vector<int>({7, 8, 7, 8}));
 	EXPECT_TRUE(is_clean());
@@ -2230,6 +2295,8 @@ TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
 	TypeTemplate declaration("Block",
 		{InstanceTemplate("size", ufixedSignature(16), initial)},
 		{InstanceTemplate("data", buffer)});
+	EXPECT_FALSE(declaration.isConst());
+	EXPECT_TRUE(declaration.isConst(*this));
 	for (bool constant : {true, false}) {
 		Type result = constant ? declaration.evaluateConst(*this, caller) : declaration.evaluate(State(), *this, caller);
 		ASSERT_EQ(result.params.size(), 1u);

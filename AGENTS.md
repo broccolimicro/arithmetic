@@ -222,14 +222,15 @@ the current interface.
   the receiver. Split it out for lookup and retain it once for execution.
 - The host validates inputs in resolveTerm and returns only an ID.
   Query ordered outputs separately by ID. Drop template operands and
-  reset the count on success. Dispatch by ID in both evaluators.
-  Today calls still use names. Graph checking has yet to use resolveTerm.
+  reset the count on success. Graph checking resolves single-output calls
+  and reuses selected IDs. Both evaluators still require labels.
 - Keep fixed/ufixed template parameters fixed-point. Apply the same
   warning policy to template arguments and data. Defer term-valued template parameters
   until term signatures include argument types.
 - Represent multiple outputs as an anonymous tuple in declaration order.
   Evaluate once and unpack by position, checking arity and signatures.
-  Tuple storage and zero-output expressions remain open.
+  Tuple storage remains open. Reject zero-output calls in expressions.
+  Zero-input calls can return a value.
 
 ## Rewriting and planned synchronization
 

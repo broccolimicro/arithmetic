@@ -1,8 +1,8 @@
 # Proposal for TypeSet and call resolution
 
 The [registry interface](types.md#provide-a-typeset) now exposes term
-selection and output queries. The graph checker and evaluators still
-need to adopt the call resolution steps below.
+selection and output queries. The graph checker selects single-output calls.
+Evaluator dispatch by ID and tuple results remain planned.
 
 ## Keep declarations in the host
 
@@ -96,7 +96,7 @@ immediately after the target. It excludes the receiver. Comparison and
 graph copies preserve the distinction between `f<1>(2)` and `f(1, 2)`.
 Any future canonical ordering must include the count.
 
-`INVOKE` now specializes types only. Resolving calls by ID remains planned.
+`INVOKE` now specializes types only. The checker resolves calls by ID.
 
 | Stage | Operands for `channel.send<W>(word)` | Parameter count |
 | --- | --- | --- |
@@ -107,15 +107,15 @@ Any future canonical ordering must include the count.
 1. Fold template expressions to values and infer runtime signatures in
    the existing dependency walk. Preserve a deferred call during partial
    substitution. Keep nested type invocations eligible for folding.
-2. Resolve the complete call. On success replace the target with the
-   concrete term, erase the template operands and reset the count.
-   The ID identifies the specialization. Preserve shared dependencies
+2. Resolve the complete call and query outputs by ID. On success with
+   one output, replace the target with the concrete term, erase the
+   template operands and reset the count. Preserve shared dependencies
    that other roots still use.
-3. Query outputs by ID. Both constant and runtime dispatch use the same
-   ID and receive only runtime arguments, including any receiver.
+3. Planned dispatch will use the same ID for constant and runtime
+   evaluation and receive only runtime arguments, including any receiver.
 
 `SignatureTemplate` uses only `resolveType`. Migrate the name-based
-caller interfaces when checked calls produce concrete IDs.
+caller interfaces to consume the IDs produced by checked calls.
 Passing terms as template parameters is deferred. If supported later,
 term signatures will include argument types to identify the overload.
 
@@ -124,6 +124,7 @@ term signatures will include argument types to identify the overload.
 A term describes circuit behavior. Its ID identifies what runs. The output
 signatures describe the data produced by that circuit.
 
+- Zero outputs produce a compiler error in an expression. Zero inputs are allowed.
 - One output gives the call expression that output's signature.
 - Multiple outputs form an anonymous structure (tuple) in declaration
   order. Preserve a separate signature for each position, including bounds.
@@ -135,10 +136,9 @@ project both results from that evaluation. A tuple can contain different
 types and must preserve the existing [anonymous structure identity
 rules](types.md#structures-and-member-labels).
 
-The current `Signature` describes a single kind, ID and shape. The proposed
-`termOutputs(id)` result conveys tuple information across the interface. How the
-graph stores and unpacks that information, and whether a zero-output term
-can appear in a value expression, remain open.
+The current `Signature` describes a single kind, ID and shape.
+`termOutputs(id)` carries the full output list. The checker diagnoses
+multiple outputs as unsupported until the graph can store and unpack tuples.
 
 ## Operator typing now and later
 

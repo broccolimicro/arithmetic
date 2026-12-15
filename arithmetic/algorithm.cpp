@@ -1,4 +1,5 @@
 #include "algorithm.h"
+#include "template.h"
 
 #include <common/standard.h>
 #include <common/text.h>
@@ -571,15 +572,101 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 	return array(element, elements);
 }
 
+static bool concreteParameter(const Value &value);
+
+static Signature checkCall(Operation &call, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types) {
+	Signature failed(Signature::UNKNOWN);
+	auto &operands = call.operands;
+	if (types.empty() or call.numParams >= operands.size() or not operands.front().isConst()) {
+		internal("", "missing registry or malformed call " + call.to_string(), __FILE__, __LINE__);
+		return failed;
+	}
+	const Value &target = operands.front().cnst;
+	size_t first = 1 + call.numParams;
+	bool member = call.func == Operation::MEMBER_CALL;
+	if (member and first == operands.size()) {
+		error("", "member call requires a receiver", __FILE__, __LINE__);
+		return failed;
+	}
+
+	int id = target.signature.id;
+	if (target.type == Value::LABEL) {
+		vector<Value> params;
+		for (size_t i = 1; i < first; ++i) {
+			if (not operands[i].isConst() or not concreteParameter(operands[i].cnst)) {
+				error("", "expected a constant template argument for " + target.sval, __FILE__, __LINE__);
+				return failed;
+			}
+			params.push_back(operands[i].cnst);
+		}
+		if (not checkTemplateParameters(params)) {
+			return failed;
+		}
+		Signature receiver(Signature::UNKNOWN);
+		vector<Signature> args;
+		for (size_t i = first; i < operands.size(); ++i) {
+			const Operand &arg = operands[i];
+			if (arg.isConst() and arg.cnst.type == Value::TYPE) {
+				error("", "expected data, found a type identifier", __FILE__, __LINE__);
+				return failed;
+			}
+			Signature input = arg.getSignature(variables, expressions);
+			if (input.empty()) {
+				return failed;
+			}
+			if (member and i == first) {
+				receiver = input;
+			} else {
+				args.push_back(input);
+			}
+		}
+		id = types.resolveTerm(receiver, target.sval, params, args);
+		if (id < 0) {
+			error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
+			return failed;
+		}
+	} else if (target.type != Value::TERM or id < 0 or call.numParams != 0) {
+		internal("", "invalid call target " + call.to_string(), __FILE__, __LINE__);
+		return failed;
+	}
+
+	vector<Signature> outputs = types.termOutputs(id);
+	if (outputs.empty()) {
+		error("", "term '" + target.sval + "' has no output for an expression", __FILE__, __LINE__);
+		return failed;
+	}
+	if (outputs.size() > 1) {
+		error("", "multiple call outputs are not yet supported", __FILE__, __LINE__);
+		return failed;
+	}
+	if (outputs.front().empty()) {
+		internal("", "missing output signature for " + target.sval, __FILE__, __LINE__);
+		return failed;
+	}
+	if (target.type == Value::LABEL) {
+		operands.front() = Operand(Value::termOf(target.sval, id));
+		operands.erase(operands.begin() + 1, operands.begin() + first);
+		call.numParams = 0;
+	}
+	return outputs.front();
+}
+
 static Signature checkOperation(OperationSet operations, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		TypeSet types, Mapping<Operand> &replacements) {
 	Operation curr = original;
 	curr.apply(replacements);
-	if (curr.func == Operation::INVOKE) {
+	if (curr.func == Operation::INVOKE or curr.func == Operation::CALL or curr.func == Operation::MEMBER_CALL) {
 		bool failed = any_of(original.operands.begin(), original.operands.end(), [&](const Operand &arg) {
 			return arg.isExpr() and expressions[arg.index].empty();
 		});
+		if (curr.func != Operation::INVOKE) {
+			// Calls remain executable operations even when every input is constant.
+			Signature result = failed ? Signature(Signature::UNKNOWN) : checkCall(curr, variables, expressions, types);
+			operations.setExpr(curr);
+			return result;
+		}
 		// Redirect folded dependencies before cleanup, even on a failed lookup.
 		// Comparing the operand lists would compare unresolved target names.
 		operations.setExpr(curr);

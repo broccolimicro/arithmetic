@@ -265,16 +265,18 @@ Recommended order across the sections below
 [x] Reserve INVOKE and SignatureTemplate for types. Reject term parameters.
 [x] Replace registry checkTypes with resolveTerm and termOutputs.
     Exercise stable IDs, receiver selection, overloads and ordered outputs.
-[ ] Connect graph checking to resolveTerm. Split the first runtime
+[x] Connect single-output graph checking to resolveTerm. Split the first runtime
     argument out as the member receiver. Query ordered outputs only on
     success. Skip value-dependent warnings during signature-only lookup.
-[ ] Strip template operands after resolution, clear the count and test
+[x] Strip template operands after resolution, clear the count and test
     repeated checking without reselection. Preserve runtime arguments.
-    Decide zero-output expression rules and test tuple unpacking once.
+    Reject zero-output calls in expressions. Permit zero inputs.
+[ ] Support multiple outputs and test tuple unpacking with one execution.
     Defer term template arguments until signatures include input types.
-[ ] Connect resolved IDs to CALL, MEMBER_CALL, CAST and STRUCT (T04).
+[ ] Connect resolved IDs to CALL and MEMBER_CALL (T10).
     Replace label-only dispatch and test distinct foo<8>(x) and foo<16>(x)
     specializations in both constant and runtime evaluation.
+[ ] Connect resolved IDs to CAST and STRUCT (T04).
 
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -397,8 +397,8 @@ select the overload. Query outputs only after a successful lookup.
 An empty output vector means the selected term produces no outputs.
 
 The example only implements type lookup and classification. See the
-[call resolution design](typeset-proposal.md) for examples and the
-remaining work to connect the registry to expression checking.
+[call resolution design](typeset-proposal.md) for examples and
+[graph resolution](type-checker.md#graph-resolution) for single-output calls.
 
 ### Infer the identity result
 

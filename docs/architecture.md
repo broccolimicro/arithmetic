@@ -241,7 +241,7 @@ See the [integration guide](integration.md) for ownership rules and working host
 | Interface | When to use it |
 | --- | --- |
 | [`ConstOperationSet` and `OperationSet`](../arithmetic/operation_set.h) | Expose operations stored in a host graph to read-only or mutating algorithms. Standalone expressions use `SimpleOperationSet`. |
-| [`TypeSet`](../arithmetic/type.h) | Supply name resolution and member lookup. The existing `checkTypes` hook concerns calls only and is unused by the evaluator. |
+| [`TypeSet`](../arithmetic/type.h) | Resolve types, look up members, select term IDs and report ordered outputs. |
 | [`Caller` and `CallerConstExpr`](../arithmetic/value.h) | Provide function and member-call behavior for runtime or constant operation evaluation. |
 | [`Minimizer`](../arithmetic/operation_set.h) | Run a custom graph transformation during minimization and return the operand mapping for its changes. |
 

@@ -158,6 +158,13 @@ T08  arithmetic/template.cpp, SignatureTemplate::evaluateConst
      Test both operand orders with a recording registry. Reject invalid
      arguments before lookup and retain valid nested calls and defaults.
 
+T10  arithmetic/operation.cpp, CALL and MEMBER_CALL
+     After checkTypes selects a term, operand zero is a TERM with the
+     specialization ID. Both evaluators require a LABEL and return X
+     before dispatching a checked call. Unchecked parameterized calls
+     pass template operands as runtime inputs. Dispatch by the selected
+     ID and preserve the member receiver exactly once.
+
 Open questions and incomplete features
 ---------------------------------------
 

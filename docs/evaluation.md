@@ -198,7 +198,9 @@ and calls `caller.evaluateCall(term, args, member)`.
 - `memberCall(obj, "f", {x})` passes the receiver first, followed by `x`,
   and sets `member` to true.
 
-Only execute calls with `numParams == 0`. Both evaluators currently
+Only execute label-based calls with `numParams == 0`. The graph checker
+replaces a selected label with a concrete `TERM`. Neither evaluator
+accepts that target yet. Both evaluators currently
 forward every operand after the label as a runtime argument. Evaluating
 an unresolved parameterized call would pass template values to the host
 and shift the receiver position for member calls.

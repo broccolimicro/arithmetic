@@ -179,8 +179,9 @@ struct ArithmeticType : testing::Test {
 		return (int)lookups.size() - 1;
 	}
 
-	int resolveTerm(string name, vector<Value> params) {
-		return name == "foo" and params.size() == 1 and areSame(params[0], Value::intOf(8)) ? 42 : -1;
+	int resolveTerm(string, vector<Value>) {
+		ADD_FAILURE() << "type resolution must not look up terms";
+		return -1;
 	}
 	int resolveMember(int, string) const { return -1; }
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
@@ -2042,7 +2043,7 @@ TEST_F(ArithmeticType, SharesFoldedParametersAndResolvedIdentities) {
 	Operand width = ops.pushExpr(Operation(Operation::MULTIPLY, {Operand::intOf(2), Operand::intOf(4)}));
 	Operand word = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("fixed"), width}));
 	Operand channel = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("chan"), word}));
-	Operand term = ops.pushExpr(Operation(Operation::INVOKE, {Value::termOf("foo"), width}));
+	Operand term(Value::termOf("foo", 42));
 	vector<Operand> roots = {channel, term, width, word, channel};
 	auto results = arithmetic::checkTypes(ops, roots, {}, *this);
 	ASSERT_EQ(results.size(), roots.size());
@@ -2171,11 +2172,35 @@ TEST_F(ArithmeticType, TidyDefersUnresolvedParameters) {
 	EXPECT_TRUE(lookups.empty());
 }
 
-TEST_F(ArithmeticType, TidyResolvesTermsWithComputedArguments) {
-	Expression expr = invoke(Expression(Value::termOf("foo")), {Expression::intOf(7) + Expression::intOf(1)});
-	expr.tidy(*this);
-	ASSERT_TRUE(expr.top.isConst());
-	EXPECT_TRUE(areSame(expr.top.cnst, Value::termOf("foo", 42)));
+TEST_F(ArithmeticType, DeclarationLookupNeverFallsBackToTerms) {
+	SignatureTemplate missing("", {Expression::intOf(8)});
+	for (bool constant : {true, false}) {
+		Signature result = constant ? missing.evaluateConst(*this) : missing.evaluate(State(), *this, Caller());
+		EXPECT_TRUE(result.empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(ArithmeticType, RejectsTermsAsTypeParameters) {
+	Value term = Value::termOf("foo", 42);
+	for (Value param : {term, Value::arrOf({term})}) {
+		SignatureTemplate declaration("chan", {Expression(param)});
+		for (bool constant : {true, false}) {
+			Signature result = constant ? declaration.evaluateConst(*this) : declaration.evaluate(State(), *this, Caller());
+			EXPECT_TRUE(result.empty());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			ASSERT_TRUE(is_clean());
+		}
+		Expression expr = invoke(Expression(Value::typeOf("chan")), {Expression(param)});
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
 	EXPECT_TRUE(lookups.empty());
 }
 
@@ -2212,27 +2237,31 @@ TEST_F(ArithmeticType, RequireConcreteRejectsDeferredInvocations) {
 TEST_F(ArithmeticType, FailedLookupsReportOnceInEitherMode) {
 	Expression unnamed = invoke(Expression(Value::typeOf("")), {Expression::intOf(8)});
 	Expression channel = invoke(Expression(Value::typeOf("chan")), {unnamed});
-	Expression term = invoke(Expression(Value::termOf("missing")), {Expression::intOf(8)});
 	for (bool requireConcrete : {false, true}) {
 		expectInvocationFailure(unnamed, *this, requireConcrete);
 		expectInvocationFailure(channel, *this, requireConcrete);
-		expectInvocationFailure(term, *this, requireConcrete);
 	}
 	EXPECT_TRUE(lookups.empty());
 }
 
-TEST(Invocation, PreservesTermTargetWithoutParameters) {
-	Expression expr = invoke(Expression(Value::termOf("f")), {});
-	ASSERT_TRUE(expr.top.isExpr());
-	const Operation *root = expr.getExpr(expr.top.index);
-	ASSERT_NE(root, nullptr);
-	EXPECT_EQ(root->func, Operation::INVOKE);
-	ASSERT_EQ(root->operands.size(), 1u);
-	ASSERT_TRUE(root->operands[0].isConst());
-	const Value &target = root->operands[0].cnst;
-	EXPECT_EQ(target.type, Value::TERM);
-	EXPECT_EQ(target.sval, "f");
-	EXPECT_EQ(target.signature.id, -1);
+TEST_F(ArithmeticType, InvocationDoesNotSpecializeTerms) {
+	for (Value target : {Value::termOf("foo"), Value::termOf("foo", 42)}) {
+		Expression expr = invoke(Expression(target), {Expression::intOf(8)});
+		expr.tidy(*this);
+		ASSERT_TRUE(expr.top.isExpr());
+		expectInvocationFailure(expr, *this, true);
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+
+		EXPECT_TRUE(arithmetic::invoke(target, {Value::intOf(8)}, *this).isUnstable());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
 }
 
 TEST_F(ArithmeticType, PreservesInvocationParameterOrderAndDependencies) {

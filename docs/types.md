@@ -351,8 +351,8 @@ The [signature evaluator](../arithmetic/template.cpp) performs three steps.
 1. Evaluate the parameter expressions in order. The registry receives
    `fixed` and the values `[12, -2, 2]`. The last value comes from the
    default radix.
-2. Call `resolveType`. If it returns a negative ID, try `resolveTerm` with
-   the same name and arguments. A successful type lookup takes precedence.
+2. Call `resolveType`. Both evaluators report a compiler error and return
+   an empty signature on failure. They skip bounds and never try a term lookup.
 3. Evaluate each bound in declaration order and append it to the signature.
    Here the expression at UID 1 plus one gives 8.
 
@@ -372,7 +372,7 @@ directly.
 | Method | Host responsibility |
 | --- | --- |
 | `resolveType(name, params)` | Look up or create the ID for a type specialization. |
-| `resolveTerm(name, params)` | Resolve a term when requested. |
+| `resolveTerm(name, params)` | Legacy interface requirement, currently unused. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
 | `builtinKind(type)` | Classify a registered type ID for intrinsic operations. |
@@ -646,9 +646,10 @@ See [SEMANTICS](../SEMANTICS) for migration from exclusive endpoints.
 ### Resolving an existing value
 
 `invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)
-that already selects the lookup path. A `TYPE` or `STRUCT` uses `resolveType`.
-A `TERM` uses `resolveTerm`. The function returns a copy with its `signature`
-resolved and any bounds preserved. It does not try the other namespace on failure. A failed lookup
+of `TYPE` or `STRUCT` and calls `resolveType`. The function returns a copy
+with its `signature` resolved and any bounds preserved. Both invocation
+and declaration lookup reject term parameters, including terms nested
+in aggregates, before calling the registry. A failed lookup
 reports an internal failure with the name and arguments and returns
 `Value::undef()`. An unsupported kind
 or empty interface produces a diagnostic and an unstable wire.

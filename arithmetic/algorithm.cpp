@@ -1028,7 +1028,7 @@ static bool canFoldInvocation(const Operation &op) {
 	}
 	// The target supplies the lookup name. Only its arguments must already be resolved.
 	const Value &target = op.operands.front().cnst;
-	if (target.type != Value::TYPE and target.type != Value::TERM and target.type != Value::STRUCT) {
+	if (target.type != Value::TYPE and target.type != Value::STRUCT) {
 		return false;
 	}
 	return all_of(next(op.operands.begin()), op.operands.end(), [](const Operand &arg) {

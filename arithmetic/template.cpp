@@ -37,6 +37,41 @@ static bool appendBound(Signature &result, const Value &size) {
 	return true;
 }
 
+static bool containsTerm(const Value &value) {
+	return value.type == Value::TERM or any_of(value.arr.begin(), value.arr.end(), containsTerm);
+}
+
+static bool validTypeParameters(const vector<Value> &params) {
+	if (any_of(params.begin(), params.end(), containsTerm)) {
+		error("", "terms are not supported as type parameters", __FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
+static string typeName(const string &name, const vector<Value> &params) {
+	string invocation = name + "<";
+	for (size_t i = 0; i < params.size(); ++i) {
+		if (i != 0) {
+			invocation += ", ";
+		}
+		invocation += params[i].to_string(false);
+	}
+	invocation += ">";
+	return invocation;
+}
+
+static Signature resolveSignature(const string &name, const vector<Value> &params, TypeSet types) {
+	if (not validTypeParameters(params)) {
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result(Signature::TYPE, types.resolveType(name, params));
+	if (result.empty()) {
+		error("", "unable to resolve type '" + typeName(name, params) + "'", __FILE__, __LINE__);
+	}
+	return result;
+}
+
 Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	// First evaluate the parameters
 	std::vector<Value> params;
@@ -44,22 +79,9 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 		params.push_back(arithmetic::evaluateConstExpr(param, param.top, types, caller));
 	}
 
-	// Then look up the type
-	Signature result(Signature::TYPE, types.resolveType(name, params));
+	Signature result = resolveSignature(name, params, types);
 	if (result.empty()) {
-		result = Signature(Signature::TERM, types.resolveTerm(name, params));
-	}
-
-	if (result.empty()) {
-		std::string typeName = name + "<";
-		for (size_t i = 0; i < params.size(); i++) {
-			if (i != 0) {
-				typeName += ",";
-			}
-			typeName += params[i].to_string(false);
-		}
-		typeName += ">";
-		error("", "unable to resolve '" + typeName + "' to a type or term", __FILE__, __LINE__);
+		return result;
 	}
 
 	// Then resolve array bounds expressions
@@ -80,10 +102,9 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 		params.push_back(arithmetic::evaluate(param, param.top, values, types, caller).val);
 	}
 
-	// Then look up the type
-	Signature result(Signature::TYPE, types.resolveType(name, params));
+	Signature result = resolveSignature(name, params, types);
 	if (result.empty()) {
-		result = Signature(Signature::TERM, types.resolveTerm(name, params));
+		return result;
 	}
 
 	// Then resolve array bounds expressions
@@ -233,23 +254,17 @@ TypeTemplate fixedType() {
 }
 
 Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
-	if (not types.empty() and (v0.type == Value::TYPE or v0.type == Value::STRUCT or v0.type == Value::TERM)) {
-		bool term = v0.type == Value::TERM;
-		int id = term ? types.resolveTerm(v0.sval, params) : types.resolveType(v0.sval, params);
+	if (not types.empty() and (v0.type == Value::TYPE or v0.type == Value::STRUCT)) {
+		if (not validTypeParameters(params)) {
+			return Value::undef();
+		}
+		int id = types.resolveType(v0.sval, params);
 		if (id >= 0) {
-			v0.signature = Signature(term ? Signature::TERM : Signature::TYPE, id, v0.signature.bounds);
+			v0.signature = Signature(Signature::TYPE, id, v0.signature.bounds);
 			return v0;
 		}
 
-		string invocation = v0.sval + "<";
-		for (size_t i = 0; i < params.size(); ++i) {
-			if (i != 0) {
-				invocation += ", ";
-			}
-			invocation += params[i].to_string(false);
-		}
-		invocation += ">";
-		internal("", (term ? "term not found " : "type not found ") + invocation, __FILE__, __LINE__);
+		internal("", "type not found " + typeName(v0.sval, params), __FILE__, __LINE__);
 		return Value::undef();
 	}
 	error("", "template operator not defined for '" + v0.typeName() + "'", __FILE__, __LINE__);

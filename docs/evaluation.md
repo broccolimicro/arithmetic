@@ -212,7 +212,7 @@ Use `evaluateConstExpr(expr, expr.top, TypeSet(), caller)` when the graph
 calls a function without performing registry lookups.
 
 `INVOKE` uses [`TypeSet`](../arithmetic/type.h) to resolve a parameterized
-type or term. `CAST` dispatches a named [value conversion](values.md#conversions).
+type or named structure. `CAST` dispatches a named [value conversion](values.md#conversions).
 These are separate from function dispatch and member selection.
 
 ## Interpret a result

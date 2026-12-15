@@ -154,8 +154,8 @@ For numeric `+`, `-`, `*`, and `/`, the left operand determines the numeric
 kind. The right operand is converted before the computation. For example,
 `Value::intOf(2) + Value::realOf(1.75)` produces integer 3. Reversing the
 operands produces real 3.75. Cast both inputs explicitly when precision matters.
-This behavior can disagree with the common type inferred for numeric
-constants. See [BUGS](../BUGS) T02.
+These low-level operations assume checked input. The checker rejects mixed
+unconstrained integer and real operands before folding. See [BUGS](../BUGS) T02.
 
 Numeric addition and division check unstable first, then neutral, then
 unknown. Thus a neutral integer plus an unknown integer is neutral.
@@ -170,7 +170,7 @@ Choose the comparison that matches the question.
   equal. Arrays and named structures compare their payloads recursively.
   The compiler checks nominal compatibility before evaluation. Nonvalid
   inputs propagate unstable, neutral, then unknown in priority order.
-- Numeric equality compares the represented values exactly, with no
+- Low-level numeric equality compares the represented values exactly, with no
   tolerance. `1 == 1.0` is true and `1 == 1.5` is false in either order.
   An integer can equal a real only when the real is integral and in the
   signed 64-bit range. Comparing directly preserves large integer values.

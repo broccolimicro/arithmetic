@@ -581,8 +581,8 @@ TEST(ConstantTyping, CommonTypeForEveryOrderedPair) {
 	using K = Signature::Kind;
 	const K kinds[] = {K::INTEGER, K::REAL, K::BOOL, K::WIRE};
 	const K expected[4][4] = {
-		{K::INTEGER, K::REAL, K::UNKNOWN, K::UNKNOWN},
-		{K::REAL, K::REAL, K::UNKNOWN, K::UNKNOWN},
+		{K::INTEGER, K::UNKNOWN, K::UNKNOWN, K::UNKNOWN},
+		{K::UNKNOWN, K::REAL, K::UNKNOWN, K::UNKNOWN},
 		{K::UNKNOWN, K::UNKNOWN, K::BOOL, K::UNKNOWN},
 		{K::UNKNOWN, K::UNKNOWN, K::UNKNOWN, K::WIRE}
 	};
@@ -796,8 +796,7 @@ TEST_F(BooleanTyping, ConstantEqualityInfersBoolWithoutRegistry) {
 			for (K rhs : {K::INTEGER, K::REAL, K::BOOL, K::WIRE}) {
 				SCOPED_TRACE(testing::Message() << "lhs " << lhs << ", rhs " << rhs);
 				Signature result = compare(Signature(lhs), Signature(rhs), TypeSet());
-				if (lhs == rhs or (lhs == K::INTEGER and rhs == K::REAL)
-						or (lhs == K::REAL and rhs == K::INTEGER)) {
+				if (lhs == rhs) {
 					EXPECT_TRUE(result == Signature(K::BOOL));
 					EXPECT_TRUE(is_clean());
 				} else {
@@ -942,11 +941,9 @@ TEST_F(BooleanTyping, EqualityRequiresTwoOperands) {
 	}
 }
 
-TEST(RootTyping, FoldsMixedEqualityWithoutRegistryOrRounding) {
+TEST(RootTyping, FoldsMatchingNumericEqualityWithoutRegistry) {
 	Expression one = Expression::intOf(1);
-	Expression large = Expression::intOf(9007199254740993LL);
-	for (Expression expr : {one == Expression::realOf(1.0), Expression::realOf(2.5) != one,
-			large != Expression::realOf(9007199254740992.0)}) {
+	for (Expression expr : {one == one, Expression::realOf(2.5) != Expression::realOf(1.0)}) {
 		Signature result = checkTypes(expr, {});
 		ASSERT_FALSE(result.empty());
 		EXPECT_TRUE(result == Signature(Signature::BOOL));
@@ -954,6 +951,25 @@ TEST(RootTyping, FoldsMixedEqualityWithoutRegistryOrRounding) {
 		EXPECT_EQ(expr.size(), 0u);
 	}
 	EXPECT_TRUE(is_clean());
+}
+
+TEST(RootTyping, RejectsMixedNumericConstantsBeforeFolding) {
+	for (auto op : {Operation::ADD, Operation::SUBTRACT, Operation::MULTIPLY, Operation::INTDIV,
+			Operation::INTMOD, Operation::EQUAL, Operation::NOT_EQUAL}) {
+		for (bool reverse : {false, true}) {
+			SCOPED_TRACE(testing::Message() << "operation " << op << ", reverse " << reverse);
+			vector<Operand> args = {Operand::intOf(1), Operand::realOf(1.0)};
+			if (reverse) {
+				std::swap(args[0], args[1]);
+			}
+			Expression expr(op, args);
+			EXPECT_TRUE(checkTypes(expr, {}).empty());
+			EXPECT_TRUE(expr.top.isExpr());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			ASSERT_TRUE(is_clean());
+		}
+	}
 }
 
 TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
@@ -1102,8 +1118,8 @@ TEST_F(BooleanTyping, ConstantTernaryInfersCommonBranchTypeWithoutRegistry) {
 	for (Signature data : {integer, real, flag, wire}) {
 		EXPECT_TRUE(ternary(flag, data, data, TypeSet()) == data);
 	}
-	EXPECT_TRUE(ternary(flag, integer, real, TypeSet()) == real);
-	EXPECT_TRUE(ternary(flag, real, integer, TypeSet()) == real);
+	expectFailure(ternary(flag, integer, real, TypeSet()), true);
+	expectFailure(ternary(flag, real, integer, TypeSet()), true);
 	expectFailure(ternary(flag, integer, flag, TypeSet()), true);
 	expectFailure(ternary(flag, flag, wire, TypeSet()), true);
 	for (Signature condition : {wire, integer, real, Signature(Signature::BOOL, -1, {1})}) {
@@ -2046,7 +2062,7 @@ TEST_F(ArithmeticType, SharesFoldedParametersAndResolvedIdentities) {
 TEST_F(ArithmeticType, ChecksConstantArithmeticInTheCommonNumericKind) {
 	Expression one = Expression::intOf(1);
 	Expression real = Expression::realOf(2.5);
-	for (Expression sum : {one + real, real + one}) {
+	for (Expression sum : {Expression::realOf(1.0) + real, real + Expression::realOf(1.0)}) {
 		EXPECT_TRUE(arithmetic::checkTypes(sum, {}) == Signature(Signature::REAL));
 		EXPECT_TRUE(sum.top == Operand::realOf(3.5));
 		EXPECT_EQ(sum.size(), 0u);
@@ -2085,7 +2101,8 @@ TEST_F(ArithmeticType, RejectsInvalidArithmeticBeforeTemplateLookup) {
 	Expression one = Expression::intOf(1);
 	Expression maxInt = Expression::intOf(std::numeric_limits<int64_t>::max());
 	Expression maxReal = Expression::realOf(std::numeric_limits<double>::max());
-	for (Expression width : {one + Expression::boolOf(true), maxInt + one,
+	for (Expression width : {one + Expression::realOf(2.5), Expression::realOf(2.5) + one,
+			one + Expression::boolOf(true), maxInt + one,
 			maxReal * Expression::realOf(2.0), one / Expression::intOf(0), one % Expression::realOf(2.0)}) {
 		Expression expr = invoke(Expression(Value::typeOf("fixed")), {width});
 		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());

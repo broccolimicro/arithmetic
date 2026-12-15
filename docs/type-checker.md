@@ -114,8 +114,8 @@ because a bare `{}` can select the static overload's integer parameter.
 | `BOOLEAN_AND`, `BOOLEAN_OR`, `BOOLEAN_XOR` | One or more | Scalar Boolean |
 | `EQUAL`, `NOT_EQUAL` | Two compatible data operands | Unconstrained `BOOL` for two unconstrained constants, registered `bool` otherwise |
 | `NEGATION` | One numeric constant | Same numeric kind |
-| `ADD`, `SUBTRACT`, `MULTIPLY` | One or more numeric constants | Common numeric kind |
-| `INTDIV` | Two numeric constants | Integer division for integers, real division otherwise |
+| `ADD`, `SUBTRACT`, `MULTIPLY` | One or more constants of one numeric kind | Same numeric kind |
+| `INTDIV` | Two constants of one numeric kind | Integer division for integers, real division for reals |
 | `INTMOD` | Two integer constants | `INTEGER` |
 
 Boolean operations require scalar Boolean operands. Constants alone
@@ -185,26 +185,19 @@ A sublanguage that needs only the inferred signature stops after
 
 ## Constant arithmetic and precision
 
-The following describes current behavior. The [revised typing rules](contextual-inference.md#numeric-compatibility-and-diagnostics)
-require a cast before mixing unconstrained integer and real operands.
-A fixed-point target can still accept either literal independently.
+Checked arithmetic requires numeric operands of the same kind. The
+checker rejects `1 + 2.5` and `1 == 1.0` before folding. Mixing these
+literal kinds requires an explicit cast. Graph checking of `CAST` is
+still pending. A concrete fixed-point target can accept either literal
+independently under the [binding rules](contextual-inference.md#numeric-compatibility-and-diagnostics).
 
-The checker promotes mixed integer and real operands to `REAL` before
-folding. Both `1 + 2.5` and `2.5 + 1` yield real `3.5`. This promotion is
-local to checked folding. It does not change the standalone
-[value operators](values.md#arithmetic-and-comparison).
+Checked folding passes the original payloads to the evaluator. Two
+operands bound to the same fixed-point type may still have different
+payload tags. Equality compares those values exactly.
 
-That distinction reaches the host registry. For `T<1 + 2.5>`, checking
-the original graph passes real `3.5` to `resolveType`. Running `tidy`
-first passes integer `3` and loses the original operands (T02). Partial
-cleanup can also fold concrete subexpressions. Keep the original graph
-if it still needs checking.
-
-Checked folding currently converts every input to real when the result
-is real. Extending this shortcut to comparisons or ternaries would be
-incorrect. Mixed numeric equality returns a Boolean. Pass the original
-numeric values to the evaluator so that converting a large integer to
-`double` cannot silently change the comparison. A ternary with real branches must keep its condition Boolean.
+Check before cleanup. For `T<1 + 2.5>`, checking the original graph
+reports a compiler error and skips the registry lookup. Running `tidy`
+first can pass integer `3` to the registry and erase the error (T02).
 
 **Temporary precision limit.** Checked folding uses the existing
 `int64_t` and `double` payloads. Integer overflow, division by zero and

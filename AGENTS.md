@@ -146,8 +146,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   during cleanup. Preserve any unconstrained root. Never duplicate runtime
   calls to bind constants. See [TODO](TODO) section 4.2 for implementation.
 - Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
-  The [revised contract](docs/contextual-inference.md#encoding-and-constancy)
-  supersedes the current promotion tests. Reject mixed INTEGER and REAL
+  Follow the [encoding rules](docs/contextual-inference.md#encoding-and-constancy).
+  Reject mixed unconstrained INTEGER and REAL
   without explicit casts before folding. Exact payload comparison remains
   useful for compatible concrete operands. Unlimited precision is deferred.
 - `fixed` and `ufixed` are concrete TYPE specializations. Do not add a

@@ -735,21 +735,21 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 			internal("", "invalid operand count for constant arithmetic", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
-		Signature result(Signature::INTEGER);
 		for (const Signature &arg : args) {
 			if ((arg.kind != Signature::INTEGER and arg.kind != Signature::REAL) or not arg.bounds.empty()) {
 				error("", "constant arithmetic requires numeric scalar constants", __FILE__, __LINE__);
 				return Signature(Signature::UNKNOWN);
 			}
-			if (arg.kind == Signature::REAL) {
-				if (func == INTMOD) {
-					error("", "modulo requires integer constants", __FILE__, __LINE__);
-					return Signature(Signature::UNKNOWN);
-				}
-				result = Signature(Signature::REAL);
+			if (arg.kind != args.front().kind) {
+				error("", "mixing integer and real operands requires an explicit cast", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
 			}
 		}
-		return result;
+		if (func == INTMOD and args.front().kind != Signature::INTEGER) {
+			error("", "modulo requires integer constants", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return args.front();
 	}
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);

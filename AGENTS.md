@@ -122,7 +122,9 @@ before assuming a [typing helper](arithmetic/type.cpp) is reachable.
 Member selection is checked during traversal. `bindConstant` checks
 numeric compatibility and returns the exact target signature. Its value
 overload binds a caller-owned copy without changing the payload. Typed
-arrays apply this to each remapped operand independently.
+arrays bind each remapped operand independently. Equality and inequality
+validate through the signature helpers and store the concrete operand
+signature on the local literal copy. The result has Boolean type.
 Follow the expression builder names and add cases to [type tests](tests/type.cpp).
 
 - Pass the variable signature vector directly to the full checker and

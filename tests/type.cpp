@@ -933,6 +933,102 @@ TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, EqualityRequiresTwoOperands) {
+	Signature literal(Signature::INTEGER);
+	for (auto op : {Operation::EQUAL, Operation::NOT_EQUAL}) {
+		expectFailure(Operation::getSignature(op, {}), false);
+		expectFailure(Operation::getSignature(op, {literal}), false);
+		expectFailure(Operation::getSignature(op, {literal, literal, literal}), false);
+	}
+}
+
+TEST(RootTyping, FoldsMixedEqualityWithoutRegistryOrRounding) {
+	Expression one = Expression::intOf(1);
+	Expression large = Expression::intOf(9007199254740993LL);
+	for (Expression expr : {one == Expression::realOf(1.0), Expression::realOf(2.5) != one,
+			large != Expression::realOf(9007199254740992.0)}) {
+		Signature result = checkTypes(expr, {});
+		ASSERT_FALSE(result.empty());
+		EXPECT_TRUE(result == Signature(Signature::BOOL));
+		EXPECT_TRUE(expr.top == Operand::boolOf(true));
+		EXPECT_EQ(expr.size(), 0u);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
+	Signature x = fixedSignature(8).evaluateConst(*this);
+	Signature y = fixedSignature(16).evaluateConst(*this);
+	Signature flag(Signature::TYPE, boolId);
+	for (bool reverse : {false, true}) {
+		SimpleOperationSet ops;
+		Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));
+		Operand a = ops.pushExpr(Operation(Operation::EQUAL, {Operand::varOf(0), sum}));
+		Operand b = ops.pushExpr(Operation(Operation::NOT_EQUAL, {sum, Operand::varOf(1)}));
+		vector<Operand> roots = reverse ? vector<Operand>{b, sum, a} : vector<Operand>{a, sum, b};
+		auto results = arithmetic::checkTypes(ops, roots, {x, y}, *this);
+		ASSERT_EQ(results.size(), 3u);
+		ASSERT_FALSE(results[0].empty());
+		ASSERT_FALSE(results[2].empty());
+		EXPECT_TRUE(results[0] == flag);
+		EXPECT_TRUE(results[2] == flag);
+		EXPECT_TRUE(results[1] == Signature(Signature::INTEGER));
+		EXPECT_TRUE(roots[1] == Operand::intOf(3));
+		EXPECT_EQ(ops.getExpr(sum.index), nullptr);
+		ASSERT_NE(ops.getExpr(a.index), nullptr);
+		ASSERT_NE(ops.getExpr(b.index), nullptr);
+		EXPECT_TRUE(ops.getExpr(a.index)->operands[1].cnst.signature == x);
+		EXPECT_TRUE(ops.getExpr(b.index)->operands[0].cnst.signature == y);
+		EXPECT_TRUE(arithmetic::checkTypes(ops, roots, {x, y}, *this) == results);
+		State inputs(0, Value::realOf(3.0));
+		inputs.push_back(Value::intOf(4));
+		EXPECT_TRUE(evaluate(ops, a, inputs).val.isTrue());
+		EXPECT_TRUE(evaluate(ops, b, inputs).val.isTrue());
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ChecksEqualityAgainstConcreteData) {
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature flag(Signature::TYPE, boolId);
+	Expression x = Expression::varOf(0);
+	for (Expression literal : {Expression::intOf(0), Expression::realOf(1.5)}) {
+		Expression expr = x == literal;
+		Signature result = arithmetic::checkTypes(expr, {word}, *this);
+		ASSERT_FALSE(result.empty());
+		EXPECT_TRUE(result == flag);
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_TRUE(expr.getExpr(expr.top.index)->operands[1].cnst.signature == word);
+	}
+	Expression bits = arithmetic::array(Expression(Value::typeOf("bool", boolId)), {Expression::boolOf(true)});
+	Expression expr = bits != bits;
+	Signature result = arithmetic::checkTypes(expr, {}, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == flag);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(expr.top.cnst.signature == flag);
+	EXPECT_TRUE(sameData(expr.top.cnst, Value::boolOf(false)));
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {}) == flag);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsIncompatibleEqualityBeforeEvaluation) {
+	Signature x = fixedSignature(8).evaluateConst(*this);
+	Signature y = fixedSignature(16).evaluateConst(*this);
+	Expression a = Expression::varOf(0);
+	Expression b = Expression::varOf(1);
+	for (Expression expr : {a == b, a != b}) {
+		expectFailure(arithmetic::checkTypes(expr, {x, y}, *this), true);
+		expectFailure(arithmetic::checkTypes(expr, {{Signature::TYPE, SignedInteger}, {Signature::TYPE, Real}}, *this), true);
+		expectFailure(arithmetic::checkTypes(expr, {{Signature::TYPE, x.id, {4}}, {Signature::TYPE, x.id, {3}}}, *this), true);
+	}
+	Expression invalid = a == Expression::intOf(1);
+	expectFailure(arithmetic::checkTypes(invalid, {{Signature::TYPE, boolId}}, *this), true);
+	Expression parent = invalid != Expression::boolOf(false);
+	expectFailure(arithmetic::checkTypes(parent, {{Signature::TYPE, boolId}}, *this), true);
+	EXPECT_TRUE(parent.top.isExpr());
+}
+
 TEST(IntrinsicEquality, ComparesMixedNumbersExactlyInBothOrders) {
 	auto check = [](int64_t integer, double real, bool equal) {
 		Value a = Value::intOf(integer);

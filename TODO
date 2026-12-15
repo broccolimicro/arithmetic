@@ -128,7 +128,7 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
 [ ] Implement operation rules that return operand constraints alongside the
     result signature. Stop contextual binding at constant results.
 [x] Bind individual literal copies and distinguish them during cleanup.
-[ ] Extend per-use binding beyond typed arrays. Update roots and materialize
+[x] Extend per-use binding to equality and inequality. Update roots and materialize
     binding effects before discarding intermediate signatures. Test one
     shared sum used as fixed<8>, fixed<16> and an unconstrained root in
     both traversal orders. Verify cleanup preserves distinct bindings.
@@ -169,9 +169,10 @@ and BUGS T01-T04 for the gaps between inference and evaluation.
     Translate exclusive endpoints where required. See SEMANTICS.
 [x] Connect TYPED_ARRAY. Bind each constant use separately, check exact
     element signatures and retain nested empty dimensions (T05).
-[ ] Connect EQUAL, NOT_EQUAL and TERNARY. Track operand conversions
-    independently of the result. Test mixed numeric equality and a
-    Boolean condition with numeric branches (T02, T03).
+[x] Connect EQUAL and NOT_EQUAL. Preserve exact mixed numeric constants
+    and keep operand bindings distinct from the Boolean result.
+[ ] Connect TERNARY. Track branch conversions independently of the
+    condition. Test a Boolean condition with numeric branches (T03).
 
 4.3 Intrinsic operator rules
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

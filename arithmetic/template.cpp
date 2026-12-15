@@ -24,6 +24,19 @@ bool SignatureTemplate::isConst() const {
 	return true;
 }
 
+static bool appendBound(Signature &result, const Value &size) {
+	if (size.type != Value::INT or not size.isValid()) {
+		error("", "type expected integer for array bound", __FILE__, __LINE__);
+		return false;
+	}
+	if (size.ival < 0 or size.ival > std::numeric_limits<int>::max()) {
+		error("", "array bound out of range", __FILE__, __LINE__);
+		return false;
+	}
+	result.bounds.push_back(size.ival);
+	return true;
+}
+
 Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	// First evaluate the parameters
 	std::vector<Value> params;
@@ -52,14 +65,8 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
 		Value sz = arithmetic::evaluateConstExpr(bound, bound.top, types, caller);
-		if (sz.type != Value::INT or not sz.isValid()) {
-			error("", "type expected integer for array bound", __FILE__, __LINE__);
-			result.bounds.push_back(-1);
-		} else if (sz.ival < std::numeric_limits<int>::min() or sz.ival > std::numeric_limits<int>::max()) {
-			error("", "array bound out of range", __FILE__, __LINE__);
-			result.bounds.push_back(-1);
-		} else {
-			result.bounds.push_back(sz.ival);
+		if (not appendBound(result, sz)) {
+			return Signature(Signature::UNKNOWN);
 		}
 	}
 
@@ -82,14 +89,8 @@ Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
 		Value sz = arithmetic::evaluate(bound, bound.top, values, types, caller).val;
-		if (sz.type != Value::INT or not sz.isValid()) {
-			error("", "type expected integer for array bound", __FILE__, __LINE__);
-			result.bounds.push_back(-1);
-		} else if (sz.ival < std::numeric_limits<int>::min() or sz.ival > std::numeric_limits<int>::max()) {
-			error("", "array bound out of range", __FILE__, __LINE__);
-			result.bounds.push_back(-1);
-		} else {
-			result.bounds.push_back(sz.ival);
+		if (not appendBound(result, sz)) {
+			return Signature(Signature::UNKNOWN);
 		}
 	}
 

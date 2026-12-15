@@ -2280,7 +2280,7 @@ TEST_F(ArithmeticType, ResolvesInvocationBeforeCheckingBoundKind) {
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	EXPECT_TRUE(is_clean());
-	expectSignature(signature, "wire", {}, {-1});
+	EXPECT_TRUE(signature.empty());
 	ASSERT_EQ(lookups.size(), 2u);
 	EXPECT_EQ(lookups[1].name, "fixed");
 }
@@ -2298,32 +2298,28 @@ TEST_F(ArithmeticType, EvaluatesSignatureParametersAndBoundsSeparately) {
 	expectSignature(signature, "buffer", {Value::intOf(9)}, {4, 2});
 }
 
-TEST_F(ArithmeticType, ReportsNonIntegerArrayBound) {
-	SignatureTemplate declaration("wire", {}, {Expression::boolOf(true)});
-	ASSERT_TRUE(is_clean());
-
-	Signature signature = declaration.evaluate(State(), *this, Caller());
-
-	const bool reportedError = !is_clean();
-	if (reportedError) {
-		flag_errors(-1);
-	}
-	EXPECT_TRUE(reportedError);
-	expectSignature(signature, "wire", {}, {-1});
+TEST_F(ArithmeticType, AcceptsZeroAndMaximumArrayBounds) {
+	const int maximum = std::numeric_limits<int>::max();
+	SignatureTemplate declaration("wire", {}, {Expression::intOf(0), Expression::intOf(maximum)});
+	expectSignature(declaration.evaluateConst(*this), "wire", {}, {0, maximum});
+	expectSignature(declaration.evaluate(State(), *this, Caller()), "wire", {}, {0, maximum});
+	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticType, RejectsNonvalidAndUnrepresentableArrayBounds) {
-	for (const Expression &bound : {Expression::U(Value::INT),
-		Expression::intOf(int64_t(std::numeric_limits<int>::max()) + 1)}) {
-		SignatureTemplate declaration("wire", {}, {bound});
-		ASSERT_TRUE(is_clean());
-		Signature signature = declaration.evaluate(State(), *this, Caller());
-		const bool reportedError = !is_clean();
-		if (reportedError) {
+TEST_F(ArithmeticType, RejectsInvalidArrayBoundsWithoutPartialSignatures) {
+	for (const Expression &bound : {Expression::boolOf(true), Expression::realOf(1.5),
+			Expression::U(Value::INT), Expression::intOf(-1),
+			Expression::intOf(int64_t(std::numeric_limits<int>::max()) + 1)}) {
+		SignatureTemplate declaration("wire", {}, {Expression::intOf(4), bound});
+		for (bool constant : {true, false}) {
+			ASSERT_TRUE(is_clean());
+			Signature signature = constant ? declaration.evaluateConst(*this)
+				: declaration.evaluate(State(), *this, Caller());
+			EXPECT_FALSE(is_clean());
 			flag_errors(-1);
+			EXPECT_TRUE(signature.empty());
+			EXPECT_TRUE(signature.bounds.empty());
 		}
-		EXPECT_TRUE(reportedError);
-		EXPECT_EQ(signature.bounds, (std::vector<int>{-1}));
 	}
 }
 

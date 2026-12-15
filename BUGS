@@ -158,13 +158,6 @@ T08  arithmetic/template.cpp, SignatureTemplate::evaluateConst
      Test both operand orders with a recording registry. Reject invalid
      arguments before lookup and retain valid nested calls and defaults.
 
-T09  arithmetic/template.cpp, SignatureTemplate bounds
-     Both evaluateConst and evaluate append -1 for invalid or oversized
-     bounds after reporting an error. Signature::empty ignores bounds,
-     so a successful lookup still produces an apparently usable type.
-     Test a Boolean bound and INT_MAX + 1. Propagate failure separately
-     from the policy for user-supplied negative dimensions.
-
 Open questions and incomplete features
 ---------------------------------------
 

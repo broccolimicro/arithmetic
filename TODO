@@ -91,24 +91,22 @@ when the source is constant. Keep the guard on the destination.
 A checked helper has its own tests. Graph integration, evaluation and
 host integration have separate checks. See docs/types.md for current
 behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T04 and T08-T09 for the gaps between inference and evaluation.
+and BUGS T01-T04 and T08 for the gaps between inference and evaluation.
 
 Recommended order across the sections below
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Test and fix declaration bounds that leave a usable signature after
-   an error (T09). Keep zero-length dimensions valid.
-2. Cover unchecked declaration expressions (T08) and cleanup (T01-T02).
+1. Cover unchecked declaration expressions (T08) and cleanup (T01-T02).
    Test that invalid template arguments never reach the registry.
-3. Centralize binding at each use. Test equality and typed arrays with
+2. Centralize binding at each use. Test equality and typed arrays with
    the same literal before adding fixed-point warnings. Separate open
    encodings from folded values. Test a runtime selection shared by two
    different targets before finalizing the root helper interface.
-4. Prove the host boundary with one checked call. Use a registry fixture
+3. Prove the host boundary with one checked call. Use a registry fixture
    with stable IDs, host input validation and a separate output query. Trace a
    shared specialization through two overloads and both evaluators.
    Then integrate a real host and extend to tuples and unpacking.
-5. Complete the remaining intrinsic and statement rules below. Exercise
+4. Complete the remaining intrinsic and statement rules below. Exercise
    a complete assignment through a sublanguage before declaring success.
 
 4.1 Representation and identity
@@ -225,8 +223,9 @@ Recommended order across the sections below
 [x] Remove the outermost dimension for indexing. Check constant indices
     and start/length slices, allowing empty slices. Reject invalid
     ranges and preserve rank when slicing.
-[ ] Define scalar bit selection separately. Decide negative dimension
-    policy.
+[x] Reject invalid declaration bounds with an empty signature in both
+    evaluators (T09). Accept dimensions from zero through INT_MAX.
+[ ] Define scalar bit selection separately.
 [ ] Obtain fixed-point width, offset, radix and signedness by concrete
     ID at binding. Keep declarations in the host. Check spacing using
     radix^offset and cover nonbinary radices in tests. Warn for integer
@@ -253,7 +252,7 @@ Recommended order across the sections below
     constant evaluation, including arguments, bounds and defaults.
     Ignore omitted defaults in InstanceTemplate::isConst. Classify CALL
     and MEMBER_CALL by inputs including the receiver.
-[ ] Check declaration parameters, defaults and bounds (T08-T09).
+[ ] Check declaration parameters, defaults and bounds (T08).
     Keep existing fixed-point parameter declarations. Test width 8.0
     without a precision warning and 8.5 with one when binding is known.
 [ ] Implement host parameter binding. Check arity and argument types,
@@ -292,7 +291,7 @@ Recommended order across the sections below
 
 [ ] Prevent unchecked folding from hiding mixed numeric type errors
     (T02). Neither T<1 + 2.5> nor T<2.5 + 1> should reach resolveType.
-[ ] Compare inferred types with folded and runtime values (T01-T04 and T08-T09).
+[ ] Compare inferred types with folded and runtime values (T01-T04 and T08).
     Preserve overload and aggregate identities. Decide ternary propagation
     for neutral, unknown and unstable conditions before changing it.
 [ ] Deferred: implement unlimited-precision numeric constant evaluation

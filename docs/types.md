@@ -127,8 +127,8 @@ See the [contextual inference proposal](contextual-inference.md) for
 operand constraints and shared expressions. The sublanguage checks
 root compatibility separately using the proposed [root helper](type-checker.md#checking-a-root-in-the-sublanguage).
 
-The checker binds numeric literals at each typed array element. Other
-consumers still need graph integration. The checker takes
+The checker binds numeric literals at typed array elements and in
+equality and inequality comparisons. The checker takes
 a `const std::vector<Signature> &variables` argument and looks up each
 variable directly by UID, including when the root is a single variable.
 The host registry does not supply variable bindings.
@@ -277,7 +277,7 @@ track these separately.
 | Area | Implemented | Pending |
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
-| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
+| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
 | Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
 | Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
@@ -470,6 +470,13 @@ supports conversions through `boolOf`. Check operand types before folding
 expressions that could erase those conversions.
 
 ### Infer equality and inequality
+
+`checkTypes` dispatches both comparisons through the signature helpers.
+It folds constant comparisons in place. Two unbound numeric literals
+retain their original payloads for exact comparison. If only one operand
+is unconstrained, the checker stores the other operand's signature on a
+local copy of that literal. This never permits a conversion between
+different concrete types.
 
 For two unconstrained constants, `equal(lhs, rhs, types)` and
 `notEqual(lhs, rhs, types)` check compatibility with `commonType` and

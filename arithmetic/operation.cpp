@@ -718,6 +718,13 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		return booleanOr(std::move(args), types);
 	case BOOLEAN_XOR:
 		return booleanXor(std::move(args), types);
+	case EQUAL:
+	case NOT_EQUAL:
+		if (args.size() != 2) {
+			internal("", "equality comparison expects two operands", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return func == EQUAL ? arithmetic::equal(args[0], args[1], types) : notEqual(args[0], args[1], types);
 	case NEGATION:
 	case ADD:
 	case SUBTRACT:

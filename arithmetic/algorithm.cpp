@@ -659,6 +659,22 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 			// For a dynamic start, check that the length fits at offset zero.
 			result = slice(receiver, known ? start.cnst.ival : 0, length.cnst.ival);
 		}
+	} else if (curr.func == Operation::EQUAL or curr.func == Operation::NOT_EQUAL) {
+		vector<Signature> args;
+		for (const Operand &arg : original.operands) {
+			args.push_back(arg.getSignature(variables, expressions));
+		}
+		result = Operation::getSignature(curr.func, args, types);
+		if (not result.empty() and args[0].isUnconstrained() != args[1].isUnconstrained()) {
+			// The comparison validated the binding. Save it only on this use of the literal.
+			size_t literal = args[0].isUnconstrained() ? 0 : 1;
+			Operand &arg = curr.operands[literal];
+			if (not arg.isConst()) {
+				internal("", "comparison constant was not folded", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			arg.cnst.signature = args[1 - literal];
+		}
 	} else {
 		result = original.getSignature(variables, expressions, types);
 	}

@@ -7,7 +7,7 @@ needed to execute the resolved operations without consulting a typing table.
 
 **Current scope.** Both overloads in [algorithm.h](../arithmetic/algorithm.h)
 check scalar literals, resolved named structures, variables, identity, validity, wire and Boolean
-operations, member selections, typed arrays, indexing, slicing, constant
+operations, equality, inequality, member selections, typed arrays, indexing, slicing, constant
 arithmetic and concrete template invocations.
 They fold checked constants in place. Pass all live roots together and
 use the updated operands in `roots` or `expression.top` afterward.
@@ -77,7 +77,7 @@ are skipped. Missing operations and cycles report internal failures.
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
 | Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
 | Array construction | `TYPED_ARRAY` [binds literals and checks homogeneous elements](types.md#construct-a-homogeneous-array). |
-| Standalone helpers only | Equality, inequality and part of ternary inference. Calling `checkTypes` on these operations still fails. |
+| Standalone helpers only | Partial ternary inference. The graph checker does not yet handle `TERNARY`. |
 | Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and calls. |
 
 The checker must distinguish a type identifier from a data instance
@@ -112,6 +112,7 @@ because a bare `{}` can select the static overload's integer parameter.
 | `WIRE_AND`, `WIRE_OR`, `WIRE_XOR` | One or more | Scalar wire |
 | `BOOLEAN_NOT` | One | Scalar Boolean |
 | `BOOLEAN_AND`, `BOOLEAN_OR`, `BOOLEAN_XOR` | One or more | Scalar Boolean |
+| `EQUAL`, `NOT_EQUAL` | Two compatible data operands | Unconstrained `BOOL` for two unconstrained constants, registered `bool` otherwise |
 | `NEGATION` | One numeric constant | Same numeric kind |
 | `ADD`, `SUBTRACT`, `MULTIPLY` | One or more numeric constants | Common numeric kind |
 | `INTDIV` | Two numeric constants | Integer division for integers, real division otherwise |
@@ -302,9 +303,10 @@ an integer to Boolean or truncate a numeric intermediate. Commutative
 flattening, duplicate elimination and general rewriting are separate
 optimizations. See [BUGS](../BUGS) T01–T03.
 
-For a shared `s = 1 + 2`, typed arrays already bind independent copies of
-`3` while a standalone root stays unconstrained. The following table
-shows the same policy planned for equality once it joins graph dispatch.
+Typed arrays, equality and inequality bind independent copies of shared
+constants. For a shared `s = 1 + 2`, each comparison checks compatibility
+and records the concrete operand signature on its own copy of `3`.
+The result is independent of the order in which the roots are supplied.
 
 | Requested root | Constant at that use | Returned signature |
 | --- | --- | --- |
@@ -315,9 +317,9 @@ shows the same policy planned for equality once it joins graph dispatch.
 If `x` and `y` have different widths, the binding of one copy must never
 change the other. Where a type affects execution, materialize that effect
 in the resolved value or operation before discarding the signature.
-Today's `Value` and `Operand` comparisons alone cannot distinguish every
-specialization with an identical payload. How to encode any such remaining
-distinction is open. A permanent table of intermediate types is unnecessary.
+`areSame` distinguishes the bound copies by signature during cleanup.
+The evaluator compares the numeric payloads without consulting those
+signatures.
 
 ## First implementation and checks
 

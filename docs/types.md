@@ -275,7 +275,7 @@ track these separately.
 | Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
 | Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and some ternary helpers | Remaining ternary cases, truthiness, ordering, concrete arithmetic and casts |
 | Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
-| Templates and calls | Substitution, invocation folding, host lookup by name and template values | Dependent defaults, overload selection by inputs and dispatch by specialization ID |
+| Templates and calls | Substitution, invocation folding, overload selection and dispatch by specialization ID | Dependent defaults and tuple results |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
 
 The [architecture guide](architecture.md#expression-type-inference)
@@ -715,15 +715,16 @@ Both paths resolve signatures through `TypeSet`. Constant evaluation passes
 the registry into arguments, bounds and defaults. For `chan<fixed<8>>`,
 the inner invocation resolves first and the channel lookup receives the
 resolved type value. The optional `CallerConstExpr` handles function and
-member calls in those same expressions. For `fixed<increment(7)>`, the
-caller computes the width before the registry resolves the type.
+member calls in those same expressions. Check call expressions before
+storing them as parameters, bounds or defaults. For `fixed<increment(7)>`,
+run `checkTypes(width, {}, types)` on the `increment(7)` expression first.
+On success, use the updated `width` in the declaration. During evaluation
+the caller computes the width by ID before the registry resolves the type.
 Supplying a caller leaves `isConst()` classification unchanged.
 
-A constant expression can
-still name a type the registry does not recognize. The constant path reports
-an unresolved name after both lookups fail. The runtime path returns an
-empty signature without adding that diagnostic. Both continue to process
-bounds.
+Neither declaration evaluator selects terms. An unresolved call reports
+an internal failure. A failed parameter stops the lookup. Both paths
+diagnose a missing type and skip its bounds.
 
 `isConst()` inspects expressions without performing lookup. A signature
 checks every argument and bound. An instance requires a constant signature

@@ -94,7 +94,7 @@ defaults to `{}`. Both `memberCall(a, "f", {b}, {width})` and
 the first runtime argument. The receiver occupies that first argument
 slot. The formatter prints both forms as `(f<width>(a,b))` when those
 names are available. [Graph checking](type-checker.md#graph-resolution) consumes the
-parameters when it selects a term. Dispatch by ID is still pending.
+parameters when it selects a term. Both evaluators dispatch by ID.
 
 The [operator implementations](../arithmetic/expression.cpp) map division
 to `Operation::INTDIV` and remainder to `Operation::INTMOD`. For multiple
@@ -278,7 +278,7 @@ updates roots.
   A graph like `x - x` still contains a variable before simplification.
   Calls with constant arguments and a constant receiver, if present,
   count as constant. For example, `foo(8)` passes this check even when
-  no host caller is available. Executing it requires a
+  no host caller is available. Executing it requires a selected ID and a
   [constant caller](evaluation.md#calls-and-type-services).
 
 ## Build guards from states

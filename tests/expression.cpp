@@ -181,8 +181,14 @@ TEST(Expression, PopMemberUpdatesRootOnlyOnSuccess) {
 	EXPECT_NE(malformed.getExpr(root.index), nullptr);
 }
 
+TEST(Expression, MissingCallTargetReportsInternalFailure) {
+	EXPECT_TRUE(Operation::evaluate(Operation::CALL, {}).val.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+}
+
 TEST(Expression, EmptyOperatorsReturnUnstable) {
-	EXPECT_TRUE(Operation::evaluate(Operation::CALL, {}).val.isUnstable());
 	EXPECT_TRUE(Operation::evaluate(Operation::ADD, {}).val.isUnstable());
 	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::STRUCT, {}).isUnstable());
 	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::TERNARY, {}).isUnstable());

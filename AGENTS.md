@@ -223,7 +223,9 @@ the current interface.
 - The host validates inputs in resolveTerm and returns only an ID.
   Query ordered outputs separately by ID. Drop template operands and
   reset the count on success. Graph checking resolves single-output calls
-  and reuses selected IDs. Both evaluators still require labels.
+  and reuses selected IDs. Both callers receive a term ID and runtime
+  arguments, including the receiver once. An unresolved call is an
+  internal failure. Check calls before using them in declarations.
 - Keep fixed/ufixed template parameters fixed-point. Apply the same
   warning policy to template arguments and data. Defer term-valued template parameters
   until term signatures include argument types.

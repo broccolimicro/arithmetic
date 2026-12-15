@@ -2,7 +2,7 @@
 
 The [registry interface](types.md#provide-a-typeset) now exposes term
 selection and output queries. The graph checker selects single-output calls.
-Evaluator dispatch by ID and tuple results remain planned.
+Both evaluators dispatch by ID. Tuple results remain planned.
 
 ## Keep declarations in the host
 
@@ -111,11 +111,11 @@ Any future canonical ordering must include the count.
    one output, replace the target with the concrete term, erase the
    template operands and reset the count. Preserve shared dependencies
    that other roots still use.
-3. Planned dispatch will use the same ID for constant and runtime
+3. Dispatch uses the same ID for constant and runtime
    evaluation and receive only runtime arguments, including any receiver.
 
-`SignatureTemplate` uses only `resolveType`. Migrate the name-based
-caller interfaces to consume the IDs produced by checked calls.
+`SignatureTemplate` uses only `resolveType`. The [caller interfaces](evaluation.md#calls-and-type-services)
+consume the IDs produced by checked calls.
 Passing terms as template parameters is deferred. If supported later,
 term signatures will include argument types to identify the overload.
 

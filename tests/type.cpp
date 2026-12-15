@@ -243,6 +243,8 @@ struct TermRegistry : ArithmeticType {
 	int selections = 0;
 	mutable vector<int> queries;
 	const vector<Entry> entries = {
+		{7, freeCall, "increment", {}, {{Signature::INTEGER}}, {word}},
+		{8, word, "twice", {}, {}, {word}},
 		{10, freeCall, "ready", {}, {}, {flag}},
 		{11, freeCall, "test", {}, {{Signature::INTEGER}}, {flag}},
 		{17, freeCall, "foo", {Value::intOf(8)}, {flag}, {flag}},
@@ -250,6 +252,7 @@ struct TermRegistry : ArithmeticType {
 		{24, freeCall, "foo", {Value::intOf(16)}, {flag}, {flag}},
 		{31, channel, "send", {Value::intOf(8)}, {word}, {}},
 		{32, port, "send", {Value::intOf(8)}, {word}, {flag}},
+		{33, port, "select", {Value::intOf(8)}, {word}, {word}},
 	};
 
 	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
@@ -2108,54 +2111,140 @@ TEST(ConstantEvaluation, ArithmeticNeedsNoRegistry) {
 	expectInteger(evaluateConstExpr(sum, sum.top), 8);
 }
 
-struct ConstantCaller {
-	vector<string> calls;
+struct RecordingCaller {
+	vector<int> calls;
 
-	Value evaluateCallConstExpr(string name, vector<Value> args, bool member) {
-		calls.push_back(name);
-		if (args.size() == 1 and args[0].type == Value::INT) {
-			if (name == "increment" and not member) {
+	Value evaluateCallConstExpr(int id, vector<Value> args) {
+		calls.push_back(id);
+		if (id == 10 and args.empty()) {
+			return Value::boolOf(true);
+		}
+		if (args.size() == 1) {
+			if (id == 7) {
 				return args[0] + Value::intOf(1);
 			}
-			if (name == "twice" and member) {
+			if (id == 8) {
 				return args[0] * Value::intOf(2);
 			}
+			if (id == 17 or id == 24) {
+				return args[0];
+			}
 		}
-		ADD_FAILURE() << "Unexpected constant call to " << name;
+		ADD_FAILURE() << "unexpected call to " << id;
 		return Value::undef();
+	}
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		if (id == 33 and args.size() == 2) {
+			calls.push_back(id);
+			EXPECT_EQ(args[0].ref.uid, 0u);
+			EXPECT_EQ(args[1].ref.uid, 1u);
+			return args[1];
+		}
+		vector<Value> values;
+		for (const ValRef &arg : args) {
+			values.push_back(arg.val);
+		}
+		return evaluateCallConstExpr(id, values);
 	}
 };
 
-TEST(ConstantEvaluation, CallsFunctionsWithoutRegistry) {
-	ConstantCaller caller;
-	Expression expr = call("increment", {Expression::intOf(7)});
-	expectInteger(evaluateConstExpr(expr, expr.top, TypeSet(), caller), 8);
+TEST_F(TermRegistry, DispatchesSpecializationsByIdWithoutRegistry) {
+	RecordingCaller caller;
+	for (int width : {8, 16}) {
+		Expression expr = call("foo", {call("ready", {})}, {Expression::intOf(width)});
+		ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
+		EXPECT_TRUE(areSame(evaluateConstExpr(expr, expr.top, TypeSet(), caller), Value::boolOf(true)));
+		EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(), TypeSet(), caller).val, Value::boolOf(true)));
+	}
+	EXPECT_EQ(caller.calls, vector<int>({10, 17, 10, 17, 10, 24, 10, 24}));
+	EXPECT_TRUE(is_clean());
 }
 
-TEST(ConstantEvaluation, EvaluatesReceiverBeforeMemberCall) {
-	ConstantCaller caller;
+TEST_F(TermRegistry, EvaluatesReceiverBeforeMemberCall) {
+	RecordingCaller caller;
 	Expression expr = memberCall(call("increment", {Expression::intOf(3)}), "twice", {});
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == word);
 	expectInteger(evaluateConstExpr(expr, expr.top, TypeSet(), caller), 8);
-	EXPECT_EQ(caller.calls, (vector<string>{"increment", "twice"}));
+	expectInteger(evaluate(expr, expr.top, State(), TypeSet(), caller).val, 8);
+	EXPECT_EQ(caller.calls, vector<int>({7, 8, 7, 8}));
+	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticType, EvaluatesCallsInTypeParametersAndMembers) {
-	ConstantCaller caller;
-	SignatureTemplate buffer("buffer", {call("increment", {Expression::intOf(7)})},
-		{call("increment", {Expression::intOf(3)})});
+TEST_F(TermRegistry, RuntimeMemberDispatchPreservesReferences) {
+	RecordingCaller caller;
+	Expression expr = memberCall(Expression::varOf(0), "select", {Expression::varOf(1)}, {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(expr, {port, word}, *this) == word);
+	State inputs(0, Value::intOf(9));
+	inputs.push_back(Value::intOf(4));
+	ValRef result = evaluate(expr, expr.top, inputs, TypeSet(), caller);
+	EXPECT_EQ(result.ref.uid, 1u);
+	expectInteger(result.val, 4);
+	EXPECT_EQ(caller.calls, vector<int>({33}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RejectsUnresolvedCallsBeforeDispatch) {
+	RecordingCaller caller;
+	for (Expression expr : {call("ready", {}), call("foo", {}, {Expression::intOf(8)}),
+			memberCall(Expression::intOf(3), "twice", {}),
+			Expression(Operation::CALL, vector<Operand>{Value::termOf("ready")})}) {
+		EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, caller).isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(evaluate(expr, expr.top, State(), *this, caller).val.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(caller.calls.empty());
+	EXPECT_EQ(selections, 0);
+}
+
+TEST_F(TermRegistry, FailedCallStopsEnclosingLookupAndDispatch) {
+	RecordingCaller caller;
+	Expression bad = call("increment", {Expression::intOf(3)});
+	Expression nested(Operation::MEMBER_CALL, vector<Expression>{Expression(Value::termOf("twice", 8)), bad});
+	SignatureTemplate declaration("buffer", {nested});
+	for (bool constant : {true, false}) {
+		Signature sig = constant ? declaration.evaluateConst(*this, caller) : declaration.evaluate(State(), *this, caller);
+		EXPECT_TRUE(sig.empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(caller.calls.empty());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
+	RecordingCaller caller;
+	Expression width = call("increment", {Expression::intOf(7)});
+	Expression bound = call("increment", {Expression::intOf(3)});
+	Expression initial = call("increment", {Expression::intOf(9)});
+	for (Expression *expr : {&width, &bound, &initial}) {
+		ASSERT_TRUE(checkTypes(*expr, {}, *this) == word);
+	}
+	SignatureTemplate buffer("buffer", {width}, {bound});
 	TypeTemplate declaration("Block",
-		{InstanceTemplate("size", ufixedSignature(16), call("increment", {Expression::intOf(9)}))},
+		{InstanceTemplate("size", ufixedSignature(16), initial)},
 		{InstanceTemplate("data", buffer)});
-	Type result = declaration.evaluateConst(*this, caller);
-	ASSERT_EQ(result.params.size(), 1u);
-	expectInteger(result.params[0].defaultValue, 10);
-	ASSERT_EQ(result.members.size(), 1u);
-	expectSignature(result.members[0].type, "buffer", {Value::intOf(8)}, {4});
+	for (bool constant : {true, false}) {
+		Type result = constant ? declaration.evaluateConst(*this, caller) : declaration.evaluate(State(), *this, caller);
+		ASSERT_EQ(result.params.size(), 1u);
+		expectInteger(result.params[0].defaultValue, 10);
+		ASSERT_EQ(result.members.size(), 1u);
+		expectSignature(result.members[0].type, "buffer", {Value::intOf(8)}, {4});
+	}
+	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticType, InvokesTemplateWithConstantCallResult) {
-	ConstantCaller caller;
-	Expression expr = invoke(Expression(Value::typeOf("fixed")), {call("increment", {Expression::intOf(7)})});
+TEST_F(TermRegistry, InvokesTemplateWithConstantCallResult) {
+	RecordingCaller caller;
+	Expression width = call("increment", {Expression::intOf(7)});
+	ASSERT_TRUE(checkTypes(width, {}, *this) == word);
+	Expression expr = invoke(Expression(Value::typeOf("fixed")), {width});
 	Value result = evaluateConstExpr(expr, expr.top, *this, caller);
 	ASSERT_EQ(result.type, Value::TYPE);
 	expectSignature(result.signature, "fixed", {Value::intOf(8)});

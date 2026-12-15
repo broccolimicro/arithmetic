@@ -246,7 +246,7 @@ A zero-input call such as `ready()` can produce a value. Using a term
 with zero outputs in an expression is a compiler error. Tuple results
 are currently unsupported. The checker leaves calls in the graph even
 when all inputs are constant. [Evaluation](evaluation.md#calls-and-type-services)
-still requires a label and cannot execute the selected IDs yet.
+dispatches the selected ID through the supplied caller.
 
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry
@@ -268,8 +268,8 @@ copies remain planned.
 
 A selected term ID identifies executable behavior. A member position
 identifies a field in a layout. These must survive resolution even though
-the checker discards the signatures it used to select them. The current
-label-based call and structure evaluators still need migration. See the
+the checker discards the signatures it used to select them. Structure
+construction still needs to retain the selected type ID. See the
 [call proposal](typeset-proposal.md) and [TODO](../TODO) section 4.4.
 
 ### Inline folding during traversal

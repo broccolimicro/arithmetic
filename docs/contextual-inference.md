@@ -37,8 +37,10 @@ There is no unconstrained fixed-point kind. Floating point is not a
 built-in type. An integer literal cannot bind implicitly to a future
 floating-point target.
 
-At binding, warn on precision loss or overflow for either integer or
-real constants. Keep the target signature. The spacing between adjacent
+For both data and template parameters, warn when the available constant
+value and target details establish precision loss or overflow. This applies
+to integer and real literals. Skip diagnostics that cannot be determined
+from the available information. Keep the target signature. The spacing between adjacent
 values is `radix^offset`. Divide the evaluated constant by that spacing.
 A fractional result indicates precision loss. Check the scaled value
 against the target's range using its width, radix and signedness.
@@ -133,7 +135,7 @@ order. They include planned behavior beyond today's helpers.
 | Assignment | The sublanguage checks writability and uses the root helper to check the inferred source against the destination. |
 | Typed array | Apply the declared element signature to every payload slot. Retain it even when there are no elements. |
 | Member access | Resolve the receiver before the label. Retain the member position for that layout and preserve the destination reference. |
-| Call | Supply argument signatures to the host. Apply the selected parameter signatures to their respective arguments. Keep outputs separate. |
+| Call | The host validates arguments during overload selection. Query ordered outputs by the selected term ID. |
 
 A consumer can constrain a constant expression only according to the
 operator's rules. For example, an expected registered `bool` on the
@@ -166,7 +168,7 @@ Report incompatible operands at the offending use. A failure in one use
 must not invalidate an independently compatible use of the same constant.
 Report missing required registry entries and broken graph references as
 internal failures. Avoid repeating diagnostics while propagating a failed
-child result. Warn about fixed-point range and precision loss when binding the evaluated constant.
+child result. Apply the binding warning policy above when the necessary information is available.
 
 ## Verification cases
 

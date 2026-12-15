@@ -153,8 +153,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - `fixed` and `ufixed` are concrete TYPE specializations. Do not add a
   FIXED unconstrained kind. Keep width, offset (default 0) and radix
   (default 2). Spacing is `radix^offset`. Account for signedness when
-  checking range. Warn on precision loss and overflow
-  when binding either literal category. Floating point is not built in.
+  checking range. Warn on precision loss or overflow only when the
+  available value and target information establish it. Floating point is not built in.
 - Unconstrained means the encoding is open. A runtime Boolean condition
   can select two INTEGER, REAL, BOOL or WIRE branches and preserve their
   common kind. Never infer constancy from `isUnconstrained()` or duplicate
@@ -193,6 +193,15 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   wire fallback belongs to physical lowering. Scalar bit selection
   typing remains pending.
 
+### Review checkpoints
+
+- Check both graph INVOKE and declaration evaluation in template.cpp.
+  Passing graph tests alone does not verify parameters, defaults or bounds.
+- Trace binding through equality and typed arrays separately. Equality
+  writes the signature directly, bypassing the Value binding overload.
+- For registry integration tests use stable specialization IDs. The
+  ArithmeticType fixture allocates a fresh ID per lookup to record calls.
+
 ### TypeSet and call resolution
 
 Read the [TypeSet proposal](docs/typeset-proposal.md) before changing
@@ -207,20 +216,20 @@ for the current interface.
   operator typing intrinsically in arithmetic for now. Once encoding
   types exist, custom operators can use ordinary terms with reserved
   names such as `operator+`.
-- Resolve each call in one host query using its name, concrete template
-  values and runtime input constraints. Match concrete signatures exactly,
-  including array bounds. Parameter types supply context for literals.
-  No implicit conversions. Return one concrete term ID and ordered output
-  signatures. Preserve the ID through constant and runtime dispatch.
-- Today `tidy` and `checkTypes` can fold term invocations before input signatures are
-  known, and callers dispatch by name. Revisit both paths during migration.
-  Two calls sharing `foo<8>` can select different overloads. Keep the
-  selected ID at the call site and defer final resolution until input
-  signatures are available.
+- Planned interface: reserve INVOKE for types. CALL and MEMBER_CALL own
+  their template operands. An integer on Operation counts them after the
+  target. The first runtime argument of either member builder is the
+  receiver. Split it out for lookup and retain it once for execution.
+- The host validates inputs in resolveTerm and returns only an ID.
+  Query ordered outputs separately by ID. Drop template operands and
+  reset the count on success. Dispatch by ID in both evaluators.
+  Today calls still use names and INVOKE also handles terms.
+- Keep fixed/ufixed template parameters fixed-point. Apply the same
+  warning policy to template arguments and data. Defer term-valued template parameters
+  until term signatures include argument types.
 - Represent multiple outputs as an anonymous tuple in declaration order.
   Evaluate once and unpack by position, checking arity and signatures.
-  Tuple storage, zero-output expressions and standalone overloaded term
-  references remain open.
+  Tuple storage and zero-output expressions remain open.
 
 ## Rewriting and planned synchronization
 

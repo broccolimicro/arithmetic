@@ -142,8 +142,8 @@ result. An empty signature still indicates a failure.
 | Real, such as `1.0` | No | Yes | Yes |
 
 There is currently no floating-point built-in. The [binding contract](contextual-inference.md#numeric-compatibility-and-diagnostics)
-requires warnings for precision loss and overflow when binding either
-kind of literal to fixed point. The checker does not yet issue these
+calls for warnings when the constant value and available fixed-point
+target details establish precision loss or overflow. The checker does not yet issue these
 warnings. Its current `REAL` classification alone cannot supply the
 width, offset, radix or signedness of a registered target.
 

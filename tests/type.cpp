@@ -561,7 +561,7 @@ TEST(RootTyping, KeepsFoldedDependenciesOfUncheckedOperations) {
 	EXPECT_TRUE(ops.getExpr(outside.index)->operands.front() == child);
 	ASSERT_NE(ops.getExpr(child.index), nullptr);
 	EXPECT_TRUE(ops.getExpr(child.index)->operands.front() == Operand::boolOf(true));
-	EXPECT_TRUE(areSame(evaluateConstExpr(ops, outside), Value::boolOf(false)));
+	EXPECT_TRUE(areSame(evaluate(ops, outside, State()).val, Value::boolOf(false)));
 	EXPECT_TRUE(is_clean());
 }
 
@@ -1564,11 +1564,11 @@ TEST(ArrayConstruction, ExcludesTypeFromPayloadAndKeepsEmptyDeclaration) {
 	Expression empty = arithmetic::array(type, {});
 	empty.tidy();
 	ASSERT_TRUE(empty.top.isExpr());
-	EXPECT_TRUE(areSame(evaluateConstExpr(empty, empty.top), Value::arrOf({})));
+	EXPECT_TRUE(areSame(evaluate(empty, empty.top, State()).val, Value::arrOf({})));
 	Expression expr = arithmetic::array(type, {Expression::varOf(0), Expression::intOf(2)});
 	EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(0, Value::intOf(1))).val, Value::arrOf({1, 2})));
 	Expression parsed = arithmetic::array({type, Expression::intOf(3)});
-	EXPECT_TRUE(areSame(evaluateConstExpr(parsed, parsed.top), Value::arrOf({3})));
+	EXPECT_TRUE(areSame(evaluate(parsed, parsed.top, State()).val, Value::arrOf({3})));
 	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::LEGACY_ARRAY, {1, 2}), Value::arrOf({1, 2})));
 }
 
@@ -1578,7 +1578,7 @@ TEST(ArrayConstruction, RequiresExplicitType) {
 	flag_errors(-1);
 	ASSERT_TRUE(is_clean());
 	Expression expr = arithmetic::array({Expression::intOf(1), Expression::intOf(2)});
-	EXPECT_TRUE(evaluateConstExpr(expr, expr.top).isUndef());
+	EXPECT_TRUE(evaluate(expr, expr.top, State()).val.isUndef());
 	flag_errors(-1);
 	EXPECT_TRUE(is_clean());
 }
@@ -2111,8 +2111,23 @@ TEST_F(MemberResolution, ReportsInvalidCompilerInputsAsInternalFailures) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST(ConstantEvaluation, ArithmeticNeedsNoRegistry) {
+TEST(ConstantEvaluation, ReadsNamesThroughNestedIdentities) {
+	SimpleOperationSet ops;
+	Operand name = ops.pushExpr(Operation(Operand(Value::typeOf("fixed"))));
+	Operand root = ops.pushExpr(Operation(name));
+	Value value = evaluateConstExpr(ops, root);
+	ASSERT_EQ(value.type, Value::TYPE);
+	EXPECT_EQ(value.sval, "fixed");
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(ConstantEvaluation, RequiresArithmeticToBeFolded) {
 	Expression sum = Expression::intOf(7) + Expression::intOf(1);
+	EXPECT_TRUE(evaluateConstExpr(sum, sum.top).isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+	ASSERT_FALSE(checkTypes(sum, {}).empty());
 	expectInteger(evaluateConstExpr(sum, sum.top), 8);
 }
 
@@ -2365,9 +2380,12 @@ TEST_F(TermRegistry, InvokesTemplateWithConstantCallResult) {
 	Expression width = call("increment", {Expression::intOf(7)});
 	ASSERT_TRUE(checkTypes(width, {}, *this) == word);
 	Expression expr = invoke(Expression(Value::typeOf("fixed")), {width});
+	ASSERT_FALSE(checkTypes(expr, {}, *this, caller).empty());
 	Value result = evaluateConstExpr(expr, expr.top, *this, caller);
 	ASSERT_EQ(result.type, Value::TYPE);
-	expectSignature(result.signature, "fixed", {Value::intOf(8)});
+	Value eight = Value::intOf(8);
+	eight.signature = word;
+	expectSignature(result.signature, "fixed", {eight});
 }
 
 Expression fixedInvocation() {
@@ -2662,6 +2680,7 @@ TEST_F(ArithmeticType, PreservesInvocationParameterOrderAndDependencies) {
 
 TEST_F(ArithmeticType, EvaluatesNestedConstantInvocationsInsideOut) {
 	Expression channel = invoke(Expression(Value::typeOf("chan")), {fixedInvocation()});
+	ASSERT_FALSE(checkTypes(channel, {}, *this).empty());
 	Value result = evaluateConstExpr(channel, channel.top, *this);
 
 	ASSERT_EQ(lookups.size(), 2u);
@@ -2677,6 +2696,18 @@ TEST_F(ArithmeticType, EvaluatesNestedConstantInvocationsInsideOut) {
 TEST_F(ArithmeticType, ResolvesConstantSignatureArgument) {
 	Signature channel = chanSignature(fixedInvocation()).evaluateConst(*this);
 	expectSignature(channel, "chan", {Value::typeOf("fixed", 0)});
+}
+
+TEST_F(ArithmeticType, ChecksSuppliedDefaultsBeforeEvaluation) {
+	Expression one = Expression::intOf(1);
+	Expression half = Expression::realOf(2.5);
+	for (Expression expr : {one + half, half + one}) {
+		InstanceTemplate declaration("x", fixedSignature(8), expr);
+		EXPECT_TRUE(declaration.evaluateConst(*this).defaultValue.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
 }
 
 TEST_F(ArithmeticType, ResolvesConstantInstanceDefault) {

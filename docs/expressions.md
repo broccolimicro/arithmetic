@@ -29,6 +29,7 @@ int main() {
     // Specialize a copy for a fixed record count.
     Expression fixed = bytes;
     fixed.substitute({0}, {Expression::intOf(3)});
+    if (checkTypes(fixed, {}).empty()) return 1;
     assert(areSame(evaluateConstExpr(fixed, fixed.top), Value::intOf(10)));
 }
 ```

@@ -710,7 +710,7 @@ All three template classes expose the same two evaluation paths.
 
 | Method | Expression evaluation | Suitable inputs |
 | --- | --- | --- |
-| `evaluateConst(types, caller)` | `checkTypes` for parameters and bounds, `evaluateConstExpr` for defaults | Literal arguments and computations independent of state |
+| `evaluateConst(types, caller)` | `checkTypes` for parameters, bounds and supplied defaults | Literal arguments and computations independent of state |
 | `evaluate(values, types, caller)` | `evaluate` followed by reading `.val` | State-dependent parameters, bounds, defaults, and host calls |
 
 Both paths resolve signatures through `TypeSet`. For constant declarations,
@@ -728,8 +728,8 @@ declaration retains its call expression. A runtime-only call or missing
 constant caller leaves the parameter nonconstant and produces a compiler
 error. Nested type arguments such as `chan<fixed<8>>` resolve inside out.
 
-Check calls in defaults and state-dependent declarations before
-evaluation. Those paths still execute expressions directly. Both paths
+`InstanceTemplate::evaluateConst` checks supplied defaults on a copy too.
+Precheck calls in state-dependent declarations before evaluation. Both paths
 diagnose a missing type and skip its bounds.
 
 `isConst(types)` inspects expressions without executing them. A signature

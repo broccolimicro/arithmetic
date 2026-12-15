@@ -161,7 +161,7 @@ bool InstanceTemplate::isConst(TypeSet types) const {
 Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
 	return Instance(name,
 		type.evaluateConst(types, caller),
-		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluateConstExpr(defaultValue, defaultValue.top, types, caller));
+		defaultValue.isUndef() ? arithmetic::Value::undef() : checkConstant(defaultValue, types, caller, "default for " + name));
 }
 
 Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {

@@ -10,7 +10,7 @@ returns just a `Value`.
 | Inputs available | Entry point | Result |
 | --- | --- | --- |
 | Graph, root, and variable values | `evaluate(ops, top, state, types, caller)` | `ValRef` |
-| Graph and root with no variable dependencies | `evaluateConstExpr(ops, top, types, caller)` | `Value` |
+| Folded value, identity chain or resolved constant call | `evaluateConstExpr(ops, top, types, caller)` | `Value` |
 | One operation and its evaluated arguments | `Operation::evaluate(func, args, types, caller)` | `ValRef` |
 | One operation and constant arguments | `Operation::evaluateConstExpr(func, args, types, caller)` | `Value` |
 
@@ -20,9 +20,8 @@ result or another operand from the same operation set to inspect an intermediate
 result. The [operation functions](../arithmetic/operation.h) dispatch a single
 operator when the caller already has its arguments.
 
-The `types` and `caller` arguments are optional where shown. Supply a
-`TypeSet` when a constant graph contains template invocations. Plain
-arithmetic still works with `evaluateConstExpr(ops, top)`.
+The `types` and `caller` arguments are optional where shown. Pass a
+`TypeSet` to `checkTypes` to resolve template invocations.
 
 ## Follow a runtime evaluation
 
@@ -160,9 +159,12 @@ agreement between the label and the layout.
 
 ## Constant evaluation
 
-Use `evaluateConstExpr` for an expression whose inputs are already known.
-For example, specialize an expression by substituting fixed parameters
-before asking for its value.
+After substitution, run `checkTypes` to fold constant computations.
+`evaluateConstExpr` can read names through identity operations before
+checking and dispatch resolved calls left by checking without a caller.
+Other reachable operations trigger an internal diagnostic and return
+`UNDEF`. The evaluator has no record of earlier checking passes, so a
+remaining computation must be folded even if it was previously checked.
 
 ```cpp
 #include <arithmetic/algorithm.h>
@@ -174,6 +176,7 @@ int main() {
     Expression width = Expression::varOf(0);
     Expression bits = width * Expression::intOf(8);
     bits.substitute({0}, {Expression::intOf(4)});
+    if (checkTypes(bits, {}).empty()) return 1;
     Value result = evaluateConstExpr(bits, bits.top);
     assert(areSame(result, Value::intOf(32)));
 }
@@ -184,8 +187,7 @@ The traversal stores `Value` objects and resolves operands through
 an unstable value at that operand. An empty runtime `State` behaves differently:
 a variable lookup there retains its UID and yields an undefined value.
 
-Evaluation leaves the graph intact. To replace constant operations in the
-graph, use [structural cleanup or minimization](architecture.md#symbolic-transformations).
+Evaluation leaves the graph intact. Checking rewrites the graph and root.
 
 ## Calls and type services
 

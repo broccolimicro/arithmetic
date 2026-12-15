@@ -873,6 +873,14 @@ Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types, Calle
 	size_t prev = 0;
 	vector<Value> exprs;
 	for (auto i = ConstUpIterator(ops, {top}); not i.done(); ++i) {
+		// Identities can wrap names before resolution. Calls checked without
+		// a caller can still be dispatched by ID here.
+		if (i->func != Operation::IDENTITY and i->func != Operation::CALL
+			and i->func != Operation::MEMBER_CALL) {
+			internal("", "expected checkTypes to fold constant expression at operation "
+				+ std::to_string(i->exprIndex), __FILE__, __LINE__);
+			return Value::undef();
+		}
 		if (i->exprIndex >= exprs.size()) {
 			exprs.resize(i->exprIndex+1, Value::X());
 		}

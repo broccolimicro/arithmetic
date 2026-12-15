@@ -96,7 +96,7 @@ immediately after the target. It excludes the receiver. Comparison and
 graph copies preserve the distinction between `f<1>(2)` and `f(1, 2)`.
 Any future canonical ordering must include the count.
 
-Reserving `INVOKE` for types and resolving calls by ID remain planned.
+`INVOKE` now specializes types only. Resolving calls by ID remains planned.
 
 | Stage | Operands for `channel.send<W>(word)` | Parameter count |
 | --- | --- | --- |
@@ -114,8 +114,8 @@ Reserving `INVOKE` for types and resolving calls by ID remain planned.
 3. Query outputs by ID. Both constant and runtime dispatch use the same
    ID and receive only runtime arguments, including any receiver.
 
-Migrate the term fallback in `SignatureTemplate`, early term folding in
-`tidy` and the name-based caller interfaces together with the call builders.
+`SignatureTemplate` uses only `resolveType`. Migrate the name-based
+caller interfaces when checked calls produce concrete IDs.
 Passing terms as template parameters is deferred. If supported later,
 term signatures will include argument types to identify the overload.
 

@@ -218,7 +218,7 @@ arguments remains deferred (see [TODO](../TODO) section 4.6).
 ## Graph resolution
 
 The graph checker handles `INVOKE` directly because the registry needs
-the parameter values. It resolves concrete type and term invocations
+the parameter values. It resolves concrete type and structure invocations
 through the current host interface. It returns the resolved kind and ID
 and replaces the operation with its resolved value. A missing registry,
 unresolved argument or failed lookup reports an internal failure and
@@ -226,8 +226,9 @@ replaces the invocation with `UNDEF`. Failed dependencies suppress outer
 lookups and duplicate diagnostics. For partial specialization use
 [`tidy` in partial mode](types.md#partial-and-final-resolution).
 
-Standalone term specialization currently uses the name and template
-values only. Overload selection from runtime argument signatures remains pending.
+A term target stays symbolic during partial cleanup and fails final
+checking. Use `CALL` or `MEMBER_CALL` to represent a parameterized call.
+Overload selection from runtime argument signatures remains pending.
 
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry

@@ -217,13 +217,13 @@ for the current interface.
   types exist, custom operators can use ordinary terms with reserved
   names such as `operator+`.
 - CALL and MEMBER_CALL own their template operands. Operation::numParams
-  counts them after the target. Reserve INVOKE for types once checked
-  call resolution is available. The first runtime argument of either member builder is the
-  receiver. Split it out for lookup and retain it once for execution.
+  counts them after the target. INVOKE and SignatureTemplate resolve
+  types only. The first runtime argument of either member builder is
+  the receiver. Split it out for lookup and retain it once for execution.
 - The host validates inputs in resolveTerm and returns only an ID.
   Query ordered outputs separately by ID. Drop template operands and
   reset the count on success. Dispatch by ID in both evaluators.
-  Today calls still use names and INVOKE also handles terms.
+  Today calls still use names. The old resolveTerm interface is unused.
 - Keep fixed/ufixed template parameters fixed-point. Apply the same
   warning policy to template arguments and data. Defer term-valued template parameters
   until term signatures include argument types.

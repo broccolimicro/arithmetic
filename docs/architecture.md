@@ -189,14 +189,14 @@ Each template produces a corresponding concrete description.
 
 | Template | Result | Contents |
 | --- | --- | --- |
-| `SignatureTemplate` | `Signature` | Type or term kind, resolved ID, and array bounds |
+| `SignatureTemplate` | `Signature` | Resolved type ID and array bounds |
 | `InstanceTemplate` | `Instance` | Name, signature, and optional default value |
 | `TypeTemplate` | `Type` | Name, parameter instances, and member instances |
 
 For example, an array bound `n + 1` becomes `5` when the template is
 evaluated with `n = 4`. [`SignatureTemplate::evaluate()`](../arithmetic/template.cpp)
-evaluates parameters first, asks `TypeSet` to resolve the name as a type
-and then as a term if needed, and evaluates the bounds. Each bound must
+evaluates parameters first, asks `TypeSet` to resolve the name as a type,
+then evaluates the bounds on success. Each bound must
 be a valid nonnegative integer representable by C++ `int`. An invalid
 bound produces a compiler error and an empty signature.
 

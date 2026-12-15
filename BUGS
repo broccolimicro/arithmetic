@@ -150,12 +150,9 @@ T04  arithmetic/expression.cpp, construct and arithmetic/operation.cpp, STRUCT
      resolved structure type ID through construction. A label's cached
      member position cannot establish type identity.
 
-T08  arithmetic/template.cpp, unchecked defaults and state-dependent declarations
-     SignatureTemplate::evaluateConst checks parameters and bounds.
-     InstanceTemplate::evaluateConst still evaluates supplied defaults
-     directly. A default of 1 + 2.5 can become INT 3. State-dependent
-     evaluation also bypasses checking for parameters, bounds and defaults.
-     Test both operand orders and preserve omitted defaults and eligible calls.
+T08  arithmetic/template.cpp, unchecked state-dependent declarations
+     State-dependent evaluation bypasses checking for parameters, bounds
+     and defaults. Constant declarations check all three on copies.
 
 Open questions and incomplete features
 ---------------------------------------

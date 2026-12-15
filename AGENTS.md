@@ -225,9 +225,10 @@ the current interface.
   reset the count on success. Graph checking resolves single-output calls
   and reuses selected IDs. Both callers receive a term ID and runtime
   arguments, including the receiver once. An unresolved call is an
-  internal failure. SignatureTemplate::evaluateConst checks parameters
-  and bounds on copies using checkConstant. Precheck calls in defaults and the
-  state-dependent declaration path.
+  internal failure. Constant declarations check parameters,
+  bounds and defaults on copies using checkConstant. Precheck calls in
+  state-dependent declarations. Graph evaluateConstExpr accepts only
+  values, identities and resolved calls. Fold computations with checkTypes.
 - TypeSet::isConstExpr(id) explicitly permits constant execution for
   a selected specialization. Pass CallerConstExpr last to checkTypes
   for inline call folding. Runtime dispatch needs no registry. Pass the

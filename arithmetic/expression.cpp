@@ -243,14 +243,23 @@ bool Expression::isNull() const {
 	return true;
 }
 
-bool Expression::isConstant() const {
-	// Calls depend on their operands, including any receiver. Host support is checked at evaluation.
+bool Expression::isConstant(TypeSet types) const {
 	if (top.isVar() or top.isUndef() or (top.isConst() and top.cnst.isUnstable())) {
 		return false;
 	}
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
 		auto expr = getExpr(i->index);
+		if (expr->func == Operation::CALL or expr->func == Operation::MEMBER_CALL) {
+			if (types.empty() or expr->numParams != 0 or expr->operands.empty()) {
+				return false;
+			}
+			const Operand &target = expr->operands.front();
+			if (not target.isConst() or target.cnst.type != Value::TERM or target.cnst.signature.empty()
+				or not types.isConstExpr(target.cnst.signature.id)) {
+				return false;
+			}
+		}
 		for (auto j = expr->operands.begin(); j != expr->operands.end(); j++) {
 			if (j->isVar() or j->isUndef() or (j->isConst() and j->cnst.isUnstable())) {
 				return false;

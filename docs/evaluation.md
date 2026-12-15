@@ -201,7 +201,10 @@ receive that term's ID and only the runtime arguments.
 
 For `memberCall(obj, "f", {x}, {width})` the host receives the selected
 ID and the arguments `[obj, x]`. The ID identifies the method and its
-specialization. Neither evaluator needs a registry to dispatch it.
+specialization. Runtime dispatch needs no registry. Direct constant
+evaluation requires a registry and checks `isConstExpr(termId)` before
+dispatch. A missing registry is an internal failure. A term that requires
+runtime execution produces a compiler error in a constant expression.
 See the [host example](integration.md#execute-a-host-function).
 
 An unresolved target, leftover template parameters, a missing member

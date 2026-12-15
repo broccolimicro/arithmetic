@@ -226,6 +226,10 @@ the current interface.
   and reuses selected IDs. Both callers receive a term ID and runtime
   arguments, including the receiver once. An unresolved call is an
   internal failure. Check calls before using them in declarations.
+- TypeSet::isConstExpr(id) explicitly permits constant execution for
+  a selected specialization. Pass CallerConstExpr last to checkTypes
+  for inline call folding. Runtime dispatch needs no registry. Pass the
+  registry to isConstant and template isConst when analyzing calls.
 - Keep fixed/ufixed template parameters fixed-point. Apply the same
   warning policy to template arguments and data. Defer term-valued template parameters
   until term signatures include argument types.

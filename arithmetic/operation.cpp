@@ -1411,6 +1411,14 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			return Value::undef();
 		}
 		int termId = target->signature.id;
+		if (types.empty()) {
+			internal("", "constant call requires a term registry", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		if (not types.isConstExpr(termId)) {
+			error("", "term '" + target->sval + "' cannot be evaluated at compile time", __FILE__, __LINE__);
+			return Value::undef();
+		}
 		args.erase(args.begin());
 		return caller.evaluateCallConstExpr(termId, std::move(args));
 	} else if (func == Operation::CAST) {

@@ -148,6 +148,7 @@ struct Functions {
     }
 
     int resolveType(std::string, std::vector<Value>) { return -1; }
+    bool isConstExpr(int) const { return false; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
     Signature::Kind builtinKind(int) const { return Signature::UNKNOWN; }
@@ -182,7 +183,9 @@ Check the entry point before relying on host dispatch.
   forward a `TypeSet` only.
 - Constant graph, operation and template evaluators accept a
   `CallerConstExpr` that implements
-  `Value evaluateCallConstExpr(int, std::vector<Value>)`.
+  `Value evaluateCallConstExpr(int, std::vector<Value>)`. Supply a registry
+  with `isConstExpr(id)` returning true for each eligible term. The example
+  above opts out of constant execution.
 - A `TypeSet` supplies lookup services. A `Caller` executes a function.
   See [Types and templates](types.md#provide-a-typeset) for a registry
   example. Pass the registry to `checkTypes` for automatic

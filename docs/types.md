@@ -320,6 +320,7 @@ struct Registry {
     int resolveTerm(Signature, std::string, std::vector<Value>,
                     std::vector<Signature>) { return -1; }
     std::vector<Signature> termOutputs(int) const { return {}; }
+    bool isConstExpr(int) const { return false; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
     Signature::Kind builtinKind(int type) const {
@@ -363,7 +364,7 @@ more bound expressions.
 
 ## Provide a TypeSet
 
-`TypeSet` is a non-owning interface to a host object. Implement all six
+`TypeSet` is a non-owning interface to a host object. Implement all seven
 methods with the signatures shown above, including the three `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
@@ -375,6 +376,7 @@ directly.
 | `resolveType(name, params)` | Look up or create the ID for a type specialization. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
+| `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
 | `builtinKind(type)` | Classify a registered type ID for intrinsic operations. |
@@ -726,9 +728,11 @@ Neither declaration evaluator selects terms. An unresolved call reports
 an internal failure. A failed parameter stops the lookup. Both paths
 diagnose a missing type and skip its bounds.
 
-`isConst()` inspects expressions without performing lookup. A signature
+`isConst(types)` inspects expressions without executing them. A signature
 checks every argument and bound. An instance requires a constant signature
-and checks `Expression::isConstant()` only when a default is supplied.
+and checks `Expression::isConstant(types)` only when a default is supplied.
+Calls require a resolved ID and registry approval. Omitting the registry
+makes an expression containing a call nonconstant.
 A type checks all parameter and member instances. For example, `fixedType()`
 is constant even though callers must supply its width.
 

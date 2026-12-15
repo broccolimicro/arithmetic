@@ -10,14 +10,14 @@ SignatureTemplate::SignatureTemplate(std::string name, std::vector<Expression> p
 SignatureTemplate::~SignatureTemplate() {
 }
 
-bool SignatureTemplate::isConst() const {
+bool SignatureTemplate::isConst(TypeSet types) const {
 	for (const auto &param : params) {
-		if (not param.isConstant()) {
+		if (not param.isConstant(types)) {
 			return false;
 		}
 	}
 	for (const auto &bound : bounds) {
-		if (not bound.isConstant()) {
+		if (not bound.isConstant(types)) {
 			return false;
 		}
 	}
@@ -130,8 +130,8 @@ InstanceTemplate::InstanceTemplate(std::string name, SignatureTemplate type, Exp
 InstanceTemplate::~InstanceTemplate() {
 }
 
-bool InstanceTemplate::isConst() const {
-	return type.isConst() and (defaultValue.isUndef() or defaultValue.isConstant());
+bool InstanceTemplate::isConst(TypeSet types) const {
+	return type.isConst(types) and (defaultValue.isUndef() or defaultValue.isConstant(types));
 }
 
 Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
@@ -152,14 +152,14 @@ TypeTemplate::TypeTemplate(std::string name, std::vector<InstanceTemplate> param
 TypeTemplate::~TypeTemplate() {
 }
 
-bool TypeTemplate::isConst() const {
+bool TypeTemplate::isConst(TypeSet types) const {
 	for (const auto &param : this->params) {
-		if (not param.isConst()) {
+		if (not param.isConst(types)) {
 			return false;
 		}
 	}
 	for (const auto &member : this->members) {
-		if (not member.isConst()) {
+		if (not member.isConst(types)) {
 			return false;
 		}
 	}

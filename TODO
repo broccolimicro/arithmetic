@@ -250,8 +250,9 @@ Recommended order across the sections below
     failed lookups and final unresolved dependencies with requireConcrete.
 [x] Forward TypeSet and CallerConstExpr through graph and template
     constant evaluation, including arguments, bounds and defaults.
-    Ignore omitted defaults in InstanceTemplate::isConst. Classify CALL
-    and MEMBER_CALL by inputs including the receiver.
+    Ignore omitted defaults in InstanceTemplate::isConst.
+[x] Require TypeSet::isConstExpr for constant calls. Fold eligible
+    calls with constant inputs inline when checkTypes receives a caller.
 [ ] Check declaration parameters, defaults and bounds (T08).
     Keep existing fixed-point parameter declarations. Test width 8.0
     without a precision warning and 8.5 with one when binding is known.

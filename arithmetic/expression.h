@@ -58,7 +58,7 @@ struct Expression {
 
 	bool isUndef() const;
 	bool isNull() const;
-	bool isConstant() const;
+	bool isConstant(TypeSet types=TypeSet()) const;
 	bool isValid() const;
 	bool isNeutral() const;
 	bool isWire() const;

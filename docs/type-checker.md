@@ -244,9 +244,22 @@ Rechecking queries the outputs by ID without selecting an overload again.
 
 A zero-input call such as `ready()` can produce a value. Using a term
 with zero outputs in an expression is a compiler error. Tuple results
-are currently unsupported. The checker leaves calls in the graph even
-when all inputs are constant. [Evaluation](evaluation.md#calls-and-type-services)
-dispatches the selected ID through the supplied caller.
+are currently unsupported.
+
+### Folding eligible calls
+
+Pass a `CallerConstExpr` as the last argument to either `checkTypes`
+overload to enable call folding. For example, given a registry and caller,
+`checkTypes(expr, {}, types, caller)` can resolve `fixed<increment(7)>`
+in one pass. The checker selects `increment`, asks `types.isConstExpr(id)`,
+and calls the host with `7` only if the host permits constant execution.
+The returned `8` keeps the selected output signature and feeds the
+enclosing type lookup. A shared call executes once per checking pass.
+
+Without a caller, with a variable input or with a runtime-only term,
+the selected call stays in the graph. Such a call cannot supply a required
+constant template argument. Direct [constant evaluation](evaluation.md#calls-and-type-services)
+also checks eligibility. Runtime dispatch is unaffected.
 
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry

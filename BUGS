@@ -131,10 +131,9 @@ T01  arithmetic/operation.cpp, Operation::tidy and arithmetic/algorithm.cpp, tid
      Test diagnostics before and after cleanup, including a constant
      paired with a variable. Preserve necessary template evaluation.
 
-T02  arithmetic/value.cpp, numeric operators and equality
-     commonType(INTEGER, REAL) gives REAL, but comparing valid INT 1
-     with REAL 2.5 prints an unsupported-operator error and returns
-     X(BOOL). Addition converts the right operand to the left kind, so
+T02  arithmetic/value.cpp, mixed numeric arithmetic
+     commonType(INTEGER, REAL) gives REAL. Standalone addition
+     converts the right operand to the left kind, so
      1 + 2.5 yields integer 3 and 2.5 + 1 yields real 3.5. Checked
      arithmetic promotes both operands and yields real 3.5 either way.
 
@@ -142,8 +141,7 @@ T02  arithmetic/value.cpp, numeric operators and equality
      tidy(types) passes INT 3 to resolveType. checkTypes passes REAL 3.5.
      The host can select different specializations for the same source.
      Compare both orders through cleanup, checking, template evaluation
-     and runtime evaluation. Preserve the
-     common operand type separately from the Boolean comparison result.
+     and runtime evaluation.
 
 T03  arithmetic/operation.cpp, TERNARY
      Constant inference for true ? 1 : 2.5 yields REAL. Evaluation returns

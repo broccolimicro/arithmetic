@@ -197,8 +197,9 @@ if it still needs checking.
 
 Checked folding currently converts every input to real when the result
 is real. Extending this shortcut to comparisons or ternaries would be
-incorrect. Mixed numeric equality needs real operands and a Boolean
-result. A ternary with real branches must keep its condition Boolean.
+incorrect. Mixed numeric equality returns a Boolean. Pass the original
+numeric values to the evaluator so that converting a large integer to
+`double` cannot silently change the comparison. A ternary with real branches must keep its condition Boolean.
 
 **Temporary precision limit.** Checked folding uses the existing
 `int64_t` and `double` payloads. Integer overflow, division by zero and

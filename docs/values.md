@@ -168,9 +168,14 @@ Choose the comparison that matches the question.
 - `a == b` computes a Boolean **Value**. Matching valid Boolean, integer,
   real and string operands compare their data. Two valid wires compare
   equal. Arrays and named structures compare their payloads recursively.
-  The compiler checks nominal compatibility before evaluation. Nonvalid inputs propagate unstable, neutral, then unknown
-  in priority order. Mixed integer and real values currently produce a
-  diagnostic and an unstable Boolean. See [equality inference](types.md#infer-equality-and-inequality).
+  The compiler checks nominal compatibility before evaluation. Nonvalid
+  inputs propagate unstable, neutral, then unknown in priority order.
+- Numeric equality compares the represented values exactly, with no
+  tolerance. `1 == 1.0` is true and `1 == 1.5` is false in either order.
+  An integer can equal a real only when the real is integral and in the
+  signed 64-bit range. Comparing directly preserves large integer values.
+  Earlier rounding of a `double` still matters. For example, `0.1 + 0.2`
+  can compare unequal to `0.3`. See [equality inference](types.md#infer-equality-and-inequality).
 - `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
   label names, or type and term identities. It distinguishes bound and
   unbound constants and compares complete signatures, including bounds. It compares valid arrays and

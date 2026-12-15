@@ -933,6 +933,42 @@ TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(IntrinsicEquality, ComparesMixedNumbersExactlyInBothOrders) {
+	auto check = [](int64_t integer, double real, bool equal) {
+		Value a = Value::intOf(integer);
+		Value b = Value::realOf(real);
+		for (auto op : {Operation::EQUAL, Operation::NOT_EQUAL}) {
+			Value expected = Value::boolOf(op == Operation::EQUAL ? equal : not equal);
+			EXPECT_TRUE(areSame(Operation::evaluateConstExpr(op, {a, b}), expected));
+			EXPECT_TRUE(areSame(Operation::evaluateConstExpr(op, {b, a}), expected));
+			EXPECT_TRUE(areSame(Operation::evaluate(op, {a, b}).val, expected));
+			EXPECT_TRUE(areSame(Operation::evaluate(op, {b, a}).val, expected));
+		}
+	};
+	check(1, 1.0, true);
+	check(1, 2.5, false);
+	check(-2, -2.5, false);
+	check(0, -0.0, true);
+	check(9007199254740993LL, 9007199254740992.0, false);
+	check(std::numeric_limits<int64_t>::min(), -0x1p63, true);
+	check(std::numeric_limits<int64_t>::max(), 0x1p63, false);
+	check(0, std::numeric_limits<double>::infinity(), false);
+	check(0, std::numeric_limits<double>::quiet_NaN(), false);
+	EXPECT_FALSE(areSame(Value::intOf(1), Value::realOf(1.0)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(IntrinsicEquality, PreservesSignalStatesForMixedNumbers) {
+	for (Value state : {Value::X(Value::REAL), Value::gnd(Value::REAL), Value::U(Value::REAL)}) {
+		Value integer = Value::intOf(1);
+		for (Value result : {integer == state, state == integer, integer != state, state != integer}) {
+			EXPECT_EQ(result.type, Value::BOOL);
+			EXPECT_EQ(result.state, state.state);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(IntrinsicEquality, ComparesNestedPayloadsIndependentlyOfCompileTimeIdentity) {
 	Value data = Value::arrOf({Value::structOf("Packet", {true, Value::vdd(), Value::arrOf({1, 2})}, 3)});
 	Value other = data;

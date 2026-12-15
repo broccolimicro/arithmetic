@@ -145,7 +145,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   calls to bind constants. See [TODO](TODO) section 4.2 for implementation.
 - Follow [contextual numeric typing](docs/types.md#contextual-numeric-literals).
   Unlimited precision is deferred. Current checked folding uses int64_t
-  and double, promoting mixed constants to real. Do not introduce Boost
+  and double, promoting mixed arithmetic to real. Numeric equality uses
+  exact represented values without a tolerance. Pass mixed operands
+  directly to equality to avoid rounding the integer. Do not introduce Boost
   Multiprecision for this step. See TODO 4.6 for precision risks.
   Sharing or duplicating a constant expression must never
   impose the consumer's width on its intermediates. For `fixed<8> x`, the

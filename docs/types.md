@@ -727,14 +727,10 @@ is constant even though callers must supply its width.
 
 ### Bound validation
 
-Each bound must be a valid `Value::INT` representable by C++ `int`.
-A Boolean, unknown integer, or out-of-range integer produces a diagnostic
-and a `-1` entry for that dimension. Other dimensions retain their positions.
-
-The current check accepts representable negative integers and zero.
-Consequently, `-1` can also come from a supplied literal. Inspect diagnostics
-and enforce any additional size constraints in the host before using bounds
-as allocation sizes.
+Both signature evaluators accept valid `Value::INT` dimensions from zero
+through `INT_MAX`, inclusive. The first invalid bound produces a compiler
+error and an empty signature. No partial dimensions survive. For example,
+`wire[4][0]` preserves both dimensions and `wire[4][-1]` fails.
 
 ## Built-in declarations
 

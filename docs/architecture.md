@@ -197,8 +197,8 @@ For example, an array bound `n + 1` becomes `5` when the template is
 evaluated with `n = 4`. [`SignatureTemplate::evaluate()`](../arithmetic/template.cpp)
 evaluates parameters first, asks `TypeSet` to resolve the name as a type
 and then as a term if needed, and evaluates the bounds. Each bound must
-be a valid integer representable by C++ `int`. A failed bound check reports
-a diagnostic and records `-1` for that dimension.
+be a valid nonnegative integer representable by C++ `int`. An invalid
+bound produces a compiler error and an empty signature.
 
 See [Types and templates](types.md) for a working registry example, bound
 validation, and the built-in declarations.

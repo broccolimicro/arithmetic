@@ -427,24 +427,11 @@ string to_string(ConstOperationSet ops, Operand top, bool debug, ucs::ConstNetli
 	} else {
 		index_vector<string> strs;
 		for (ConstUpIterator i(ops, {top}); not i.done(); ++i) {
-			Operator func = Operation::operators[i->func];
-			string sub = "(" + func.prefix;
-			for (int j = 0; j < (int)i->operands.size(); j++) {
-				if (i->operands[j].isExpr()) {
-					sub += strs[i->operands[j].index];
-				} else {
-					sub += i->operands[j].to_string(debug, symbols);
-				}
-				if (j == 0 and not func.trigger.empty()) {
-					sub += func.trigger;
-				} else if (j == (int)i->operands.size()-1) {
-					sub += func.postfix;
-				} else {
-					sub += func.infix;
-				}
+			vector<string> args;
+			for (const Operand &arg : i->operands) {
+				args.push_back(arg.isExpr() ? strs[arg.index] : arg.to_string(debug, symbols));
 			}
-			sub += ")";
-			strs.emplace_at(i->op().index, sub);
+			strs.emplace_at(i->op().index, "(" + i->format(args) + ")");
 		}
 
 		if (top.isExpr()) {
@@ -1120,7 +1107,8 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 
 		// Only resolved operations may participate on either side of a comparison.
 		bool comparable = not curr.hasUnresolvedIdentity();
-		bool unary = curr.func != Operation::INVOKE and curr.func != Operation::TYPED_ARRAY
+		bool unary = curr.func != Operation::CALL and curr.func != Operation::MEMBER_CALL
+			and curr.func != Operation::INVOKE and curr.func != Operation::TYPED_ARRAY
 			and curr.operands.size() == 1u;
 		if (curr.func == Operation::INVOKE and not types.empty() and canFoldInvocation(curr)) {
 			Value resolved = curr.evaluateConstExpr({}, types);
@@ -1298,7 +1286,7 @@ struct Matcher {
 				}
 				auto fromExpr = source.getExpr(from.index);
 				auto toExpr = rules.sub.getExpr(to.index);
-				if (fromExpr->func != toExpr->func
+				if (fromExpr->func != toExpr->func or fromExpr->numParams != toExpr->numParams
 					or fromExpr->operands.size() < toExpr->operands.size()) {
 					return false;
 				}
@@ -1306,7 +1294,8 @@ struct Matcher {
 			return true;
 		} else if (to.isExpr()) {
 			auto toExpr = rules.sub.getExpr(to.index);
-			return fromOp.func == toExpr->func and fromOp.operands.size() >= toExpr->operands.size();
+			return fromOp.func == toExpr->func and fromOp.numParams == toExpr->numParams
+				and fromOp.operands.size() >= toExpr->operands.size();
 		}
 		return false;
 	}
@@ -1462,6 +1451,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 		if (match.top.empty() or match.top.size() == slot.operands.size()) {
 			slot.operands.clear();
 			slot.func = Operation::OpType::IDENTITY;
+			slot.numParams = 0;
 			match.top.push_back(0);
 		} else {
 			// If this match doesn't cover all operands, we only want to replace
@@ -1539,6 +1529,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 			Operation slot = *slotPtr;
 
 			slot.func = curr->func;
+			slot.numParams = curr->numParams;
 			size_t ins = 0;
 			if (match.top.empty()) {
 				slot.operands.clear();

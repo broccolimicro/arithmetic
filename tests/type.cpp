@@ -186,19 +186,22 @@ struct ArithmeticType : testing::Test {
 	int resolveMember(int, string) const { return -1; }
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed, Real };
-	Signature::Kind builtinKind(int type) const {
+	BuiltinType builtinType(int type) const {
 		switch (type) {
 		case SignedInteger:
+			return {Signature::INTEGER, 32, 0, 2, true};
 		case UnsignedInteger:
-			return Signature::INTEGER;
+			return {Signature::INTEGER, 16};
 		case Fixed:
+			return {Signature::REAL, 8, -2, 2, true};
 		case UFixed:
+			return {Signature::REAL, 6, -1, 10, false};
 		case Real:
-			return Signature::REAL;
+			return {Signature::REAL};
 		case 42:
-			return Signature::TYPE;
+			return {Signature::TYPE};
 		default:
-			return Signature::UNKNOWN;
+			return {};
 		}
 	}
 	bool isConstExpr(int) const { return false; }
@@ -742,18 +745,24 @@ struct BooleanTyping : ArithmeticType {
 		return ArithmeticType::resolveType(name, params);
 	}
 
-	Signature::Kind builtinKind(int type) const {
+	BuiltinType builtinType(int type) const {
 		if (type == boolId) {
-			return Signature::BOOL;
+			return {Signature::BOOL};
 		}
 		if (type == wireId) {
-			return Signature::WIRE;
+			return {Signature::WIRE};
 		}
 		if (type >= 0 and (size_t)type < lookups.size()) {
 			const string &name = lookups[type].name;
-			return name == "fixed" or name == "ufixed" ? Signature::REAL : Signature::TYPE;
+			if (name != "fixed" and name != "ufixed") {
+				return {Signature::TYPE};
+			}
+			const auto &params = lookups[type].params;
+			return {Signature::REAL, params.empty() ? 0 : (int)params[0].ival,
+				params.size() < 2 ? 0 : (int)params[1].ival,
+				params.size() < 3 ? 2 : (int)params[2].ival, name == "fixed"};
 		}
-		return ArithmeticType::builtinKind(type);
+		return ArithmeticType::builtinType(type);
 	}
 
 	void expectFailure(Signature result, bool compilerError) {
@@ -780,8 +789,8 @@ struct CastRegistry : BooleanTyping {
 		return BooleanTyping::resolveType(name, params);
 	}
 
-	Signature::Kind builtinKind(int id) const {
-		return id == small.id or id == large.id ? Signature::TYPE : BooleanTyping::builtinKind(id);
+	BuiltinType builtinType(int id) const {
+		return id == small.id or id == large.id ? BuiltinType{Signature::TYPE} : BooleanTyping::builtinType(id);
 	}
 
 	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
@@ -2195,9 +2204,34 @@ TEST_F(ArithmeticType, RejectsInvalidArrayIndices) {
 
 TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {
 	TypeSet types(*this);
-	EXPECT_EQ(types.builtinKind(Fixed), Signature::REAL);
-	EXPECT_EQ(types.builtinKind(UFixed), Signature::REAL);
+	BuiltinType binary = types.builtinType(Fixed);
+	EXPECT_EQ(binary.kind, Signature::REAL);
+	EXPECT_EQ(binary.width, 8);
+	EXPECT_EQ(binary.offset, -2);
+	EXPECT_EQ(binary.radix, 2);
+	EXPECT_TRUE(binary.isSigned);
+	BuiltinType decimal = types.builtinType(UFixed);
+	EXPECT_EQ(decimal.kind, Signature::REAL);
+	EXPECT_EQ(decimal.width, 6);
+	EXPECT_EQ(decimal.offset, -1);
+	EXPECT_EQ(decimal.radix, 10);
+	EXPECT_FALSE(decimal.isSigned);
 	EXPECT_TRUE(Signature(Signature::TYPE, Fixed) != Signature(Signature::TYPE, UFixed));
+}
+
+TEST_F(ArithmeticType, ReportsIntegerEncodingAndUnknownTypes) {
+	TypeSet types(*this);
+	for (int id : {SignedInteger, UnsignedInteger}) {
+		BuiltinType info = types.builtinType(id);
+		EXPECT_EQ(info.kind, Signature::INTEGER);
+		EXPECT_EQ(info.width, id == SignedInteger ? 32 : 16);
+		EXPECT_EQ(info.offset, 0);
+		EXPECT_EQ(info.radix, 2);
+		EXPECT_EQ(info.isSigned, id == SignedInteger);
+	}
+	EXPECT_EQ(types.builtinType(42).kind, Signature::TYPE);
+	EXPECT_EQ(types.builtinType(99).kind, Signature::UNKNOWN);
+	EXPECT_EQ(types.builtinType(Real).width, 0);
 }
 
 TEST_F(ArithmeticType, RejectsUnknownIndexTypeAsInternalFailure) {

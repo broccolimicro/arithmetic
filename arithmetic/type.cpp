@@ -171,7 +171,7 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 			internal("", "cannot bind a numeric constant without a type registry", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
-		Signature::Kind kind = types.builtinKind(target.id);
+		Signature::Kind kind = types.builtinType(target.id).kind;
 		if (kind == Signature::UNKNOWN) {
 			internal("", "unknown constant target type " + std::to_string(target.id), __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
@@ -221,7 +221,7 @@ Signature cast(Signature target, Signature source, TypeSet types) {
 			if (sig.isUnconstrained()) {
 				return sig.kind;
 			}
-			return types.empty() ? Signature::UNKNOWN : types.builtinKind(sig.id);
+			return types.empty() ? Signature::UNKNOWN : types.builtinType(sig.id).kind;
 		};
 		Signature::Kind to = classify(target);
 		// A wire cast takes validity, including for arrays and structures.

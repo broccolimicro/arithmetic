@@ -515,7 +515,7 @@ static bool checkIndexOperand(Signature position, const Operand &operand, TypeSe
 			internal("", "cannot classify an array index without a type registry", __FILE__, __LINE__);
 			return false;
 		}
-		kind = types.builtinKind(position.id);
+		kind = types.builtinType(position.id).kind;
 		if (kind == Signature::UNKNOWN) {
 			internal("", "unknown array index type " + std::to_string(position.id), __FILE__, __LINE__);
 			return false;
@@ -657,8 +657,8 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 				call = Operation(operands.back(), call.exprIndex);
 				return receiver;
 			}
-			auto to = types.builtinKind(receiver.id);
-			auto from = source.isUnconstrained() ? source.kind : types.builtinKind(source.id);
+			auto to = types.builtinType(receiver.id).kind;
+			auto from = source.isUnconstrained() ? source.kind : types.builtinType(source.id).kind;
 			if (to == Signature::UNKNOWN or from == Signature::UNKNOWN) {
 				internal("", "unknown type in cast to " + name, __FILE__, __LINE__);
 				return failed;

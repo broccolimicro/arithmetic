@@ -43,7 +43,14 @@ to integer and real literals. Skip diagnostics that cannot be determined
 from the available information. Keep the target signature. The spacing between adjacent
 values is `radix^offset`. Divide the evaluated constant by that spacing.
 A fractional result indicates precision loss. Check the scaled value
-against the target's range using its width, radix and signedness.
+against the target's range before rounding. Emit one warning per binding,
+combining precision loss and overflow when both apply.
+
+For `N = radix^width`, the unsigned scaled range is `0` through `N - 1`.
+Signed radix-complement values range from `-floor(N/2)` through
+`ceil(N/2) - 1`. Multiply both endpoints by the spacing to obtain the
+payload range. For example, `fixed<3,0,10>` spans −500 through 499 and
+`fixed<2,0,3>` spans −4 through 4.
 
 For example, `1.5` is
 exact in `fixed<8,-1>`, loses precision in `fixed<8>`, and `3` loses

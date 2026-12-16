@@ -173,8 +173,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - `fixed` and `ufixed` are concrete TYPE specializations. Do not add a
   FIXED unconstrained kind. Keep width, offset (default 0) and radix
   (default 2). Spacing is `radix^offset`. Account for signedness when
-  checking range. Warn on precision loss or overflow only when the
-  available value and target information establish it. Floating point is not built in.
+  checking range. Signed encodings use radix complement. Check before
+  rounding and issue one combined warning when the known value and
+  encoding establish both precision loss and overflow. Floating point is not built in.
 - Unconstrained means the encoding is open. A runtime Boolean condition
   can select two INTEGER, REAL, BOOL or WIRE branches and preserve their
   common kind. Never infer constancy from `isUnconstrained()` or duplicate

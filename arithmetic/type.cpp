@@ -159,9 +159,6 @@ static Signature scalarBool(TypeSet types) {
 }
 
 static bool losesPrecision(const Value &value, BuiltinType target) {
-	if (not value.isValid() or target.width <= 0 or target.radix < 2) {
-		return false;
-	}
 	if (value.type == Value::INT) {
 		// Avoid rounding large integers or overflowing radix^offset.
 		int64_t remaining = value.ival;
@@ -190,6 +187,55 @@ static bool losesPrecision(const Value &value, BuiltinType target) {
 	return (double)(std::round(scaled) * spacing) != value.rval;
 }
 
+static bool overflows(const Value &value, BuiltinType target) {
+	long double number = value.type == Value::INT ? (long double)value.ival : value.rval;
+	if (number == 0 or not std::isfinite(number)) {
+		return false;
+	}
+	if (number < 0 and not target.isSigned) {
+		return true;
+	}
+
+	// Combine exponents before scaling so a wide fractional encoding can
+	// have a finite range even when radix^width alone would overflow.
+	long double span = std::pow((long double)target.radix, (long double)target.width + target.offset);
+	if (not std::isfinite(span)) {
+		return false;
+	}
+	long double limit = target.isSigned ? span / 2 : span;
+	// Odd radices have a symmetric signed range. For even radices only
+	// the negative endpoint includes the full half-span.
+	long double gap = target.isSigned and target.radix % 2 ? 0.5L : (number < 0 ? 0 : 1);
+	long double magnitude = std::abs(number);
+	if (gap != 0 and magnitude >= limit) {
+		return true;
+	}
+	long double endpoint = limit - gap * std::pow((long double)target.radix, target.offset);
+	// Compare decimal endpoints at the precision of the stored real.
+	return magnitude > (value.type == Value::REAL ? (double)endpoint : endpoint);
+}
+
+static void warnBindingLoss(const Value &value, BuiltinType target) {
+	if (not value.isValid() or target.width <= 0 or target.radix < 2
+			or (value.type != Value::INT and value.type != Value::REAL)) {
+		return;
+	}
+	bool precision = target.kind == Signature::REAL and losesPrecision(value, target);
+	bool overflow = overflows(value, target);
+	if (not precision and not overflow) {
+		return;
+	}
+	string name = target.isSigned ? "" : "u";
+	if (target.kind == Signature::INTEGER) {
+		name += "int<" + std::to_string(target.width) + ">";
+	} else {
+		name += "fixed<" + std::to_string(target.width) + "," + std::to_string(target.offset)
+			+ "," + std::to_string(target.radix) + ">";
+	}
+	string loss = precision ? (overflow ? "loses precision and overflows" : "loses precision") : "overflows";
+	warning("", "binding " + value.to_string() + " to " + name + " " + loss, __FILE__, __LINE__);
+}
+
 static Signature checkBinding(Signature constant, Signature target, TypeSet types, const Value *value) {
 	if (not constant.isUnconstrained() or target.empty() or target.isUnconstrained()) {
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
@@ -211,11 +257,8 @@ static Signature checkBinding(Signature constant, Signature target, TypeSet type
 			return Signature(Signature::UNKNOWN);
 		}
 		if (kind == Signature::REAL or (kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
-			if (value and kind == Signature::REAL and losesPrecision(*value, encoding)) {
-				warning("", "binding " + value->to_string() + " to "
-					+ (encoding.isSigned ? "fixed" : "ufixed") + "<" + std::to_string(encoding.width)
-					+ "," + std::to_string(encoding.offset) + "," + std::to_string(encoding.radix)
-					+ "> loses precision", __FILE__, __LINE__);
+			if (value) {
+				warnBindingLoss(*value, encoding);
 			}
 			return target;
 		}

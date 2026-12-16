@@ -1312,7 +1312,7 @@ TEST_F(BooleanTyping, WarnsOnlyForKnownFixedPointPrecisionLoss) {
 		EXPECT_TRUE(sameData(original, value));
 	};
 	Signature half = fixedSignature(8, -1).evaluateConst(*this);
-	Signature even = fixedSignature(8, 1).evaluateConst(*this);
+	Signature even = fixedSignature(64, 1).evaluateConst(*this);
 	Signature decimal(Signature::TYPE, UFixed);
 	check(Value::realOf(1.5), half, false);
 	check(Value::realOf(-1.25), half, true);
@@ -1327,6 +1327,65 @@ TEST_F(BooleanTyping, WarnsOnlyForKnownFixedPointPrecisionLoss) {
 	testing::internal::CaptureStdout();
 	EXPECT_TRUE(bindConstant(Signature(Signature::REAL), half, *this) == half);
 	EXPECT_TRUE(testing::internal::GetCapturedStdout().empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ChecksNumericRangeBeforeRoundingAndWarnsOnce) {
+	auto check = [&](Signature target, Value value, string loss = "") {
+		Value original = value;
+		testing::internal::CaptureStdout();
+		Signature bound = bindConstant(value, target, *this);
+		string output = testing::internal::GetCapturedStdout();
+		if (loss.empty()) {
+			EXPECT_TRUE(output.empty()) << output;
+		} else {
+			EXPECT_NE(output.find("warning: "), string::npos);
+			EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+			EXPECT_NE(output.find(loss), string::npos) << output;
+			flag_warnings(-1);
+		}
+		EXPECT_TRUE(bound == target);
+		EXPECT_TRUE(value.signature == target);
+		EXPECT_TRUE(sameData(original, value));
+	};
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	check(word, 127);
+	check(word, -128);
+	check(word, 128, "overflows");
+	check(word, -129, "overflows");
+	check(word, 127.25, "loses precision and overflows");
+	check(word, -128.25, "loses precision and overflows");
+	Signature byte = ufixedSignature(8).evaluateConst(*this);
+	check(byte, 255);
+	check(byte, 256, "overflows");
+	check(byte, -1, "overflows");
+	Signature decimal = fixedSignature(3, 0, 10).evaluateConst(*this);
+	check(decimal, -500);
+	check(decimal, 499);
+	check(decimal, -501, "overflows");
+	check(decimal, 500, "overflows");
+	Signature tenths = ufixedSignature(3, -1, 10).evaluateConst(*this);
+	check(tenths, 99.9);
+	check(tenths, 100.0, "overflows");
+	Signature half = fixedSignature(8, -1).evaluateConst(*this);
+	check(half, 63.5);
+	check(half, 64, "overflows");
+	Signature even = fixedSignature(8, 1).evaluateConst(*this);
+	check(even, 254);
+	check(even, 255, "loses precision and overflows");
+	Signature ternary = fixedSignature(2, 0, 3).evaluateConst(*this);
+	check(ternary, -4);
+	check(ternary, 4);
+	check(ternary, -5, "overflows");
+	check(ternary, 5, "overflows");
+	Signature wide = fixedSignature(64).evaluateConst(*this);
+	check(wide, Value::intOf(std::numeric_limits<int64_t>::max()));
+	check(wide, Value::intOf(std::numeric_limits<int64_t>::min()));
+	check(wide, Value::realOf(0x1p63), "overflows");
+	check(Signature(Signature::TYPE, SignedInteger), Value::intOf(2147483648LL), "overflows");
+	check(Signature(Signature::TYPE, UnsignedInteger), 65535);
+	check(Signature(Signature::TYPE, UnsignedInteger), 65536, "overflows");
+	check(Signature(Signature::TYPE, Real), 1e100);
 	EXPECT_TRUE(is_clean());
 }
 

@@ -146,7 +146,11 @@ There is currently no floating-point built-in. The value overload of
 fixed-point values. For example, binding `1.25` to `fixed<8,-1,2>` warns
 and preserves the payload `1.25` with the requested signature. Signature-only
 checks and targets with unavailable encoding details skip the warning.
-Overflow diagnostics remain pending.
+The same overload checks integer and fixed-point ranges before rounding.
+If a binding both loses precision and overflows, it emits one warning.
+For example, `127.25` exceeds the maximum of `fixed<8>` and falls between
+two integer steps. Neither warning changes the payload or selects an
+overflow policy.
 
 For integers, the checker tests divisibility by the radix once per positive
 offset step. For reals, it checks whether the nearest representable step

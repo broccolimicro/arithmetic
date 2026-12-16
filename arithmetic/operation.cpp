@@ -686,6 +686,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 	case VALIDITY: name = "validity"; break;
 	case WIRE_NOT: name = "wire NOT"; break;
 	case BOOLEAN_NOT: name = "Boolean NOT"; break;
+	case NEGATIVE: name = "sign test"; break;
 	case NEGATION: name = "negation"; break;
 	}
 	if (not name.empty() and args.size() != 1u) {
@@ -713,6 +714,8 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		return wireXor(std::move(args), types);
 	case BOOLEAN_NOT:
 		return booleanNot(args.front(), types);
+	case NEGATIVE:
+		return isNegative(args.front(), types);
 	case BOOLEAN_AND:
 		return booleanAnd(std::move(args), types);
 	case BOOLEAN_OR:
@@ -815,6 +818,10 @@ static void propagateCondition(Value &result, Value::StateType state) {
 	for (Value &item : result.arr) {
 		propagateCondition(item, state);
 	}
+}
+
+static Value evaluateNegative(const Value &input) {
+	return input < (input.type == Value::REAL ? Value::realOf(0) : Value::intOf(0));
 }
 
 static Value evaluateTernary(const Value &condition, const Value &whenTrue, const Value &whenFalse) {
@@ -988,7 +995,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			printf("internal:%s:%d: function %d expected 1 operand, found %zu\n", __FILE__, __LINE__, func, args.size());
 			return Value::X();
 		}
-		return args[0].val < Value::intOf(0);
+		return evaluateNegative(args[0].val);
 	} else if (func == Operation::TERNARY) { // ternary operator
 		if (args.empty() or args.size() > 3u) {
 			printf("internal:%s:%d: function %d expected 1 to 3 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
@@ -1349,7 +1356,7 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			printf("internal:%s:%d: function %d expected 1 operand, found %zu\n", __FILE__, __LINE__, func, args.size());
 			return Value::X();
 		}
-		return args[0] < Value::intOf(0);
+		return evaluateNegative(args[0]);
 	} else if (func == Operation::TERNARY) { // ternary operator
 		if (args.empty() or args.size() > 3u) {
 			printf("internal:%s:%d: function %d expected 1 to 3 operands, found %zu\n", __FILE__, __LINE__, func, args.size());

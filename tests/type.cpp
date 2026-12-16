@@ -2758,8 +2758,11 @@ TEST_F(ArithmeticType, RejectsInvalidArrayIndices) {
 	}
 }
 
-struct NumericRegistry : ArithmeticType {
+struct NumericRegistry : BooleanTyping {
 	Signature resolveNumeric(int typeId, Signature encoding) const {
+		EXPECT_EQ(encoding.id, -1);
+		if (typeId == 30 or typeId == 31) return numeric(Signature::INTEGER, 9, 0, 2, true, 32);
+		if (typeId == 40) return numeric(Signature::INTEGER, 3, 0, 3, true, 41);
 		// Two unsigned families each have a signed nine-digit counterpart.
 		if (encoding.kind != Signature::REAL or encoding.width != 9 or encoding.offset != -2
 				or encoding.radix != 10 or not encoding.isSigned) {
@@ -2790,6 +2793,61 @@ TEST_F(NumericRegistry, ResolvesSignedCounterpartsWithinEachFamily) {
 	request.width = 10;
 	EXPECT_TRUE(types.resolveNumeric(10, request).empty());
 	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(NumericRegistry, NegationWidensOnlyAsNeeded) {
+	for (auto kind : {Signature::INTEGER, Signature::REAL}) {
+		Signature open(kind);
+		EXPECT_TRUE(Operation::getSignature(Operation::NEGATION, {open}) == open);
+	}
+	for (bool sign : {false, true}) {
+		Signature fixed = numeric(Signature::REAL, 8, -2, 10, sign, sign ? 20 : 10);
+		Signature result = Operation::getSignature(Operation::NEGATION, {fixed}, *this);
+		EXPECT_EQ(result.id, sign ? 21 : 11);
+		EXPECT_EQ(result.width, 9);
+		EXPECT_EQ(result.offset, -2);
+		EXPECT_EQ(result.radix, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	Signature symmetric = numeric(Signature::INTEGER, 3, 0, 3, true, 41);
+	EXPECT_TRUE(Operation::getSignature(Operation::NEGATION, {symmetric}) == symmetric);
+	Signature ternary = numeric(Signature::INTEGER, 2, 0, 3, false, 40);
+	EXPECT_TRUE(Operation::getSignature(Operation::NEGATION, {ternary}, *this) == symmetric);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(NumericRegistry, NegationPreservesEndpointsWhenFoldingAndEvaluating) {
+	for (bool sign : {false, true}) {
+		SimpleOperationSet ops;
+		Value input = Value::intOf(sign ? -128 : 255);
+		input.signature = numeric(Signature::INTEGER, 8, 0, 2, sign, sign ? 30 : 31);
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATION, {input})),
+			ops.pushExpr(Operation(Operation::NEGATION, {Operand::varOf(0)}))};
+		auto results = checkTypes(ops, roots, {input.signature}, *this);
+		for (const Signature &result : results) {
+			EXPECT_EQ(result.id, 32);
+			EXPECT_EQ(result.width, 9);
+			EXPECT_TRUE(result.isSigned);
+		}
+		ASSERT_TRUE(roots[0].isConst());
+		EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+		expectInteger(roots[0].cnst, -input.ival);
+		expectInteger(evaluate(ops, roots[1], State(0, input)).val, -input.ival);
+		EXPECT_TRUE(checkTypes(ops, roots, {input.signature}, *this) == results);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(NumericRegistry, NegationDiagnosesInvalidInputsAndLookupFailures) {
+	for (Signature bad : {Signature(Signature::BOOL), Signature(Signature::WIRE), Signature(Signature::TYPE, 1),
+			Signature(Signature::TERM, 2), Signature(Signature::INTEGER, 3, {2})}) {
+		expectFailure(Operation::getSignature(Operation::NEGATION, {bad}, *this), true);
+	}
+	expectFailure(arithmetic::negation(Signature(Signature::INTEGER, 30), *this), false);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 8), TypeSet()), false);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 8, 0, 2, true, 99), *this), true);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 7, 0, 2, true, 30), *this), false);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, std::numeric_limits<int>::max()), *this), true);
 }
 
 TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {

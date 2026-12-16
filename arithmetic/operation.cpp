@@ -745,6 +745,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		}
 		return func == EQUAL ? arithmetic::equal(args[0], args[1], types) : notEqual(args[0], args[1], types);
 	case NEGATION:
+		return negation(args.front(), types);
 	case ADD:
 	case SUBTRACT:
 	case MULTIPLY:

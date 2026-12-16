@@ -1,7 +1,7 @@
 # Numeric inference
 
 **Design target.** The [checker guide](type-checker.md#operation-coverage)
-lists what works today. Concrete arithmetic, checked shifts and implicit
+lists what works today. Concrete binary arithmetic, checked shifts and implicit
 conversion between different concrete numeric types at assignment are
 still planned.
 
@@ -49,6 +49,24 @@ signed bits. Different radices require an explicit cast. For operands
 with different offsets, count the digits needed to align their grids
 before adding the carry. Thus `fixed<8,-2> + fixed<8,-3>` fits in
 `fixed<10,-3>`.
+
+### Negation
+
+The checker preserves an unconstrained integer or real. A concrete
+operand keeps its numeric kind, offset and radix. The result is signed.
+
+- A signed even-radix encoding has one extra negative value. Negating
+  `int<8>` must accommodate 128, so the checker requests `int<9>`.
+- A signed odd-radix encoding has symmetric endpoints. Three signed
+  base-three digits cover −13 through 13, so the original type suffices.
+- An unsigned operand needs one additional digit for the signed result.
+  Negating `uint<8>` must accommodate −255.
+
+For widening, the checker calls `resolveNumeric` with the input type ID
+and the requested encoding. An unavailable specialization produces a
+compiler error. A missing registry or an inconsistent result is an internal
+failure. The inferred width can exceed the evaluator's storage. Negating
+`INT64_MIN` still reports integer overflow during folding or simulation.
 
 ### Choosing a type family
 

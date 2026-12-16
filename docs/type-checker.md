@@ -72,7 +72,7 @@ repeating the same diagnostic. The checker skips unreachable operations.
 | [Cast](#casts-today-and-planned-work) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
-**Limits.** Graph checking still lacks concrete arithmetic, shifts, truthiness,
+**Limits.** Graph checking still lacks concrete binary arithmetic, shifts, truthiness,
 inverse, structure construction and tuple results. Unsupported operations
 report internal failures. See [numeric inference](numeric-inference.md) for
 the planned arithmetic rules and [TODO](../TODO) for remaining work.
@@ -96,7 +96,7 @@ because a bare `{}` can select the static overload's integer parameter.
 | `EQUAL`, `NOT_EQUAL` | Two compatible data operands | Unconstrained `BOOL` for two unconstrained operands, registered `bool` otherwise |
 | `LESS`, `LESS_EQUAL`, `GREATER`, `GREATER_EQUAL` | Two compatible numeric scalars | Unconstrained `BOOL` for two unconstrained inputs, registered `bool` otherwise |
 | `NEGATIVE` (sign test) | One integer or real scalar | Unconstrained `BOOL` for an unconstrained input, registered `bool` otherwise |
-| `NEGATION` | One unconstrained numeric scalar | Same numeric kind |
+| `NEGATION` | One numeric scalar | Preserve the unconstrained kind or infer a [signed encoding](numeric-inference.md#negation) |
 | `ADD`, `SUBTRACT`, `MULTIPLY` | One or more unconstrained scalars of one numeric kind | Same numeric kind |
 | `INTDIV` | Two unconstrained scalars of one numeric kind | Integer division for integers, real division for reals |
 | `INTMOD` | Two unconstrained integers | `INTEGER` |

@@ -28,6 +28,18 @@ An integer and a fixed-point type can have identical grids. Their kinds
 remain `INTEGER` and `REAL` respectively. Read the checked target during
 conversion. Runtime input signatures may be stale.
 
+## Updating a graph during checking
+
+Keep the original edges for signature lookup. Apply replacements to a
+local copy for evaluation. For example, a folded template argument
+provides both a numeric signature and the actual value needed for lookup.
+After traversal, collect signatures in the requested order and remap
+every root. Only erase producers once no surviving consumer needs them.
+
+Member labels need explicit writeback. Two labels named `data` compare
+equal even when their cached positions differ. Comparing operands alone
+can miss a refreshed or cleared `memberIndex`.
+
 ## Inserting implicit casts
 
 The checker copies the consumer as in `tidy` and `replace`. It reads
@@ -35,6 +47,11 @@ signatures from the original edges and binds remapped operands on the
 copy. It finishes validation before calling `pushExpr`, which can move
 operations in storage. It writes the copy back with `setExpr` at the
 same index. Other consumers and roots keep their original edges.
+
+For equality, inequality and typed array elements, `bindOperand` records
+each runtime conversion while checking the consumer. If a later operand
+fails, no cast has been inserted. On a second pass the checked cast
+already supplies the concrete signature, so the checker leaves it alone.
 
 A generated cast uses `[TYPE, source]`. The target has a complete
 signature and no source spelling. The formatter shows its registry ID

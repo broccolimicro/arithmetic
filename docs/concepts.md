@@ -1,8 +1,20 @@
 # Design concepts
 
-This guide describes the intended semantics of the library. The
-[values guide](values.md) describes how the current C++ implementation
-represents and operates on those concepts.
+Imagine sending zero over a bus. The receiver must distinguish “zero
+has arrived” from “the bus is ready for the next transfer.” That
+distinction affects how we represent a value, when a guard passes and
+which algebraic simplifications are safe.
+
+This guide explains the intended behavior. For the C++ operations and
+their current limits, see [Values and signal states](values.md).
+
+| Question | Start here |
+| --- | --- |
+| What can a signal mean? | [The value lattice](#the-value-lattice) and [aggregates](#aggregate-values) |
+| When is a result ready? | [Encoding](#delay-insensitive-encoding) and [wire logic](#wire-logic-and-boolean-logic) |
+| How can two observers disagree? | [Local and remote assignment](#local-and-remote-assignment) |
+| What happens when a guard changes? | [Stability](#stability-and-interference) and [execution](#guards-and-execution) |
+| When is a rewrite safe? | [Equivalence and synchronization](#symbolic-equivalence-and-synchronization) |
 
 ## The value lattice
 

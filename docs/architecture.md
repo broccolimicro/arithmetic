@@ -1,29 +1,44 @@
 # Arithmetic architecture
 
-The library represents computations as graphs of operations. A client can
-simplify a graph before any inputs are known, evaluate it against several
-states, or use it inside an assignment or a type definition. The same evaluator
-handles an array bound, a computed value, and the destination of a write.
+An expression describes **what to compute**. A state supplies **the
+current inputs**. An action says **where to write the result**. Keeping
+these separate lets several assignments read the same snapshot, even
+when one assignment writes a variable that another reads.
 
-For build instructions and a runnable example, see the [README](../README.md#quick-start).
+## From expression to assignment
+
+The [README example](../README.md#quick-start) computes `y = (x + 0) * 2`
+with `x` at UID 0 and `y` at UID 1.
+
+1. **Construct.** The right side contains addition and multiplication.
+   The left side is a single `VAR(1)` operand.
+2. **Simplify.** `minimized()` creates a copy. Removing the additive
+   identity leaves `x * 2` and preserves the original expression.
+3. **Evaluate.** Given `State(0, Value::intOf(5))`, the variable lookup
+   supplies `5` and multiplication produces `10`.
+4. **Assign.** `Action(y, simplified)` evaluates both sides against the
+   input state. It writes `10` at UID 1 in the assignment state. The
+   input state still holds `5` at UID 0.
+
+The standalone evaluation in the example lets the caller inspect the
+computed value. The action evaluates its own right side, so a caller that
+only needs the assignment can skip the standalone evaluation.
 
 ## Component map
 
-The arrows show how data flows through the library. Rewriting is optional.
+For a compiler, checking comes before general simplification. Both can
+change the graph. The simulator can then reuse it with new inputs.
 
 ```mermaid
 flowchart LR
-    E[Expression] --> G[Operations and root operand]
-    R[Rewrite rules] --> M[Minimize]
-    G --> M
-    M --> G
+    E[Expression] --> C[Check types and fold constants]
+    T[Host registry] --> C
+    C --> G[Checked graph]
+    G --> M[Optional rewriting] --> G
     G --> Eval[Evaluate]
-    S[State] --> Eval
-    Eval --> V[ValRef]
-    V --> A[Action]
-    A --> U[Assignment state]
-    V --> T[Template evaluation]
-    T --> D[Resolved type description]
+    S[Input state] --> Eval
+    Eval --> V[Value and optional location]
+    V --> A[Action] --> U[Pending writes]
 ```
 
 | Module | Responsibility |
@@ -205,34 +220,17 @@ validation, and the built-in declarations.
 
 ## Expression type inference
 
-Today callers can use the [signature helpers](types.md#implementation-status)
-to check individual operations. The evaluator consumes values and can
-run without those checks. For example, it accepts an integer in a Boolean
-gate even though the corresponding signature rule rejects that operand.
+After substitution, pass all live roots and the variable signatures to
+[`checkTypes`](type-checker.md). The checker visits dependencies first,
+resolves names and folds constants. For example, in `Buffer<7 + 1>` the
+registry sees the value `8`. A folded root may now be a single operand.
 
-The checker traverses reachable operations in dependency order and reads
-variable signatures by UID. It resolves member positions against each
-receiver type. Binding exact constant results is planned. Each use can impose a different constraint. If a shared
-`1 + 2` feeds comparisons with both `fixed<8>` and `fixed<16>`, recording
-one concrete signature on the shared node would lose one of those uses.
-The checker will [duplicate the evaluated constant](contextual-inference.md#shared-expressions)
-for distinct target signatures. Each comparison receives its own typed
-copy of `3`. Unlimited intermediate precision remains a design goal.
-
-The checker [folds checked constants inline](type-checker.md#inline-folding-during-traversal)
-and remaps roots and surviving consumers. This includes constant
-arithmetic and nested invocations after substitution. See the
-[current precision limits](type-checker.md#constant-arithmetic-and-precision).
-General simplification can follow checking. Calling unrestricted cleanup
-first can erase operand types. See [BUGS](../BUGS) T01–T03.
-
-The [checker](type-checker.md) currently supports scalar literals,
-variables, identity, validity, wire and Boolean operations, constant
-arithmetic and template invocations. It returns root signatures without
-taking expected root types. The sublanguage checks each root in its
-statement context. A separate [root helper](type-checker.md#checking-a-root-in-the-sublanguage)
-is planned. Intermediate signatures
-and constraints live for the duration of the check.
+The checker returns one signature per root. The sublanguage decides
+whether each result fits its statement. Inside the graph, different
+uses of a shared result can require [different encodings](contextual-inference.md).
+Evaluation assumes those checks have already happened. For instance,
+the evaluator can convert a number to a Boolean where checking would
+reject the number.
 
 ## Integration points
 
@@ -244,22 +242,3 @@ See the [integration guide](integration.md) for ownership rules and working host
 | [`TypeSet`](../arithmetic/type.h) | Resolve types, look up members, select term IDs and report ordered outputs. |
 | [`Caller` and `CallerConstExpr`](../arithmetic/value.h) | Provide function and member-call behavior for runtime or constant operation evaluation. |
 | [`Minimizer`](../arithmetic/operation_set.h) | Run a custom graph transformation during minimization and return the operand mapping for its changes. |
-
-## Worked example · From expression to assignment
-
-The [README example](../README.md#quick-start) computes `y = (x + 0) * 2`
-with `x` at UID 0 and `y` at UID 1.
-
-1. **Construct.** The right side contains addition and multiplication.
-   The left side is a single `VAR(1)` operand.
-2. **Simplify.** `minimized()` creates a copy. Removing the additive
-   identity leaves `x * 2` and preserves the original expression.
-3. **Evaluate.** Given `State(0, Value::intOf(5))`, the variable lookup
-   supplies `5` and multiplication produces `10`.
-4. **Assign.** `Action(y, simplified)` evaluates both sides against the
-   input state. It writes `10` at UID 1 in the assignment state. The
-   input state still holds `5` at UID 0.
-
-The standalone evaluation in the example lets the caller inspect the
-computed value. The action evaluates its own right side, so a caller that
-only needs the assignment can skip the standalone evaluation.

@@ -620,7 +620,7 @@ std::string Value::to_string(bool debug) const {
 		}
 		return sval;
 	} else if (type == Value::TYPE or type == Value::TERM) {
-		string result = debug ? (type == Value::TYPE ? "t:" : "f:") + ::to_string(signature.id) : sval;
+		string result = (debug or sval.empty()) ? (type == Value::TYPE ? "t:" : "f:") + ::to_string(signature.id) : sval;
 		for (int bound : signature.bounds) {
 			result += "[" + ::to_string(bound) + "]";
 		}

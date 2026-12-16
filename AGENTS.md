@@ -156,8 +156,12 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Keep CAST with the target and selected term ID. Dispatch through the caller
   with only the source. Require one output matching the target exactly.
   Never insert implicit user-defined conversions.
-- Planned [per-use conversions](docs/contextual-inference.md#explicit-conversions-at-each-use)
+- [Per-use conversions](docs/contextual-inference.md#explicit-conversions-at-each-use)
   use CAST for both user casts and permitted implicit runtime conversions.
+  Equality, inequality and typed arrays stage runtime casts until the
+  consumer passes. Follow tidy and replace when adding operations. Copy
+  the consumer, finish reading original edges before pushExpr, then
+  write the updated copy back with setExpr.
   Keep mathematical precision through unconstrained runtime computations.
   Convert at the consumer and preserve shared producers. Explicit casts
   share the call builder and numParams. Resolved constructor operands

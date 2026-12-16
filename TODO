@@ -114,9 +114,7 @@ Recommended order
 [ ] Future Encoder interface for numeric conversion by resolved type ID.
     Share conversion behavior across binding, folding and simulation.
     Physical wire encoding and decoding belong to sublanguage lowering.
-[ ] Determine each use's required signature independently of the result.
-    Bind a folded copy or insert CAST on the consumer edge for permitted
-    implicit conversions. Share this logic across equality, typed arrays,
+[ ] Extend the per-use binding used by equality and typed arrays to
     ternary branches and root checking. Keep user conversions explicit.
     Audit gates for assumptions that unconstrained inputs are constants.
 [ ] Connect TERNARY to checkOperation. Check both branches independently

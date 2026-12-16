@@ -96,12 +96,10 @@ The section numbers group related work. Synchronization work in sections
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Share the existing folded-value binding path across arrays and equality
-   (4.2). Verify that a shared source retains its original signature.
-2. Establish fixed-point execution and per-use runtime conversions (4.2).
+1. Establish fixed-point execution and per-use runtime conversions (4.2).
    Connect TERNARY and the root helper, then test a complete assignment
    with a real host (4.5). Check cleanup and declaration paths in parallel.
-3. Extend operator and aggregate coverage (4.3). Integrate specialization,
+2. Extend operator and aggregate coverage (4.3). Integrate specialization,
    argument binding and multiple outputs (4.4). Run the checks in 4.6.
 
 4.1 Representation and identity
@@ -113,10 +111,6 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Route folded operands through one binding path. Equality currently
-    sets Value::signature directly while typed arrays use bindConstant.
-    Test both operand orders, one diagnostic per failure, distinct targets
-    and an unchanged unconstrained root.
 [ ] Define rounding and overflow for intrinsic casts. Support fixed and
     ufixed execution in both evaluators. The graph currently accepts
     intrinsic conversions by name only for bool, wire, int and real.

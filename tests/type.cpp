@@ -1422,6 +1422,26 @@ TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	SimpleOperationSet ops;
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));
+	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow.id), sum}));
+	Operand comparison = ops.pushExpr(Operation(Operation::NOT_EQUAL, {sum, Operand::varOf(0)}));
+	vector<Operand> roots = {array, comparison, sum};
+	auto results = arithmetic::checkTypes(ops, roots, {wide}, *this);
+	ASSERT_TRUE(roots[0].isConst());
+	ASSERT_EQ(roots[0].cnst.arr.size(), 1u);
+	EXPECT_TRUE(roots[0].cnst.arr[0].signature == narrow);
+	ASSERT_NE(ops.getExpr(comparison.index), nullptr);
+	EXPECT_TRUE(ops.getExpr(comparison.index)->operands[0].cnst.signature == wide);
+	EXPECT_TRUE(roots[2] == Operand::intOf(3));
+	EXPECT_TRUE(roots[2].cnst.signature.empty());
+	EXPECT_TRUE(arithmetic::checkTypes(ops, roots, {wide}, *this) == results);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, ChecksEqualityAgainstConcreteData) {
 	Signature word = fixedSignature(8).evaluateConst(*this);
 	Signature flag(Signature::TYPE, boolId);

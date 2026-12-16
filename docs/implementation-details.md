@@ -28,6 +28,18 @@ An integer and a fixed-point type can have identical grids. Their kinds
 remain `INTEGER` and `REAL` respectively. Read the checked target during
 conversion. Runtime input signatures may be stale.
 
+## Inserting implicit casts
+
+The checker copies the consumer as in `tidy` and `replace`. It reads
+signatures from the original edges and binds remapped operands on the
+copy. It finishes validation before calling `pushExpr`, which can move
+operations in storage. It writes the copy back with `setExpr` at the
+same index. Other consumers and roots keep their original edges.
+
+A generated cast uses `[TYPE, source]`. The target has a complete
+signature and no source spelling. The formatter shows its registry ID
+as `t:42`, for example. The evaluator uses the signature directly.
+
 ## Casts before and after checking
 
 Consider a source in variable slot 0 and a cast to `Buffer<8>`.

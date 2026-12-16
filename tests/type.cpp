@@ -1625,6 +1625,84 @@ TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
 	EXPECT_TRUE(is_clean());
 }
 
+struct RuntimeBinding : BooleanTyping {
+	vector<Signature> termOutputs(int id) const {
+		EXPECT_EQ(id, 81);
+		return {Signature(Signature::INTEGER)};
+	}
+
+	int executions = 0;
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		EXPECT_EQ(id, 81);
+		EXPECT_TRUE(args.empty());
+		++executions;
+		return Value::intOf(200);
+	}
+};
+
+TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	for (bool reverse : {false, true}) {
+		SimpleOperationSet ops;
+		Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+		Operand a = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
+		Operand b = ops.pushExpr(Operation(Operation::NOT_EQUAL, {Operand::varOf(1), source}));
+		Operand both = ops.pushExpr(Operation(Operation::BOOLEAN_AND, {a, b}));
+		Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow), source, source}));
+		vector<Operand> roots = reverse ? vector<Operand>{array, source, both} : vector<Operand>{both, source, array};
+		vector<Signature> vars = {narrow, wide};
+		auto results = checkTypes(ops, roots, vars, *this);
+		EXPECT_TRUE(results[1] == Signature(Signature::INTEGER));
+		EXPECT_TRUE(roots[1] == source);
+		ASSERT_EQ(ops.size(), 9u);
+		auto checkCast = [&](Operand consumer, size_t pos, Signature target) {
+			Operand edge = ops.getExpr(consumer.index)->operands.at(pos);
+			ASSERT_TRUE(edge.isExpr());
+			const Operation *conversion = ops.getExpr(edge.index);
+			ASSERT_NE(conversion, nullptr);
+			ASSERT_EQ(conversion->func, Operation::CAST);
+			ASSERT_EQ(conversion->operands.size(), 2u);
+			EXPECT_TRUE(conversion->operands.front().cnst.signature == target);
+			EXPECT_TRUE(conversion->operands.back() == source);
+		};
+		checkCast(a, 0, narrow);
+		checkCast(b, 1, wide);
+		checkCast(array, 1, narrow);
+		checkCast(array, 2, narrow);
+		EXPECT_TRUE(checkTypes(ops, roots, vars, *this) == results);
+		EXPECT_EQ(ops.size(), 9u);
+		auto mapping = tidy(ops, roots);
+		roots = mapping.map(roots);
+		EXPECT_TRUE(checkTypes(ops, roots, vars, *this) == results);
+		both = mapping.map(both);
+		array = mapping.map(array);
+		State inputs(0, Value::intOf(-56));
+		inputs.push_back(Value::intOf(-56));
+		executions = 0;
+		EXPECT_TRUE(evaluate(ops, both, inputs, TypeSet(), *this).val.isTrue());
+		EXPECT_EQ(executions, 1);
+		EXPECT_TRUE(sameData(evaluate(ops, array, inputs, TypeSet(), *this).val, Value::arrOf({-56, -56})));
+		EXPECT_EQ(executions, 2);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(RuntimeBinding, RejectsIncompatibleUseWithoutInsertingCast) {
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY,
+		{Value::typeOf("fixed", narrow), source, Operand::varOf(0)}));
+	for (Operand consumer : {comparison, array}) {
+		vector<Operand> roots = {consumer};
+		auto results = checkTypes(ops, roots, {{Signature::BOOL, boolId}}, *this);
+		expectFailure(results.front(), true);
+		EXPECT_EQ(ops.size(), 3u);
+	}
+}
+
 TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
 	Signature narrow = fixedSignature(8).evaluateConst(*this);
 	Signature wide = fixedSignature(16).evaluateConst(*this);

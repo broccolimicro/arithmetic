@@ -520,17 +520,32 @@ static bool checkIndexOperand(Signature position, const Operand &operand) {
 	return true;
 }
 
-// Bind only the remapped copy at this use. Other consumers may need a different type.
-static Signature bindOperand(Operand &operand, Signature target, TypeSet types) {
-	if (not operand.isConst()) {
-		internal("", "expected a folded constant for binding", __FILE__, __LINE__);
+static bool hasCastEncoding(const Signature &target) {
+	if ((target.kind == Signature::INTEGER or target.kind == Signature::REAL)
+			and (target.width <= 0 or target.radix < 2)) {
+		internal("", "missing numeric encoding for cast to type " + std::to_string(target.id), __FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
+// Bind only the remapped edge. Other consumers may need a different encoding.
+static Signature bindOperand(Operation &curr, size_t index, Signature source, Signature target,
+		TypeSet types, vector<pair<size_t, Signature>> &casts) {
+	Operand &operand = curr.operands[index];
+	if (operand.isConst()) {
+		return bindConstant(operand.cnst, target, types);
+	}
+	Signature bound = bindConstant(source, target, types);
+	if (bound.empty() or not hasCastEncoding(bound)) {
 		return Signature(Signature::UNKNOWN);
 	}
-	return bindConstant(operand.cnst, target, types);
+	casts.emplace_back(index, bound);
+	return bound;
 }
 
 static Signature checkArray(const Operation &original, Operation &curr, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types) {
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts) {
 	if (curr.operands.empty()) {
 		error("", "array construction requires an element type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -553,7 +568,7 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 			return item;
 		}
 		if (item.isUnconstrained()) {
-			item = bindOperand(curr.operands[i], element, types);
+			item = bindOperand(curr, i, item, element, types, casts);
 			if (item.empty()) {
 				return item;
 			}
@@ -649,9 +664,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 				if (cast(receiver, source, types).empty()) {
 					return failed;
 				}
-				if ((receiver.kind == Signature::INTEGER or receiver.kind == Signature::REAL)
-						and (receiver.width <= 0 or receiver.radix < 2)) {
-					internal("", "missing numeric encoding for cast to " + name, __FILE__, __LINE__);
+				if (not hasCastEncoding(receiver)) {
 					return failed;
 				}
 				operands = {Operand(castType), operands.back()};
@@ -771,8 +784,9 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 	}
 	Signature result(Signature::UNKNOWN);
+	vector<pair<size_t, Signature>> casts;
 	if (curr.func == Operation::TYPED_ARRAY) {
-		result = checkArray(original, curr, variables, expressions, types);
+		result = checkArray(original, curr, variables, expressions, types, casts);
 	} else if (curr.func == Operation::MEMBER) {
 		if (curr.operands.size() != 2 or not curr.operands[1].isConst()) {
 			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);
@@ -822,8 +836,8 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 		if (args.size() == 2 and not args[0].empty() and not args[1].empty()
 				and args[0].isUnconstrained() != args[1].isUnconstrained()) {
-			size_t literal = args[0].isUnconstrained() ? 0 : 1;
-			args[literal] = bindOperand(curr.operands[literal], args[1 - literal], types);
+			size_t open = args[0].isUnconstrained() ? 0 : 1;
+			args[open] = bindOperand(curr, open, args[open], args[1 - open], types, casts);
 		}
 		result = Operation::getSignature(curr.func, args, types);
 	} else {
@@ -842,7 +856,12 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 		replacements.set(curr.op(), Operand(value));
 	}
-	if (curr.func != Operation::MEMBER and curr.operands != original.operands) {
+	// Finish validating the consumer before adding nodes. pushExpr may invalidate original.
+	if (curr.func != Operation::MEMBER and (not casts.empty() or curr.operands != original.operands)) {
+		for (const auto &[index, target] : casts) {
+			Operand &source = curr.operands[index];
+			source = operations.pushExpr(Operation(Operation::CAST, {Value::typeOf("", target), source}));
+		}
 		operations.setExpr(curr);
 	}
 	return result;

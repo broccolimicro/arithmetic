@@ -162,7 +162,8 @@ name. Boolean and wire casts use the [value conversions](../arithmetic/value.cpp
 selected by signature kind. Only unchecked label casts use name dispatch.
 [Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
 [Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
-is pending.
+covers equality, inequality and typed array elements. Ternary and root
+conversions remain pending.
 
 ## Checking a root in the sublanguage
 
@@ -366,8 +367,16 @@ an integer to Boolean or truncate a numeric intermediate. Commutative
 flattening, duplicate elimination and general rewriting are separate
 optimizations. See [BUGS](../BUGS) T01–T03.
 
-Typed arrays, equality and inequality use `bindOperand` to call
-`bindConstant` on each remapped copy. Equality checks the resulting
+Typed arrays, equality and inequality use `bindOperand` on each
+unconstrained input with a concrete target. For constants it binds a
+remapped copy. For runtime inputs it checks the same compatibility rules
+using the source signature and records the operand position and target.
+After validating the entire consumer, the checker inserts a resolved
+`CAST` at each recorded position and writes the local operation back.
+A failed check leaves no new cast nodes. Rechecking sees a concrete input
+and leaves the conversion in place.
+
+Equality checks the resulting
 operand signatures to infer the Boolean result. For a shared `s = 1 + 2`, each comparison checks compatibility
 and records the concrete operand signature on its own copy of `3`.
 The result is independent of the order in which the roots are supplied.

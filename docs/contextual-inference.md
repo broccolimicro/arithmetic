@@ -122,7 +122,8 @@ in the resolved graph or roots and returns only root signatures.
 
 ## Explicit conversions at each use
 
-**Design decision, pending implementation.** After checking a use, every
+Equality, inequality and typed arrays implement this rule. The ternary
+example below describes planned coverage. After checking a use, every
 required encoding conversion must be visible to rewriting and lowering.
 Use the same `CAST` operation for a user cast and a conversion authorized
 implicitly by the consuming operation. A folded conversion leaves a

@@ -32,6 +32,7 @@ zero differs from a neutral signal or why a guard can resolve uncertainty.
 - [Integration](integration.md) shows how to supply storage and execute a host function.
 - [Types and templates](types.md) explains signatures, declarations and the registry interface.
 - [Contextual inference](contextual-inference.md) follows one value into two different encodings.
+- [Numeric inference](numeric-inference.md) describes planned arithmetic widths, shifts and assignment conversions.
 - [Call resolution](typeset-proposal.md) explains overload selection, receivers and planned tuple results.
 - [Implementation details](implementation-details.md) shows where to find IDs and how checking changes operands.
 

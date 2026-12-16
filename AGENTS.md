@@ -223,6 +223,23 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   wire fallback belongs to physical lowering. Scalar bit selection
   typing remains pending.
 
+### Planned numeric inference
+
+- Read [numeric inference](docs/numeric-inference.md) before extending
+  concrete arithmetic. Infer sufficient range and resolution bottom-up.
+  Use literal values before binding. Keep range facts separate from
+  type identity. Backward width reduction belongs to later lowering.
+- Preserve the leftmost concrete operand's family during resolution
+  and rewrites. Identical encodings may have distinct IDs. Unsigned
+  subtraction may produce signed data. Require explicit radix changes.
+- Shifts preserve the left encoding even for known counts. Widen before
+  shifting to retain high bits. For [fixed-point inverse](docs/numeric-inference.md#fixed-point-inverse),
+  widen by one digit. Use offset `1-w-o` for signed binary and `-w-o`
+  otherwise. Floor to the output grid. Keep nonzero reciprocals nonzero.
+- The [planned registry queries](docs/typeset-proposal.md#planned-registry-queries)
+  are resolveNumeric, termInputs and memberCount. Check type.h for the
+  implemented interface before using them.
+
 ### Review checkpoints
 
 - Check both graph INVOKE and declaration evaluation in template.cpp.

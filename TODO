@@ -120,14 +120,30 @@ Recommended order
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Specify and implement truthiness, ordering, sign tests, inverse,
-    shifts and concrete negation, arithmetic, integer division and modulo.
-    Decide the result of fixed<8> + fixed<16>. Test unsupported operand
-    combinations before folding. Keep operator rules intrinsic for now.
+[ ] Implement numeric sign tests and ordering, then specify truthiness.
+[ ] Add TypeSet::resolveNumeric(typeId, encoding) per docs/typeset-proposal.md.
+    Test distinct families sharing an encoding, signed counterparts and
+    selection of the leftmost concrete numeric operand in 1 + x and x + 1.
+[ ] Implement sufficient-width negation, addition, subtraction and
+    multiplication per docs/numeric-inference.md. Test mixed widths,
+    signedness, offsets, explicit radix conversion and carry preservation.
+[ ] Infer literal ranges before binding. Decide how to represent runtime
+    bounds separately from Signature. Test x + 1000 and x + (flag ? 1000 : 2000).
+[ ] Extend checkRoot to permit concrete numeric assignment conversions.
+    Test loss warnings, explicit casts and preservation of shared producers.
+[ ] Implement fixed-width bitwise shifts. For uint<8> x = 200, verify
+    x << 1 and x << n with n = 1 both yield 144. Widening to nine bits
+    before shifting yields 400. Widening after shifting yields 144.
+    Define signed right shift and invalid counts before implementation.
+[ ] Implement division and remainder. Verify runtime zero-divisor behavior.
+[ ] Implement widened fixed-point inverse per docs/numeric-inference.md.
+    Check both signs at the smallest nonzero magnitude and both range
+    endpoints. Cover one-bit signed binary and odd and decimal radices.
+    Compare folding and runtime rounding, including negative fractions.
 [ ] Define scalar bit selection separately from array indexing and slicing.
-[ ] Check STRUCT field count, order and signatures. Establish how the host
-    supplies the ordered fields. Bind each field and retain the resolved
-    type ID through construction, folding and runtime evaluation (T04).
+[ ] Add TypeSet::memberCount(typeId) and check STRUCT arity and field
+    signatures using memberType in declaration order. Bind each field
+    and retain the type ID through folding and runtime evaluation (T04).
 [ ] Decide how to handle LEGACY_ARRAY at the checker boundary. Migrate
     raw Flow groupings where the element type is known.
 
@@ -145,10 +161,9 @@ Recommended order
 [ ] Exercise TypeSet with a production host. Verify aliases, overload
     rejection, defaults, receiver handling and stable IDs through both
     evaluators. Audit declaration consumers before removing legacy APIs.
-[ ] Decide how to materialize argument conversions after overload selection
-    when resolveTerm returns only an ID and termOutputs exposes no input
-    types. Keep validation in the host. Test an unconstrained runtime
-    argument with a concrete parameter and no repeated overload lookup.
+[ ] Add TypeSet::termInputs(termId) in execution order. Bind arguments
+    after overload selection without repeating lookup. Test a runtime
+    unconstrained argument, a member receiver and a constructor source.
 [ ] Represent multiple outputs as an ordered anonymous tuple. Check
     unpacking arity and destination signatures and execute the call once.
     Defer term template arguments until signatures include input types.
@@ -187,5 +202,8 @@ Deferred precision and physical representation
     double folding can overflow or round. Test (2^100 + 1) - 2^100 = 1
     in mathematical notation and explicitly cast operands. No multiprecision
     dependency has been selected.
+[ ] Propagate required precision backward during lowering. Combine all
+    uses and compare against the full-width graph. Preserve the carry
+    for (a + b) / 2 even when another use needs only the low bits.
 [ ] Lower empty payloads to synchronization wires. Decide synchronization
     granularity for nested empty arrays.

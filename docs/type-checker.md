@@ -74,7 +74,8 @@ repeating the same diagnostic. The checker skips unreachable operations.
 
 **Limits.** Graph checking still lacks concrete arithmetic, shifts, ordering, sign tests, truthiness,
 inverse, structure construction and tuple results. Unsupported operations
-report internal failures. See [TODO](../TODO) for remaining work.
+report internal failures. See [numeric inference](numeric-inference.md) for
+the planned arithmetic rules and [TODO](../TODO) for remaining work.
 
 ## Inferring one operation
 

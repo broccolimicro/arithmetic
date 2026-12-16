@@ -12,6 +12,7 @@ See [SEMANTICS](../SEMANTICS) for migration examples and changes since `develop`
 | --- | --- |
 | [Design concepts](concepts.md) | How do signal states, isochronic regions, and guards model a circuit? |
 | [Architecture](architecture.md) | How do the modules fit together? Which components does the host supply? |
+| [Implementation details](implementation-details.md) | Where do IDs live and how do call and cast operands change during checking? |
 | [Values and signal states](values.md) | How do validity, truth, neutrality, instability, and uncertainty interact? |
 | [Expressions](expressions.md) | How do I build a graph, share computations, and substitute parameters? |
 | [Evaluation](evaluation.md) | How are inputs resolved? When does a result carry a writable reference? |

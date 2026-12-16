@@ -136,6 +136,8 @@ This checks one operation independently of graph traversal.
 
 ## Casts today and planned work
 
+See [cast operand layouts](implementation-details.md#casts-before-and-after-checking) for a worked example with both registry IDs.
+
 The [builder](../arithmetic/expression.cpp) stores
 `cast("Buffer", source, {width})` as `[Buffer, width, source]` with
 `numParams == 1`. The checker folds parameters before resolving the

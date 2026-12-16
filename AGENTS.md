@@ -63,6 +63,9 @@ After each change, suggest a very short Git commit message. The maintainer revie
 
 ## Working with the graph
 
+Keep [implementation details](docs/implementation-details.md) current when
+changing operand layouts, ID storage or resolution boundaries.
+
 - `Expression::top` may be a literal or variable with no stored operations.
   Keep the graph acyclic. Distinguish variable UIDs, operation indices and
   registry IDs. Translate imported edges and roots, preserve every live

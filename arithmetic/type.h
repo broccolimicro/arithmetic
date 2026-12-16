@@ -12,8 +12,11 @@ namespace arithmetic {
 // A free call has an empty receiver. For methods, args excludes the receiver.
 // The host validates inputs and returns a stable term ID or a negative ID on failure.
 // Query successful IDs only. Outputs follow declaration order and may be empty.
+// resolveNumeric selects the family by typeId and the specialization by
+// encoding (kind, width, offset, radix, signedness). Return UNKNOWN on failure.
 _INTERFACE_ARG(TypeSet,
 	(Signature, resolveType, (std::string type, std::vector<Value> params), (type, params)),
+	(Signature, resolveNumeric, (int typeId, Signature encoding) const, (typeId, encoding)),
 	(int, resolveTerm, (Signature receiver, std::string name, std::vector<Value> params, std::vector<Signature> args),
 		(receiver, name, params, args)),
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),

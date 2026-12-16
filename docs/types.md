@@ -255,6 +255,7 @@ no built-in meaning to that number.
 using namespace arithmetic;
 
 struct Registry {
+    Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string name, std::vector<Value> args) {
         if (name == "fixed" && args.size() == 3 &&
             areSame(args[0], Value::intOf(12)) &&
@@ -313,7 +314,7 @@ more bound expressions.
 
 ## Provide a TypeSet
 
-`TypeSet` is a non-owning interface to a host object. Implement all six
+`TypeSet` is a non-owning interface to a host object. Implement all seven
 methods with the signatures shown above, including the three `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
@@ -323,6 +324,7 @@ directly.
 | Method | Host responsibility |
 | --- | --- |
 | `resolveType(name, params)` | Return a concrete scalar signature or an empty signature on failure. |
+| `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](typeset-proposal.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |

@@ -56,7 +56,7 @@ Use the ID of the **leftmost concrete numeric operand** to ask the host
 for a specialization supporting the inferred encoding. In `1 + x` and
 `x + 1`, that operand is `x`. The registry can distinguish families with
 identical encodings and select a signed counterpart for subtraction.
-See the [planned registry queries](typeset-proposal.md#planned-registry-queries).
+See the [numeric specialization](typeset-proposal.md#numeric-specialization).
 
 When all operands are unconstrained, retain their common unconstrained
 kind. Mixing unconstrained integers and reals requires an explicit cast.

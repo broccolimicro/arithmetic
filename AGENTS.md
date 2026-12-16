@@ -230,8 +230,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Ordering compares numeric scalars directly across same-radix concrete
   families. Keep operands unbound so `uint<8> x < 1000` preserves 1000.
   Both evaluators share mixed payload comparison in value.cpp.
-  The next decisions concern truthiness. Numeric widening can proceed
-  independently with the proposed `resolveNumeric` query.
+  Concrete negation is the next small use of `TypeSet::resolveNumeric`.
+  The interface is tested directly. No operator calls it yet.
 - `checkRoot` currently preserves exact concrete matches and binds
   compatible unconstrained results. Conversion between distinct concrete
   numeric types at assignment is planned. Allow narrowing there, warn
@@ -258,8 +258,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   adjustment would incorrectly round `inverse(499)` to zero for
   `fixed<3,0,10>`.
 - The [planned registry queries](docs/typeset-proposal.md#planned-registry-queries)
-  are absent from the current interface. Use `resolveNumeric(typeId,
-  encoding)` for specialization, `memberCount(typeId)` with `memberType`
+  are absent from the current interface. Use `memberCount(typeId)` with `memberType`
   for positional construction and `termInputs(termId)` for conversions
   after overload selection. Match execution order, including a member
   receiver once. A constructor receives only the source. Defer tuples.

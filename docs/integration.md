@@ -147,6 +147,7 @@ struct Functions {
         return {{Signature::TYPE, 1}};
     }
 
+    Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
     bool isConstExpr(int) const { return false; }
     int resolveMember(int, std::string) const { return -1; }

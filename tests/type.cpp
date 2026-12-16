@@ -194,6 +194,8 @@ struct ArithmeticType : testing::Test {
 		return Signature(name == "bool" ? Signature::BOOL : name == "wire" ? Signature::WIRE : Signature::TYPE, id);
 	}
 
+	Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
+
 	int resolveTerm(Signature, string, vector<Value>, vector<Signature>) {
 		ADD_FAILURE() << "type resolution must not look up terms";
 		return -1;
@@ -2754,6 +2756,40 @@ TEST_F(ArithmeticType, RejectsInvalidArrayIndices) {
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
 	}
+}
+
+struct NumericRegistry : ArithmeticType {
+	Signature resolveNumeric(int typeId, Signature encoding) const {
+		// Two unsigned families each have a signed nine-digit counterpart.
+		if (encoding.kind != Signature::REAL or encoding.width != 9 or encoding.offset != -2
+				or encoding.radix != 10 or not encoding.isSigned) {
+			return Signature(Signature::UNKNOWN);
+		}
+		if (typeId == 10) return numeric(Signature::REAL, 9, -2, 10, true, 11);
+		if (typeId == 20) return numeric(Signature::REAL, 9, -2, 10, true, 21);
+		return Signature(Signature::UNKNOWN);
+	}
+};
+
+TEST_F(NumericRegistry, ResolvesSignedCounterpartsWithinEachFamily) {
+	const TypeSet types(*this);
+	Signature request = numeric(Signature::REAL, 9, -2, 10, true, -1);
+	Signature first = types.resolveNumeric(10, request);
+	Signature second = types.resolveNumeric(20, request);
+	EXPECT_EQ(first.id, 11);
+	EXPECT_EQ(second.id, 21);
+	for (const Signature &result : {first, second}) {
+		EXPECT_EQ(result.kind, request.kind);
+		EXPECT_EQ(result.width, request.width);
+		EXPECT_EQ(result.offset, request.offset);
+		EXPECT_EQ(result.radix, request.radix);
+		EXPECT_TRUE(result.isSigned);
+		EXPECT_TRUE(result.bounds.empty());
+	}
+	EXPECT_TRUE(types.resolveNumeric(99, request).empty());
+	request.width = 10;
+	EXPECT_TRUE(types.resolveNumeric(10, request).empty());
+	EXPECT_TRUE(lookups.empty());
 }
 
 TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {

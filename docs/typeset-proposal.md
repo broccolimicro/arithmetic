@@ -4,7 +4,7 @@ For `foo<8>(flag)`, the checker knows the name, the value `8` and the
 signature of `flag`. The host knows which overload implements that call.
 Once selected, its ID is enough to execute it.
 
-See the [registry interface](types.md#provide-a-typeset) for the six
+See the [registry interface](types.md#provide-a-typeset) for the seven
 methods and [integration example](integration.md#execute-a-host-function)
 for a working caller.
 
@@ -59,21 +59,30 @@ overflows. Warn when the available value and target information establish
 a loss. Skip the warning when lookup has only signatures. Keep the
 ID-only return contract.
 
+## Numeric specialization
+
+`Signature resolveNumeric(int typeId, Signature encoding) const` selects
+a registered numeric type. The host takes the family from `typeId` and
+the requested kind, width, offset, radix and signedness from `encoding`.
+The request can have an unset ID. Return the complete scalar signature
+with a stable ID, or an empty signature if no specialization matches.
+A host without numeric types can always return an empty signature.
+
+For example, two unsigned families can each have a signed nine-bit
+counterpart. The same encoding request yields different IDs depending
+on which family the caller selects. The interface is available today.
+[Concrete arithmetic](numeric-inference.md) will supply the leftmost
+concrete numeric operand's ID when inferring a result.
+
 ## Planned registry queries
 
 These additions are planned for [TypeSet](../arithmetic/type.h).
 
 ```cpp
-Signature resolveNumeric(int typeId, Signature encoding);
 std::vector<Signature> termInputs(int termId) const;
 int memberCount(int typeId) const;
 ```
 
-- `resolveNumeric` takes the leftmost concrete numeric operand's ID and
-  the requested kind, width, offset, radix and signedness. Return the
-  complete registered specialization for that family, including its ID.
-  Different families can share an encoding. The request describes an
-  encoding, even if its ID is unset. See [numeric inference](numeric-inference.md).
 - `termInputs` gives the parameter signatures in execution order after
   overload selection. Use them to bind literals or insert casts on
   runtime arguments without repeating lookup. Include a member receiver

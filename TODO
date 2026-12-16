@@ -121,9 +121,9 @@ Recommended order
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 [ ] Specify truthiness and implement its signature rule.
-[ ] Add TypeSet::resolveNumeric(typeId, encoding) per docs/typeset-proposal.md.
-    Test distinct families sharing an encoding, signed counterparts and
-    selection of the leftmost concrete numeric operand in 1 + x and x + 1.
+[ ] Exercise TypeSet::resolveNumeric during concrete negation. Check
+    signed counterparts and failed lookup. For addition, verify selection
+    of the leftmost concrete numeric operand in 1 + x and x + 1.
 [ ] Implement sufficient-width negation, addition, subtraction and
     multiplication per docs/numeric-inference.md. Test mixed widths,
     signedness, offsets, explicit radix conversion and carry preservation.

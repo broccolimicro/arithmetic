@@ -567,11 +567,24 @@ Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, 
 		}
 		return bound;
 	}
-	if (not target.isConcrete() or inferred != target) {
-		error("", "expression does not match the required data type", __FILE__, __LINE__);
-		return Signature(Signature::UNKNOWN);
+	if (target.isConcrete() and inferred == target) {
+		return target;
 	}
-	return target;
+	if (inferred.isConcrete() and target.isConcrete() and numericScalar(inferred) and numericScalar(target)) {
+		if (not hasCastEncoding(inferred) or not hasCastEncoding(target)) {
+			return Signature(Signature::UNKNOWN);
+		}
+		if (inferred.radix == target.radix) {
+			if (root.isConst()) {
+				bindNumeric(root.cnst, target);
+			} else {
+				root = insertCast(operations, root, target);
+			}
+			return target;
+		}
+	}
+	error("", "expression does not match the required data type", __FILE__, __LINE__);
+	return Signature(Signature::UNKNOWN);
 }
 
 static Signature checkArray(const Operation &original, Operation &curr, const vector<Signature> &variables,

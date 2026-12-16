@@ -181,9 +181,18 @@ Signature b = checkRoot(operations, wideUse, results[i], wide, types);
 ```
 
 An exact data match preserves the operand and any writable reference.
-For a compatible unconstrained result, the helper binds a literal in place
-or appends a resolved cast and updates only the supplied operand. It returns
-the destination signature. An incompatible type or array shape produces a
+The helper accepts compatible unconstrained results and converts between
+concrete numeric scalars of the same radix. It converts known values in
+place, warning on established precision loss or overflow. For runtime
+values it appends a resolved cast and updates only the supplied operand.
+It returns the destination signature.
+
+For example, adding two `uint<8>` values of 200 gives a nine-bit sum of
+400. Assigning it to `uint<8>` yields 144. Other uses still see 400.
+A concrete fixed-point value can convert to an integer here. An
+unconstrained real literal still requires an explicit cast to integer.
+
+Cross-radix and user-defined conversions require explicit casts. An incompatible type or array shape produces a
 compiler error and an empty signature, leaving the operand unchanged.
 Missing signatures or an unconstrained target indicate a compiler bug.
 

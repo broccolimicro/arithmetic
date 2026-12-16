@@ -238,11 +238,10 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   MULTIPLY sums widths and offsets with no extra carry digit. Check
   offset limits after cancellation. All three use numericInputs.
   Mixing concrete and unconstrained operands still needs range inference.
-- `checkRoot` currently preserves exact concrete matches and binds
-  compatible unconstrained results. Conversion between distinct concrete
-  numeric types at assignment is planned. Allow narrowing there, warn
-  on established loss and keep user conversions explicit. Preserve
-  strict overload matching.
+- `checkRoot` preserves exact matches, binds compatible unconstrained
+  results and converts concrete numeric scalars of the same radix.
+  Use `bindNumeric` for known values and insert a cast at the runtime use.
+  Keep cross-radix and user conversions explicit and overload matching strict.
 
 ### Planned numeric inference
 

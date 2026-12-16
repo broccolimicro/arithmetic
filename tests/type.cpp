@@ -2758,7 +2758,7 @@ TEST_F(ArithmeticType, RejectsInvalidArrayIndices) {
 	}
 }
 
-struct AdditionRegistry : BooleanTyping {
+struct ArithmeticRegistry : BooleanTyping {
 	mutable vector<pair<int, Signature>> requests;
 
 	Signature resolveNumeric(int family, Signature encoding) const {
@@ -2768,7 +2768,7 @@ struct AdditionRegistry : BooleanTyping {
 	}
 };
 
-TEST_F(AdditionRegistry, SizesAllOperandsBeforeResolvingOnce) {
+TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);
 	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 3);
@@ -2796,7 +2796,7 @@ TEST_F(AdditionRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(AdditionRegistry, AlignsOffsetsAndPreservesFractionsDuringFoldingAndEvaluation) {
+TEST_F(ArithmeticRegistry, AlignsOffsetsAndPreservesFractionsDuringFoldingAndEvaluation) {
 	SimpleOperationSet ops;
 	Value a = Value::intOf(1), b = Value::realOf(0.5);
 	a.signature = numeric(Signature::REAL, 8, -2, 2, true, 1);
@@ -2818,7 +2818,7 @@ TEST_F(AdditionRegistry, AlignsOffsetsAndPreservesFractionsDuringFoldingAndEvalu
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(AdditionRegistry, RejectsUnsupportedSumsBeforeLookup) {
+TEST_F(ArithmeticRegistry, RejectsUnsupportedSumsBeforeLookup) {
 	Signature byte = numeric(Signature::INTEGER, 8);
 	for (auto bad : {Signature(Signature::INTEGER), Signature(Signature::BOOL), Signature(Signature::TERM, 2),
 			Signature(Signature::INTEGER, 1, {2}), numeric(Signature::REAL, 8, -2, 10),
@@ -2830,7 +2830,7 @@ TEST_F(AdditionRegistry, RejectsUnsupportedSumsBeforeLookup) {
 	EXPECT_TRUE(requests.empty());
 }
 
-TEST_F(AdditionRegistry, SubtractionReversesAllFollowingRanges) {
+TEST_F(ArithmeticRegistry, SubtractionReversesAllFollowingRanges) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 2);
 	EXPECT_TRUE(Operation::getSignature(Operation::SUBTRACT, {byte}) == byte);
@@ -2856,7 +2856,7 @@ TEST_F(AdditionRegistry, SubtractionReversesAllFollowingRanges) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(AdditionRegistry, SubtractionPreservesOperandOrderAndFractionalPrecision) {
+TEST_F(ArithmeticRegistry, SubtractionPreservesOperandOrderAndFractionalPrecision) {
 	SimpleOperationSet ops;
 	Value a = Value::intOf(1), b = Value::realOf(0.75);
 	a.signature = numeric(Signature::REAL, 8, -2, 2, true, 1);
@@ -2876,6 +2876,73 @@ TEST_F(AdditionRegistry, SubtractionPreservesOperandOrderAndFractionalPrecision)
 	EXPECT_TRUE(sameData(roots[0].cnst, Value::realOf(-0.5)));
 	EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, Value::realOf(-0.5)));
 	EXPECT_TRUE(checkTypes(ops, roots, {a.signature}, *this) == results);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MultiplicationSumsWidthsAndOffsetsOnce) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature a = numeric(Signature::REAL, 8, -2, 2, true, 2);
+	Signature b = numeric(Signature::REAL, 8, -3, 2, false, 3);
+	EXPECT_TRUE(Operation::getSignature(Operation::MULTIPLY, {byte}) == byte);
+	EXPECT_TRUE(requests.empty());
+	Signature result = Operation::getSignature(Operation::MULTIPLY, {byte, a, b}, *this);
+	ASSERT_EQ(requests.size(), 1u);
+	EXPECT_EQ(requests.front().first, byte.id);
+	EXPECT_EQ(result.id, 101);
+	EXPECT_EQ(result.kind, Signature::REAL);
+	EXPECT_EQ(result.width, 24);
+	EXPECT_EQ(result.offset, -5);
+	EXPECT_TRUE(result.isSigned);
+	Signature trit = numeric(Signature::INTEGER, 1, 0, 3, false, 4);
+	result = Operation::getSignature(Operation::MULTIPLY, {trit, trit}, *this);
+	EXPECT_EQ(result.width, 2);
+	EXPECT_EQ(result.radix, 3);
+	EXPECT_FALSE(result.isSigned);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MultiplicationPreservesBoundariesAndFractions) {
+	auto check = [&](Value a, Value b, Value expected) {
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::MULTIPLY, {a, b})),
+			ops.pushExpr(Operation(Operation::MULTIPLY, {Operand::varOf(0), b}))};
+		auto results = checkTypes(ops, roots, {a.signature}, *this);
+		for (const Signature &result : results) {
+			EXPECT_EQ(result.width, 16);
+			EXPECT_EQ(result.isSigned, a.signature.isSigned or b.signature.isSigned);
+		}
+		ASSERT_TRUE(roots[0].isConst());
+		EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+		EXPECT_TRUE(sameData(roots[0].cnst, expected));
+		EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, expected));
+		EXPECT_TRUE(checkTypes(ops, roots, {a.signature}, *this) == results);
+	};
+	Value low = Value::intOf(-128), high = Value::intOf(255), half = Value::realOf(0.5);
+	low.signature = numeric(Signature::INTEGER, 8, 0, 2, true, 1);
+	high.signature = numeric(Signature::INTEGER, 8, 0, 2, false, 2);
+	half.signature = numeric(Signature::REAL, 8, -1, 2, true, 3);
+	check(low, low, Value::intOf(16384));
+	check(low, high, Value::intOf(-32640));
+	check(high, high, Value::intOf(65025));
+	check(high, half, Value::realOf(127.5));
+	check(half, high, Value::realOf(127.5));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MultiplicationChecksEncodingLimitsBeforeLookup) {
+	const int maximum = std::numeric_limits<int>::max();
+	Signature one = numeric(Signature::REAL, 1, 1);
+	Signature minus = numeric(Signature::REAL, 1, -1);
+	Signature large = numeric(Signature::REAL, 1, maximum);
+	Signature small = numeric(Signature::REAL, 1, std::numeric_limits<int>::min());
+	for (Signature bad : {large, numeric(Signature::REAL, maximum), numeric(Signature::REAL, 8, 0, 10),
+			Signature(Signature::INTEGER), Signature(Signature::BOOL)}) {
+		expectFailure(Operation::getSignature(Operation::MULTIPLY, {one, bad}, *this), true);
+	}
+	expectFailure(Operation::getSignature(Operation::MULTIPLY, {small, minus}, *this), true);
+	EXPECT_TRUE(requests.empty());
+	Signature result = Operation::getSignature(Operation::MULTIPLY, {large, one, minus}, *this);
+	EXPECT_EQ(result.offset, maximum);
 	EXPECT_TRUE(is_clean());
 }
 

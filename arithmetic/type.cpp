@@ -488,8 +488,7 @@ static int64_t digitCount(const Powers &terms, int radix) {
 	return width;
 }
 
-static Signature sumType(const std::vector<Signature> &args, TypeSet types, bool subtract) {
-	const std::string name = subtract ? "subtraction" : "addition";
+static Signature numericInputs(const std::vector<Signature> &args, const std::string &name) {
 	if (args.empty()) {
 		internal("", name + " requires operands", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -518,10 +517,18 @@ static Signature sumType(const std::vector<Signature> &args, TypeSet types, bool
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.kind == Signature::REAL) result.kind = Signature::REAL;
-		result.offset = std::min(result.offset, arg.offset);
 		result.isSigned = result.isSigned or arg.isSigned;
 	}
-	if (result.isUnconstrained() or args.size() == 1) return result;
+	return result;
+}
+
+static Signature sumType(const std::vector<Signature> &args, TypeSet types, bool subtract) {
+	const std::string name = subtract ? "subtraction" : "addition";
+	Signature result = numericInputs(args, name);
+	if (result.empty() or result.isUnconstrained() or args.size() == 1) return result;
+	for (const Signature &arg : args) {
+		result.offset = std::min(result.offset, arg.offset);
+	}
 
 	if (subtract) result.isSigned = true;
 
@@ -568,6 +575,30 @@ Signature add(const std::vector<Signature> &args, TypeSet types) {
 
 Signature subtract(const std::vector<Signature> &args, TypeSet types) {
 	return sumType(args, types, true);
+}
+
+Signature multiply(const std::vector<Signature> &args, TypeSet types) {
+	Signature result = numericInputs(args, "multiplication");
+	if (result.empty() or result.isUnconstrained() or args.size() == 1) return result;
+
+	int width = 0;
+	int64_t offset = 0;
+	for (const Signature &arg : args) {
+		if (arg.width > std::numeric_limits<int>::max() - width) {
+			error("", "multiplication result width exceeds the supported range", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		width += arg.width;
+		offset += arg.offset;
+	}
+	// Opposite offsets can cancel, so check only the final sum.
+	if (offset < std::numeric_limits<int>::min() or offset > std::numeric_limits<int>::max()) {
+		error("", "multiplication result offset exceeds the supported range", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	result.width = width;
+	result.offset = int(offset);
+	return numericResult(args.front().id, result, types);
 }
 
 Signature ordering(Signature lhs, Signature rhs, TypeSet types) {

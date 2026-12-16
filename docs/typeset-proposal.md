@@ -71,8 +71,8 @@ A host without numeric types can always return an empty signature.
 For example, two unsigned families can each have a signed nine-bit
 counterpart. The same encoding request yields different IDs depending
 on which family the caller selects. [Negation](numeric-inference.md#negation)
-uses the input type ID when widening. [Addition](numeric-inference.md#addition)
-and [subtraction](numeric-inference.md#subtraction) use the first operand's
+uses the input type ID when widening. [Addition](numeric-inference.md#addition),
+[subtraction](numeric-inference.md#subtraction) and [multiplication](numeric-inference.md#multiplication) use the first operand's
 ID for the whole operation.
 
 ## Planned registry queries

@@ -235,6 +235,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Check encoding fields explicitly since signature equality ignores them.
   Concrete ADD and SUBTRACT size all inputs of one operation simultaneously using
   sparse radix powers in type.cpp. Resolve once in the first family.
+  MULTIPLY sums widths and offsets with no extra carry digit. Check
+  offset limits after cancellation. All three use numericInputs.
   Mixing concrete and unconstrained operands still needs range inference.
 - `checkRoot` currently preserves exact concrete matches and binds
   compatible unconstrained results. Conversion between distinct concrete

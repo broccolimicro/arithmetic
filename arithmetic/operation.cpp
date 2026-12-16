@@ -751,9 +751,10 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 	case SUBTRACT:
 		return arithmetic::subtract(args, types);
 	case MULTIPLY:
+		return arithmetic::multiply(args, types);
 	case INTDIV:
 	case INTMOD: {
-		if (args.empty() or ((func == INTDIV or func == INTMOD) and args.size() != 2)) {
+		if (args.size() != 2) {
 			internal("", "invalid operand count for constant arithmetic", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}

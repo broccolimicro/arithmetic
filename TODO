@@ -88,255 +88,131 @@ when the source is constant. Keep the guard on the destination.
 4. Complete the type system
 ---------------------------
 
-A checked helper has its own tests. Graph integration, evaluation and
-host integration have separate checks. See docs/types.md for current
-behavior, docs/typeset-proposal.md for the proposed registry contract,
-and BUGS T01-T04 and T08 for the gaps between inference and evaluation.
+See docs/type-checker.md for implemented operations, docs/implementation-details.md
+for checked graph layouts and BUGS T01-T04 and T08 for known discrepancies.
+The section numbers group related work. Synchronization work in sections
+1-3 can proceed independently of the current type checker.
 
-Recommended order across the sections below
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Recommended order
+~~~~~~~~~~~~~~~~~
 
-1. Cover unchecked declaration expressions (T08) and cleanup (T01-T02).
-   Test that invalid template arguments never reach the registry.
-2. Complete intrinsic CAST execution and conversion rules in section 4.2.
-   Centralize conversions at each use before connecting runtime ternaries.
-3. Prove the host boundary with one checked call. Use a registry fixture
-   with stable IDs, host input validation and a separate output query. Trace a
-   shared specialization through two overloads and both evaluators.
-   Then integrate a real host and extend to tuples and unpacking.
-4. Complete the remaining intrinsic and statement rules below. Exercise
-   a complete assignment through a sublanguage before declaring success.
+1. Share the existing folded-value binding path across arrays and equality
+   (4.2). Verify that a shared source retains its original signature.
+2. Establish fixed-point execution and per-use runtime conversions (4.2).
+   Connect TERNARY and the root helper, then test a complete assignment
+   with a real host (4.5). Check cleanup and declaration paths in parallel.
+3. Extend operator and aggregate coverage (4.3). Integrate specialization,
+   argument binding and multiple outputs (4.4). Run the checks in 4.6.
 
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Restore the build and tests for TypeSet and Signature (B01-B03).
-[x] Compare resolved TYPE and TERM values by kind and registry ID. Report
-    unresolved comparisons as internal failures in areSame and order.
-[x] Compare named structure IDs before members. Anonymous structures
-    always compare unequal and share a sort position. Skip duplicate
-    elimination in Expression::push and tidy for anonymous structures
-    and unresolved identities, including those nested in constants.
-[x] Compare signatures by kind, registry ID and ordered bounds. Comparing
-    empty signatures reports an internal failure.
-[x] Represent unconstrained INTEGER, REAL, BOOL and WIRE constants without
-    registry IDs. Infer scalar literals independently of validity state.
-    Concrete data uses TYPE and a registry ID.
 [ ] Decide whether unconstrained signatures may carry bounds. Enforce
     the decision consistently at construction and in the helpers.
-[x] Embed Signature in Value. Preserve array type arguments such as
-    chan<fixed<8>[4]> and recheck folded fields, indices and empty slices.
-    Compare signatures during compilation and ignore them in simulation.
 
-4.2 Expression inference infrastructure
+4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Draft the inference contract and verification cases in
-    docs/contextual-inference.md. Constant roots remain unconstrained
-    until used. The checker accepts no expected root types.
-[x] Establish evaluation before binding. For fixed<8> x, x == (1 + 2)
-    computes exact integer 3, binds 3 to fixed<8> and returns registered
-    bool. Duplicate the evaluated constant for distinct target types.
-[x] Specify root-only signature results in docs/type-checker.md. Keep
-    intermediate signatures and constraints local to the checking pass.
-[x] Define standalone cast signature inference. Separate legal explicit
-    conversions from strict implicit binding. Test exact targets, mismatched
-    scalar kinds and unsupported shapes.
-[x] Resolve explicit conversions involving user types through an overloaded
-    constructor of the target. Use the receiver type's name and template
-    parameters. Test Buffer<8> and Buffer<16> with the same source.
-    Test both built-in directions, including
-    user data to wire, and two distinct user types. Keep isValid intrinsic.
-    Reject missing constructors, wrong output count or signature and
-    implicit user conversions. Preserve exact identity without dispatch.
-[x] Keep CAST with its resolved target and constructor ID. Verify rechecking,
-    cleanup, printing, dispatch by ID with a single source, and eligible
-    constant folding. Never manufacture a target instance or rewrite to CALL.
-[ ] Decide fixed-point rounding and overflow policy for casts.
-[x] Resolve explicit CAST targets before generic operand checks and fold
-    supported conversions with the target signature.
-[ ] Update ../flow/flow/synthesize.cpp before lowering checked casts.
-    It expects a label and source at index 1. Check the parameter count
-    before lowering unresolved casts and use the last operand for the source.
-[ ] Test aliases and default template parameters with a production host.
-    Support ordered target bounds and migrate Boolean rewrite patterns.
-[ ] Materialize permitted implicit conversions at each use. Share one
-    helper across equality, typed arrays, ternary branches and root checking.
-    Bind a folded copy or insert CAST on the consumer edge. Test one runtime
-    selection shared by fixed<8>, fixed<16> and an unconstrained root.
-    Verify rechecking adds no casts and cleanup preserves both targets,
-    one condition call and its synchronization dependencies.
-[ ] Preserve mathematical precision across unconstrained runtime operations.
-    Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before conversion.
-[ ] Implement operation rules that return operand constraints alongside the
-    result signature. Stop contextual binding at constant results.
-[x] Bind individual literal copies and distinguish them during cleanup.
-[x] Extend per-use binding to equality and inequality. Update roots and materialize
-    binding effects before discarding intermediate signatures. Test one
-    shared sum used as fixed<8>, fixed<16> and an unconstrained root in
-    both traversal orders. Verify cleanup preserves distinct bindings.
-[x] Establish pass order. Substitute first, then check, fold constants
-    and resolve invocations in one dependency walk. Simplify afterward.
-[x] Add tidy's copy, remap and write-back pattern to checkTypes. Check
-    before folding (T01), preserve signatures by original index, update
-    every root and defer deletion. Test a folded child shared by a root
-    and a runtime gate.
-[x] Extend inline folding to constant arithmetic and template invocation.
-    Test chan<fixed<W + 1>> after W = 7 without tidy.
-[x] Implement both checkTypes overloads for bare literals and variables.
-    Pass const std::vector<Signature> &variables directly to the checker
-    and index by UID. Include roots with no stored operations.
-[x] Add Operand::getSignature for literals, variable UIDs and previously
-    inferred expression signatures indexed by operation index.
-[x] Add static and member Operation::getSignature for IDENTITY. Preserve
-    the complete signature and propagate failed inputs without re-reporting.
-[x] Populate the expression signature vector while traversing identity
-    operations and preserve resolved type and term signatures.
-[x] Dispatch VALIDITY, WIRE_NOT, WIRE_AND, WIRE_OR and WIRE_XOR. Test
-    nested mixed inputs and propagate shared failures without duplicates.
-[x] Dispatch BOOLEAN_NOT, BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR.
-    Check scalar Boolean inputs and reject wire results in Boolean gates.
-[x] Recognize resolved named STRUCT operands by ID (T07). Check the
-    same invocation twice and verify the second check needs no lookup.
-[x] Connect MEMBER. Resolve the label from the receiver signature
-    and save its index even when only the cache changed. Test nested
-    selection, stale indices, writable locations and missing fields.
-    Diagnose literal receivers accurately (T06). Preserve the signature
-    of a constant field shared by a root and a template argument.
-[x] Connect two-input INDEX. Accept any registered scalar integer via
-    TypeSet::builtinKind. Check folded indices and preserve writable
-    nested array members. Defer variable range checks to evaluation.
-[x] Connect three-input INDEX. Require a constant integer length and
-    allow a variable integer start. Check empty slices and nested writes.
-[ ] Audit sibling importers that pass INDEX operands through unchanged.
-    Translate exclusive endpoints where required. See SEMANTICS.
-[x] Connect TYPED_ARRAY. Bind each constant use separately, check exact
-    element signatures and retain nested empty dimensions (T05).
-[x] Connect EQUAL and NOT_EQUAL. Preserve exact numeric payloads
-    and keep operand bindings distinct from the Boolean result.
-[ ] Connect TERNARY. Track branch conversions independently of the
-    condition. Test a Boolean condition with numeric branches (T03).
+[ ] Route folded operands through one binding path. Equality currently
+    sets Value::signature directly while typed arrays use bindConstant.
+    Test both operand orders, one diagnostic per failure, distinct targets
+    and an unchanged unconstrained root.
+[ ] Define rounding and overflow for intrinsic casts. Support fixed and
+    ufixed execution in both evaluators. The graph currently accepts
+    intrinsic conversions by name only for bool, wire, int and real.
+    Cover aliases, parameter defaults and ordered target bounds. Keep
+    encoding information needed for execution in the checked graph.
+[ ] Obtain width, offset, radix and signedness by concrete ID from the
+    host. Warn only when the available value and target prove precision
+    loss or overflow. Test spacing radix^offset, nonbinary radices,
+    positive offsets, fractions and range boundaries for both numeric
+    kinds. Keep integer literals incompatible with future floating point.
+[ ] Determine each use's required signature independently of the result.
+    Bind a folded copy or insert CAST on the consumer edge for permitted
+    implicit conversions. Share this logic across equality, typed arrays,
+    ternary branches and root checking. Keep user conversions explicit.
+    Audit gates for assumptions that unconstrained inputs are constants.
+[ ] Connect TERNARY to checkOperation. Check both branches independently
+    of the Boolean condition. Preserve the common unconstrained kind of
+    flag ? 1 : 2. Decide N, U and X condition behavior in both evaluators
+    (T03). Test a selection shared by fixed<8>, fixed<16> and a bare root.
+    Rechecking must add no casts. Cleanup must retain both targets and
+    execute the condition call once with its dependencies intact.
+[ ] Keep unconstrained runtime intermediates mathematical until conversion.
+    Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before binding.
 
-4.3 Intrinsic operator rules
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+4.3 Intrinsic operators and aggregates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Preserve type and term signatures through ident. Infer validity and
-    wire NOT, AND, OR and XOR for data, rejecting terms. Mixed payloads
-    and shapes are legal. Any concrete operand yields registered wire.
-[x] Require scalar Boolean operands for NOT, AND, OR and XOR. Accept
-    BOOL constants with registered bool. All-constant Boolean and wire
-    operations keep unconstrained results.
-[x] Reject mixed INTEGER and REAL in commonType and constant arithmetic
-    before folding. Update promotion tests for arithmetic, equality and
-    ternary branches. Require explicit casts even for 1 and 1.0 (T02).
-    Keep exact payload comparisons for compatible concrete values.
-[x] Infer equality and inequality for matching concrete data, compatible
-    constant pairs and compatible constant/concrete pairs. Compare aggregate
-    values recursively. See T04 for structure construction limitations.
-[x] Compare mixed integer and real values exactly in both evaluators.
-    Preserve signal states and avoid rounding large integers to double.
-[x] Require scalar Boolean ternary conditions. Preserve matching concrete
-    branches. With three constants infer the common branch type.
-[x] Infer branch types independently of the Boolean condition. Test
-    runtime selections of INTEGER, REAL, BOOL and WIRE branches. Bind
-    a compatible branch to its concrete peer. Reject mixed literal kinds.
-[ ] Separate unconstrained encodings from constancy in checkArray,
-    equality, gates and root binding. Do not require runtime selections
-    to fold. Test fixed<8> x assigned flag ? 1 : 2.
-[x] Resolve and cache a member index given a receiver signature. Diagnose
-    missing members as compiler errors. Evaluation uses resolved labels.
-[x] Check homogeneous payload signatures against an explicit array element
-    type in array(). Preserve empty dimensions.
-[x] Remove the outermost dimension for indexing. Check constant indices
-    and start/length slices, allowing empty slices. Reject invalid
-    ranges and preserve rank when slicing.
-[x] Reject invalid declaration bounds with an empty signature in both
-    evaluators (T09). Accept dimensions from zero through INT_MAX.
-[ ] Define scalar bit selection separately.
-[ ] Obtain fixed-point width, offset, radix and signedness by concrete
-    ID at binding. Keep declarations in the host. Check spacing using
-    radix^offset and cover nonbinary radices in tests. Warn for integer
-    and real constants when available information proves precision loss
-    or overflow. Test exact, fractional, positive-offset and range
-    boundaries. No implicit integer binding to future floating point.
-[x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV
-    and INTMOD in the checker. INTMOD requires integer constants.
-[ ] Specify truthiness, ordering, sign tests, inverse and the
-    rules for concrete operands in negation, arithmetic,
-    integer division, modulo and shifts. Decide the result
-    of fixed<8> + fixed<16>. Keep operator typing intrinsic for now.
-[ ] Check structure construction by member count, order and signatures.
-    Bind constants in structure fields and preserve type IDs.
+[ ] Specify and implement truthiness, ordering, sign tests, inverse,
+    shifts and concrete negation, arithmetic, integer division and modulo.
+    Decide the result of fixed<8> + fixed<16>. Test unsupported operand
+    combinations before folding. Keep operator rules intrinsic for now.
+[ ] Define scalar bit selection separately from array indexing and slicing.
+[ ] Check STRUCT field count, order and signatures. Establish how the host
+    supplies the ordered fields. Bind each field and retain the resolved
+    type ID through construction, folding and runtime evaluation (T04).
+[ ] Decide how to handle LEGACY_ARRAY at the checker boundary. Migrate
+    raw Flow groupings where the element type is known.
 
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[x] Build INVOKE. Substitute parameters and fold concrete invocations
-    through tidy(types), including chan<fixed<W + 1>> with W = 7.
-    Preserve deferred invocations during partial resolution. Diagnose
-    failed lookups and final unresolved dependencies with requireConcrete.
-[x] Forward TypeSet and CallerConstExpr through graph and template
-    constant evaluation, including arguments, bounds and defaults.
-    Ignore omitted defaults in InstanceTemplate::isConst.
-[x] Require TypeSet::isConstExpr for constant calls. Fold eligible
-    calls with constant inputs inline when checkTypes receives a caller.
-[x] Check constant declaration parameters before type lookup (T08).
-[x] Check constant declaration bounds before range validation (T08).
-[x] Check supplied constant declaration defaults and bind literals to the
-    declared type. Require exact signatures for typed data defaults.
-[ ] Establish how state-dependent declarations receive variable signatures (T08).
-[ ] Check precision when binding fixed-point template arguments.
-    Keep existing fixed-point parameter declarations. Test width 8.0
-    without a precision warning and 8.5 with one when binding is known.
-[ ] Implement host parameter binding. Check arity and argument types,
-    bind UIDs, evaluate dependent defaults in order and diagnose missing
-    or circular bindings. Test Buffer<W, D = W * 2> and one shared ID for
-    fixed<8>, fixed<8, 0> and fixed<8, 0, 2>. Agree on specialization caching.
-[x] Add Operation::numParams and extend CALL and MEMBER_CALL builders.
-    Preserve the boundary through copying, comparison, deduplication,
-    rewrite matching and substitution. Test both member builders.
-[x] Reserve INVOKE and SignatureTemplate for types. Reject term parameters.
-[x] Replace registry checkTypes with resolveTerm and termOutputs.
-    Exercise stable IDs, receiver selection, overloads and ordered outputs.
-[x] Connect single-output graph checking to resolveTerm. Split the first runtime
-    argument out as the member receiver. Query ordered outputs only on
-    success. Skip value-dependent warnings during signature-only lookup.
-[x] Strip template operands after resolution, clear the count and test
-    repeated checking without reselection. Preserve runtime arguments.
-    Reject zero-output calls in expressions. Permit zero inputs.
-[ ] Support multiple outputs and test tuple unpacking with one execution.
+[ ] Supply variable signatures for state-dependent declaration parameters,
+    bounds and defaults. Check before evaluation and lookup (T08).
+[ ] Implement host parameter binding. Check arity and types, bind UIDs,
+    evaluate dependent defaults in order and diagnose missing or circular
+    bindings. Test Buffer<W, D = W * 2> and one cached specialization for
+    fixed<8>, fixed<8, 0> and fixed<8, 0, 2>. Apply the same fixed-point
+    warnings to template arguments, including exact 8.0 and lossy 8.5
+    for a parameter with unit spacing.
+[ ] Exercise TypeSet with a production host. Verify aliases, overload
+    rejection, defaults, receiver handling and stable IDs through both
+    evaluators. Audit declaration consumers before removing legacy APIs.
+[ ] Decide how to materialize argument conversions after overload selection
+    when resolveTerm returns only an ID and termOutputs exposes no input
+    types. Keep validation in the host. Test an unconstrained runtime
+    argument with a concrete parameter and no repeated overload lookup.
+[ ] Represent multiple outputs as an ordered anonymous tuple. Check
+    unpacking arity and destination signatures and execute the call once.
     Defer term template arguments until signatures include input types.
-[x] Connect resolved IDs to CALL and MEMBER_CALL (T10).
-    Replace label-only dispatch and test distinct foo<8>(x) and foo<16>(x)
-    specializations in both constant and runtime evaluation.
-[ ] Connect resolved IDs to STRUCT (T04).
 
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Provide a separate root compatibility and conversion helper
-    for sublanguages. Test inference independently from the enclosing use.
-[ ] Validate assignments, writable destinations and guard types. Cover
-    wire assignments from vdd and gnd. The planned sync operator preserves
-    its first operand's signature and location.
-[ ] Check function arguments, return values and unpacking destinations.
-    Bind evaluated constant results in each context.
+[ ] Provide a separate root compatibility and conversion helper for
+    sublanguages. Keep expected types out of checkTypes. Test two uses
+    of the same root with different destination encodings.
+[ ] Validate assignments, writable destinations, guards, return values
+    and unpacking in the sublanguage. Cover wire assignments from vdd
+    and gnd and fixed<8> x assigned flag ? 1 : 2. When sync is available,
+    verify that it preserves its first operand's signature and location.
 
-4.6 Evaluation and physical lowering
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+4.6 Evaluation, migration and physical lowering
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Prevent unchecked folding from hiding mixed numeric type errors
-    (T02). Neither T<1 + 2.5> nor T<2.5 + 1> should reach resolveType.
-[ ] Compare inferred types with folded and runtime values (T01-T04 and T08).
-    Preserve overload and aggregate identities. Decide ternary propagation
-    for neutral, unknown and unstable conditions before changing it.
-[ ] Deferred: implement unlimited-precision numeric constant evaluation
-    before binding. Current int64_t and double folding can overflow or
-    silently round. Preserve precision from literal input through
-    intermediate operations and registry parameters. Test (2^100 + 1)
-    - 2^100 = 1 (mathematical notation) and explicitly cast operands.
-    No multiprecision dependency has been selected.
+[ ] Prevent unchecked tidy from erasing invalid operands (T01-T02).
+    Test true && 1 and both orders of T<1 + 2.5> before and after cleanup.
+    Reject invalid arguments before resolveType while preserving partial
+    template substitution and deferred invocations.
+[ ] Update ../flow/flow/synthesize.cpp for checked CAST targets and
+    constructor dispatch. It expects a label and source at index 1.
+    Respect numParams on unresolved casts and use the last operand for
+    the source. Migrate Boolean cast rewrite patterns.
+[ ] Audit sibling INDEX importers. Translate exclusive endpoints to
+    lengths where required. See SEMANTICS.
+[ ] Compare inferred signatures, folded values and runtime behavior for
+    each supported operation. Run the arithmetic suite and verify a real
+    sublanguage assignment from substitution through checking, cleanup,
+    dispatch and lowering. Include invalid inputs and shared roots.
+
+Deferred precision and physical representation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[ ] Implement unlimited-precision numerics from literal input through
+    intermediate operations and registry arguments. Current int64_t and
+    double folding can overflow or round. Test (2^100 + 1) - 2^100 = 1
+    in mathematical notation and explicitly cast operands. No multiprecision
+    dependency has been selected.
 [ ] Lower empty payloads to synchronization wires. Decide synchronization
     granularity for nested empty arrays.
-[ ] Run the arithmetic suite and verify registry integration with host
-    callers, including diagnostics, specialization, selection and dispatch.

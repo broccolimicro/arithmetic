@@ -4,6 +4,8 @@ This is Bok's data-level expression library for CHP, Flow, and GC. HSE and
 PRS are wire-level languages using the sibling Boolean library. In a Bok
 checkout, also consult `../../AGENTS.md` for project conventions.
 
+After each change, suggest a very short Git commit message. The maintainer reviews and commits the changes.
+
 ## Start with the relevant contract
 
 - [Design concepts](docs/concepts.md) records the intended semantics and

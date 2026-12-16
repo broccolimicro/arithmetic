@@ -39,7 +39,7 @@ applies the same rules to assignment sources.
 An unconstrained signature leaves the output encoding open. Constancy
 answers a separate question about when the value is known. For a runtime
 Boolean `flag`, the [ternary signature helper](types.md#infer-a-ternary-result)
-illustrates the distinction. Graph checking of ternaries is still planned.
+illustrates the distinction. The checker keeps the selection in the graph.
 
 | Expression | Inferred result |
 | --- | --- |

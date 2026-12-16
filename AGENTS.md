@@ -112,7 +112,7 @@ semantics. Implementation is incomplete. See [TODO](TODO) section 4.
   roots together and use the updated roots. After substitution the same
   walk folds constant arithmetic and resolves concrete invocations.
   Use partial tidy for deferred templates. Never require alternating passes.
-  Unchecked folding can erase errors or truncate constants (BUGS T01–T03).
+  Unchecked folding can erase errors or truncate constants (BUGS T01–T02).
   Resolve only
   concrete invocations. The `requireConcrete` flag on
   `tidy` defaults to false. Keep deferred invocations during partial

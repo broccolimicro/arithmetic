@@ -30,8 +30,7 @@ needed to compute arguments and bounds.
 The current [Type and Instance definitions](../arithmetic/type.h) and
 [declaration templates](../arithmetic/template.h) have existing consumers.
 Move declaration processing to the host before removing those structures.
-Avoid introducing an arithmetic-owned `Term` declaration. A result that
-contains output signatures for one call is sufficient.
+Keep term declarations in the host as the registry expands.
 
 ## Resolve a call and query its outputs
 
@@ -50,8 +49,8 @@ excludes it from `args`. A negative ID ends lookup. On success
 The IDs are illustrative. The same specialization and overload always
 return the same ID. Match concrete signatures exactly, including ordered
 bounds. The host validates unconstrained arguments against the selected
-parameters. Report missing or ambiguous matches once. No input signature
-list comes back to arithmetic.
+parameters. Report missing or ambiguous matches once. Today the checker receives only the selected
+ID and queries its outputs separately.
 
 **Diagnostic boundary.** A signature alone cannot distinguish `1` from
 `257` when both are unconstrained integers. For a call accepting
@@ -59,6 +58,30 @@ list comes back to arithmetic.
 overflows. Warn when the available value and target information establish
 a loss. Skip the warning when lookup has only signatures. Keep the
 ID-only return contract.
+
+## Planned registry queries
+
+These additions are planned for [TypeSet](../arithmetic/type.h).
+
+```cpp
+Signature resolveNumeric(int typeId, Signature encoding);
+std::vector<Signature> termInputs(int termId) const;
+int memberCount(int typeId) const;
+```
+
+- `resolveNumeric` takes the leftmost concrete numeric operand's ID and
+  the requested kind, width, offset, radix and signedness. Return the
+  complete registered specialization for that family, including its ID.
+  Different families can share an encoding. The request describes an
+  encoding, even if its ID is unset. See [numeric inference](numeric-inference.md).
+- `termInputs` gives the parameter signatures in execution order after
+  overload selection. Use them to bind literals or insert casts on
+  runtime arguments without repeating lookup. Include a member receiver
+  once. A constructor's target type is lookup metadata, so its runtime
+  input list contains only the source. Template parameters stay in the ID.
+- `memberCount` gives the number of fields in a concrete structure.
+  Check positional construction against that count, then query
+  `memberType(typeId, i)` in declaration order.
 
 ## Compile-time parameters
 
@@ -115,8 +138,7 @@ constructor lookup. See the [worked cast example](implementation-details.md#cast
 **Future direction.** Represent encodings as types and their custom
 operators as ordinary terms with reserved names such as `operator+`.
 Reuse unified call resolution for these implementations. There is no need
-for a separate operator registry. Keep implicit conversions out of the
-initial design and revisit them independently.
+for a separate operator registry. Keep user-defined conversions explicit.
 
 For structures, intrinsic member-wise equality is the default. A custom
 `operator==` term will override that default once operator terms are

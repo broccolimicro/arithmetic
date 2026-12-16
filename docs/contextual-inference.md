@@ -28,7 +28,7 @@ read() ──┬── original root
          └── CAST fixed<16> ── comparison with wide
 ```
 
-This works for equality, inequality and typed array elements. The
+This works for equality, inequality, ternary branches and typed array elements. The
 [implementation guide](implementation-details.md#inserting-implicit-casts)
 explains how the checker edits the graph. A separate
 [root conversion helper](type-checker.md#checking-a-root-in-the-sublanguage)
@@ -57,6 +57,10 @@ encoding at the assignment. Keep the selection unconstrained and cast
 its result at that use.
 
 ## Numeric compatibility and diagnostics
+
+For the planned rules governing arithmetic results, see
+[numeric inference](numeric-inference.md). The rules below describe
+binding when a destination encoding is already known.
 
 Unconstrained integer and real operands require an explicit cast to mix.
 Reject `1 + 2.0` and `1 == 1.0` before folding. A common concrete target

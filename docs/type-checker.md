@@ -140,8 +140,8 @@ name. Boolean and wire casts use the [value conversions](../arithmetic/value.cpp
 selected by signature kind. Only unchecked label casts use name dispatch.
 [Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
 [Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
-covers equality, inequality and typed array elements. Ternary and root
-conversions remain pending.
+covers equality, inequality and typed array elements. Use `checkRoot` for a
+statement destination. Ternary conversions remain pending.
 
 ## Checking a root in the sublanguage
 
@@ -149,17 +149,31 @@ The sublanguage checks writability, guards and return types. For example,
 `checkTypes` folds `1 + 2` to `3` and returns an unconstrained `INTEGER`.
 Only the assignment tells us that the destination is `fixed<8>`.
 
-**Proposed API.** The following helper is still planned.
+Pass the updated root and its inferred signature to `checkRoot` once the
+sublanguage knows the concrete destination type.
 
 ```cpp
 Signature checkRoot(OperationSet operations, Operand &root, Signature inferred,
                     Signature target, TypeSet types = TypeSet());
 ```
 
-It would leave an exact match alone, bind a constant copy or wrap a
-runtime result in a cast. Only the supplied root would change. A concrete
-mismatch would produce a compiler error. Skip this step if inference
-already failed.
+Skip this step if inference failed. To use one result in two assignments,
+copy the operand for each destination. Both copies can share a runtime
+producer.
+
+```cpp
+Operand narrowUse = roots[i];
+Operand wideUse = roots[i];
+Signature a = checkRoot(operations, narrowUse, results[i], narrow, types);
+Signature b = checkRoot(operations, wideUse, results[i], wide, types);
+```
+
+An exact data match preserves the operand and any writable reference.
+For a compatible unconstrained result, the helper binds a literal in place
+or appends a resolved cast and updates only the supplied operand. It returns
+the destination signature. An incompatible type or array shape produces a
+compiler error and an empty signature, leaving the operand unchanged.
+Missing signatures or an unconstrained target indicate a compiler bug.
 
 ## Constant arithmetic and precision
 

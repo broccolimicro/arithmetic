@@ -148,6 +148,9 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	const std::vector<Signature> &variables, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
 Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
 
+// Check one use of an inferred root against a concrete data type.
+Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, Signature target, TypeSet types=TypeSet());
+
 ValRef evaluate(ConstOperationSet expr, Operand top, State values, TypeSet types=TypeSet(), Caller caller=Caller());
 Value evaluateConstExpr(ConstOperationSet expr, Operand top, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
 size_t lvalueBase(ConstOperationSet ops, Operand top, TypeSet types=TypeSet());

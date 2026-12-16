@@ -32,7 +32,7 @@ This works for equality, inequality and typed array elements. The
 [implementation guide](implementation-details.md#inserting-implicit-casts)
 explains how the checker edits the graph. A separate
 [root conversion helper](type-checker.md#checking-a-root-in-the-sublanguage)
-is planned for assignments.
+applies the same rules to assignment sources.
 
 ## Encoding and constancy
 

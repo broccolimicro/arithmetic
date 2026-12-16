@@ -530,9 +530,7 @@ static bool hasCastEncoding(const Signature &target) {
 }
 
 // Bind only the remapped edge. Other consumers may need a different encoding.
-static Signature bindOperand(Operation &curr, size_t index, Signature source, Signature target,
-		TypeSet types, vector<pair<size_t, Signature>> &casts) {
-	Operand &operand = curr.operands[index];
+static Signature bindOperand(Operand &operand, Signature source, Signature target, TypeSet types) {
 	if (operand.isConst()) {
 		return bindConstant(operand.cnst, target, types);
 	}
@@ -540,8 +538,40 @@ static Signature bindOperand(Operation &curr, size_t index, Signature source, Si
 	if (bound.empty() or not hasCastEncoding(bound)) {
 		return Signature(Signature::UNKNOWN);
 	}
-	casts.emplace_back(index, bound);
 	return bound;
+}
+
+static Signature bindOperand(Operation &curr, size_t index, Signature source, Signature target,
+		TypeSet types, vector<pair<size_t, Signature>> &casts) {
+	Operand &operand = curr.operands[index];
+	Signature bound = bindOperand(operand, source, target, types);
+	if (not bound.empty() and not operand.isConst()) {
+		casts.emplace_back(index, bound);
+	}
+	return bound;
+}
+
+static Operand insertCast(OperationSet operations, Operand source, Signature target) {
+	return operations.pushExpr(Operation(Operation::CAST, {Value::typeOf("", target), source}));
+}
+
+Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, Signature target, TypeSet types) {
+	if (inferred.empty() or target.empty() or target.isUnconstrained()) {
+		internal("", "root checking requires an inferred signature and a resolved target", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (inferred.isUnconstrained() and target.isConcrete()) {
+		Signature bound = bindOperand(root, inferred, target, types);
+		if (not bound.empty() and not root.isConst()) {
+			root = insertCast(operations, root, bound);
+		}
+		return bound;
+	}
+	if (not target.isConcrete() or inferred != target) {
+		error("", "expression does not match the required data type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return target;
 }
 
 static Signature checkArray(const Operation &original, Operation &curr, const vector<Signature> &variables,
@@ -860,7 +890,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 	if (curr.func != Operation::MEMBER and (not casts.empty() or curr.operands != original.operands)) {
 		for (const auto &[index, target] : casts) {
 			Operand &source = curr.operands[index];
-			source = operations.pushExpr(Operation(Operation::CAST, {Value::typeOf("", target), source}));
+			source = insertCast(operations, source, target);
 		}
 		operations.setExpr(curr);
 	}

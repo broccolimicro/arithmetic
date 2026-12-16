@@ -138,8 +138,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Read the [contextual inference proposal](docs/contextual-inference.md)
   and [checker guide](docs/type-checker.md) before extending traversal.
   Both `checkTypes` overloads mutate the graph and return only root
-  signatures. The sublanguage owns expected types. Its separate root
-  helper is planned. Preserve original edges for signature lookup and
+  signatures. The sublanguage owns expected types. Use `checkRoot` on each
+  destination’s copy of the inferred root. Preserve original edges for signature lookup and
   read remapped values for evaluation and registry queries. Keep
   intermediate types temporary. Save executable identities in the graph.
 - Handle metadata in `checkOperation` before generic signature dispatch.

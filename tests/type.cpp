@@ -1640,6 +1640,54 @@ struct RuntimeBinding : BooleanTyping {
 	}
 };
 
+TEST_F(RuntimeBinding, ChecksEachRootUseIndependently) {
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+	vector<Operand> roots = {source, source, source};
+	auto inferred = checkTypes(ops, roots, {}, *this);
+	EXPECT_TRUE(checkRoot(ops, roots[0], inferred[0], narrow) == narrow);
+	EXPECT_TRUE(checkRoot(ops, roots[1], inferred[1], wide) == wide);
+	EXPECT_TRUE(roots[2] == source);
+	vector<Signature> expected = {narrow, wide, Signature(Signature::INTEGER)};
+	EXPECT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	EXPECT_TRUE(checkRoot(ops, roots[0], narrow, narrow) == narrow);
+	ASSERT_EQ(ops.size(), 3u);
+	for (int i : {0, 1}) {
+		ASSERT_TRUE(roots[i].isExpr());
+		EXPECT_TRUE(ops.getExpr(roots[i].index)->operands.back() == source);
+		EXPECT_TRUE(sameData(evaluate(ops, roots[i], State(), TypeSet(), *this).val, Value::intOf(i ? 200 : -56)));
+	}
+	expectFailure(checkRoot(ops, roots[2], inferred[2], {Signature::BOOL, boolId}), true);
+	EXPECT_TRUE(roots[2] == source);
+	EXPECT_EQ(ops.size(), 3u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(RuntimeBinding, BindsLiteralAndPreservesExactReferences) {
+	SimpleOperationSet ops;
+	Signature fixed = fixedSignature(8).evaluateConst(*this);
+	Operand literal = Operand::intOf(3);
+	Operand copy = literal;
+	EXPECT_TRUE(checkRoot(ops, copy, Signature::INTEGER, fixed) == fixed);
+	EXPECT_TRUE(copy.cnst.signature == fixed);
+	EXPECT_TRUE(literal.cnst.signature.empty());
+	vector<Operand> roots = {copy};
+	EXPECT_TRUE(checkTypes(ops, roots, {}).front() == fixed);
+	Operand variable = Operand::varOf(0);
+	fixed.bounds = {2, 3};
+	EXPECT_TRUE(checkRoot(ops, variable, fixed, fixed) == fixed);
+	Signature wrong = fixed;
+	wrong.bounds = {3, 2};
+	expectFailure(checkRoot(ops, variable, fixed, wrong), true);
+	expectFailure(checkRoot(ops, variable, Signature::UNKNOWN, fixed), false);
+	expectFailure(checkRoot(ops, variable, fixed, Signature::INTEGER), false);
+	EXPECT_TRUE(variable == Operand::varOf(0));
+	EXPECT_EQ(ops.size(), 0u);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 	Signature narrow = fixedSignature(8).evaluateConst(*this);
 	Signature wide = fixedSignature(16).evaluateConst(*this);

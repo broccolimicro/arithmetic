@@ -98,7 +98,7 @@ Recommended order across the sections below
 
 1. Cover unchecked declaration expressions (T08) and cleanup (T01-T02).
    Test that invalid template arguments never reach the registry.
-2. Define checked CAST targets and conversion rules in section 4.2.
+2. Complete intrinsic CAST execution and conversion rules in section 4.2.
    Centralize conversions at each use before connecting runtime ternaries.
 3. Prove the host boundary with one checked call. Use a registry fixture
    with stable IDs, host input validation and a separate output query. Trace a
@@ -142,21 +142,24 @@ Recommended order across the sections below
 [x] Define standalone cast signature inference. Separate legal explicit
     conversions from strict implicit binding. Test exact targets, mismatched
     scalar kinds and unsupported shapes.
-[ ] Resolve explicit conversions involving user types through an overloaded
+[x] Resolve explicit conversions involving user types through an overloaded
     constructor of the target. Use the receiver type's name and template
-    parameters. Test Buffer<8> and Buffer<16> with the same source and
-    verify alias lookup by specialization ID. Test both built-in directions, including
+    parameters. Test Buffer<8> and Buffer<16> with the same source.
+    Test both built-in directions, including
     user data to wire, and two distinct user types. Keep isValid intrinsic.
     Reject missing constructors, wrong output count or signature and
     implicit user conversions. Preserve exact identity without dispatch.
-[ ] Keep CAST with its resolved target and constructor ID. Verify rechecking,
+[x] Keep CAST with its resolved target and constructor ID. Verify rechecking,
     cleanup, printing, dispatch by ID with a single source, and eligible
     constant folding. Never manufacture a target instance or rewrite to CALL.
 [ ] Decide fixed-point rounding and overflow policy for casts.
-[ ] Resolve CAST target metadata before generic operand checks. Retain
-    specialization ID and ordered bounds. Plan migration of label builders
-    and Boolean rewrite patterns. Test both evaluators without runtime
-    type checking. Fold known conversions with the target signature.
+[x] Resolve explicit CAST targets before generic operand checks and fold
+    supported conversions with the target signature.
+[ ] Update ../flow/flow/synthesize.cpp before lowering checked casts.
+    It expects a label and source at index 1. Check the parameter count
+    before lowering unresolved casts and use the last operand for the source.
+[ ] Test aliases and default template parameters with a production host.
+    Support ordered target bounds and migrate Boolean rewrite patterns.
 [ ] Materialize permitted implicit conversions at each use. Share one
     helper across equality, typed arrays, ternary branches and root checking.
     Bind a folded copy or insert CAST on the consumer edge. Test one runtime

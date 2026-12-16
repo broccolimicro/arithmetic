@@ -588,8 +588,24 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 		return failed;
 	}
 
+	bool casting = call.func == Operation::CAST;
+	Value castType;
 	int id = target.signature.id;
-	if (target.type == Value::LABEL) {
+	if (casting and target.type == Value::TYPE) {
+		if (call.numParams != 0 or target.signature.empty() or (operands.size() != 2 and operands.size() != 3)) {
+			internal("", "invalid resolved cast", __FILE__, __LINE__);
+			return failed;
+		}
+		if (operands.size() == 2) {
+			return target.signature;
+		}
+		if (not operands[1].isConst() or operands[1].cnst.type != Value::TERM or operands[1].cnst.signature.empty()) {
+			internal("", "invalid constructor target", __FILE__, __LINE__);
+			return failed;
+		}
+		castType = target;
+		id = operands[1].cnst.signature.id;
+	} else if (target.type == Value::LABEL) {
 		vector<Value> params;
 		for (size_t i = 1; i < first; ++i) {
 			if (not operands[i].isConst() or not isConcreteParameter(operands[i].cnst)) {
@@ -619,12 +635,50 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 				args.push_back(input);
 			}
 		}
+		if (casting) {
+			if (args.size() != 1 or args.front().kind == Signature::TERM) {
+				error("", "cast requires one data source", __FILE__, __LINE__);
+				return failed;
+			}
+			// The target specialization is the constructor's lookup receiver.
+			// The source remains its only runtime argument.
+			const string &name = target.sval;
+			castType = Value::typeOf(name, types.resolveType(name, params));
+			receiver = castType.signature;
+			if (receiver.empty()) {
+				error("", "unable to resolve cast target '" + name + "'", __FILE__, __LINE__);
+				return failed;
+			}
+			Signature source = args.front();
+			if (source == receiver) {
+				call = Operation(operands.back(), call.exprIndex);
+				return receiver;
+			}
+			auto to = types.builtinKind(receiver.id);
+			auto from = source.isUnconstrained() ? source.kind : types.builtinKind(source.id);
+			if (to == Signature::UNKNOWN or from == Signature::UNKNOWN) {
+				internal("", "unknown type in cast to " + name, __FILE__, __LINE__);
+				return failed;
+			}
+			if (to != Signature::TYPE and from != Signature::TYPE) {
+				if (cast(receiver, source, types).empty()) {
+					return failed;
+				}
+				if (name != "bool" and name != "wire" and name != "int" and name != "real") {
+					error("", "intrinsic cast evaluation is not implemented for " + name, __FILE__, __LINE__);
+					return failed;
+				}
+				operands = {Operand(castType), operands.back()};
+				call.numParams = 0;
+				return receiver;
+			}
+		}
 		id = types.resolveTerm(receiver, target.sval, params, args);
 		if (id < 0) {
 			error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
 			return failed;
 		}
-	} else if (target.type != Value::TERM or id < 0 or call.numParams != 0) {
+	} else if (casting or target.type != Value::TERM or id < 0 or call.numParams != 0) {
 		internal("", "invalid call target " + call.to_string(), __FILE__, __LINE__);
 		return failed;
 	}
@@ -642,9 +696,16 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 		internal("", "missing output signature for " + target.sval, __FILE__, __LINE__);
 		return failed;
 	}
+	if (casting and outputs.front() != castType.signature) {
+		error("", "constructor must return " + target.sval, __FILE__, __LINE__);
+		return failed;
+	}
 	if (target.type == Value::LABEL) {
 		operands.front() = Operand(Value::termOf(target.sval, id));
 		operands.erase(operands.begin() + 1, operands.begin() + first);
+		if (casting) {
+			operands.insert(operands.begin(), Operand(castType));
+		}
 		call.numParams = 0;
 	}
 	return outputs.front();
@@ -655,25 +716,42 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
 	Operation curr = original;
 	curr.apply(replacements);
-	if (curr.func == Operation::INVOKE or curr.func == Operation::CALL or curr.func == Operation::MEMBER_CALL) {
+	if (curr.func == Operation::INVOKE or curr.func == Operation::CAST
+		or curr.func == Operation::CALL or curr.func == Operation::MEMBER_CALL) {
 		bool failed = any_of(original.operands.begin(), original.operands.end(), [&](const Operand &arg) {
 			return arg.isExpr() and expressions[arg.index].empty();
 		});
 		if (curr.func != Operation::INVOKE) {
 			Signature result = failed ? Signature(Signature::UNKNOWN) : checkCall(curr, variables, expressions, types);
 			operations.setExpr(curr);
-			if (result.empty() or caller.empty()) {
+			if (result.empty()) {
 				return result;
 			}
+			if (curr.func == Operation::IDENTITY) {
+				replacements.set(curr.op(), curr.operands.front());
+				return result;
+			}
+			if (curr.func == Operation::CAST and curr.operands.size() == 2) {
+				if (curr.operands.back().isConst()) {
+					Value value = curr.evaluateConstExpr({}, types);
+					value.signature = result;
+					replacements.set(curr.op(), Operand(value));
+				}
+				return result;
+			}
+			if (caller.empty()) {
+				return result;
+			}
+			size_t termIndex = curr.func == Operation::CAST ? 1 : 0;
 			vector<Value> args;
-			for (size_t i = 1; i < curr.operands.size(); ++i) {
+			for (size_t i = termIndex + 1; i < curr.operands.size(); ++i) {
 				const Operand &arg = curr.operands[i];
 				if (not arg.isConst() or arg.cnst.isUnstable()) {
 					return result;
 				}
 				args.push_back(arg.cnst);
 			}
-			int id = curr.operands.front().cnst.signature.id;
+			int id = curr.operands[termIndex].cnst.signature.id;
 			if (not types.isConstExpr(id)) {
 				return result;
 			}
@@ -851,7 +929,7 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
 		exprs[i->exprIndex] = i->evaluate(values, exprs, types, caller);
-		if ((i->func == Operation::CALL or i->func == Operation::MEMBER_CALL)
+		if ((i->func == Operation::CALL or i->func == Operation::MEMBER_CALL or i->func == Operation::CAST)
 			and exprs[i->exprIndex].val.isUndef()) {
 			return Value::undef();
 		}
@@ -876,7 +954,9 @@ Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types, Calle
 		// Identities can wrap names before resolution. Calls checked without
 		// a caller can still be dispatched by ID here.
 		if (i->func != Operation::IDENTITY and i->func != Operation::CALL
-			and i->func != Operation::MEMBER_CALL) {
+			and i->func != Operation::MEMBER_CALL
+			and not (i->func == Operation::CAST and i->operands.size() == 3 and i->numParams == 0
+				and i->operands.front().cnst.type == Value::TYPE)) {
 			internal("", "expected checkTypes to fold constant expression at operation "
 				+ std::to_string(i->exprIndex), __FILE__, __LINE__);
 			return Value::undef();
@@ -885,7 +965,7 @@ Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types, Calle
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
 		exprs[i->exprIndex] = i->evaluateConstExpr(exprs, types, caller);
-		if ((i->func == Operation::CALL or i->func == Operation::MEMBER_CALL)
+		if ((i->func == Operation::CALL or i->func == Operation::MEMBER_CALL or i->func == Operation::CAST)
 			and exprs[i->exprIndex].isUndef()) {
 			return Value::undef();
 		}

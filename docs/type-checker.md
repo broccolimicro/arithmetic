@@ -78,7 +78,8 @@ are skipped. Missing operations and cycles report internal failures.
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
 | Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
 | Array construction | `TYPED_ARRAY` [binds literals and checks homogeneous elements](types.md#construct-a-homogeneous-array). |
-| Standalone helpers only | Ternary and [explicit cast inference](types.md#infer-an-explicit-cast). The graph checker does not yet handle `TERNARY` or `CAST`. |
+| Explicit casts | [Constructor and supported intrinsic casts](#casts-today-and-planned-work) |
+| Standalone helpers only | Ternary signature inference. The graph checker does not yet handle `TERNARY`. |
 | Calls | `CALL` and `MEMBER_CALL` resolve a concrete term with one output. |
 | Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, structure construction and multiple call outputs. |
 
@@ -135,25 +136,25 @@ This checks one operation independently of graph traversal.
 
 ## Casts today and planned work
 
-The [expression builder](../arithmetic/expression.cpp) creates
-`CAST(label, source)`. Both [operation evaluators](../arithmetic/operation.cpp)
-require a label and dispatch by spelling to [value conversion](../arithmetic/value.cpp).
-Only `wire`, `bool`, `int` and `real` are recognized. A label cannot
-identify a resolved specialization with ordered bounds. Graph checking
-has no cast rule yet. The [Boolean rewrite rules](../arithmetic/rewrite.cpp)
-also construct and match casts by label.
+The [builder](../arithmetic/expression.cpp) stores
+`cast("Buffer", source, {width})` as `[Buffer, width, source]` with
+`numParams == 1`. The checker folds parameters before resolving the
+target. Exact matches reduce to the source.
 
-The [agreed representation](contextual-inference.md#explicit-conversions-at-each-use)
-requires the checked graph to retain a concrete target's full signature.
-Handle the target as metadata before generic data operand checks.
-Conversions involving a user-defined type require an explicit cast.
-Resolve the target constructor during checking and keep its ID on the
-`CAST` alongside the target type. Both evaluators dispatch the constructor
-through the caller with just the source argument. See the
-[registry design](typeset-proposal.md) for output and eligibility checks.
-A registry ID alone does not describe rounding or overflow. The standalone signature helper checks explicit conversions. The execution
-representation and fixed-point rounding and overflow rules remain open. Test the
-existing label builder and Boolean rewrites during migration.
+When either type is user-defined, the checker selects the target's
+[constructor](typeset-proposal.md) and verifies one matching output.
+The operation remains `CAST` with operands `[type, term, source]` and
+zero template operands. Rechecking reuses the IDs. Both evaluators pass
+only the source to the caller by term ID. Constant folding also requires
+a constant input, an eligible constructor and a constant caller.
+
+Intrinsic casts retain `[type, source]` and use the existing
+[value conversions](../arithmetic/value.cpp) for targets named `wire`,
+`bool`, `int` and `real`. Other intrinsic targets still need execution
+rules, including rounding and overflow for fixed point.
+[Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
+[Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
+is pending.
 
 ## Checking a root in the sublanguage
 
@@ -214,8 +215,7 @@ A sublanguage that needs only the inferred signature stops after
 
 Checked arithmetic requires numeric operands of the same kind. The
 checker rejects `1 + 2.5` and `1 == 1.0` before folding. Mixing these
-literal kinds requires an explicit cast. Graph checking of `CAST` is
-still pending. A concrete fixed-point target can accept either literal
+literal kinds requires an explicit cast. A concrete fixed-point target can accept either literal
 independently under the [binding rules](contextual-inference.md#numeric-compatibility-and-diagnostics).
 
 Checked folding passes the original payloads to the evaluator. Two

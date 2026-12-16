@@ -273,7 +273,7 @@ track these separately.
 | Area | Implemented | Pending |
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
-| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and standalone ternary and cast inference | Graph-level ternary and cast checking, truthiness, ordering and concrete arithmetic |
+| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and explicit constructor casts and standalone ternary inference | Graph-level ternary checking, truthiness, ordering and concrete arithmetic |
 | Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
 | Templates and calls | Substitution, invocation folding, overload selection and dispatch by specialization ID | Dependent defaults and tuple results |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
@@ -525,14 +525,11 @@ two types. The helper uses `builtinKind` when it needs to classify
 registered scalars. Missing signatures or unavailable classifications
 produce internal diagnostics. Both failure paths return an empty signature.
 
-User-defined conversions will require an explicit cast and a
-[target constructor](typeset-proposal.md). This includes casts between
-built-in and user-defined types in either direction. The existing broad
-wire rule needs narrowing for user-defined data. `isValid` remains the
-intrinsic way to read validity.
-
-Graph checking of `CAST`, fixed-point rounding and overflow handling
-remain pending. See [cast implementation status](type-checker.md#casts-today-and-planned-work).
+The graph checker routes explicit conversions involving user-defined
+types through the [target constructor](typeset-proposal.md) before
+considering intrinsic rules. This includes conversions to wire.
+Use `isValid` to read data validity without invoking a constructor.
+See [cast implementation status](type-checker.md#casts-today-and-planned-work).
 
 ### Infer a ternary result
 

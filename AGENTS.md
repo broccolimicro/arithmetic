@@ -155,8 +155,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Planned [per-use conversions](docs/contextual-inference.md#explicit-conversions-at-each-use)
   use CAST for both user casts and permitted implicit runtime conversions.
   Keep mathematical precision through unconstrained runtime computations.
-  Convert at the consumer and preserve shared producers. The current label
-  builder and evaluators still need resolved target support.
+  Convert at the consumer and preserve shared producers. Explicit casts
+  share the call builder and numParams. Resolved constructor operands
+  are [type, term, source]. Intrinsic casts retain [type, source].
 - When implementing contextual binding, duplicate evaluated constants for
   distinct target signatures. Keep differently typed copies distinct
   during cleanup. Preserve any unconstrained root. Never duplicate runtime
@@ -246,7 +247,7 @@ the current interface.
   binds scalar literal defaults and checks typed data defaults exactly.
   A scalar type default retains the selected specialization ID. Precheck calls in
   state-dependent declarations. Graph evaluateConstExpr accepts only
-  values, identities and resolved calls. Fold computations with checkTypes.
+  values, identities, resolved calls and resolved constructor casts. Fold computations with checkTypes.
 - TypeSet::isConstExpr(id) explicitly permits constant execution for
   a selected specialization. Pass CallerConstExpr last to checkTypes
   for inline call folding. Runtime dispatch needs no registry. Pass the

@@ -434,7 +434,7 @@ void Operation::loadOperators() {
 
 		set(OpType::MEMBER_CALL, Operator("", "(", ",", ")", Operator::STRUCTURED));
 		set(OpType::CALL, Operator("", "(", ",", ")", Operator::STRUCTURED));
-		set(OpType::CAST, Operator("(", ")", "", ""));
+		set(OpType::CAST, Operator("(", ")", ",", "", Operator::STRUCTURED));
 
 		set(OpType::TYPED_ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
 		set(OpType::LEGACY_ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
@@ -1056,12 +1056,15 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		args.erase(args.begin());
 		return caller.evaluateCall(termId, std::move(args));
 	} else if (func == Operation::CAST) {
+		if (args.size() == 3 and args[0].val.type == Value::TYPE) {
+			return Operation::evaluate(CALL, {args[1], args[2]}, types, caller);
+		}
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
 			return Value::X();
 		}
 
-		if (args[0].val.type == Value::LABEL) {
+		if (args[0].val.type == Value::LABEL or args[0].val.type == Value::TYPE) {
 			return cast(args[0].val.sval, args[1].val);
 		} else {
 			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
@@ -1422,12 +1425,15 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		args.erase(args.begin());
 		return caller.evaluateCallConstExpr(termId, std::move(args));
 	} else if (func == Operation::CAST) {
+		if (args.size() == 3 and args[0].type == Value::TYPE) {
+			return Operation::evaluateConstExpr(CALL, {args[1], args[2]}, types, caller);
+		}
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
 			return Value::X();
 		}
 
-		if (args[0].type == Value::LABEL) {
+		if (args[0].type == Value::LABEL or args[0].type == Value::TYPE) {
 			return cast(args[0].sval, args[1]);
 		} else {
 			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
@@ -1674,6 +1680,9 @@ string Operation::format(const vector<string> &args) const {
 
 	string result = op.prefix;
 	for (size_t i = 0; i < args.size(); i++) {
+		if (func == CAST and numParams == 0 and args.size() == 3 and i == 1) {
+			continue; // The constructor ID is execution metadata.
+		}
 		result += args[i];
 		if (i == 0 and numParams != 0) {
 			result += "<";

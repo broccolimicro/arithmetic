@@ -161,7 +161,8 @@ agreement between the label and the layout.
 
 After substitution, run `checkTypes` to fold constant computations.
 `evaluateConstExpr` can read names through identity operations before
-checking and dispatch resolved calls left by checking without a caller.
+checking and dispatch resolved calls and constructor casts left by checking
+without a caller.
 Other reachable operations trigger an internal diagnostic and return
 `UNDEF`. The evaluator has no record of earlier checking passes, so a
 remaining computation must be folded even if it was previously checked.
@@ -215,8 +216,10 @@ receiver or a missing caller causes an internal failure and returns
 can use its result.
 
 `INVOKE` uses [`TypeSet`](../arithmetic/type.h) to resolve a parameterized
-type or named structure. `CAST` dispatches a named [value conversion](values.md#conversions).
-These are separate from function dispatch and member selection.
+type or named structure. Intrinsic `CAST` uses a named
+[value conversion](values.md#conversions). A [constructor cast](type-checker.md#casts-today-and-planned-work)
+dispatches the selected term by ID with just the source value. Constant
+dispatch requires the same eligibility check as a function call.
 
 ## Interpret a result
 

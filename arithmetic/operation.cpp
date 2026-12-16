@@ -749,6 +749,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 	case ADD:
 		return arithmetic::add(args, types);
 	case SUBTRACT:
+		return arithmetic::subtract(args, types);
 	case MULTIPLY:
 	case INTDIV:
 	case INTMOD: {

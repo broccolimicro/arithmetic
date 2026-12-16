@@ -957,7 +957,7 @@ Value operator>>(Value v0, Value v1) {
 	return Value::X(v0.type);
 }
 
-Value operator+(Value v0, Value v1) {
+static void alignAdditiveOperands(Value &v0, Value &v1) {
 	// A concrete fixed-point operand can carry either numeric payload.
 	if (v0.type == Value::INT and v1.type == Value::REAL) {
 		v0 = realOf(v0);
@@ -968,6 +968,10 @@ Value operator+(Value v0, Value v1) {
 		or v0.type == Value::REAL) {
 		v1 = cast(v0.type, v1);
 	}
+}
+
+Value operator+(Value v0, Value v1) {
+	alignAdditiveOperands(v0, v1);
 	if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X(v0.type);
 	} else if (v0.type == Value::ARRAY and v1.type == Value::ARRAY) {
@@ -997,12 +1001,7 @@ Value operator+(Value v0, Value v1) {
 }
 
 Value operator-(Value v0, Value v1) {
-	if (v0.type == Value::WIRE
-		or v0.type == Value::BOOL
-		or v0.type == Value::INT
-		or v0.type == Value::REAL) {
-		v1 = cast(v0.type, v1);
-	}
+	alignAdditiveOperands(v0, v1);
 	if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X(v0.type);
 	} else if (v0.isNeutral() or v1.isNeutral()) {

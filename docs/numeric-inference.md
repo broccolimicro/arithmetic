@@ -1,7 +1,7 @@
 # Numeric inference
 
 **Design target.** The [checker guide](type-checker.md#operation-coverage)
-lists what works today. Concrete subtraction, multiplication, division, checked shifts and implicit
+lists what works today. Concrete multiplication, division, checked shifts and implicit
 conversion between different concrete numeric types at assignment are
 still planned.
 
@@ -69,6 +69,19 @@ contributions as coefficients of radix powers. It carries between
 occupied positions and skips empty gaps. This computes a width without
 materializing the full values. Evaluation still uses finite payloads.
 
+### Subtraction
+
+A single `SUBTRACT` computes `a - b - c` by subtracting every later
+operand from the first. To find the minimum, subtract the largest
+possible values of `b` and `c` from the smallest possible `a`. To find
+the maximum, subtract their smallest values from the largest `a`.
+
+For three unsigned eight-bit inputs the range is −510 through 255,
+so the result needs ten signed bits. As with addition, the checker
+uses the finest spacing and resolves the whole result once through
+the first operand's family. A one-input `SUBTRACT` preserves the input.
+Unary minus uses `NEGATION`.
+
 ### Negation
 
 The checker preserves an unconstrained integer or real. A concrete
@@ -102,7 +115,7 @@ integer. It does not make the expression constant.
 
 ## Constants and runtime ranges
 
-Mixing concrete and unconstrained operands in addition remains planned.
+Mixing concrete and unconstrained operands in addition and subtraction remains planned.
 In arithmetic, include the literal's mathematical value when computing
 the output range. Converting it to the peer's encoding first could lose
 data. For `uint<8> x`, these are sufficient results.

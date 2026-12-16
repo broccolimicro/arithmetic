@@ -2830,6 +2830,55 @@ TEST_F(AdditionRegistry, RejectsUnsupportedSumsBeforeLookup) {
 	EXPECT_TRUE(requests.empty());
 }
 
+TEST_F(AdditionRegistry, SubtractionReversesAllFollowingRanges) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 2);
+	EXPECT_TRUE(Operation::getSignature(Operation::SUBTRACT, {byte}) == byte);
+	auto check = [&](vector<Signature> args, int width) {
+		requests.clear();
+		Signature result = Operation::getSignature(Operation::SUBTRACT, args, *this);
+		ASSERT_EQ(requests.size(), 1u);
+		EXPECT_EQ(requests.front().first, args.front().id);
+		EXPECT_EQ(result.width, width);
+		EXPECT_TRUE(result.isSigned);
+	};
+	check({byte, byte}, 9);
+	check({signedByte, signedByte}, 9);
+	check({byte, signedByte}, 10);
+	check({signedByte, byte}, 10);
+	check({byte, byte, byte, byte}, 11);
+	Signature bit = numeric(Signature::INTEGER, 1, 0, 2, true);
+	check({bit, bit}, 2);
+	Signature trit = numeric(Signature::INTEGER, 1, 0, 3);
+	check({trit, trit, trit}, 2);
+	expectFailure(Operation::getSignature(Operation::SUBTRACT, {byte, trit}, *this), true);
+	expectFailure(Operation::getSignature(Operation::SUBTRACT, {byte, Signature(Signature::INTEGER)}, *this), true);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(AdditionRegistry, SubtractionPreservesOperandOrderAndFractionalPrecision) {
+	SimpleOperationSet ops;
+	Value a = Value::intOf(1), b = Value::realOf(0.75);
+	a.signature = numeric(Signature::REAL, 8, -2, 2, true, 1);
+	b.signature = numeric(Signature::REAL, 8, -3, 2, true, 2);
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::SUBTRACT, {a, b, b})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {Operand::varOf(0), b, b}))};
+	auto results = checkTypes(ops, roots, {a.signature}, *this);
+	for (const Signature &result : results) {
+		EXPECT_EQ(result.id, 101);
+		EXPECT_EQ(result.kind, Signature::REAL);
+		EXPECT_EQ(result.offset, -3);
+		EXPECT_EQ(result.width, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	ASSERT_TRUE(roots[0].isConst());
+	EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+	EXPECT_TRUE(sameData(roots[0].cnst, Value::realOf(-0.5)));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, Value::realOf(-0.5)));
+	EXPECT_TRUE(checkTypes(ops, roots, {a.signature}, *this) == results);
+	EXPECT_TRUE(is_clean());
+}
+
 struct NumericRegistry : BooleanTyping {
 	Signature resolveNumeric(int typeId, Signature encoding) const {
 		EXPECT_EQ(encoding.id, -1);

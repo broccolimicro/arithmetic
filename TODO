@@ -112,9 +112,19 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Test cache preservation or invalidation through apply, replace, tidy
-    and cleanup. Recheck with changed variable signatures at the same
-    UIDs and verify refreshed consumers and roots.
+[ ] Test applyVars and applyExprs with int and size_t mappings (T09).
+    Clear signatures on UNDEF. Verify type-preserving renumbering,
+    offsetExpr and append with nonzero index offsets.
+[ ] Preserve checked references when tidy shares duplicate operations
+    (T10). Test two retained roots and a nested consumer before rechecking.
+[ ] Guard checked graphs against type-changing tidy steps (T11). Test
+    UID sorting across type families and nested versus flat sums. Compare
+    both IDs and encoding fields before cleanup and after rechecking.
+[ ] Define the recheck boundary for semantic edits through apply,
+    substitute, extract and replace. Include changed UIDs, unchanged
+    producer indices, shared consumers and roots held by the caller.
+    Check resolved calls and casts before assuming rechecking can
+    reselect an overload or recover discarded template arguments.
 [ ] Pass checked input encodings through folding and runtime dispatch.
     Test identical payloads at different widths with stale runtime
     signatures and no runtime registry. Start with shifts (4.3).

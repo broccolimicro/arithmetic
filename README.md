@@ -119,6 +119,7 @@ The [documentation index](docs/README.md) includes suggested reading paths.
 | Symbolic computation | [Expressions](docs/expressions.md) · [Evaluation](docs/evaluation.md) · [Rewriting](docs/rewriting.md) |
 | Simulation | [States and regions](docs/state.md) · [Actions](docs/actions.md) |
 | Type system | [Types and templates](docs/types.md) · [Expression type checker](docs/type-checker.md) |
+| Graph internals | [Implementation details](docs/implementation-details.md) |
 | Embedding the library | [Integration](docs/integration.md) |
 | Contributing | [Development](docs/development.md) |
 

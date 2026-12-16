@@ -1,0 +1,103 @@
+# Implementation details
+
+Use this guide when inspecting an expression in a debugger or changing
+how the checker, evaluator, rewriter or lowering code reads an operation.
+It describes the current in-memory representation. The
+[type checker guide](type-checker.md) covers inference rules and the
+[architecture guide](architecture.md) explains which module owns each step.
+
+## Where identifiers live
+
+| What the operand denotes | Where to read it | What it identifies |
+| --- | --- | --- |
+| Variable | `operand.index` when `isVar()` | UID in the state and variable signature vector |
+| Expression | `operand.index` when `isExpr()` | Producer in the current operation set |
+| Resolved type or term | `operand.cnst.signature.id` when `isConst()` | Specialization or overload in the host registry |
+| Resolved member label | `operand.cnst.memberIndex` | Position in the receiver's layout |
+
+For a constant, inspect `operand.cnst.type` before interpreting its
+fields. A `Value::TYPE` and a `Value::TERM` can have the same spelling
+and even the same numeric ID. The signature kind distinguishes their
+identities. Ordered array dimensions live in `signature.bounds`.
+
+## Casts before and after checking
+
+Consider a source in variable slot 0 and a cast to `Buffer<8>`.
+
+```cpp
+Expression expr = cast("Buffer", Expression::varOf(0), {Expression::intOf(8)});
+```
+
+Suppose the registry selects type ID 70 and constructor ID 102. The
+following notation shows the contents of one `Operation`. The numbers
+are illustrative. The formatted expression omits the constructor operand.
+
+| Stage | `func` | `numParams` | `operands` in index order |
+| --- | --- | ---: | --- |
+| Built | `CAST` | 1 | `[LABEL("Buffer"), INT(8), VAR(0)]` |
+| Resolved | `CAST` | 0 | `[TYPE("Buffer", 70), TERM("Buffer", 102), VAR(0)]` |
+
+The [builder](../arithmetic/expression.cpp) places template arguments
+immediately after the label. The [checker](../arithmetic/algorithm.cpp)
+folds those arguments and uses them twice before discarding them.
+
+1. `resolveType("Buffer", {8})` selects the target specialization.
+2. `resolveTerm(target, "Buffer", {8}, {sourceSignature})` selects its
+   constructor. The target signature serves as the lookup receiver.
+3. `termOutputs(102)` must return exactly one signature matching the
+   target, including its bounds.
+
+The checked operation keeps both IDs because they answer different
+questions. Operand 0 tells a consumer which type the cast produces.
+Operand 1 tells the [evaluator](../arithmetic/operation.cpp) which
+constructor to execute. Operand 2 supplies the only runtime argument.
+No target instance exists before construction. Rechecking uses the stored
+IDs without repeating overload selection.
+
+**Operand count alone is ambiguous before checking.** Both rows above
+have three operands. A cast without template parameters can also have
+`numParams == 0` before checking. Inspect the first operand's tag to
+distinguish an unresolved label from a resolved type. Only then use the
+layout to identify the source and any constructor.
+
+| Checked case | Representation |
+| --- | --- |
+| Intrinsic conversion | `CAST [TYPE, source]` |
+| Constructor conversion | `CAST [TYPE, TERM, source]` |
+| Identical source and target | The source operand replaces the cast |
+| Folded conversion | A constant carrying the target signature replaces the cast |
+
+Constructor folding requires a constant source, an eligible term ID and
+a supplied constant caller. A runtime-only constructor stays in the graph
+even for a literal source.
+
+## Calls and template arguments
+
+The same parameter boundary applies to all three builders. In this table
+`P…` means exactly `numParams` template operands and `A…` means the
+remaining ordinary arguments.
+
+| Operation | Before resolution | After resolution, before folding |
+| --- | --- | --- |
+| `CALL` | `[LABEL, P…, A…]` | `[TERM, A…]` |
+| `MEMBER_CALL` | `[LABEL, P…, receiver, A…]` | `[TERM, receiver, A…]` |
+| Constructor `CAST` | `[LABEL, P…, source]` | `[TYPE, TERM, source]` |
+
+An ordinary member call passes its receiver once at runtime. A constructor
+uses its target type only during lookup. In all three cases resolution
+resets `numParams` to zero. Preserve the count during copying, comparison
+and rewriting. For example, `f<1>(2)` and `f(1, 2)` have identical
+operand lists before resolution and different parameter counts.
+
+## Checking a change
+
+Read the updated roots after `checkTypes`. Folding can replace a root and
+remove its producer. For a surviving cast, inspect the operands directly
+because the printed form hides dispatch metadata. Check both runtime
+dispatch and constant eligibility. The `CastRegistry` and `TermRegistry`
+fixtures in [tests/type.cpp](../tests/type.cpp) exercise these paths.
+
+```sh
+make tests
+./test --gtest_filter='CastRegistry.*:TermRegistry.*'
+```

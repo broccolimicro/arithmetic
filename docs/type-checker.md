@@ -152,8 +152,8 @@ a constant input, an eligible constructor and a constant caller.
 
 Intrinsic casts retain `[type, source]` and use the existing
 [value conversions](../arithmetic/value.cpp) for targets named `wire`,
-`bool`, `int` and `real`. Other intrinsic targets still need execution
-rules, including rounding and overflow for fixed point.
+`bool`, `int` and `real`. Fixed-point casts still need to carry encoding details
+to the evaluator so it can use the same `convertNumeric` helper as binding.
 [Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
 [Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
 is pending.
@@ -220,7 +220,7 @@ checker rejects `1 + 2.5` and `1 == 1.0` before folding. Mixing these
 literal kinds requires an explicit cast. A concrete fixed-point target can accept either literal
 independently under the [binding rules](contextual-inference.md#numeric-compatibility-and-diagnostics).
 
-Checked folding passes the original payloads to the evaluator. Two
+Checked folding passes the converted copies to the evaluator. Two
 operands bound to the same fixed-point type may still have different
 payload tags. Equality compares those values exactly.
 

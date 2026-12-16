@@ -111,7 +111,7 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Define rounding and overflow for intrinsic casts. Support fixed and
+[ ] Use convertNumeric for checked intrinsic casts. Support fixed and
     ufixed execution in both evaluators. The graph currently accepts
     intrinsic conversions by name only for bool, wire, int and real.
     Cover aliases, parameter defaults and ordered target bounds. Keep

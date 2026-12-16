@@ -1294,6 +1294,22 @@ TEST_F(BooleanTyping, BindsNumericConstantsToCompatibleScalarTypes) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(NumericConversion, FloorsBeforeWrapping) {
+	BuiltinType half{Signature::REAL, 8, -1, 2, true};
+	EXPECT_EQ(convertNumeric(1.75, half).rval, 1.5);
+	EXPECT_EQ(convertNumeric(-1.75, half).rval, -2.0);
+	EXPECT_EQ(convertNumeric(-64.25, half).rval, 63.5);
+	EXPECT_EQ(convertNumeric(64, half).ival, -64);
+	EXPECT_EQ(convertNumeric(-1, {Signature::INTEGER, 8}).ival, 255);
+	EXPECT_EQ(convertNumeric(128, {Signature::INTEGER, 8, 0, 2, true}).ival, -128);
+	EXPECT_EQ(convertNumeric(-501, {Signature::REAL, 3, 0, 10, true}).ival, 499);
+	EXPECT_EQ(convertNumeric(5, {Signature::REAL, 2, 0, 3, true}).ival, -4);
+	EXPECT_EQ(convertNumeric(-5, {Signature::REAL, 2, 0, 3, true}).ival, 4);
+	EXPECT_EQ(convertNumeric(1.2, {Signature::REAL, 3, -1, 10}).rval, 1.2);
+	EXPECT_EQ(convertNumeric(-0.01, {Signature::REAL, 3, -1, 10}).rval, 99.9);
+	EXPECT_EQ(convertNumeric(-3, {Signature::REAL, 8, 1, 2, true}).ival, -4);
+}
+
 TEST_F(BooleanTyping, WarnsOnlyForKnownFixedPointPrecisionLoss) {
 	auto check = [&](Value value, Signature target, bool warn) {
 		Value original = value;
@@ -1309,7 +1325,7 @@ TEST_F(BooleanTyping, WarnsOnlyForKnownFixedPointPrecisionLoss) {
 		}
 		EXPECT_TRUE(bound == target);
 		EXPECT_TRUE(value.signature == target);
-		EXPECT_TRUE(sameData(original, value));
+		EXPECT_TRUE(sameData(convertNumeric(original, builtinType(target.id)), value));
 	};
 	Signature half = fixedSignature(8, -1).evaluateConst(*this);
 	Signature even = fixedSignature(64, 1).evaluateConst(*this);
@@ -1346,7 +1362,7 @@ TEST_F(BooleanTyping, ChecksNumericRangeBeforeRoundingAndWarnsOnce) {
 		}
 		EXPECT_TRUE(bound == target);
 		EXPECT_TRUE(value.signature == target);
-		EXPECT_TRUE(sameData(original, value));
+		EXPECT_TRUE(sameData(convertNumeric(original, builtinType(target.id)), value));
 	};
 	Signature word = fixedSignature(8).evaluateConst(*this);
 	check(word, 127);
@@ -1405,6 +1421,10 @@ TEST_F(BooleanTyping, WarnsOnceWhenBindingSharedConstantAtLossyUse) {
 	EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
 	flag_warnings(-1);
 	EXPECT_TRUE(results == again);
+	ASSERT_EQ(roots[0].cnst.arr.size(), 1u);
+	EXPECT_TRUE(sameData(roots[0].cnst.arr.front(), Value::realOf(1.5)));
+	ASSERT_NE(ops.getExpr(roots[1].index), nullptr);
+	EXPECT_TRUE(sameData(ops.getExpr(roots[1].index)->operands.front().cnst, Value::realOf(1.0)));
 	EXPECT_TRUE(roots[2] == Operand::realOf(1.5));
 	EXPECT_TRUE(is_clean());
 }
@@ -2027,7 +2047,7 @@ TEST_F(BooleanTyping, ResolvesArrayElementTypeBeforeBindingPayload) {
 	for (const Value &element : pair.top.cnst.arr) {
 		EXPECT_TRUE(element.signature == Signature(Signature::TYPE, result.id));
 	}
-	EXPECT_TRUE(sameData(pair.top.cnst, Value::arrOf({1, 2.5})));
+	EXPECT_TRUE(sameData(pair.top.cnst, Value::arrOf({1, 2.0})));
 	EXPECT_TRUE(arithmetic::checkTypes(pair, {}) == result);
 
 	Expression empty = arithmetic::array(Expression(Value::typeOf("fixed", result.id, {4})), {});
@@ -3149,7 +3169,8 @@ TEST_F(BooleanTyping, BindsLiteralDefaultsOnCopies) {
 		Instance result = declaration.evaluateConst(*this);
 		ASSERT_FALSE(result.defaultValue.isUndef());
 		EXPECT_TRUE(result.defaultValue.signature == result.type);
-		EXPECT_TRUE(sameData(result.defaultValue, literal.top.cnst));
+		EXPECT_TRUE(sameData(result.defaultValue, literal.top.cnst.type == Value::REAL ? Value::realOf(2.0) : Value::intOf(8)));
+		EXPECT_TRUE(sameData(declaration.defaultValue.top.cnst, literal.top.cnst));
 		EXPECT_TRUE(declaration.defaultValue.top.cnst.signature.empty());
 	}
 	InstanceTemplate flag("flag", boolSignature(), Expression::boolOf(true));

@@ -58,8 +58,8 @@ precision in `fixed<8,1>`. The value `256` overflows `ufixed<8>`.
 With radix 10, `fixed<8,-1,10>` has spacing 0.1. A decimal literal such
 as `0.1` is exactly representable there. The current `double` payload
 can lose that distinction before binding. Avoid introducing additional
-rounding when testing representability. These warnings do not choose a
-rounding or overflow policy.
+rounding when testing representability. After diagnosis, floor to the target grid and wrap using
+radix complement on the bound copy. See [numeric binding](types.md#contextual-numeric-literals).
 
 ## What a use of an expression needs
 

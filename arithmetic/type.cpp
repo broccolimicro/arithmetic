@@ -215,6 +215,55 @@ static bool overflows(const Value &value, BuiltinType target) {
 	return magnitude > (value.type == Value::REAL ? (double)endpoint : endpoint);
 }
 
+Value convertNumeric(Value value, BuiltinType target) {
+	if (not value.isValid() or target.width <= 0 or target.radix < 2
+			or (target.kind != Signature::INTEGER and target.kind != Signature::REAL)
+			or (value.type != Value::INT and value.type != Value::REAL)) {
+		return value;
+	}
+	long double number = value.type == Value::INT ? (long double)value.ival : value.rval;
+	if (not std::isfinite(number)) {
+		return value;
+	}
+
+	// Whole integers already lie on every fractional grid. Avoid expanding
+	// them into potentially enormous counts of fractional steps.
+	bool whole = value.type == Value::INT and target.offset <= 0;
+	long double spacing = whole ? 1 : std::pow((long double)target.radix, target.offset);
+	long double units = number / spacing;
+	if (spacing == 0 or not std::isfinite(spacing) or not std::isfinite(units)) {
+		return value;
+	}
+	// A stored decimal grid point can lie just below its exact step.
+	if (value.type == Value::REAL and (double)(std::round(units) * spacing) == value.rval) {
+		units = std::round(units);
+	} else {
+		units = std::floor(units);
+	}
+	long double digits = (long double)target.width + (whole ? target.offset : 0);
+	long double span = std::pow((long double)target.radix, std::max(0.L, digits));
+	units = std::fmod(units, span);
+	if (target.isSigned) {
+		if (units >= span / 2) {
+			units -= span;
+		} else if (units < -span / 2) {
+			units += span;
+		}
+	} else if (units < 0) {
+		units += span;
+	}
+	long double result = units * spacing;
+	if ((value.type == Value::INT or target.kind == Signature::INTEGER)
+			and result >= -0x1p63L and result < 0x1p63L) {
+		value.type = Value::INT;
+		value.ival = (int64_t)result;
+	} else {
+		value.type = Value::REAL;
+		value.rval = (double)result;
+	}
+	return value;
+}
+
 static void warnBindingLoss(const Value &value, BuiltinType target) {
 	if (not value.isValid() or target.width <= 0 or target.radix < 2
 			or (value.type != Value::INT and value.type != Value::REAL)) {
@@ -236,7 +285,7 @@ static void warnBindingLoss(const Value &value, BuiltinType target) {
 	warning("", "binding " + value.to_string() + " to " + name + " " + loss, __FILE__, __LINE__);
 }
 
-static Signature checkBinding(Signature constant, Signature target, TypeSet types, const Value *value) {
+static Signature checkBinding(Signature constant, Signature target, TypeSet types, Value *value) {
 	if (not constant.isUnconstrained() or target.empty() or target.isUnconstrained()) {
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -259,6 +308,7 @@ static Signature checkBinding(Signature constant, Signature target, TypeSet type
 		if (kind == Signature::REAL or (kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
 			if (value) {
 				warnBindingLoss(*value, encoding);
+				*value = convertNumeric(*value, encoding);
 			}
 			return target;
 		}

@@ -143,6 +143,15 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   ignores its index, so an operand comparison can miss that update.
   Test rechecking a folded root without a registry and record registry arguments,
   since comparing IDs alone can miss a conversion error (T02).
+- `cast(target, source, types)` checks explicit signature conversions only.
+  Use the stricter binding rules to authorize implicit conversions.
+- Explicit conversions involving user types resolve an overloaded member
+  constructor on the target type, including conversions to or from built-ins.
+  The constructor shares the receiver type's name and template parameters.
+  Use the receiver's concrete arguments for lookup.
+  Keep CAST with the target and selected term ID. Dispatch through the caller
+  with only the source. Require one output matching the target exactly.
+  Never insert implicit user-defined conversions.
 - Planned [per-use conversions](docs/contextual-inference.md#explicit-conversions-at-each-use)
   use CAST for both user casts and permitted implicit runtime conversions.
   Keep mathematical precision through unconstrained runtime computations.

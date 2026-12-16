@@ -139,9 +139,20 @@ Recommended order across the sections below
     bool. Duplicate the evaluated constant for distinct target types.
 [x] Specify root-only signature results in docs/type-checker.md. Keep
     intermediate signatures and constraints local to the checking pass.
-[ ] Define standalone cast signature inference. Separate legal explicit
+[x] Define standalone cast signature inference. Separate legal explicit
     conversions from strict implicit binding. Test exact targets, mismatched
-    scalar kinds and unsupported shapes. Decide rounding and overflow policy.
+    scalar kinds and unsupported shapes.
+[ ] Resolve explicit conversions involving user types through an overloaded
+    constructor of the target. Use the receiver type's name and template
+    parameters. Test Buffer<8> and Buffer<16> with the same source and
+    verify alias lookup by specialization ID. Test both built-in directions, including
+    user data to wire, and two distinct user types. Keep isValid intrinsic.
+    Reject missing constructors, wrong output count or signature and
+    implicit user conversions. Preserve exact identity without dispatch.
+[ ] Keep CAST with its resolved target and constructor ID. Verify rechecking,
+    cleanup, printing, dispatch by ID with a single source, and eligible
+    constant folding. Never manufacture a target instance or rewrite to CALL.
+[ ] Decide fixed-point rounding and overflow policy for casts.
 [ ] Resolve CAST target metadata before generic operand checks. Retain
     specialization ID and ordered bounds. Plan migration of label builders
     and Boolean rewrite patterns. Test both evaluators without runtime

@@ -768,6 +768,55 @@ struct BooleanTyping : ArithmeticType {
 	}
 };
 
+TEST_F(BooleanTyping, ExplicitScalarCastsPreserveTarget) {
+	for (auto to : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		for (auto from : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+			EXPECT_TRUE(cast(Signature(to), Signature(from), TypeSet()) == Signature(to));
+		}
+	}
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature flag(Signature::TYPE, boolId);
+	Signature wire(Signature::TYPE, wireId);
+	for (Signature target : {narrow, wide, flag, wire}) {
+		for (Signature source : {wide, narrow, flag, wire, Signature(Signature::INTEGER)}) {
+			EXPECT_TRUE(cast(target, source, *this) == target);
+		}
+	}
+	EXPECT_TRUE(cast(Signature(Signature::INTEGER), wide, *this) == Signature(Signature::INTEGER));
+	expectFailure(bindConstant(Signature(Signature::INTEGER), flag, *this), true);
+	expectFailure(bindConstant(Signature(Signature::WIRE), flag, *this), true);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, AggregateCastsPreserveIdentityOrTakeValidity) {
+	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature matrix(Signature::TYPE, point.id, {2, 0});
+	Signature wire(Signature::TYPE, wireId);
+	Signature flag(Signature::TYPE, boolId);
+	for (Signature data : {point, matrix}) {
+		EXPECT_TRUE(cast(data, data, TypeSet()) == data);
+		EXPECT_TRUE(cast(wire, data, *this) == wire);
+		expectFailure(cast(flag, data, *this), true);
+		expectFailure(cast(data, flag, *this), true);
+	}
+	expectFailure(cast(matrix, Signature(Signature::TYPE, point.id, {0, 2}), *this), true);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, CastDistinguishesInvalidOperandsFromMissingTypeInformation) {
+	Signature flag(Signature::TYPE, boolId);
+	Signature term(Signature::TERM, boolId);
+	Signature unknown(Signature::UNKNOWN);
+	expectFailure(cast(term, term, *this), true);
+	expectFailure(cast(term, flag, *this), true);
+	expectFailure(cast(Signature(Signature::WIRE), term, *this), true);
+	expectFailure(cast(unknown, flag, *this), false);
+	expectFailure(cast(flag, unknown, *this), false);
+	expectFailure(cast(flag, Signature(Signature::INTEGER), TypeSet()), false);
+	expectFailure(cast(flag, Signature(Signature::TYPE, 999), *this), false);
+}
+
 TEST(ConstantTyping, CommonTypeForEveryOrderedPair) {
 	using K = Signature::Kind;
 	const K kinds[] = {K::INTEGER, K::REAL, K::BOOL, K::WIRE};

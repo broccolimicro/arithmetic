@@ -34,6 +34,9 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types);
 // Bind a caller-owned literal copy. On failure leave the value unchanged.
 Signature bindConstant(Value &constant, Signature target, TypeSet types);
 
+// Check an explicit conversion and return the requested target signature.
+Signature cast(Signature target, Signature source, TypeSet types);
+
 // Identity preserves the complete signature of either a type or a term.
 Signature ident(Signature receiver);
 

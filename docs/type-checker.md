@@ -78,9 +78,9 @@ are skipped. Missing operations and cycles report internal failures.
 | Signature dispatch | The operations in the table below. Arithmetic accepts only unconstrained numeric constants. |
 | Graph-specific resolution | `INVOKE` uses the remapped target and parameter values. `MEMBER` resolves the label against the receiver signature. Two-operand `INDEX` checks [array indices](types.md#index-an-array-signature) against the current outer dimension. Three-operand `INDEX` checks a [start and constant length](types.md#slice-an-array-signature). |
 | Array construction | `TYPED_ARRAY` [binds literals and checks homogeneous elements](types.md#construct-a-homogeneous-array). |
-| Standalone helpers only | Ternary signature inference. The graph checker does not yet handle `TERNARY`. |
+| Standalone helpers only | Ternary and [explicit cast inference](types.md#infer-an-explicit-cast). The graph checker does not yet handle `TERNARY` or `CAST`. |
 | Calls | `CALL` and `MEMBER_CALL` resolve a concrete term with one output. |
-| Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, casts, structure construction and multiple call outputs. |
+| Remaining work | Concrete arithmetic, shifts, ordering, sign tests, truthiness, inverse, structure construction and multiple call outputs. |
 
 The checker must distinguish a type identifier from a data instance
 even when both have the same `TYPE` signature. It currently rejects a
@@ -146,9 +146,13 @@ also construct and match casts by label.
 The [agreed representation](contextual-inference.md#explicit-conversions-at-each-use)
 requires the checked graph to retain a concrete target's full signature.
 Handle the target as metadata before generic data operand checks.
-Both evaluators need an executable conversion selected at compile time.
-A registry ID alone does not describe rounding or overflow. The execution
-representation and explicit conversion rules remain open. Test the
+Conversions involving a user-defined type require an explicit cast.
+Resolve the target constructor during checking and keep its ID on the
+`CAST` alongside the target type. Both evaluators dispatch the constructor
+through the caller with just the source argument. See the
+[registry design](typeset-proposal.md) for output and eligibility checks.
+A registry ID alone does not describe rounding or overflow. The standalone signature helper checks explicit conversions. The execution
+representation and fixed-point rounding and overflow rules remain open. Test the
 existing label builder and Boolean rewrites during migration.
 
 ## Checking a root in the sublanguage

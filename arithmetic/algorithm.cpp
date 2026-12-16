@@ -649,8 +649,9 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 				if (cast(receiver, source, types).empty()) {
 					return failed;
 				}
-				if (name != "bool" and name != "wire" and name != "int" and name != "real") {
-					error("", "intrinsic cast evaluation is not implemented for " + name, __FILE__, __LINE__);
+				if ((receiver.kind == Signature::INTEGER or receiver.kind == Signature::REAL)
+						and (receiver.width <= 0 or receiver.radix < 2)) {
+					internal("", "missing numeric encoding for cast to " + name, __FILE__, __LINE__);
 					return failed;
 				}
 				operands = {Operand(castType), operands.back()};

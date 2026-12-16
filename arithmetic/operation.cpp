@@ -766,6 +766,29 @@ Signature Operation::getSignature(const vector<Signature> &variables, const vect
 	return Operation::getSignature(func, std::move(args), types);
 }
 
+static Value intrinsicCast(const Value &target, Value source) {
+	if (target.type == Value::TYPE) {
+		const Signature &sig = target.signature;
+		if (sig.kind == Signature::BOOL) {
+			return boolOf(source);
+		}
+		if (sig.kind == Signature::WIRE) {
+			return wireOf(source);
+		}
+		if (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL) {
+			// Keep valid numeric inputs at source precision until quantization.
+			if (not source.isValid() or (source.type != Value::INT and source.type != Value::REAL)) {
+				source = sig.kind == Signature::INTEGER ? intOf(source) : realOf(source);
+			}
+			return convertNumeric(source, sig);
+		}
+		internal("", "expected a built-in signature for intrinsic cast", __FILE__, __LINE__);
+		return Value::undef();
+	}
+	// Only legacy, unchecked LABEL operands carry no signature.
+	return cast(target.sval, source);
+}
+
 static bool validCall(const Value *target, bool missingReceiver, bool missingCaller) {
 	if (target == nullptr or target->type != Value::TERM or target->signature.kind != Signature::TERM
 		or target->signature.empty()) {
@@ -1065,7 +1088,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		}
 
 		if (args[0].val.type == Value::LABEL or args[0].val.type == Value::TYPE) {
-			return cast(args[0].val.sval, args[1].val);
+			return intrinsicCast(args[0].val, args[1].val);
 		} else {
 			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
 			return Value::X();
@@ -1434,7 +1457,7 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		}
 
 		if (args[0].type == Value::LABEL or args[0].type == Value::TYPE) {
-			return cast(args[0].sval, args[1]);
+			return intrinsicCast(args[0], args[1]);
 		} else {
 			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
 			return Value::X();

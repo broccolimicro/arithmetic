@@ -154,9 +154,9 @@ multiple outputs as unsupported until the graph can store and unpack tuples.
 operator typing intrinsically. For example, validity produces a scalar
 wire for data and rejects terms. Truthiness should use an intrinsic rule
 for supported operand types. Neither operation needs registry call validation.
-If a rule needs to distinguish built-in families or inspect fixed-point
-parameters, define a narrow query for those facts. The exact query and
-numeric result rules still need design.
+Read the built-in kind and fixed-point parameters from the resolved
+signature. Intrinsic numeric casts use the same floor and wrap rules as
+binding. Only implicit binding warns about precision loss and overflow.
 
 **Constructor casts.** A conversion
 between distinct types with a user-defined source or target requires an

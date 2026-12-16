@@ -96,7 +96,7 @@ The section numbers group related work. Synchronization work in sections
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Establish fixed-point execution and per-use runtime conversions (4.2).
+1. Implement per-use runtime conversions (4.2).
    Connect TERNARY and the root helper, then test a complete assignment
    with a real host (4.5). Check cleanup and declaration paths in parallel.
 2. Extend operator and aggregate coverage (4.3). Integrate specialization,
@@ -111,11 +111,6 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Use convertNumeric for checked intrinsic casts. Support fixed and
-    ufixed execution in both evaluators. The graph currently accepts
-    intrinsic conversions by name only for bool, wire, int and real.
-    Cover aliases, parameter defaults and ordered target bounds. Keep
-    encoding information needed for execution in the checked graph.
 [ ] Future Encoder interface for numeric conversion by resolved type ID.
     Share conversion behavior across binding, folding and simulation.
     Physical wire encoding and decoding belong to sublanguage lowering.

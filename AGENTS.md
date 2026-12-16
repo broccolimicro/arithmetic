@@ -141,6 +141,11 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   ignores its index, so an operand comparison can miss that update.
   Test rechecking a folded root without a registry and record registry arguments,
   since comparing IDs alone can miss a conversion error (T02).
+- Planned [per-use conversions](docs/contextual-inference.md#explicit-conversions-at-each-use)
+  use CAST for both user casts and permitted implicit runtime conversions.
+  Keep mathematical precision through unconstrained runtime computations.
+  Convert at the consumer and preserve shared producers. The current label
+  builder and evaluators still need resolved target support.
 - When implementing contextual binding, duplicate evaluated constants for
   distinct target signatures. Keep differently typed copies distinct
   during cleanup. Preserve any unconstrained root. Never duplicate runtime

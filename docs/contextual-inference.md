@@ -21,8 +21,8 @@ The condition must be scalar Boolean. Its encoding imposes no constraint
 on the branches. A concrete branch can supply a compatible target for the
 other branch. Check both branches even when the condition is constant.
 For `fixed<8> x` assigned `flag ? 1 : 2`, the destination supplies the
-encoding. Preserve the runtime selection and check each literal against
-the target. Never read a runtime expression as a folded literal.
+encoding at the assignment. Keep the selection unconstrained and cast
+its result at that use.
 
 ## Numeric compatibility and diagnostics
 
@@ -111,6 +111,41 @@ must keep differently typed copies distinct even when their payloads
 are equal. Restrict duplication to constants. Preserve runtime calls
 and writable references. The [checker guide](type-checker.md) places copies
 in the resolved graph or roots and returns only root signatures.
+
+## Explicit conversions at each use
+
+**Design decision, pending implementation.** After checking a use, every
+required encoding conversion must be visible to rewriting and lowering.
+Use the same `CAST` operation for a user cast and a conversion authorized
+implicitly by the consuming operation. A folded conversion leaves a
+constant with the target signature. An exact match needs no conversion.
+
+For example, let `s = flag ? 1 : 2` denote one shared expression. In the
+following pseudocode, each comparison supplies its own target.
+
+```text
+x == cast(fixed<8>, s)
+y == cast(fixed<16>, s)
+```
+
+Keep one selection and one evaluation of its condition. Each cast takes
+the resolved target and the shared source. A separate root for `s` still
+infers `INTEGER`. Checking again must leave the same casts in place.
+If one branch already has a concrete type, the ternary itself consumes
+the other branch and requests its conversion there.
+
+Preserve mathematical precision through unconstrained runtime operations.
+In `((flag ? 200 : 100) * 2) / 2`, the product must represent 400.
+A destination constrains only the final quotient. Lowering must provide
+sufficient intermediate range and precision. Current machine arithmetic
+cannot guarantee this in general. Rewrites must preserve conversion
+effects and synchronization, including when moving or combining casts.
+
+The checker decides which implicit conversions are legal before inserting
+a cast. Existing scalar binding rules apply. Distinct concrete types,
+mixed unconstrained integers and reals, and Boolean versus wire operands
+remain incompatible implicitly. User-written conversions need their own
+legality rules. Sharing the representation grants no new permissions.
 
 ## Propagation rules
 

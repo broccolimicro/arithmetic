@@ -133,25 +133,37 @@ An incorrect operand count produces an internal failure. A failed
 operand propagates an empty signature without another diagnostic.
 This checks one operation independently of graph traversal.
 
+## Casts today and planned work
+
+The [expression builder](../arithmetic/expression.cpp) creates
+`CAST(label, source)`. Both [operation evaluators](../arithmetic/operation.cpp)
+require a label and dispatch by spelling to [value conversion](../arithmetic/value.cpp).
+Only `wire`, `bool`, `int` and `real` are recognized. A label cannot
+identify a resolved specialization with ordered bounds. Graph checking
+has no cast rule yet. The [Boolean rewrite rules](../arithmetic/rewrite.cpp)
+also construct and match casts by label.
+
+The [agreed representation](contextual-inference.md#explicit-conversions-at-each-use)
+requires the checked graph to retain a concrete target's full signature.
+Handle the target as metadata before generic data operand checks.
+Both evaluators need an executable conversion selected at compile time.
+A registry ID alone does not describe rounding or overflow. The execution
+representation and explicit conversion rules remain open. Test the
+existing label builder and Boolean rewrites during migration.
+
 ## Checking a root in the sublanguage
 
 The sublanguage owns assignment, guard and return rules. When it needs
 a specific concrete data type, it can call a separate arithmetic helper.
-The proposed helper accepts the updated operand and its inferred
-signature so it can bind a constant without traversing the graph again.
-
-**Limit of this sketch.** For `flag ? 1 : 2` the root can be an expression
-index with an unconstrained `INTEGER` signature. Neither argument gives
-the helper access to the branches. To bind them after inference, give
-the helper access to the graph or preserve a way to reach those uses.
-Test two destinations with different concrete types sharing the same
-selection. Preserve the runtime condition and avoid duplicating calls.
+The proposed helper borrows the mutable operation set so it can append a
+cast and replace only the supplied root. It uses the inferred signature
+without revisiting the producer or changing other roots.
 
 ```cpp
 namespace arithmetic {
 
-Signature checkRoot(Operand &root, Signature inferred, Signature target,
-                    TypeSet types = TypeSet());
+Signature checkRoot(OperationSet operations, Operand &root, Signature inferred,
+                    Signature target, TypeSet types = TypeSet());
 
 } // namespace arithmetic
 ```
@@ -161,6 +173,8 @@ Signature checkRoot(Operand &root, Signature inferred, Signature target,
 - For an unconstrained constant, validate compatibility using
   `bindConstant`. Materialize the binding on the caller's copy of the
   evaluated constant. Do not change another use of the same expression.
+- For a compatible unconstrained runtime expression, wrap this use in
+  `CAST` with the resolved target. Preserve the shared source.
 - Return the concrete signature on success. Diagnose an incompatible
   use and return an empty signature on failure. Skip the helper if
   inference already failed.
@@ -179,7 +193,7 @@ arithmetic::Signature checkAssignmentSource(
     if (inferred.empty()) {
         return inferred;
     }
-    return arithmetic::checkRoot(source.top, inferred, destination, types);
+    return arithmetic::checkRoot(source, source.top, inferred, destination, types);
 }
 ```
 

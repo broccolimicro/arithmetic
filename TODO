@@ -98,10 +98,8 @@ Recommended order across the sections below
 
 1. Cover unchecked declaration expressions (T08) and cleanup (T01-T02).
    Test that invalid template arguments never reach the registry.
-2. Centralize binding at each use. Test equality and typed arrays with
-   the same literal before adding fixed-point warnings. Separate open
-   encodings from folded values. Test a runtime selection shared by two
-   different targets before finalizing the root helper interface.
+2. Define checked CAST targets and conversion rules in section 4.2.
+   Centralize conversions at each use before connecting runtime ternaries.
 3. Prove the host boundary with one checked call. Use a registry fixture
    with stable IDs, host input validation and a separate output query. Trace a
    shared specialization through two overloads and both evaluators.
@@ -141,6 +139,21 @@ Recommended order across the sections below
     bool. Duplicate the evaluated constant for distinct target types.
 [x] Specify root-only signature results in docs/type-checker.md. Keep
     intermediate signatures and constraints local to the checking pass.
+[ ] Define standalone cast signature inference. Separate legal explicit
+    conversions from strict implicit binding. Test exact targets, mismatched
+    scalar kinds and unsupported shapes. Decide rounding and overflow policy.
+[ ] Resolve CAST target metadata before generic operand checks. Retain
+    specialization ID and ordered bounds. Plan migration of label builders
+    and Boolean rewrite patterns. Test both evaluators without runtime
+    type checking. Fold known conversions with the target signature.
+[ ] Materialize permitted implicit conversions at each use. Share one
+    helper across equality, typed arrays, ternary branches and root checking.
+    Bind a folded copy or insert CAST on the consumer edge. Test one runtime
+    selection shared by fixed<8>, fixed<16> and an unconstrained root.
+    Verify rechecking adds no casts and cleanup preserves both targets,
+    one condition call and its synchronization dependencies.
+[ ] Preserve mathematical precision across unconstrained runtime operations.
+    Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before conversion.
 [ ] Implement operation rules that return operand constraints alongside the
     result signature. Stop contextual binding at constant results.
 [x] Bind individual literal copies and distinguish them during cleanup.
@@ -234,7 +247,7 @@ Recommended order across the sections below
     boundaries. No implicit integer binding to future floating point.
 [x] Infer and fold constant NEGATION, ADD, SUBTRACT, MULTIPLY, INTDIV
     and INTMOD in the checker. INTMOD requires integer constants.
-[ ] Specify truthiness, ordering, sign tests, inverse, casts and the
+[ ] Specify truthiness, ordering, sign tests, inverse and the
     rules for concrete operands in negation, arithmetic,
     integer division, modulo and shifts. Decide the result
     of fixed<8> + fixed<16>. Keep operator typing intrinsic for now.
@@ -282,12 +295,12 @@ Recommended order across the sections below
 [x] Connect resolved IDs to CALL and MEMBER_CALL (T10).
     Replace label-only dispatch and test distinct foo<8>(x) and foo<16>(x)
     specializations in both constant and runtime evaluation.
-[ ] Connect resolved IDs to CAST and STRUCT (T04).
+[ ] Connect resolved IDs to STRUCT (T04).
 
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Provide a separate root compatibility and constant binding helper
+[ ] Provide a separate root compatibility and conversion helper
     for sublanguages. Test inference independently from the enclosing use.
 [ ] Validate assignments, writable destinations and guard types. Cover
     wire assignments from vdd and gnd. The planned sync operator preserves

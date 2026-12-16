@@ -112,8 +112,6 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Preserve checked references when tidy shares duplicate operations
-    (T10). Test two retained roots and a nested consumer before rechecking.
 [ ] Guard checked graphs against type-changing tidy steps (T11). Test
     UID sorting across type families and nested versus flat sums. Compare
     both IDs and encoding fields before cleanup and after rechecking.

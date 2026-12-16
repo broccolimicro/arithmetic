@@ -143,12 +143,6 @@ T08  arithmetic/template.cpp, unchecked state-dependent declarations
      State-dependent evaluation bypasses checking for parameters, bounds
      and defaults. Constant declarations check all three on copies.
 
-T10  arithmetic/algorithm.cpp, tidy duplicate elimination
-     Check two separate x + x roots with uint<8> x. After tidy and root
-     remapping, both point at the same producer but the redirected root
-     has an empty signature. Operand::exprOf(candidate) creates a fresh
-     reference. Rechecking restores width 9.
-
 T11  arithmetic/algorithm.cpp and arithmetic/operation.cpp, tidy
      With uint<8> x, (((x + x) + x) + x) checks at width 11. Flattening
      leaves 11 cached but rechecking yields 10. Sorting y + x by UID

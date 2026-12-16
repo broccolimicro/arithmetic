@@ -180,7 +180,7 @@ Expression memberCall(Expression recv, string funcName, vector<Expression> args,
 Expression memberCall(string funcName, vector<Expression> args, vector<Expression> params={});
 Expression call(string funcName, vector<Expression> args, vector<Expression> params={});
 Expression invoke(Expression target, vector<Expression> params);
-Expression cast(string typeName, Expression e0);
+Expression cast(string typeName, Expression source, vector<Expression> params={});
 Expression construct(string typeName, vector<Expression> args);
 Expression member(Expression e0, string memberName);
 

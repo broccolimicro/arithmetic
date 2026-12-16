@@ -179,7 +179,7 @@ struct Operation {
 	static void loadOperators();
 
 	OpType func;
-	// CALL and MEMBER_CALL store template parameters immediately after the target.
+	// CALL, MEMBER_CALL and CAST store template parameters immediately after the target.
 	size_t numParams = 0;
 	vector<Operand> operands;
 

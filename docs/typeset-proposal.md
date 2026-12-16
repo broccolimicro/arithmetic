@@ -155,7 +155,7 @@ If a rule needs to distinguish built-in families or inspect fixed-point
 parameters, define a narrow query for those facts. The exact query and
 numeric result rules still need design.
 
-**Agreed exception for casts, pending implementation.** A conversion
+**Constructor casts.** A conversion
 between distinct types with a user-defined source or target requires an
 explicit cast. This includes both directions across the built-in boundary.
 Resolve an overloaded constructor on the target type. Use the target
@@ -168,19 +168,18 @@ in declaration order. For example, a cast to `Buffer<8>` selects a member
 named `Buffer` with template argument `8`. The source signature selects
 the overload within that specialization.
 
-A resolved type value retains the specialization ID and spelling but no
-template argument list. The host can recover the canonical name and
-arguments from the ID, including when an alias names the target. A proposed
-host helper `resolveConstructor(target, source)` would delegate to the same
-term registry as `resolveTerm(target, name, params, {source})` without
-exposing declaration data to arithmetic.
+The checker passes the same name and folded parameters to
+`resolveType(name, params)` and `resolveTerm(target, name, params, {source})`.
+Both lookups happen before the checker removes the template operands.
+A host supporting aliases or default parameters must interpret the supplied
+name and arguments consistently with the selected receiver ID.
 
 Keep `CAST` in the checked graph. Retain the target signature and the
 selected constructor ID separately. The target is lookup metadata and
 has no instance to pass at runtime. Dispatch the source once through
 `Caller` by term ID. Use `CallerConstExpr` only for eligible constructors
 with constant inputs. Never perform overload lookup during simulation.
-The host interface and graph storage layout remain open.
+The resolved operands are `[type, term, source]`.
 
 **Future direction.** Represent encodings as types and their custom
 operators as ordinary terms with reserved names such as `operator+`.

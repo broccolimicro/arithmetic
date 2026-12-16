@@ -768,6 +768,184 @@ struct BooleanTyping : ArithmeticType {
 	}
 };
 
+struct CastRegistry : BooleanTyping {
+	const Signature small{Signature::TYPE, 70}, large{Signature::TYPE, 71};
+	int outputCount = 1;
+	int selections = 0;
+
+	int resolveType(string name, vector<Value> params) {
+		if (name == "Buffer" and params.size() == 1) {
+			return params[0].ival == 8 ? small.id : params[0].ival == 16 ? large.id : -1;
+		}
+		return BooleanTyping::resolveType(name, params);
+	}
+
+	Signature::Kind builtinKind(int id) const {
+		return id == small.id or id == large.id ? Signature::TYPE : BooleanTyping::builtinKind(id);
+	}
+
+	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
+		++selections;
+		if (args.size() != 1) {
+			return -1;
+		}
+		if (name == "wire" and receiver.id == wireId and params.empty() and args[0] == small) {
+			return 103;
+		}
+		if (name != "Buffer" or params.size() != 1 or resolveType(name, params) != receiver.id) {
+			return -1;
+		}
+		if (args[0] == Signature(Signature::INTEGER)) {
+			return receiver == small ? 100 : 101;
+		}
+		if (args[0] == large) {
+			return 102;
+		}
+		if (args[0] == Signature(Signature::BOOL)) {
+			return 104;
+		}
+		return -1;
+	}
+
+	vector<Signature> termOutputs(int id) const {
+		if (id == 103) {
+			return {Signature(Signature::TYPE, wireId)};
+		}
+		return vector<Signature>(outputCount, id == 101 or id == 104 ? large : small);
+	}
+
+	bool isConstExpr(int id) const { return id == 100; }
+};
+
+struct ConstructorCaller {
+	vector<int> calls;
+
+	Value evaluateCallConstExpr(int id, vector<Value> args) {
+		calls.push_back(id);
+		EXPECT_EQ(args.size(), 1u);
+		return Value::structOf("Buffer", args, 70);
+	}
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		calls.push_back(id);
+		EXPECT_EQ(args.size(), 1u);
+		if (id == 103) {
+			return Value::vdd();
+		}
+		return Value::structOf("Buffer", {args.at(0).val}, id == 101 ? 71 : 70);
+	}
+};
+
+TEST_F(CastRegistry, PreservesTemplateBoundaryDuringCleanup) {
+	Expression expr = cast("Buffer", Expression::intOf(3), {Expression::intOf(8), Expression::intOf(2)});
+	expr.tidy();
+	ASSERT_TRUE(expr.top.isExpr());
+	const Operation *op = expr.getExpr(expr.top.index);
+	ASSERT_NE(op, nullptr);
+	EXPECT_EQ(op->numParams, 2u);
+	EXPECT_EQ(op->format({"Buffer", "8", "2", "3"}), "(Buffer<8,2>)3");
+}
+
+TEST_F(CastRegistry, ResolvesAndExecutesConstructorById) {
+	ConstructorCaller caller;
+	Expression width = Expression::intOf(4) + Expression::intOf(4);
+	Expression expr = cast("Buffer", Expression::varOf(0), {width});
+	ASSERT_EQ(expr.getExpr(expr.top.index)->numParams, 1u);
+	ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+	expr.tidy();
+	ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+	EXPECT_EQ(selections, 1);
+	const Operation *op = expr.getExpr(expr.top.index);
+	ASSERT_NE(op, nullptr);
+	EXPECT_EQ(op->func, Operation::CAST);
+	EXPECT_EQ(op->numParams, 0u);
+	ASSERT_EQ(op->operands.size(), 3u);
+	EXPECT_TRUE(op->operands[0].cnst.signature == small);
+	EXPECT_TRUE(op->operands[1].cnst.signature == Signature(Signature::TERM, 102));
+	EXPECT_TRUE(op->operands[2] == Operand::varOf(0));
+	State inputs(0, Value::structOf("Buffer", {}, large.id));
+	Value result = evaluate(expr, expr.top, inputs, TypeSet(), caller).val;
+	ASSERT_EQ(result.arr.size(), 1u);
+	EXPECT_EQ(result.arr[0].signature.id, large.id);
+	EXPECT_EQ(caller.calls, vector<int>({102}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, UsesSpecializationEligibilityAndFoldsOnlyWithCaller) {
+	ConstructorCaller caller;
+	Expression expr = cast("Buffer", Expression::intOf(3), {Expression::intOf(8)});
+	expr.tidy();
+	EXPECT_FALSE(expr.isConstant(*this));
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == small);
+	EXPECT_TRUE(expr.isConstant(*this));
+	EXPECT_EQ(evaluateConstExpr(expr, expr.top, *this, caller).type, Value::STRUCT);
+	ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == small);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(expr.top.cnst.signature == small);
+	ASSERT_EQ(expr.top.cnst.arr.size(), 1u);
+	expectInteger(expr.top.cnst.arr.front(), 3);
+
+	Expression runtime = cast("Buffer", Expression::intOf(3), {Expression::intOf(16)});
+	ASSERT_TRUE(checkTypes(runtime, {}, *this, caller) == large);
+	EXPECT_FALSE(runtime.isConstant(*this));
+	EXPECT_TRUE(runtime.top.isExpr());
+	EXPECT_EQ(evaluate(runtime, runtime.top, State(), TypeSet(), caller).val.type, Value::STRUCT);
+	EXPECT_EQ(caller.calls, vector<int>({100, 100, 101}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, UserDataToWireRequiresConstructorAndIdentityDoesNot) {
+	ConstructorCaller caller;
+	Expression expr = cast("wire", Expression::varOf(0));
+	ASSERT_TRUE(checkTypes(expr, {small}, *this) == Signature(Signature::TYPE, wireId));
+	State inputs(0, Value::structOf("Buffer", {}, small.id));
+	EXPECT_TRUE(sameData(evaluate(expr, expr.top, inputs, TypeSet(), caller).val, Value::vdd()));
+	EXPECT_EQ(caller.calls, vector<int>({103}));
+	Expression same = cast("Buffer", Expression::varOf(0), {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(same, {small}, *this) == small);
+	EXPECT_TRUE(same.top == Operand::varOf(0));
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, ConstructorRequiresOneOutput) {
+	for (int count : {0, 2}) {
+		outputCount = count;
+		Expression expr = cast("Buffer", Expression::intOf(1), {Expression::intOf(8)});
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(CastRegistry, BuiltinCastsDoNotSelectConstructors) {
+	Signature flag(Signature::TYPE, boolId);
+	Expression constant = cast("bool", Expression::intOf(1));
+	ASSERT_TRUE(checkTypes(constant, {}, *this) == flag);
+	ASSERT_TRUE(constant.top.isConst());
+	EXPECT_TRUE(constant.top.cnst.signature == flag);
+	EXPECT_TRUE(sameData(constant.top.cnst, Value::boolOf(true)));
+	Expression runtime = cast("bool", Expression::varOf(0));
+	ASSERT_TRUE(checkTypes(runtime, {Signature(Signature::TYPE, Fixed)}, *this) == flag);
+	EXPECT_TRUE(sameData(evaluate(runtime, runtime.top, State(0, Value::intOf(0))).val, Value::boolOf(false)));
+	EXPECT_EQ(selections, 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, RejectsMissingOverloadWrongResultAndInvalidParameters) {
+	for (Expression expr : {cast("Buffer", Expression::realOf(1.0), {Expression::intOf(8)}),
+			cast("Buffer", Expression::boolOf(true), {Expression::intOf(8)}),
+			cast("Buffer", Expression::intOf(1), {Expression::varOf(0)}),
+			cast("Buffer", Expression::intOf(1), {Expression::intOf(0)})}) {
+		EXPECT_TRUE(checkTypes(expr, {small}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selections, 2);
+}
+
 TEST_F(BooleanTyping, ExplicitScalarCastsPreserveTarget) {
 	for (auto to : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
 		for (auto from : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {

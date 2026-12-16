@@ -273,7 +273,7 @@ track these separately.
 | Area | Implemented | Pending |
 | --- | --- | --- |
 | Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
-| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and standalone ternary inference | Graph-level ternary checking, truthiness, ordering, concrete arithmetic and casts |
+| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and standalone ternary and cast inference | Graph-level ternary and cast checking, truthiness, ordering and concrete arithmetic |
 | Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
 | Templates and calls | Substitution, invocation folding, overload selection and dispatch by specialization ID | Dependent defaults and tuple results |
 | Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
@@ -504,6 +504,35 @@ empty arrays of the same type compare equal. A payload mismatch cannot
 mask an unstable, neutral or unknown member. These states take precedence
 in that order for valid aggregate containers. Inequality inverts a valid
 Boolean result and preserves all other states.
+
+### Infer an explicit cast
+
+Call `cast(target, source, types)` with two signatures, target first.
+The current helper checks intrinsic conversions and returns
+the requested signature, including its registry ID and ordered bounds.
+It performs no value conversion. Use `bindConstant` for implicit binding.
+
+| Source and target | Explicit cast |
+| --- | --- |
+| Identical data signatures, including structures and arrays | Preserve the signature |
+| Any pair of integer, real, Boolean and wire scalars | Return the target |
+| Any data value to scalar wire | Take validity, including aggregate completion |
+| Different array shapes, other aggregate conversions or terms | Compiler error |
+
+For example, converting `fixed<16>` to `fixed<8>` explicitly returns
+the ID of `fixed<8>`. This grants no implicit conversion between the
+two types. The helper uses `builtinKind` when it needs to classify
+registered scalars. Missing signatures or unavailable classifications
+produce internal diagnostics. Both failure paths return an empty signature.
+
+User-defined conversions will require an explicit cast and a
+[target constructor](typeset-proposal.md). This includes casts between
+built-in and user-defined types in either direction. The existing broad
+wire rule needs narrowing for user-defined data. `isValid` remains the
+intrinsic way to read validity.
+
+Graph checking of `CAST`, fixed-point rounding and overflow handling
+remain pending. See [cast implementation status](type-checker.md#casts-today-and-planned-work).
 
 ### Infer a ternary result
 

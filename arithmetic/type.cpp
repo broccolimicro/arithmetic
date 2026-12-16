@@ -204,6 +204,43 @@ Signature bindConstant(Value &constant, Signature target, TypeSet types) {
 	return bound;
 }
 
+Signature cast(Signature target, Signature source, TypeSet types) {
+	if (target.empty() or source.empty()) {
+		internal("", "cast requires resolved signatures", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (target.kind == Signature::TERM or source.kind == Signature::TERM) {
+		error("", "cannot cast to or from a term", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (target == source) {
+		return target;
+	}
+	if (target.bounds.empty()) {
+		auto classify = [&](const Signature &sig) {
+			if (sig.isUnconstrained()) {
+				return sig.kind;
+			}
+			return types.empty() ? Signature::UNKNOWN : types.builtinKind(sig.id);
+		};
+		Signature::Kind to = classify(target);
+		// A wire cast takes validity, including for arrays and structures.
+		if (to == Signature::WIRE) {
+			return target;
+		}
+		Signature::Kind from = classify(source);
+		if (to == Signature::UNKNOWN or from == Signature::UNKNOWN) {
+			internal("", "cannot classify cast operand without a known type", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (source.bounds.empty() and to != Signature::TYPE and from != Signature::TYPE) {
+			return target;
+		}
+	}
+	error("", "unsupported cast between data types or array shapes", __FILE__, __LINE__);
+	return Signature(Signature::UNKNOWN);
+}
+
 static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
 	if (args.empty()) {
 		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);

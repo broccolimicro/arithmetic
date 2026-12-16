@@ -144,8 +144,8 @@ effects and synchronization, including when moving or combining casts.
 The checker decides which implicit conversions are legal before inserting
 a cast. Existing scalar binding rules apply. Distinct concrete types,
 mixed unconstrained integers and reals, and Boolean versus wire operands
-remain incompatible implicitly. User-written conversions need their own
-legality rules. Sharing the representation grants no new permissions.
+remain incompatible implicitly. User-written conversions follow the
+[explicit cast rules](types.md#infer-an-explicit-cast). Sharing the representation grants no new permissions.
 
 ## Propagation rules
 

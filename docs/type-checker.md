@@ -150,10 +150,16 @@ zero template operands. Rechecking reuses the IDs. Both evaluators pass
 only the source to the caller by term ID. Constant folding also requires
 a constant input, an eligible constructor and a constant caller.
 
-Intrinsic casts retain `[type, source]` and use the existing
-[value conversions](../arithmetic/value.cpp) for targets named `wire`,
-`bool`, `int` and `real`. Fixed-point casts still need to carry encoding details
-to the evaluator so it can use the same `convertNumeric` helper as binding.
+Intrinsic casts retain `[type, source]`. Both evaluators read the checked
+target signature, including for aliases. Numeric casts with an encoding
+use `convertNumeric` to floor and wrap without warning. For example,
+`cast("fixed", Expression::realOf(-1.75), {Expression::intOf(8)})`
+folds to −2. An implicit binding of the same literal warns about precision
+loss. Runtime evaluation needs no registry. A concrete numeric
+conversion requires positive width and radix of at least two. Missing
+encoding details indicate an internal error regardless of the target
+name. Boolean and wire casts use the [value conversions](../arithmetic/value.cpp)
+selected by signature kind. Only unchecked label casts use name dispatch.
 [Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
 [Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
 is pending.

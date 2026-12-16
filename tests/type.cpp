@@ -770,6 +770,15 @@ struct CastRegistry : BooleanTyping {
 	int selections = 0;
 
 	Signature resolveType(string name, vector<Value> params) {
+		if (params.empty() and name == "int") {
+			return Signature(Signature::INTEGER, 73);
+		}
+		if (params.empty() and (name == "real" or name == "Decimal")) {
+			return Signature(Signature::REAL, 74);
+		}
+		if (name == "Byte" and params.empty()) {
+			return numeric(Signature::INTEGER, 8, 0, 2, false, 72);
+		}
 		if (name == "Buffer" and params.size() == 1) {
 			return params[0].ival == 8 ? small : params[0].ival == 16 ? large : Signature(Signature::UNKNOWN);
 		}
@@ -923,6 +932,49 @@ TEST_F(CastRegistry, BuiltinCastsDoNotSelectConstructors) {
 	EXPECT_TRUE(sameData(evaluate(runtime, runtime.top, State(0, Value::intOf(0))).val, Value::boolOf(false)));
 	EXPECT_EQ(selections, 0);
 	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, ExplicitNumericCastsFoldAndExecuteSilently) {
+	auto check = [&](string name, vector<Expression> params, Value input, Value expected) {
+		Expression constant = cast(name, Expression(input), params);
+		Expression runtime = cast(name, Expression::varOf(0), params);
+		testing::internal::CaptureStdout();
+		Signature folded = checkTypes(constant, {}, *this);
+		Signature target = checkTypes(runtime, {sample(Real)}, *this);
+		string diagnostics = testing::internal::GetCapturedStdout();
+		EXPECT_TRUE(diagnostics.empty()) << diagnostics;
+		ASSERT_TRUE(folded.isConcrete());
+		ASSERT_TRUE(constant.top.isConst());
+		EXPECT_TRUE(constant.top.cnst.signature == folded);
+		EXPECT_TRUE(sameData(constant.top.cnst, expected));
+		ASSERT_TRUE(runtime.top.isExpr());
+		ASSERT_TRUE(target.isConcrete());
+		EXPECT_TRUE(checkTypes(runtime, {sample(Real)}, *this) == target);
+		EXPECT_TRUE(checkTypes(constant, {}) == folded);
+		testing::internal::CaptureStdout();
+		Value result = evaluate(runtime, runtime.top, State(0, input)).val;
+		diagnostics = testing::internal::GetCapturedStdout();
+		EXPECT_TRUE(diagnostics.empty()) << diagnostics;
+		EXPECT_TRUE(sameData(result, expected));
+	};
+	Expression width = Expression::intOf(8);
+	Expression offset = Expression::intOf(-1);
+	check("fixed", {width}, 1.75, 1.0);
+	check("fixed", {width, offset}, -1.75, -2.0);
+	check("fixed", {width}, 128, -128);
+	check("ufixed", {width}, -1, 255);
+	check("fixed", {width, offset, Expression::intOf(10)}, 1.25, 1.2);
+	check("Byte", {}, -1.25, 254);
+	EXPECT_EQ(selections, 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, NumericEncodingRequirementsIgnoreSpelling) {
+	for (string name : {"int", "real", "Decimal"}) {
+		Expression expr = cast(name, Expression::intOf(1));
+		expectFailure(checkTypes(expr, {}, *this), false);
+	}
+	EXPECT_EQ(selections, 0);
 }
 
 TEST_F(CastRegistry, RejectsMissingOverloadWrongResultAndInvalidParameters) {

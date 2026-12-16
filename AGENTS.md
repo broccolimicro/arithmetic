@@ -162,6 +162,10 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Convert at the consumer and preserve shared producers. Explicit casts
   share the call builder and numParams. Resolved constructor operands
   are [type, term, source]. Intrinsic casts retain [type, source].
+  Explicit numeric casts use convertNumeric on the checked target
+  signature without precision or overflow warnings. Keep those
+  diagnostics in implicit binding. Use signature kind and encoding for
+  checked intrinsic casts. Never infer numeric behavior from spelling.
 - When implementing contextual binding, duplicate evaluated constants for
   distinct target signatures. Keep differently typed copies distinct
   during cleanup. Preserve any unconstrained root. Never duplicate runtime

@@ -37,7 +37,8 @@ There is no unconstrained fixed-point kind. Floating point is not a
 built-in type. An integer literal cannot bind implicitly to a future
 floating-point target.
 
-For both data and template parameters, warn when the available constant
+Explicit numeric casts suppress precision and overflow warnings.
+For implicit binding of data and template parameters, warn when the constant
 value and target details establish precision loss or overflow. This applies
 to integer and real literals. Skip diagnostics that cannot be determined
 from the available information. Keep the target signature. The spacing between adjacent

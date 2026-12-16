@@ -233,9 +233,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Concrete negation uses `TypeSet::resolveNumeric` to widen by one
   signed digit. Signed odd-radix inputs retain their original ID.
   Check encoding fields explicitly since signature equality ignores them.
-  Concrete ADD sizes all inputs of one operation simultaneously using
+  Concrete ADD and SUBTRACT size all inputs of one operation simultaneously using
   sparse radix powers in type.cpp. Resolve once in the first family.
-  Mixed concrete and unconstrained addition still needs range inference.
+  Mixing concrete and unconstrained operands still needs range inference.
 - `checkRoot` currently preserves exact concrete matches and binds
   compatible unconstrained results. Conversion between distinct concrete
   numeric types at assignment is planned. Allow narrowing there, warn

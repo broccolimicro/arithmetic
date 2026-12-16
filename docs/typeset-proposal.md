@@ -72,7 +72,8 @@ For example, two unsigned families can each have a signed nine-bit
 counterpart. The same encoding request yields different IDs depending
 on which family the caller selects. [Negation](numeric-inference.md#negation)
 uses the input type ID when widening. [Addition](numeric-inference.md#addition)
-uses the first concrete operand's ID for the whole sum.
+and [subtraction](numeric-inference.md#subtraction) use the first operand's
+ID for the whole operation.
 
 ## Planned registry queries
 

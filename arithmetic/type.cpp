@@ -488,32 +488,33 @@ static int64_t digitCount(const Powers &terms, int radix) {
 	return width;
 }
 
-Signature add(const std::vector<Signature> &args, TypeSet types) {
+static Signature sumType(const std::vector<Signature> &args, TypeSet types, bool subtract) {
+	const std::string name = subtract ? "subtraction" : "addition";
 	if (args.empty()) {
-		internal("", "addition requires operands", __FILE__, __LINE__);
+		internal("", name + " requires operands", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	Signature result = args.front();
 	for (const Signature &arg : args) {
 		if (arg.empty()) {
-			internal("", "unresolved addition operand", __FILE__, __LINE__);
+			internal("", "unresolved " + name + " operand", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (not numericScalar(arg)) {
-			error("", "addition requires numeric scalars", __FILE__, __LINE__);
+			error("", name + " requires numeric scalars", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.isConcrete() != result.isConcrete() or (arg.isUnconstrained() and arg.kind != result.kind)) {
-			error("", "incompatible addition operands, use an explicit cast", __FILE__, __LINE__);
+			error("", "incompatible " + name + " operands, use an explicit cast", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.isUnconstrained()) continue;
 		if (arg.width <= 0 or arg.radix < 2) {
-			internal("", "missing numeric encoding for addition", __FILE__, __LINE__);
+			internal("", "missing numeric encoding for " + name, __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.radix != result.radix) {
-			error("", "addition across different radices requires an explicit cast", __FILE__, __LINE__);
+			error("", name + " across different radices requires an explicit cast", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.kind == Signature::REAL) result.kind = Signature::REAL;
@@ -522,23 +523,30 @@ Signature add(const std::vector<Signature> &args, TypeSet types) {
 	}
 	if (result.isUnconstrained() or args.size() == 1) return result;
 
+	if (subtract) result.isSigned = true;
+
 	// Work in units of the finest spacing. For a signed result spanning
 	// [-L, U], radix^width must exceed both 2L and 2U for odd radix,
 	// or both 2L-1 and 2U+1 for even radix. Unsigned needs only U.
 	Powers lower, upper;
 	bool even = result.radix % 2 == 0;
-	for (const Signature &arg : args) {
+	for (size_t i = 0; i < args.size(); i++) {
+		const Signature &arg = args[i];
+		// Subtracting [-L, U] contributes [-U, L].
+		bool reverse = subtract and i != 0;
+		Powers &negative = reverse ? upper : lower;
+		Powers &positive = reverse ? lower : upper;
 		int64_t start = int64_t(arg.offset) - result.offset;
 		int64_t end = start + arg.width;
 		if (arg.isSigned) {
-			lower[end]++;
-			lower[start] -= even ? 0 : 1;
-			upper[end]++;
-			upper[start] -= even ? 2 : 1;
+			negative[end]++;
+			negative[start] -= even ? 0 : 1;
+			positive[end]++;
+			positive[start] -= even ? 2 : 1;
 		} else {
 			int scale = result.isSigned ? 2 : 1;
-			upper[end] += scale;
-			upper[start] -= scale;
+			positive[end] += scale;
+			positive[start] -= scale;
 		}
 	}
 	if (result.isSigned and even) {
@@ -547,11 +555,19 @@ Signature add(const std::vector<Signature> &args, TypeSet types) {
 	}
 	int64_t width = std::max(digitCount(lower, result.radix), digitCount(upper, result.radix));
 	if (width > std::numeric_limits<int>::max()) {
-		error("", "addition result width exceeds the supported range", __FILE__, __LINE__);
+		error("", name + " result width exceeds the supported range", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	result.width = int(width);
 	return numericResult(args.front().id, result, types);
+}
+
+Signature add(const std::vector<Signature> &args, TypeSet types) {
+	return sumType(args, types, false);
+}
+
+Signature subtract(const std::vector<Signature> &args, TypeSet types) {
+	return sumType(args, types, true);
 }
 
 Signature ordering(Signature lhs, Signature rhs, TypeSet types) {

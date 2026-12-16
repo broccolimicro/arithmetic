@@ -40,7 +40,8 @@ Signature commonType(Signature lhs, Signature rhs);
 
 // Return the concrete target for a compatible scalar constant without converting its value.
 Signature bindConstant(Signature constant, Signature target, TypeSet types);
-// Bind a caller-owned literal copy. On failure leave the value unchanged.
+// Bind a caller-owned literal copy. Warn on known fixed-point precision loss.
+// Preserve the payload and leave the entire value unchanged on failure.
 Signature bindConstant(Value &constant, Signature target, TypeSet types);
 
 // Check an explicit conversion and return the requested target signature.

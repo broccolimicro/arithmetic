@@ -96,8 +96,7 @@ The section numbers group related work. Synchronization work in sections
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Implement per-use runtime conversions (4.2).
-   Connect TERNARY and the root helper, then test a complete assignment
+1. Connect TERNARY (4.2), then test a complete assignment
    with a real host (4.5). Check cleanup and declaration paths in parallel.
 2. Extend operator and aggregate coverage (4.3). Integrate specialization,
    argument binding and multiple outputs (4.4). Run the checks in 4.6.
@@ -115,7 +114,7 @@ Recommended order
     Share conversion behavior across binding, folding and simulation.
     Physical wire encoding and decoding belong to sublanguage lowering.
 [ ] Extend the per-use binding used by equality and typed arrays to
-    ternary branches and root checking. Keep user conversions explicit.
+    ternary branches. Keep user conversions explicit.
     Audit gates for assumptions that unconstrained inputs are constants.
 [ ] Connect TERNARY to checkOperation. Check both branches independently
     of the Boolean condition. Preserve the common unconstrained kind of
@@ -165,9 +164,6 @@ Recommended order
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Provide a separate root compatibility and conversion helper for
-    sublanguages. Keep expected types out of checkTypes. Test two uses
-    of the same root with different destination encodings.
 [ ] Validate assignments, writable destinations, guards, return values
     and unpacking in the sublanguage. Cover wire assignments from vdd
     and gnd and fixed<8> x assigned flag ? 1 : 2. When sync is available,

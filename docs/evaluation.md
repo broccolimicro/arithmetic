@@ -23,6 +23,24 @@ operator when the caller already has its arguments.
 The `types` and `caller` arguments are optional where shown. Pass a
 `TypeSet` to `checkTypes` to resolve template invocations.
 
+## Input encodings
+
+Today the operation evaluators collect values and pass them to static
+helpers that cannot see the original operands. The planned
+[operand cache](type-checker.md#operand-signature-cache) will let constant
+folding and runtime evaluation use the same checked input encodings.
+
+| Operation | What the evaluator needs |
+| --- | --- |
+| [Bitwise shifts](numeric-inference.md#shifts) | The left input's width, offset and signedness determine truncation and fill bits. |
+| [Division](numeric-inference.md#division-and-inverse) | The input kinds distinguish integer and fixed-point division. Fixed-point division uses the finer input spacing. |
+| [Fixed-point inverse](numeric-inference.md#fixed-point-inverse) | The input encoding determines the reflected, widened output grid. Floor within `INVERSE` itself, without an extra cast. |
+
+Scalar bit selection may also need the input encoding once its semantics
+are defined. Checked casts already carry their target explicitly. Ordinary
+addition, subtraction and multiplication can operate on payloads directly.
+Their inferred widths matter when a later operation observes the encoding.
+
 ## Follow a runtime evaluation
 
 Consider a buffer whose length is stored at UID 0 and whose used space is

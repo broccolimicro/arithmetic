@@ -96,9 +96,11 @@ The section numbers group related work. Synchronization work in sections
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Test a complete assignment
-   with a real host (4.5). Check cleanup and declaration paths in parallel.
-2. Extend operator and aggregate coverage (4.3). Integrate specialization,
+1. Cache checked operand signatures (4.2), verify graph edits, then use
+   the cache for fixed-width shifts (4.3).
+2. Test a complete assignment with a real host (4.5). Check cleanup and
+   declaration paths in parallel.
+3. Extend operator and aggregate coverage (4.3). Integrate specialization,
    argument binding and multiple outputs (4.4). Run the checks in 4.6.
 
 4.1 Representation and identity
@@ -110,6 +112,16 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+[ ] Populate the operand cache per docs/type-checker.md#operand-signature-cache
+    without changing evaluation. Verify bare and folded roots, shared
+    producers, inserted casts and checkRoot. Inspect encoding fields and
+    bounds directly. Check that operand comparison remains unchanged.
+[ ] Test cache preservation or invalidation through apply, replace, tidy
+    and cleanup. Recheck with changed variable signatures at the same
+    UIDs and verify refreshed consumers and roots.
+[ ] Pass checked input encodings through folding and runtime dispatch.
+    Test identical payloads at different widths with stale runtime
+    signatures and no runtime registry. Start with shifts (4.3).
 [ ] Future Encoder interface for numeric conversion by resolved type ID.
     Share conversion behavior across binding, folding and simulation.
     Physical wire encoding and decoding belong to sublanguage lowering.
@@ -133,7 +145,7 @@ Recommended order
     count. Right shifts sign-fill signed values. All other shifts zero-fill.
     Counts at least as large as the width fill the entire result. Reject
     known negative counts at compile time and return X for negative counts
-    at runtime. Decide how checked shifts retain the encoding for evaluation.
+    at runtime. Read the checked left operand encoding (4.2).
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
 [ ] Implement division and remainder. Verify runtime zero-divisor behavior.

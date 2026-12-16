@@ -40,6 +40,21 @@ Member labels need explicit writeback. Two labels named `data` compare
 equal even when their cached positions differ. Comparing operands alone
 can miss a refreshed or cleared `memberIndex`.
 
+## Operand cache storage
+
+The planned [operand cache](type-checker.md#operand-signature-cache)
+reuses `Operand::cnst.signature`. Expose it through a read-only
+`Operand::signature()` accessor. Keep `getSignature(variables, expressions)`
+for inference. Only `CONST` uses the rest of the value as a payload.
+`VAR` and `EXPR` still use `index` to locate their values. This keeps
+`sizeof(Operand)` unchanged, although each use copies the signature
+and may allocate storage for array bounds.
+
+Write the cache on the final remapped operands and roots. As with member
+positions, a cache update alone can leave `curr.operands != original.operands`
+false. Write back refreshed metadata explicitly. Check numeric fields
+individually in tests because signature equality ignores encoding details.
+
 ## Inserting implicit casts
 
 The checker copies the consumer as in `tidy` and `replace`. It reads

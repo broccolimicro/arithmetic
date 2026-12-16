@@ -6,7 +6,7 @@ A root that used to point to an addition may now hold its sum directly.
 
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker
-discards intermediate signatures. The graph keeps the IDs, member
+currently discards intermediate signatures after traversal. The graph keeps the IDs, member
 positions and conversions it needs for execution.
 
 ## Entry points
@@ -58,6 +58,41 @@ Both vectors default to empty. Invalid indices, missing operations and
 cycles produce internal diagnostics. Shared dependencies reuse the first
 result, including an empty signature from a failed check. This avoids
 repeating the same diagnostic. The checker skips unreachable operations.
+
+## Operand signature cache
+
+**Agreed design, pending implementation.** Keep returning only root
+signatures. Also store the inferred signature on each operand in the
+checked graph so evaluation, rewriting and lowering can inspect the
+inputs of an operation without repeating inference.
+
+For example, if `a` and `b` are both `uint<8>`, the sum in
+`(a + b) << n` needs nine bits. The shift reads `uint<9>` from its
+left operand even when the runtime sum happens to fit in eight bits.
+
+- Before checking, variable and expression caches may be empty. On
+  every check, use the [authoritative sources](#looking-up-an-operand-signature)
+  above. Ignore previous variable and expression caches.
+- After a successful check, every reachable data operand and every
+  returned data root carries its inferred signature. Include bare roots,
+  folded literals and unconstrained runtime results. An unconstrained
+  signature still records a kind. Labels are metadata, outside this rule.
+- Each reference to a shared producer carries the producer's signature.
+  When a use requires conversion, the input to the inserted `CAST` keeps
+  that signature and the reference to its output carries the target
+  signature. Apply the same rule when `checkRoot` inserts a cast.
+- Variable and expression identity and ordering depend on operand kind
+  and index. Ignore cached signatures there. Preserve the existing
+  signature-sensitive comparison of constants.
+- Graph edits must preserve valid signatures or invalidate affected
+  operands and downstream results, including roots. Recheck invalidated
+  graphs before any consumer relies on the cache.
+- Use checked operand signatures for [encoding-sensitive evaluation](evaluation.md#input-encodings).
+  Runtime values can carry stale signatures. No dynamic type checking
+  or registry lookup is needed to recover an input encoding.
+
+See [cache storage and writeback](implementation-details.md#operand-cache-storage)
+for how this fits the existing graph traversal.
 
 ## Operation coverage
 

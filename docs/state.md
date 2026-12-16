@@ -167,12 +167,10 @@ returns a copy of `a` with each conflicting slot replaced by an unstable wire.
 It checks whole slots, so a disagreement in a valid array can invalidate
 the entire slot. Intersection can preserve the other elements.
 
-**Comparison caveat.** In [state.cpp](../arithmetic/state.cpp), the trailing
-loop of `operator==` reads the left vector beyond its size when the right
-vector is longer and the common prefix matches. Avoid that comparison.
-For exact-length equality, check sizes first and then compare equal-length
-states. For comparisons that allow trailing undefined or unknown entries,
-`!(a != b)` uses the separate inequality implementation.
+State equality compares the shared slots with `sameData`. Extra slots
+in either state are ignored if each is U or UNDEF. A trailing concrete
+value makes the states unequal. For exact-length equality, check
+`size()` before comparing the states.
 
 ## Masks
 

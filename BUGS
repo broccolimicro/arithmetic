@@ -138,11 +138,6 @@ T02  arithmetic/algorithm.cpp, tidy and unchecked arithmetic
      therefore pass INT 3 or REAL 3.5 to resolveType. Preserve the original
      operands until the checker has validated their kinds.
 
-T03  arithmetic/operation.cpp, TERNARY
-     Both evaluation paths select the raw branch using Value::operator
-     bool(). U(BOOL) ? 1 : 3 selects INT 3. The intended propagation of
-     U, N and X remains open. Test these states independently of typing.
-
 T04  arithmetic/expression.cpp, construct and arithmetic/operation.cpp, STRUCT
      Both evaluators take a LABEL and build a named structure without a
      resolved signature. Constructing Point{1} leaves the signature empty,

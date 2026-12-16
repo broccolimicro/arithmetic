@@ -859,15 +859,18 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 			// For a dynamic start, check that the length fits at offset zero.
 			result = slice(receiver, known ? start.cnst.ival : 0, length.cnst.ival);
 		}
-	} else if (curr.func == Operation::EQUAL or curr.func == Operation::NOT_EQUAL) {
+	} else if (curr.func == Operation::EQUAL or curr.func == Operation::NOT_EQUAL or curr.func == Operation::TERNARY) {
 		vector<Signature> args;
 		for (const Operand &arg : original.operands) {
 			args.push_back(arg.getSignature(variables, expressions));
 		}
-		if (args.size() == 2 and not args[0].empty() and not args[1].empty()
-				and args[0].isUnconstrained() != args[1].isUnconstrained()) {
-			size_t open = args[0].isUnconstrained() ? 0 : 1;
-			args[open] = bindOperand(curr, open, args[open], args[1 - open], types, casts);
+		// Only the two branches participate in binding. The condition has its own type.
+		size_t first = curr.func == Operation::TERNARY ? 1 : 0;
+		if (args.size() == first + 2 and not args[first].empty() and not args[first + 1].empty()
+				and args[first].isUnconstrained() != args[first + 1].isUnconstrained()) {
+			size_t open = args[first].isUnconstrained() ? first : first + 1;
+			size_t peer = open == first ? first + 1 : first;
+			args[open] = bindOperand(curr, open, args[open], args[peer], types, casts);
 		}
 		result = Operation::getSignature(curr.func, args, types);
 	} else {

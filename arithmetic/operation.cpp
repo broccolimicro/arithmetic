@@ -719,6 +719,12 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		return booleanOr(std::move(args), types);
 	case BOOLEAN_XOR:
 		return booleanXor(std::move(args), types);
+	case TERNARY:
+		if (args.size() != 3) {
+			internal("", "ternary selection expects three operands", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return arithmetic::ternary(args[0], args[1], args[2], types);
 	case EQUAL:
 	case NOT_EQUAL:
 		if (args.size() != 2) {
@@ -801,6 +807,23 @@ static bool validCall(const Value *target, bool missingReceiver, bool missingCal
 		return false;
 	}
 	return true;
+}
+
+// Preserve the branch layout without exposing data from an unselected branch.
+static void propagateCondition(Value &result, Value::StateType state) {
+	result.state = state;
+	for (Value &item : result.arr) {
+		propagateCondition(item, state);
+	}
+}
+
+static Value evaluateTernary(const Value &condition, const Value &whenTrue, const Value &whenFalse) {
+	if (condition.isValid()) {
+		return condition.isTrue() ? whenTrue : whenFalse;
+	}
+	Value result = whenTrue;
+	propagateCondition(result, condition.state);
+	return result;
 }
 
 ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller caller) {
@@ -976,7 +999,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		} else if (args.size() == 2u) {
 			args.push_back(Value::X());
 		}
-		return args[0].val ? args[1].val : args[2].val;
+		return evaluateTernary(args[0].val, args[1].val, args[2].val);
 	} else if (func == Operation::IDENTITY) {
 		if (args.size() != 1u) {
 			printf("internal:%s:%d: identity (+) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
@@ -1337,7 +1360,7 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		} else if (args.size() == 2u) {
 			args.push_back(Value::X());
 		}
-		return args[0] ? args[1] : args[2];
+		return evaluateTernary(args[0], args[1], args[2]);
 	} else if (func == Operation::IDENTITY) {
 		if (args.size() != 1u) {
 			printf("internal:%s:%d: identity (+) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());

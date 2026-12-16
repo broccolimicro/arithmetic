@@ -493,12 +493,18 @@ See [cast implementation status](type-checker.md#casts-today-and-planned-work).
 
 ### Infer a ternary result
 
-**Signature helper only.** For `condition ? a : b`, call `ternary(condition, a, b, types)` with
+For `condition ? a : b`, call `ternary(condition, a, b, types)` with
 the three operand signatures. The condition must be a scalar Boolean.
 A constant `BOOL` needs no registry. A concrete condition must match
 the registered `bool`. A wire cannot serve as the condition.
 
-The branches determine the result even when the condition is known.
+The checker validates both branches even when the condition is known.
+A valid condition selects the corresponding value. If the condition is
+neutral, unknown or unstable, the result carries that state even when
+both branches agree. For example, `U(BOOL) ? 1 : 3` yields `U(INT)`.
+For aggregates the state propagates to each element.
+
+The branches determine the result type.
 Two unconstrained branches use `commonType`. With a runtime Boolean
 `flag`, the expression `flag ? 1 : 2` has an unconstrained `INTEGER`
 signature and a [runtime value](contextual-inference.md#encoding-and-constancy).

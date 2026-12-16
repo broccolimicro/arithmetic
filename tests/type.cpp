@@ -1877,6 +1877,106 @@ TEST(IntrinsicEquality, MismatchDoesNotMaskNonValidMembers) {
 	}
 }
 
+TEST_F(BooleanTyping, ChecksBothTernaryBranchesBeforeFolding) {
+	SimpleOperationSet ops;
+	auto select = [&](Operand condition, Operand a, Operand b) {
+		return ops.pushExpr(Operation(Operation::TERNARY, {condition, a, b}));
+	};
+	Operand one = Operand::intOf(1), two = Operand::intOf(2);
+	Operand yes = Operand::boolOf(true), no = Operand::boolOf(false);
+	vector<Operand> roots = {select(yes, one, two), select(no, one, two),
+		select(Operand::varOf(0), Operand::realOf(1), Operand::realOf(2))};
+	auto results = checkTypes(ops, roots, {{Signature::BOOL, boolId}}, *this);
+	EXPECT_TRUE(roots[0] == one);
+	EXPECT_TRUE(roots[1] == two);
+	EXPECT_TRUE(roots[2].isExpr());
+	EXPECT_TRUE(results[2] == Signature(Signature::REAL));
+	for (Operand bad : {select(one, one, two), select(yes, one, Operand::realOf(2)),
+			select(no, Operand::realOf(1), two)}) {
+		vector<Operand> invalid = {bad};
+		expectFailure(checkTypes(ops, invalid, {}, *this).front(), true);
+	}
+}
+
+TEST_F(BooleanTyping, PropagatesTernaryConditionDuringFoldingAndEvaluation) {
+	for (Value flag : {Value::gnd(Value::BOOL), Value::U(Value::BOOL), Value::X(Value::BOOL)}) {
+		SimpleOperationSet ops;
+		Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(1), Operand::intOf(3)}));
+		vector<Operand> roots = {choice};
+		auto result = checkTypes(ops, roots, {});
+		EXPECT_TRUE(result.front() == Signature(Signature::INTEGER));
+		ASSERT_TRUE(roots.front().isConst());
+		EXPECT_EQ(roots.front().cnst.type, Value::INT);
+		EXPECT_EQ(roots.front().cnst.state, flag.state);
+		Operand dynamic = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), Operand::intOf(1), Operand::intOf(3)}));
+		vector<Operand> live = {dynamic};
+		ASSERT_TRUE(checkTypes(ops, live, {{Signature::BOOL, boolId}}, *this).front() == result.front());
+		Value runtime = evaluate(ops, live.front(), State(0, flag)).val;
+		EXPECT_EQ(runtime.type, Value::INT);
+		EXPECT_EQ(runtime.state, flag.state);
+		Value array = Value::arrOf({1, 2});
+		Value selected = Operation::evaluateConstExpr(Operation::TERNARY, {flag, array, array});
+		ASSERT_EQ(selected.arr.size(), 2u);
+		EXPECT_EQ(selected.arr[1].state, flag.state);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(RuntimeBinding, BindsOnlyTheOpenTernaryBranch) {
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	SimpleOperationSet ops;
+	Operand call = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+	Operand flag = Operand::varOf(0), word = Operand::varOf(1);
+	Operand a = ops.pushExpr(Operation(Operation::TERNARY, {flag, call, word}));
+	Operand b = ops.pushExpr(Operation(Operation::TERNARY, {flag, word, Operand::intOf(1)}));
+	vector<Operand> roots = {a, b};
+	vector<Signature> vars = {{Signature::BOOL, boolId}, narrow};
+	auto result = checkTypes(ops, roots, vars, *this);
+	EXPECT_TRUE(result[0] == narrow);
+	EXPECT_TRUE(result[1] == narrow);
+	Operand cast = ops.getExpr(a.index)->operands[1];
+	ASSERT_TRUE(cast.isExpr());
+	EXPECT_EQ(ops.getExpr(cast.index)->func, Operation::CAST);
+	EXPECT_TRUE(ops.getExpr(b.index)->operands[2].cnst.signature == narrow);
+	EXPECT_TRUE(checkTypes(ops, roots, vars, *this) == result);
+	EXPECT_EQ(ops.size(), 4u);
+	EXPECT_TRUE(is_clean());
+}
+
+struct TernaryTyping : BooleanTyping {
+	int executions = 0;
+	vector<Signature> termOutputs(int) const { return {{Signature::BOOL, boolId}}; }
+	ValRef evaluateCall(int, vector<ValRef>) {
+		++executions;
+		return Value::boolOf(true);
+	}
+};
+
+TEST_F(TernaryTyping, SharesRuntimeSelectionAcrossRootEncodings) {
+	SimpleOperationSet ops;
+	Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 81)}));
+	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(200), Operand::intOf(1)}));
+	vector<Operand> roots = {choice, choice, choice};
+	auto inferred = checkTypes(ops, roots, {}, *this);
+	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature wide = fixedSignature(16).evaluateConst(*this);
+	ASSERT_TRUE(inferred[2] == Signature(Signature::INTEGER));
+	EXPECT_TRUE(checkRoot(ops, roots[0], inferred[0], narrow) == narrow);
+	EXPECT_TRUE(checkRoot(ops, roots[1], inferred[1], wide) == wide);
+	vector<Signature> expected = {narrow, wide, inferred[2]};
+	EXPECT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	roots = tidy(ops, roots).map(roots);
+	EXPECT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	ASSERT_EQ(ops.size(), 4u);
+	for (int i : {0, 1}) {
+		EXPECT_TRUE(ops.getExpr(roots[i].index)->operands.back() == roots[2]);
+	}
+	Operand both = ops.pushExpr(Operation(Operation::LEGACY_ARRAY, {roots[0], roots[1], roots[2]}));
+	EXPECT_TRUE(sameData(evaluate(ops, both, State(), TypeSet(), *this).val, Value::arrOf({-56, 200, 200})));
+	EXPECT_EQ(executions, 1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, ConstantTernaryInfersCommonBranchTypeWithoutRegistry) {
 	Signature flag(Signature::BOOL);
 	Signature integer(Signature::INTEGER);

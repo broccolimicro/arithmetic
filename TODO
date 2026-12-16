@@ -121,10 +121,11 @@ Recommended order
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 [ ] Specify truthiness and implement its signature rule.
-[ ] Implement sufficient-width addition, subtraction and multiplication
-    per docs/numeric-inference.md. Pass the leftmost concrete numeric
-    operand's ID to resolveNumeric in 1 + x and x + 1. Test mixed widths,
-    signedness, offsets, explicit radix conversion and carry preservation.
+[ ] Implement sufficient-width subtraction and multiplication per
+    docs/numeric-inference.md. Test mixed widths, signedness, offsets
+    and explicit radix conversion.
+[ ] Support mixed concrete and unconstrained addition. Pass the leftmost
+    concrete operand's ID to resolveNumeric in 1 + x and x + 1.
 [ ] Infer literal ranges before binding. Decide how to represent runtime
     bounds separately from Signature. Test x + 1000 and x + (flag ? 1000 : 2000).
 [ ] Extend checkRoot to permit concrete numeric assignment conversions.

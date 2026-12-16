@@ -4,6 +4,7 @@
 #include <common/message.h>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <tuple>
 
 namespace arithmetic {
@@ -414,6 +415,27 @@ static bool numericScalar(const Signature &sig) {
 	return sig.bounds.empty() and (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL);
 }
 
+static Signature numericResult(int family, Signature encoding, TypeSet types) {
+	if (types.empty()) {
+		internal("", "cannot resolve numeric result without a type registry", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	encoding.id = -1;
+	Signature result = types.resolveNumeric(family, encoding);
+	if (result.empty()) {
+		error("", "no numeric specialization for type " + std::to_string(family)
+			+ " at width " + std::to_string(encoding.width), __FILE__, __LINE__);
+		return result;
+	}
+	if (not result.isConcrete() or not result.bounds.empty() or result.kind != encoding.kind
+			or result.width != encoding.width or result.offset != encoding.offset
+			or result.radix != encoding.radix or result.isSigned != encoding.isSigned) {
+		internal("", "registry returned an incompatible numeric result", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return result;
+}
+
 Signature negation(Signature receiver, TypeSet types) {
 	if (receiver.empty()) {
 		internal("", "unresolved negation operand", __FILE__, __LINE__);
@@ -438,27 +460,98 @@ Signature negation(Signature receiver, TypeSet types) {
 		error("", "negation result width exceeds the supported range", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (types.empty()) {
-		internal("", "cannot resolve widened negation without a type registry", __FILE__, __LINE__);
+	receiver.width++;
+	receiver.isSigned = true;
+	return numericResult(receiver.id, receiver, types);
+}
+
+// Count the digits of a nonnegative sum of powers without constructing
+// radix^width. A borrow of -1 spans a gap as a run of radix-1 digits.
+using Powers = std::map<int64_t, int64_t>;
+
+static int64_t digitCount(const Powers &terms, int radix) {
+	int64_t carry = 0, position = 0, width = 0;
+	for (const auto &term : terms) {
+		while (position < term.first and carry != 0 and carry != -1) {
+			if (carry % radix != 0) width = position + 1;
+			carry = carry / radix - (carry % radix < 0);
+			position++;
+		}
+		if (carry == -1 and position < term.first) width = term.first;
+		position = term.first;
+		carry += term.second;
+	}
+	while (carry > 0) {
+		width = ++position;
+		carry /= radix;
+	}
+	return width;
+}
+
+Signature add(const std::vector<Signature> &args, TypeSet types) {
+	if (args.empty()) {
+		internal("", "addition requires operands", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature encoding = receiver;
-	encoding.id = -1;
-	encoding.width++;
-	encoding.isSigned = true;
-	Signature result = types.resolveNumeric(receiver.id, encoding);
-	if (result.empty()) {
-		error("", "no signed specialization for negation of type " + std::to_string(receiver.id)
-			+ " at width " + std::to_string(encoding.width), __FILE__, __LINE__);
-		return result;
+	Signature result = args.front();
+	for (const Signature &arg : args) {
+		if (arg.empty()) {
+			internal("", "unresolved addition operand", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (not numericScalar(arg)) {
+			error("", "addition requires numeric scalars", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (arg.isConcrete() != result.isConcrete() or (arg.isUnconstrained() and arg.kind != result.kind)) {
+			error("", "incompatible addition operands, use an explicit cast", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (arg.isUnconstrained()) continue;
+		if (arg.width <= 0 or arg.radix < 2) {
+			internal("", "missing numeric encoding for addition", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (arg.radix != result.radix) {
+			error("", "addition across different radices requires an explicit cast", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (arg.kind == Signature::REAL) result.kind = Signature::REAL;
+		result.offset = std::min(result.offset, arg.offset);
+		result.isSigned = result.isSigned or arg.isSigned;
 	}
-	if (not result.isConcrete() or not result.bounds.empty() or result.kind != encoding.kind
-			or result.width != encoding.width or result.offset != encoding.offset
-			or result.radix != encoding.radix or not result.isSigned) {
-		internal("", "registry returned an incompatible negation result", __FILE__, __LINE__);
+	if (result.isUnconstrained() or args.size() == 1) return result;
+
+	// Work in units of the finest spacing. For a signed result spanning
+	// [-L, U], radix^width must exceed both 2L and 2U for odd radix,
+	// or both 2L-1 and 2U+1 for even radix. Unsigned needs only U.
+	Powers lower, upper;
+	bool even = result.radix % 2 == 0;
+	for (const Signature &arg : args) {
+		int64_t start = int64_t(arg.offset) - result.offset;
+		int64_t end = start + arg.width;
+		if (arg.isSigned) {
+			lower[end]++;
+			lower[start] -= even ? 0 : 1;
+			upper[end]++;
+			upper[start] -= even ? 2 : 1;
+		} else {
+			int scale = result.isSigned ? 2 : 1;
+			upper[end] += scale;
+			upper[start] -= scale;
+		}
+	}
+	if (result.isSigned and even) {
+		lower[0]--;
+		upper[0]++;
+	}
+	int64_t width = std::max(digitCount(lower, result.radix), digitCount(upper, result.radix));
+	if (width > std::numeric_limits<int>::max()) {
+		error("", "addition result width exceeds the supported range", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	return result;
+	result.width = int(width);
+	return numericResult(args.front().id, result, types);
 }
 
 Signature ordering(Signature lhs, Signature rhs, TypeSet types) {

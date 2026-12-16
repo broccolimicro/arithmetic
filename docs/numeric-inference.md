@@ -1,7 +1,7 @@
 # Numeric inference
 
 **Design target.** The [checker guide](type-checker.md#operation-coverage)
-lists what works today. Concrete binary arithmetic, checked shifts and implicit
+lists what works today. Concrete subtraction, multiplication, division, checked shifts and implicit
 conversion between different concrete numeric types at assignment are
 still planned.
 
@@ -50,6 +50,25 @@ with different offsets, count the digits needed to align their grids
 before adding the carry. Thus `fixed<8,-2> + fixed<8,-3>` fits in
 `fixed<10,-3>`.
 
+### Addition
+
+For one `ADD`, the checker aligns all concrete operands to the finest
+spacing and adds their lower and upper endpoints separately. It chooses
+the smallest width that covers both sums. Four unsigned eight-bit
+operands span 0 through 1020, so their sum needs ten bits. Widening by
+one bit at each step would allocate eleven. Nested operations still
+infer their own intermediate types.
+
+The result is signed if any operand is signed and fixed point if any
+operand is fixed point. The first operand selects the registry family.
+A single operand retains its type. For multiple operands the checker
+requests one specialization after sizing the complete sum.
+
+To handle very wide encodings exactly, the checker stores endpoint
+contributions as coefficients of radix powers. It carries between
+occupied positions and skips empty gaps. This computes a width without
+materializing the full values. Evaluation still uses finite payloads.
+
 ### Negation
 
 The checker preserves an unconstrained integer or real. A concrete
@@ -83,6 +102,7 @@ integer. It does not make the expression constant.
 
 ## Constants and runtime ranges
 
+Mixing concrete and unconstrained operands in addition remains planned.
 In arithmetic, include the literal's mathematical value when computing
 the output range. Converting it to the peer's encoding first could lose
 data. For `uint<8> x`, these are sufficient results.

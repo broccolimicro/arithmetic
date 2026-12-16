@@ -958,6 +958,10 @@ Value operator>>(Value v0, Value v1) {
 }
 
 Value operator+(Value v0, Value v1) {
+	// A concrete fixed-point operand can carry either numeric payload.
+	if (v0.type == Value::INT and v1.type == Value::REAL) {
+		v0 = realOf(v0);
+	}
 	if (v0.type == Value::WIRE
 		or v0.type == Value::BOOL
 		or v0.type == Value::INT

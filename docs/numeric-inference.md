@@ -156,9 +156,13 @@ Keep a shared runtime computation intact across uses.
 
 ## Shifts
 
-A bitwise shift preserves the left operand's encoding. The shift count
-can be constant or variable. Both cases must give the same answer for
-the same count. For `uint<8> x = 200` and `n = 1`:
+A bitwise shift preserves the left operand's encoding. The initial design
+supports binary encodings and integer counts. A signed right shift fills
+with the sign bit. Other shifts fill with zeros. A count at least as large
+as the width fills the entire result. Reject a known negative count at
+compile time. A negative count encountered at runtime produces X.
+
+Constant and variable counts must agree. For `uint<8> x = 200` and `n = 1`:
 
 | Expression | Value |
 | --- | --- |
@@ -186,6 +190,13 @@ Widen the result by one radix digit. Keep the input radix and signedness.
 Choose the finest output spacing that accommodates the largest reciprocal
 magnitude on both sides of zero. Floor inexact reciprocals to that grid.
 Every representable nonzero input then has a nonzero result.
+
+The input encoding determines the output grid. Flooring is part of
+`INVERSE` itself. Do not insert a separate `CAST` for this rounding.
+Folding, evaluation and rewriting must preserve the point where it occurs.
+For `fixed<8,-2> x = 3`, `inverse(x)` yields 10/32 in `fixed<9,-5>`,
+so `inverse(x) * 3` yields 30/32. Simplifying the product to 1 would
+discard the rounding step.
 
 | Input with width `w` and offset `o` | Output width | Output offset |
 | --- | --- | --- |

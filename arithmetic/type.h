@@ -63,6 +63,7 @@ Signature booleanAnd(std::vector<Signature> args, TypeSet types);
 Signature booleanOr(std::vector<Signature> args, TypeSet types);
 Signature booleanXor(std::vector<Signature> args, TypeSet types);
 
+Signature add(const std::vector<Signature> &args, TypeSet types);
 Signature negation(Signature receiver, TypeSet types);
 Signature isNegative(Signature receiver, TypeSet types);
 Signature ordering(Signature lhs, Signature rhs, TypeSet types);

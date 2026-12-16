@@ -2758,6 +2758,78 @@ TEST_F(ArithmeticType, RejectsInvalidArrayIndices) {
 	}
 }
 
+struct AdditionRegistry : BooleanTyping {
+	mutable vector<pair<int, Signature>> requests;
+
+	Signature resolveNumeric(int family, Signature encoding) const {
+		requests.emplace_back(family, encoding);
+		encoding.id = 100 + family;
+		return encoding;
+	}
+};
+
+TEST_F(AdditionRegistry, SizesAllOperandsBeforeResolvingOnce) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);
+	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 3);
+	auto check = [&](vector<Signature> args, int width, bool sign) {
+		requests.clear();
+		Signature result = Operation::getSignature(Operation::ADD, args, *this);
+		ASSERT_EQ(requests.size(), 1u);
+		EXPECT_EQ(requests.front().first, args.front().id);
+		EXPECT_EQ(requests.front().second.id, -1);
+		EXPECT_EQ(result.width, width);
+		EXPECT_EQ(result.isSigned, sign);
+	};
+	check({byte, byte}, 9, false);
+	check({byte, byte, byte, byte}, 10, false);
+	check({byte, word}, 17, false);
+	check({signedByte, signedByte}, 9, true);
+	check({byte, signedByte}, 10, true);
+	check({signedByte, byte}, 10, true);
+	Signature bit = numeric(Signature::INTEGER, 1);
+	check({bit, bit, bit}, 2, false);
+	Signature trit = numeric(Signature::INTEGER, 1, 0, 3, true);
+	check({trit, trit, trit, trit}, 2, true);
+	Signature wide = numeric(Signature::INTEGER, 1000000);
+	check({wide, bit}, 1000001, false);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(AdditionRegistry, AlignsOffsetsAndPreservesFractionsDuringFoldingAndEvaluation) {
+	SimpleOperationSet ops;
+	Value a = Value::intOf(1), b = Value::realOf(0.5);
+	a.signature = numeric(Signature::REAL, 8, -2, 2, true, 1);
+	b.signature = numeric(Signature::REAL, 8, -3, 2, true, 2);
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::ADD, {a, b})),
+		ops.pushExpr(Operation(Operation::ADD, {Operand::varOf(0), b}))};
+	auto results = checkTypes(ops, roots, {a.signature}, *this);
+	for (const Signature &result : results) {
+		EXPECT_EQ(result.id, 101);
+		EXPECT_EQ(result.kind, Signature::REAL);
+		EXPECT_EQ(result.offset, -3);
+		EXPECT_EQ(result.width, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	ASSERT_TRUE(roots[0].isConst());
+	EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+	EXPECT_TRUE(sameData(roots[0].cnst, Value::realOf(1.5)));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, Value::realOf(1.5)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(AdditionRegistry, RejectsUnsupportedSumsBeforeLookup) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	for (auto bad : {Signature(Signature::INTEGER), Signature(Signature::BOOL), Signature(Signature::TERM, 2),
+			Signature(Signature::INTEGER, 1, {2}), numeric(Signature::REAL, 8, -2, 10),
+			numeric(Signature::INTEGER, std::numeric_limits<int>::max())}) {
+		expectFailure(Operation::getSignature(Operation::ADD, {byte, bad}, *this), true);
+	}
+	expectFailure(Operation::getSignature(Operation::ADD, {byte, byte}), false);
+	expectFailure(Operation::getSignature(Operation::ADD, {byte, Signature(Signature::INTEGER, 1)}, *this), false);
+	EXPECT_TRUE(requests.empty());
+}
+
 struct NumericRegistry : BooleanTyping {
 	Signature resolveNumeric(int typeId, Signature encoding) const {
 		EXPECT_EQ(encoding.id, -1);

@@ -134,8 +134,8 @@ T01  arithmetic/operation.cpp, Operation::tidy and arithmetic/algorithm.cpp, tid
 T02  arithmetic/algorithm.cpp, tidy and unchecked arithmetic
      checkTypes rejects T<1 + 2.5> and T<2.5 + 1> before registry lookup.
      Unchecked cleanup can still hide the error. Standalone addition
-     converts the right operand to the left kind. Running tidy first can
-     therefore pass INT 3 or REAL 3.5 to resolveType. Preserve the original
+     preserves the fraction in either order, so running tidy first can
+     pass REAL 3.5 to resolveType. Preserve the original
      operands until the checker has validated their kinds.
 
 T04  arithmetic/expression.cpp, construct and arithmetic/operation.cpp, STRUCT

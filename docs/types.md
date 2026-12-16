@@ -141,11 +141,18 @@ result. An empty signature still indicates a failure.
 | Integer, such as `1` | Yes | Yes | No |
 | Real, such as `1.0` | No | Yes | Yes |
 
-There is currently no floating-point built-in. The [binding contract](contextual-inference.md#numeric-compatibility-and-diagnostics)
-calls for warnings when the constant value and available fixed-point
-target details establish precision loss or overflow. The checker does not yet issue these
-warnings. Its current `REAL` classification alone cannot supply the
-width, offset, radix or signedness of a registered target.
+There is currently no floating-point built-in. The value overload of
+`bindConstant` warns when a valid numeric constant falls between adjacent
+fixed-point values. For example, binding `1.25` to `fixed<8,-1,2>` warns
+and preserves the payload `1.25` with the requested signature. Signature-only
+checks and targets with unavailable encoding details skip the warning.
+Overflow diagnostics remain pending.
+
+For integers, the checker tests divisibility by the radix once per positive
+offset step. For reals, it checks whether the nearest representable step
+rounds back to the stored `double`. This accepts `1.2` at decimal spacing
+0.1. It cannot recover precision already lost during parsing or folding.
+See the [binding contract](contextual-inference.md#numeric-compatibility-and-diagnostics).
 
 ### Propagate the expected type
 
@@ -392,8 +399,7 @@ For `INTEGER` and `REAL`, the host supplies `width`, `offset`, `radix`
 and `isSigned`. Integers use offset zero and radix two. A fixed-point
 encoding has spacing `radix^offset`. For example, signed `fixed<12,-2,2>`
 has spacing 0.25. Width zero means encoding details are unavailable.
-Ignore the numeric fields for other kinds. The checker currently uses
-only `kind`. Precision and overflow warnings remain pending.
+Ignore the numeric fields for other kinds.
 
 The query leaves the concrete signature unchanged. For example,
 `fixed<8>` and `ufixed<8>` share a classification but retain distinct

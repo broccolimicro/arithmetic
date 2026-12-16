@@ -2,6 +2,7 @@
 
 #include "algorithm.h"
 #include <common/message.h>
+#include <cmath>
 #include <limits>
 #include <tuple>
 
@@ -157,7 +158,39 @@ static Signature scalarBool(TypeSet types) {
 	return result;
 }
 
-Signature bindConstant(Signature constant, Signature target, TypeSet types) {
+static bool losesPrecision(const Value &value, BuiltinType target) {
+	if (not value.isValid() or target.width <= 0 or target.radix < 2) {
+		return false;
+	}
+	if (value.type == Value::INT) {
+		// Avoid rounding large integers or overflowing radix^offset.
+		int64_t remaining = value.ival;
+		for (int i = 0; i < target.offset and remaining != 0; ++i) {
+			if (remaining % target.radix != 0) {
+				return true;
+			}
+			remaining /= target.radix;
+		}
+		return false;
+	}
+	if (value.type != Value::REAL or not std::isfinite(value.rval)) {
+		return false;
+	}
+
+	// Compare at the payload's precision so decimal grid points such as 1.2
+	// round back to the same double. The candidate is only for diagnosis.
+	long double spacing = std::pow((long double)target.radix, target.offset);
+	if (not std::isfinite(spacing) or spacing == 0) {
+		return false;
+	}
+	long double scaled = value.rval / spacing;
+	if (not std::isfinite(scaled)) {
+		return false;
+	}
+	return (double)(std::round(scaled) * spacing) != value.rval;
+}
+
+static Signature checkBinding(Signature constant, Signature target, TypeSet types, const Value *value) {
 	if (not constant.isUnconstrained() or target.empty() or target.isUnconstrained()) {
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -171,12 +204,19 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 			internal("", "cannot bind a numeric constant without a type registry", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
-		Signature::Kind kind = types.builtinType(target.id).kind;
+		BuiltinType encoding = types.builtinType(target.id);
+		Signature::Kind kind = encoding.kind;
 		if (kind == Signature::UNKNOWN) {
 			internal("", "unknown constant target type " + std::to_string(target.id), __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (kind == Signature::REAL or (kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
+			if (value and kind == Signature::REAL and losesPrecision(*value, encoding)) {
+				warning("", "binding " + value->to_string() + " to "
+					+ (encoding.isSigned ? "fixed" : "ufixed") + "<" + std::to_string(encoding.width)
+					+ "," + std::to_string(encoding.offset) + "," + std::to_string(encoding.radix)
+					+ "> loses precision", __FILE__, __LINE__);
+			}
 			return target;
 		}
 		error("", constant.kind == Signature::INTEGER ? "integer constant requires a numeric type" :
@@ -192,12 +232,16 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 	return Signature(Signature::UNKNOWN);
 }
 
+Signature bindConstant(Signature constant, Signature target, TypeSet types) {
+	return checkBinding(constant, target, types, nullptr);
+}
+
 Signature bindConstant(Value &constant, Signature target, TypeSet types) {
 	Signature literal = constant.signature.empty() ? scalarLiteral(constant) : constant.signature;
 	if (literal.empty()) {
 		return literal;
 	}
-	Signature bound = bindConstant(literal, target, types);
+	Signature bound = checkBinding(literal, target, types, &constant);
 	if (not bound.empty()) {
 		constant.signature = bound;
 	}

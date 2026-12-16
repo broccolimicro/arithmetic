@@ -116,11 +116,11 @@ Recommended order
     intrinsic conversions by name only for bool, wire, int and real.
     Cover aliases, parameter defaults and ordered target bounds. Keep
     encoding information needed for execution in the checked graph.
-[ ] Use TypeSet::builtinType during binding. Skip encoding checks when
-    width is zero. Warn only when the available value and target prove precision
-    loss or overflow. Test spacing radix^offset, nonbinary radices,
-    positive offsets, fractions and range boundaries for both numeric
-    kinds. Keep integer literals incompatible with future floating point.
+[ ] Warn for overflow when a known value exceeds the target range.
+    Use width, offset, radix and signedness from TypeSet::builtinType.
+    Test signed and unsigned boundaries for both numeric kinds, including
+    nonbinary radices. Skip unavailable encodings. Keep integer literals
+    incompatible with future floating point.
 [ ] Determine each use's required signature independently of the result.
     Bind a folded copy or insert CAST on the consumer edge for permitted
     implicit conversions. Share this logic across equality, typed arrays,

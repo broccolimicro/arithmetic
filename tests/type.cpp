@@ -1294,6 +1294,62 @@ TEST_F(BooleanTyping, BindsNumericConstantsToCompatibleScalarTypes) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, WarnsOnlyForKnownFixedPointPrecisionLoss) {
+	auto check = [&](Value value, Signature target, bool warn) {
+		Value original = value;
+		testing::internal::CaptureStdout();
+		Signature bound = bindConstant(value, target, *this);
+		string output = testing::internal::GetCapturedStdout();
+		if (warn) {
+			EXPECT_NE(output.find("loses precision"), string::npos);
+			EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+			flag_warnings(-1);
+		} else {
+			EXPECT_TRUE(output.empty()) << output;
+		}
+		EXPECT_TRUE(bound == target);
+		EXPECT_TRUE(value.signature == target);
+		EXPECT_TRUE(sameData(original, value));
+	};
+	Signature half = fixedSignature(8, -1).evaluateConst(*this);
+	Signature even = fixedSignature(8, 1).evaluateConst(*this);
+	Signature decimal(Signature::TYPE, UFixed);
+	check(Value::realOf(1.5), half, false);
+	check(Value::realOf(-1.25), half, true);
+	check(Value::realOf(1.2), decimal, false);
+	check(Value::realOf(1.25), decimal, true);
+	check(Value::intOf(3), even, true);
+	check(Value::intOf(0), even, false);
+	check(Value::intOf(std::numeric_limits<int64_t>::min()), even, false);
+	check(Value::intOf(std::numeric_limits<int64_t>::max()), even, true);
+	check(Value::realOf(1.25), Signature(Signature::TYPE, Real), false);
+	check(Value::gnd(Value::REAL), half, false);
+	testing::internal::CaptureStdout();
+	EXPECT_TRUE(bindConstant(Signature(Signature::REAL), half, *this) == half);
+	EXPECT_TRUE(testing::internal::GetCapturedStdout().empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, WarnsOnceWhenBindingSharedConstantAtLossyUse) {
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature half = fixedSignature(8, -1).evaluateConst(*this);
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::ADD, {Operand::realOf(1.0), Operand::realOf(0.5)}));
+	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", half.id), source}));
+	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
+	vector<Operand> roots = {array, comparison, source};
+	testing::internal::CaptureStdout();
+	auto results = arithmetic::checkTypes(ops, roots, {word}, *this);
+	auto again = arithmetic::checkTypes(ops, roots, {word}, *this);
+	string output = testing::internal::GetCapturedStdout();
+	EXPECT_NE(output.find("fixed<8,0,2> loses precision"), string::npos);
+	EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+	flag_warnings(-1);
+	EXPECT_TRUE(results == again);
+	EXPECT_TRUE(roots[2] == Operand::realOf(1.5));
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, RejectsInvalidNumericBindings) {
 	Signature point = SignatureTemplate("Point").evaluateConst(*this);
 	Signature fixed(Signature::TYPE, Fixed);

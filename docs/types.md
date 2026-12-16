@@ -9,8 +9,10 @@ the expressions for width and length. A host registry chooses an ID for
 the fixed-point type given its width, offset, and radix. The resulting
 signature pairs that ID with the array bounds.
 
-See [implementation status](#implementation-status) for the boundary
-between the current helpers and the planned graph checker.
+Start with the [working registry example](#resolve-a-parameterized-array)
+to resolve a declaration. For expression checking, see the
+[checker guide](type-checker.md). Use the [operator reference](#operator-reference)
+to look up individual signature rules.
 
 ## Choose a representation
 
@@ -123,77 +125,22 @@ Both failures return an empty signature.
 
 ## Contextual numeric literals
 
-See the [contextual inference proposal](contextual-inference.md) for
-operand constraints and shared expressions. The sublanguage checks
-root compatibility separately using the proposed [root helper](type-checker.md#checking-a-root-in-the-sublanguage).
+In `x == 0`, where `x` has type `fixed<8>`, the literal takes the type
+of `x`. The comparison itself produces a Boolean. The two decisions
+are independent.
 
-The checker binds numeric literals at typed array elements and in
-equality and inequality comparisons. The checker takes
-a `const std::vector<Signature> &variables` argument and looks up each
-variable directly by UID, including when the root is a single variable.
-The host registry does not supply variable bindings.
+| Unconstrained operand | Compatible concrete target |
+| --- | --- |
+| `INTEGER` | Signed or unsigned integer, `fixed` or `ufixed` |
+| `REAL` | `fixed` or `ufixed` |
+| `BOOL` | Registered Boolean |
+| `WIRE` | Registered wire |
 
-Numeric literals have unlimited width and precision for type inference.
-They constrain neither the width nor the precision of other operands.
-Track whether a literal is integer or real until its use supplies a
-compatible concrete type. An unconstrained literal is a valid intermediate
-result. An empty signature still indicates a failure.
-
-| Literal | Explicit integer type | Concrete `fixed` or `ufixed` | Future floating-point type |
-| --- | --- | --- | --- |
-| Integer, such as `1` | Yes | Yes | No |
-| Real, such as `1.0` | No | Yes | Yes |
-
-There is currently no floating-point built-in. The value overload of
-`bindConstant` warns when a valid numeric constant falls between adjacent
-fixed-point values. For example, binding `1.25` to `fixed<8,-1,2>` warns
-and stores `1.0` with the requested signature. Signature-only
-checks and targets with unavailable encoding details skip the warning.
-The same overload checks integer and fixed-point ranges before rounding.
-If a binding both loses precision and overflows, it emits one warning.
-For example, `127.25` exceeds the maximum of `fixed<8>` and falls between
-two integer steps. The bound value is `127.0`.
-
-After checking for loss, `convertNumeric` rounds toward negative infinity
-to a multiple of `radix^offset`, then wraps the step count modulo
-`radix^width`. Signed encodings interpret the upper half as negative.
-At spacing 0.5, `1.75` becomes `1.5` and `-1.75` becomes `-2.0`.
-The helper leaves nonvalid inputs and unknown encodings unchanged.
-Only the consuming copy changes. Other uses retain the original value.
-
-For integers, the checker tests divisibility by the radix once per positive
-offset step. For reals, it checks whether the nearest representable step
-rounds back to the stored `double`. This accepts `1.2` at decimal spacing
-0.1. It cannot recover precision already lost during parsing or folding.
-See the [binding contract](contextual-inference.md#numeric-compatibility-and-diagnostics).
-
-### Propagate the expected type
-
-Infer operand types separately from the operation's result. For example,
-given `x` of type `fixed<8>` and `flag` of type `bool`, these uses provide
-different contexts.
-
-| Expression | Binding of the constant result | Expression result |
-| --- | --- | --- |
-| `x == 0` | `0` adopts `fixed<8>` from `x` | `bool` |
-| `flag ? x : 1.5` | `1.5` adopts `fixed<8>` from the other branch | `fixed<8>` |
-| `1 + 2` alone | Both remain unconstrained integers | Unconstrained integer |
-| `x == (1 + 2)` | The exact integer result `3` adopts `fixed<8>` | `bool` |
-
-Evaluate each unconstrained numeric constant expression with unlimited
-width and precision before binding its result. The consumer's width
-and precision never constrain the intermediate operations.
-When consumers need different types, duplicate the evaluated constant
-and bind each copy to its target. See [shared expressions](contextual-inference.md#shared-expressions).
-An assignment destination, a function parameter, an array's declared
-element type or a structure member can supply that context. Operators
-can also supply it through their operand rules. A Boolean condition
-still requires a scalar `bool`.
-
-Once literals have a type, apply the usual strict checks. Already typed
-values keep their signatures. For example, accepting `0` beside `x` does
-not allow a variable of another fixed-point specialization to compare
-equal to `x` through an implicit cast.
+Different concrete types require an explicit conversion. Two unbound
+operands that need a common type must have the same kind. For examples
+of [shared expressions](contextual-inference.md#shared-expressions)
+and [precision warnings](contextual-inference.md#numeric-compatibility-and-diagnostics),
+see the contextual inference guide.
 
 ## Identity and resolution
 
@@ -280,27 +227,8 @@ Reconsider those operations once their identities are known.
 
 ### Implementation status
 
-The [checker](type-checker.md) accepts scalar constants, variables and
-identity, validity, wire and Boolean operations, constant arithmetic
-and concrete invocations. It checks typed arrays, indexing, slicing and
-member selections, folds constants in place and updates the supplied roots. Other rules remain
-standalone helpers.
-The [signature helpers](../arithmetic/type.h) operate on signatures
-supplied by their caller. Evaluating an expression does not run a
-graph-wide type check. The milestones in [TODO](../TODO) section 4
-track these separately.
-
-| Area | Implemented | Pending |
-| --- | --- | --- |
-| Constants | Scalar kinds, common constant type, scalar constant binding | Unlimited precision and binding for other consumers |
-| Operators | Identity, validity, wire and Boolean gates, constant arithmetic, equality, inequality and explicit constructor casts and standalone ternary inference | Graph-level ternary checking, truthiness, ordering and concrete arithmetic |
-| Aggregates | Typed array construction, member resolution, indexing and slicing during traversal | Structure construction |
-| Templates and calls | Substitution, invocation folding, overload selection and dispatch by specialization ID | Dependent defaults and tuple results |
-| Expressions and statements | Multi-root traversal, inline folding and invocation resolution | Further operation dispatch, assignment and guard checking |
-
-The [architecture guide](architecture.md#expression-type-inference)
-explains the interaction with constant folding. [BUGS](../BUGS) T01–T04
-lists reproducible discrepancies and diagnostic issues.
+See the [checker coverage table](type-checker.md#operation-coverage) for
+which rules run during traversal. Evaluating a graph skips type checking.
 
 [`areSame` and `order`](../arithmetic/value.cpp) diagnose unresolved type
 and term comparisons. After a diagnostic they return false and zero,
@@ -432,6 +360,11 @@ The example only implements type lookup and classification. See the
 [call resolution design](typeset-proposal.md) for examples and
 [graph resolution](type-checker.md#graph-resolution) for single-output calls.
 
+## Operator reference
+
+These helpers take signatures. For a graph, run [`checkTypes`](type-checker.md)
+so it also resolves names, converts operands and updates roots.
+
 ### Infer the identity result
 
 `arithmetic::ident(receiver)` preserves the kind, registry ID and all
@@ -505,13 +438,10 @@ expressions that could erase those conversions.
 ### Infer equality and inequality
 
 `checkTypes` dispatches both comparisons through the signature helpers.
-It folds constant comparisons in place. Two unbound numeric literals
-retain their original payloads for exact comparison. If only one operand
-is unconstrained, the checker stores the other operand's signature on a
-local copy of that literal. This never permits a conversion between
-different concrete types.
+A concrete operand supplies the target for a compatible unconstrained
+operand. The checker [binds a constant copy or inserts a runtime cast](contextual-inference.md#explicit-conversions-at-each-use).
 
-For two unconstrained constants, `equal(lhs, rhs, types)` and
+For two unconstrained operands, `equal(lhs, rhs, types)` and
 `notEqual(lhs, rhs, types)` check compatibility with `commonType` and
 return an unconstrained `Signature::BOOL`. An empty `TypeSet()` suffices.
 For example, `1 == 2` has operand kind `INTEGER` and result kind `BOOL`.
@@ -563,7 +493,7 @@ See [cast implementation status](type-checker.md#casts-today-and-planned-work).
 
 ### Infer a ternary result
 
-For `condition ? a : b`, call `ternary(condition, a, b, types)` with
+**Signature helper only.** For `condition ? a : b`, call `ternary(condition, a, b, types)` with
 the three operand signatures. The condition must be a scalar Boolean.
 A constant `BOOL` needs no registry. A concrete condition must match
 the registered `bool`. A wire cannot serve as the condition.
@@ -634,7 +564,7 @@ physical lowering. Type inference preserves all dimensions.
 
 In an expression, the first operand must resolve to a type identifier.
 A variable of the same type cannot serve as the declaration. The checker
-binds compatible scalar literals on copies of the payload operands, then
+binds literal copies or inserts casts for compatible runtime operands, then
 checks the complete signatures with the helper above. Concrete elements
 must match exactly. A `fixed<16>` variable cannot initialize a `fixed<8>`
 element, even though both types accept the literal `1.5`.

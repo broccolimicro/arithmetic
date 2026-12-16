@@ -2773,6 +2773,76 @@ struct ArithmeticRegistry : BooleanTyping {
 	}
 };
 
+TEST_F(ArithmeticRegistry, TidyPreservesSharedRootAndNestedSignatures) {
+	for (bool retainSums : {false, true}) {
+		SimpleOperationSet ops;
+		Operand x = Operand::varOf(0);
+		Operand a = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+		Operand b = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+		Operand difference = ops.pushExpr(Operation(Operation::SUBTRACT, {a, b}));
+		vector<Operand> roots = {difference};
+		if (retainSums) {
+			roots.insert(roots.end(), {a, b});
+		}
+		Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+		checkTypes(ops, roots, {byte}, *this);
+		Signature sum = ops.getExpr(difference.index)->operands.front().signature();
+		ASSERT_EQ(sum.width, 9);
+		roots = tidy(ops, roots).map(roots);
+		ASSERT_EQ(ops.size(), 2u);
+		ASSERT_EQ(roots.size(), retainSums ? 3u : 1u);
+		const Operation *consumer = ops.getExpr(roots[0].index);
+		ASSERT_NE(consumer, nullptr);
+		ASSERT_EQ(consumer->operands.size(), 2u);
+		for (const Operand &edge : consumer->operands) {
+			EXPECT_TRUE(edge == consumer->operands.front());
+			EXPECT_EQ(edge.signature().width, 9);
+			EXPECT_EQ(edge.signature().id, sum.id);
+		}
+		for (size_t i = 1; i < roots.size(); ++i) {
+			EXPECT_TRUE(roots[i] == consumer->operands.front());
+			EXPECT_EQ(roots[i].signature().width, 9);
+			EXPECT_EQ(roots[i].signature().id, sum.id);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, TidyPreservesSignaturesOnRootOnlyDuplicates) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operation add(Operation::ADD, {x, x});
+	vector<Operand> roots = {ops.pushExpr(add), ops.pushExpr(add)};
+	Signature fixed = numeric(Signature::REAL, 8, -3, 10, true, 1);
+	auto inferred = checkTypes(ops, roots, {fixed}, *this);
+	auto mapping = tidy(ops, roots);
+	ASSERT_EQ(ops.size(), 1u);
+	for (const Operand &root : roots) {
+		Signature result = mapping.map(root).signature();
+		ASSERT_FALSE(result.empty());
+		EXPECT_TRUE(result == inferred.front());
+		EXPECT_EQ(result.width, 9);
+		EXPECT_EQ(result.offset, -3);
+		EXPECT_EQ(result.radix, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(OperandCache, TidySharesUncheckedResults) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operation add(Operation::ADD, {x, x});
+	vector<Operand> roots = {ops.pushExpr(add), ops.pushExpr(add)};
+	roots = tidy(ops, roots).map(roots);
+	ASSERT_EQ(roots.size(), 2u);
+	EXPECT_EQ(ops.size(), 1u);
+	EXPECT_TRUE(roots[0] == roots[1]);
+	EXPECT_TRUE(roots[0].signature().empty());
+	EXPECT_TRUE(roots[1].signature().empty());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined) {
 	Signature type = numeric(Signature::REAL, 12, -3, 10, true, 7);
 	type.bounds = {2, 4};

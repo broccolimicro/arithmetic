@@ -45,6 +45,18 @@ removes redundant operations, shares identical computations, and discards
 unreachable operations. Keep the graph acyclic and supply every root that
 must survive cleanup.
 
+Duplicate elimination assumes structurally identical operations in a
+correctly checked graph have the same result signature. Conversions
+at individual uses are explicit casts. When `tidy` redirects an input
+or a supplied root to a shared producer, it preserves the reference's
+[cached signature](type-checker.md#operand-signature-cache) in the
+returned mapping. Unchecked duplicates can still merge.
+
+For example, two checked copies of `x + x` for an unsigned eight-bit
+`x` share one operation and retain nine-bit references. This guarantee
+covers duplicate elimination only. Flattening and sorting can still
+change the inferred width or type family (T11 in [BUGS](../BUGS)).
+
 Within a node, [`Operation::tidy`](../arithmetic/operation.cpp) sorts
 commutative inputs by operand kind, with constants first and variables
 ordered by UID. It folds adjacent constants from left to right for

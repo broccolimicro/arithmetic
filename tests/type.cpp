@@ -1117,6 +1117,76 @@ TEST_F(BooleanTyping, ScalarLiteralReportsUnsupportedKinds) {
 	expectFailure(scalarLiteral(Value::undef()), false);
 }
 
+TEST_F(BooleanTyping, OrderingChecksKindsAndConcreteRadices) {
+	Signature integer(Signature::INTEGER), real(Signature::REAL), flag(Signature::BOOL, boolId);
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature fixed = numeric(Signature::REAL, 16, -3, 2, true, 2);
+	Signature decimal = numeric(Signature::REAL, 8, -1, 10, false, 3);
+	for (auto op : {Operation::LESS, Operation::LESS_EQUAL, Operation::GREATER, Operation::GREATER_EQUAL}) {
+		expectFailure(Operation::getSignature(op, {integer}), false);
+		expectFailure(Operation::getSignature(op, {integer, byte}), false);
+		for (auto kind : {integer, real}) {
+			EXPECT_TRUE(Operation::getSignature(op, {kind, kind}) == Signature(Signature::BOOL));
+			EXPECT_TRUE(Operation::getSignature(op, {kind, fixed}, *this) == flag);
+			expectFailure(Operation::getSignature(op, {kind, kind, kind}), false);
+		}
+		EXPECT_TRUE(Operation::getSignature(op, {byte, fixed}, *this) == flag);
+		EXPECT_TRUE(Operation::getSignature(op, {fixed, byte}, *this) == flag);
+		EXPECT_TRUE(Operation::getSignature(op, {decimal, integer}, *this) == flag);
+		expectFailure(Operation::getSignature(op, {decimal, fixed}, *this), true);
+		expectFailure(Operation::getSignature(op, {integer, real}, *this), true);
+		expectFailure(Operation::getSignature(op, {real, byte}, *this), true);
+		for (auto bad : {Signature(Signature::BOOL), Signature(Signature::WIRE), Signature(Signature::TYPE, 7),
+				Signature(Signature::TERM, 8), Signature(Signature::INTEGER, 9, {2})}) {
+			expectFailure(Operation::getSignature(op, {byte, bad}, *this), true);
+		}
+	}
+}
+
+TEST_F(BooleanTyping, OrderingPreservesLargeLiteralsAndFoldsMixedPayloads) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature flag(Signature::BOOL, boolId);
+	Value fraction = Value::realOf(-0.25);
+	fraction.signature = numeric(Signature::REAL, 8, -2, 2, true, 2);
+	vector<Operand> roots;
+	for (auto op : {Operation::LESS, Operation::LESS_EQUAL, Operation::GREATER, Operation::GREATER_EQUAL}) {
+		roots.push_back(ops.pushExpr(Operation(op, {Operand::varOf(0), 1000})));
+		roots.push_back(ops.pushExpr(Operation(op, {fraction, 0})));
+		roots.push_back(ops.pushExpr(Operation(op, {0, 0})));
+	}
+	auto results = checkTypes(ops, roots, {byte}, *this);
+	for (size_t i = 0; i < roots.size(); i += 3) {
+		EXPECT_TRUE(results[i] == flag);
+		EXPECT_TRUE(results[i+1] == flag);
+		EXPECT_TRUE(results[i+2] == Signature(Signature::BOOL));
+		ASSERT_TRUE(roots[i].isExpr());
+		EXPECT_TRUE(ops.getExpr(roots[i].index)->operands[1] == Operand::intOf(1000));
+		EXPECT_TRUE(sameData(evaluate(ops, roots[i], State(0, Value::intOf(255))).val, Value::boolOf(i < 6)));
+		ASSERT_TRUE(roots[i+1].isConst());
+		EXPECT_TRUE(sameData(roots[i+1].cnst, Value::boolOf(i < 6)));
+		EXPECT_TRUE(roots[i+2] == Operand::boolOf(i == 3 or i == 9));
+	}
+	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == results);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, OrderingComparesMixedPayloadsWithoutRounding) {
+	Value larger = Value::intOf(9007199254740993LL);
+	Value smaller = Value::realOf(0x1p53);
+	EXPECT_TRUE((larger > smaller).isTrue());
+	EXPECT_TRUE((smaller < larger).isTrue());
+	EXPECT_TRUE(sameData(larger <= smaller, Value::boolOf(false)));
+	EXPECT_TRUE(sameData(smaller >= larger, Value::boolOf(false)));
+	EXPECT_TRUE((Value::intOf(INT64_MAX) < Value::realOf(0x1p63)).isTrue());
+	EXPECT_TRUE((Value::realOf(-0x1p63) >= Value::intOf(INT64_MIN)).isTrue());
+	for (Value input : {Value::gnd(Value::REAL), Value::U(Value::REAL), Value::X(Value::REAL)}) {
+		Value result = larger <= input;
+		EXPECT_EQ(result.type, Value::BOOL);
+		EXPECT_EQ(result.state, input.state);
+	}
+}
+
 TEST_F(BooleanTyping, SignTestRequiresOneNumericScalar) {
 	Signature integer(Signature::INTEGER);
 	expectFailure(Operation::getSignature(Operation::NEGATIVE, {}), false);

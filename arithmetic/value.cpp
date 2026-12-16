@@ -2,6 +2,7 @@
 
 #include <common/message.h>
 #include <cmath>
+#include <functional>
 #include <sstream>
 
 namespace arithmetic
@@ -1115,11 +1116,17 @@ Value operator%(Value v0, Value v1) {
 	return Value::X(v0.type);
 }
 
-static bool equalIntegerReal(int64_t integer, double real) {
-	// Converting the integer to double can round it. Check the exact int64_t
-	// range before converting the real, with 2^63 excluded at the upper end.
-	return real >= -0x1p63 and real < 0x1p63 and std::trunc(real) == real
-		and static_cast<int64_t>(real) == integer;
+// Return the sign of integer - real without rounding the integer to double.
+// Only convert the integral part after checking the exact int64_t boundaries.
+static double compareIntegerReal(int64_t integer, double real) {
+	if (std::isnan(real)) return real;
+	if (real >= 0x1p63) return -1;
+	if (real < -0x1p63) return 1;
+	double whole;
+	double fraction = std::modf(real, &whole);
+	int64_t other = static_cast<int64_t>(whole);
+	if (integer == other) return -fraction;
+	return integer < other ? -1 : 1;
 }
 
 Value operator==(Value v0, Value v1) {
@@ -1162,9 +1169,9 @@ Value operator==(Value v0, Value v1) {
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
 			return Value::boolOf(v0.rval == v1.rval);
 		} else if (v0.type == Value::INT and v1.type == Value::REAL) {
-			return Value::boolOf(equalIntegerReal(v0.ival, v1.rval));
+			return Value::boolOf(compareIntegerReal(v0.ival, v1.rval) == 0);
 		} else if (v0.type == Value::REAL and v1.type == Value::INT) {
-			return Value::boolOf(equalIntegerReal(v1.ival, v0.rval));
+			return Value::boolOf(compareIntegerReal(v1.ival, v0.rval) == 0);
 		}
 	}
 	printf("error: 'operator==' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
@@ -1179,7 +1186,8 @@ Value operator!=(Value v0, Value v1) {
 	return result;
 }
 
-Value operator<(Value v0, Value v1) {
+template<class Compare>
+static Value compareValues(const Value &v0, const Value &v1, Compare compare, const char *op) {
 	if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X(Value::BOOL);
 	} else if (v0.isNeutral() or v1.isNeutral()) {
@@ -1188,75 +1196,35 @@ Value operator<(Value v0, Value v1) {
 		return Value::U(Value::BOOL);
 	} else if (v0.isValid() and v1.isValid()) {
 		if (v0.type == Value::STRING and v1.type == Value::STRING) {
-			return Value::boolOf(v0.sval < v1.sval);
+			return Value::boolOf(compare(v0.sval, v1.sval));
 		} else if (v0.type == Value::INT and v1.type == Value::INT) {
-			return Value::boolOf(v0.ival < v1.ival);
+			return Value::boolOf(compare(v0.ival, v1.ival));
 		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
-			return Value::boolOf(v0.rval < v1.rval);
+			return Value::boolOf(compare(v0.rval, v1.rval));
+		} else if (v0.type == Value::INT and v1.type == Value::REAL) {
+			return Value::boolOf(compare(compareIntegerReal(v0.ival, v1.rval), 0.0));
+		} else if (v0.type == Value::REAL and v1.type == Value::INT) {
+			return Value::boolOf(compare(0.0, compareIntegerReal(v1.ival, v0.rval)));
 		}
 	}
-	printf("error: 'operator<' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
+	printf("error: 'operator%s' not defined for '%s' and '%s'\n", op, v0.ctypeName(), v1.ctypeName());
 	return Value::X(Value::BOOL);
+}
+
+Value operator<(Value v0, Value v1) {
+	return compareValues(v0, v1, std::less<>(), "<");
 }
 
 Value operator>(Value v0, Value v1) {
-	if (v0.isUnstable() or v1.isUnstable()) {
-		return Value::X(Value::BOOL);
-	} else if (v0.isNeutral() or v1.isNeutral()) {
-		return Value::gnd(Value::BOOL);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(Value::BOOL);
-	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::STRING and v1.type == Value::STRING) {
-			return Value::boolOf(v0.sval > v1.sval);
-		} else if (v0.type == Value::INT and v1.type == Value::INT) {
-			return Value::boolOf(v0.ival > v1.ival);
-		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
-			return Value::boolOf(v0.rval > v1.rval);
-		}
-	}
-	printf("error: 'operator>' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X(Value::BOOL);
+	return compareValues(v0, v1, std::greater<>(), ">");
 }
 
 Value operator<=(Value v0, Value v1) {
-	if (v0.isUnstable() or v1.isUnstable()) {
-		return Value::X(Value::BOOL);
-	} else if (v0.isNeutral() or v1.isNeutral()) {
-		return Value::gnd(Value::BOOL);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(Value::BOOL);
-	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::STRING and v1.type == Value::STRING) {
-			return Value::boolOf(v0.sval <= v1.sval);
-		} else if (v0.type == Value::INT and v1.type == Value::INT) {
-			return Value::boolOf(v0.ival <= v1.ival);
-		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
-			return Value::boolOf(v0.rval <= v1.rval);
-		}
-	}
-	printf("error: 'operator<=' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X(Value::BOOL);
+	return compareValues(v0, v1, std::less_equal<>(), "<=");
 }
 
 Value operator>=(Value v0, Value v1) {
-	if (v0.isUnstable() or v1.isUnstable()) {
-		return Value::X(Value::BOOL);
-	} else if (v0.isNeutral() or v1.isNeutral()) {
-		return Value::gnd(Value::BOOL);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(Value::BOOL);
-	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::STRING and v1.type == Value::STRING) {
-			return Value::boolOf(v0.sval >= v1.sval);
-		} else if (v0.type == Value::INT and v1.type == Value::INT) {
-			return Value::boolOf(v0.ival >= v1.ival);
-		} else if (v0.type == Value::REAL and v1.type == Value::REAL) {
-			return Value::boolOf(v0.rval >= v1.rval);
-		}
-	}
-	printf("error: 'operator>=' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X(Value::BOOL);
+	return compareValues(v0, v1, std::greater_equal<>(), ">=");
 }
 
 Value operator&(Value v0, Value v1) {

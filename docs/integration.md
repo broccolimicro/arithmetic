@@ -151,7 +151,7 @@ struct Functions {
     bool isConstExpr(int) const { return false; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
-    Signature::Kind builtinKind(int) const { return Signature::UNKNOWN; }
+    BuiltinType builtinType(int) const { return {}; }
 
     ValRef evaluateCall(int id, std::vector<ValRef> args) {
         assert(id == 17 && args.size() == 1);

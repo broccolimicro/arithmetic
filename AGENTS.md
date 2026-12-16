@@ -203,7 +203,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   the remapped operation. Deprecated `Operation::ARRAY` groups raw values in Flow.
 - Bounds are outermost first. Indexing removes one dimension. Check
   folded indices and defer variable bounds to evaluation. Use the host's
-  `TypeSet::builtinKind(id)` to classify concrete scalar types. Signed and
+  `TypeSet::builtinType(id).kind` to classify concrete scalar types. Signed and
   unsigned integers return `INTEGER`. The current fixed and ufixed adapters return `REAL`.
   Keep the original registry ID for equality. Only `INTEGER` qualifies
   as an index. Integer literals require no registry. Three-input `INDEX`

@@ -9,6 +9,15 @@
 
 namespace arithmetic {
 
+struct BuiltinType {
+	Signature::Kind kind = Signature::UNKNOWN;
+	// Numeric encoding only. Zero width means encoding details are unavailable.
+	int width = 0;
+	int offset = 0;
+	int radix = 2;
+	bool isSigned = false;
+};
+
 // A free call has an empty receiver. For methods, args excludes the receiver.
 // The host validates inputs and returns a stable term ID or a negative ID on failure.
 // Query successful IDs only. Outputs follow declaration order and may be empty.
@@ -20,7 +29,7 @@ _INTERFACE_ARG(TypeSet,
 	(bool, isConstExpr, (int termId) const, (termId)),
 	(int, resolveMember, (int type, string name) const, (type, name)),
 	(Signature, memberType, (int type, int member) const, (type, member)),
-	(Signature::Kind, builtinKind, (int type) const, (type))
+	(BuiltinType, builtinType, (int type) const, (type))
 );
 
 // Infer an unconstrained scalar constant from its value tag alone.

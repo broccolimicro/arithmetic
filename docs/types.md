@@ -82,7 +82,7 @@ identity.
 
 `bindConstant(constant, target, types)` returns the target signature
 for a compatible scalar constant. For numeric constants the helper
-queries `types.builtinKind(target.id)` and applies the [numeric literal
+queries `types.builtinType(target.id).kind` and applies the [numeric literal
 rules](#contextual-numeric-literals). For example, binding `1.0` to
 `fixed<8>` returns the exact registry ID of `fixed<8>`. Binding that same
 literal to an integer type fails. A `BOOL` requires the registered
@@ -323,8 +323,8 @@ struct Registry {
     bool isConstExpr(int) const { return false; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
-    Signature::Kind builtinKind(int type) const {
-        return type == 42 ? Signature::REAL : Signature::UNKNOWN;
+    BuiltinType builtinType(int type) const {
+        return type == 42 ? BuiltinType{Signature::REAL, 12, -2, 2, true} : BuiltinType{};
     }
 };
 
@@ -341,7 +341,7 @@ int main() {
     Signature result = samples.evaluate(inputs, types, Caller());
     assert(result.kind == Signature::TYPE && result.id == 42);
     assert(result.bounds == std::vector<int>{8});
-    assert(types.builtinKind(result.id) == Signature::REAL);
+    assert(types.builtinType(result.id).kind == Signature::REAL);
 
     Signature scalar = fixedSignature(12, -2).evaluateConst(types);
     assert(scalar.id == result.id && scalar.bounds.empty());
@@ -379,13 +379,21 @@ directly.
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
-| `builtinKind(type)` | Classify a registered type ID for intrinsic operations. |
+| `builtinType(type)` | Return the intrinsic classification and numeric encoding for a registered ID. |
 
-`builtinKind` returns a `Signature::Kind`. Signed and unsigned integers
+`builtinType` returns a `BuiltinType`. Its `kind` is a `Signature::Kind`.
+Signed and unsigned integers
 of any width return `INTEGER`. The current `fixed` and `ufixed` adapters return
 `REAL`. Boolean and wire types return `BOOL` and `WIRE` respectively.
 Other registered data types return `TYPE`. An invalid ID returns
 `UNKNOWN` and indicates an internal failure.
+
+For `INTEGER` and `REAL`, the host supplies `width`, `offset`, `radix`
+and `isSigned`. Integers use offset zero and radix two. A fixed-point
+encoding has spacing `radix^offset`. For example, signed `fixed<12,-2,2>`
+has spacing 0.25. Width zero means encoding details are unavailable.
+Ignore the numeric fields for other kinds. The checker currently uses
+only `kind`. Precision and overflow warnings remain pending.
 
 The query leaves the concrete signature unchanged. For example,
 `fixed<8>` and `ufixed<8>` share a classification but retain distinct
@@ -521,7 +529,7 @@ It performs no value conversion. Use `bindConstant` for implicit binding.
 
 For example, converting `fixed<16>` to `fixed<8>` explicitly returns
 the ID of `fixed<8>`. This grants no implicit conversion between the
-two types. The helper uses `builtinKind` when it needs to classify
+two types. The helper uses `builtinType` when it needs to classify
 registered scalars. Missing signatures or unavailable classifications
 produce internal diagnostics. Both failure paths return an empty signature.
 
@@ -628,7 +636,7 @@ and returns the payload. It assumes checking already succeeded.
 For `Expression a` and `Expression i`, build a single selection with
 `a(i)`. The checker accepts scalar integer constants and registered
 integer types. The host classifies each concrete index type through
-`TypeSet::builtinKind` and the checker requires `INTEGER`. An integer
+`TypeSet::builtinType` and the checker requires `INTEGER`. An integer
 literal or a folded integer sum needs
 no registry. Real literals, including `1.0`, are rejected.
 

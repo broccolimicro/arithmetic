@@ -45,7 +45,7 @@ struct TypeSet {
 
     int resolveMember(int type, std::string name) const;
     Signature memberType(int type, int member) const;
-    Signature::Kind builtinKind(int type) const;
+    BuiltinType builtinType(int type) const;
 };
 ```
 

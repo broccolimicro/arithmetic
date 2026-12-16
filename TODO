@@ -96,7 +96,7 @@ The section numbers group related work. Synchronization work in sections
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Cache checked operand signatures (4.2), verify graph edits, then use
+1. Verify cached signatures after graph edits (4.2), then use
    the cache for fixed-width shifts (4.3).
 2. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
@@ -112,10 +112,6 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Populate the operand cache per docs/type-checker.md#operand-signature-cache
-    without changing evaluation. Verify bare and folded roots, shared
-    producers, inserted casts and checkRoot. Inspect encoding fields and
-    bounds directly. Check that operand comparison remains unchanged.
 [ ] Test cache preservation or invalidation through apply, replace, tidy
     and cleanup. Recheck with changed variable signatures at the same
     UIDs and verify refreshed consumers and roots.

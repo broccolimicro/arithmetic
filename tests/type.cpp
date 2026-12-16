@@ -1798,6 +1798,7 @@ TEST_F(RuntimeBinding, BindsLiteralAndPreservesExactReferences) {
 	Operand variable = Operand::varOf(0);
 	fixed.bounds = {2, 3};
 	EXPECT_TRUE(checkRoot(ops, variable, fixed, fixed) == fixed);
+	EXPECT_EQ(variable.signature().bounds, fixed.bounds);
 	Signature wrong = fixed;
 	wrong.bounds = {3, 2};
 	expectFailure(checkRoot(ops, variable, fixed, wrong), true);
@@ -1832,6 +1833,9 @@ TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 			ASSERT_EQ(conversion->func, Operation::CAST);
 			ASSERT_EQ(conversion->operands.size(), 2u);
 			EXPECT_TRUE(conversion->operands.front().cnst.signature == target);
+			EXPECT_TRUE(edge.signature() == target);
+			EXPECT_EQ(conversion->operands.back().signature().kind, Signature::INTEGER);
+			EXPECT_TRUE(conversion->operands.back().signature().isUnconstrained());
 			EXPECT_TRUE(conversion->operands.back() == source);
 		};
 		checkCast(a, 0, narrow);
@@ -1887,6 +1891,7 @@ TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
 	EXPECT_TRUE(ops.getExpr(comparison.index)->operands[0].cnst.signature == wide);
 	EXPECT_TRUE(roots[2] == Operand::intOf(3));
 	EXPECT_TRUE(roots[2].cnst.signature.empty());
+	EXPECT_EQ(roots[2].signature().kind, Signature::INTEGER);
 	EXPECT_TRUE(arithmetic::checkTypes(ops, roots, {wide}, *this) == results);
 	EXPECT_TRUE(is_clean());
 }
@@ -2768,6 +2773,44 @@ struct ArithmeticRegistry : BooleanTyping {
 	}
 };
 
+TEST_F(ArithmeticRegistry, RefreshesOperandSignaturesWithoutChangingReferenceIdentity) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	vector<Operand> roots = {x, sum, negated, Operand::varOf(1), Operand::intOf(7)};
+	for (Signature input : {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
+			numeric(Signature::REAL, 12, -3, 10, true, 2)}) {
+		Signature matrix = input;
+		matrix.bounds = {input.width, 3};
+		auto results = checkTypes(ops, roots, {input, matrix}, *this);
+		ASSERT_EQ(results.size(), roots.size());
+		auto check = [](const Operand &edge, const Operand &original, Signature expected) {
+			Signature actual = edge.signature();
+			ASSERT_FALSE(actual.empty());
+			EXPECT_TRUE(actual == expected);
+			EXPECT_EQ(actual.bounds, expected.bounds);
+			EXPECT_EQ(actual.width, expected.width);
+			EXPECT_EQ(actual.offset, expected.offset);
+			EXPECT_EQ(actual.radix, expected.radix);
+			EXPECT_EQ(actual.isSigned, expected.isSigned);
+			EXPECT_TRUE(edge == original);
+			EXPECT_FALSE(edge < original);
+			EXPECT_FALSE(original < edge);
+		};
+		check(roots[0], x, input);
+		check(roots[1], sum, results[1]);
+		check(roots[2], negated, results[2]);
+		check(roots[3], Operand::varOf(1), matrix);
+		check(roots[4], Operand::intOf(7), Signature::INTEGER);
+		for (const Operand &edge : ops.getExpr(sum.index)->operands) {
+			check(edge, x, input);
+		}
+		check(ops.getExpr(negated.index)->operands.front(), sum, results[1]);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, NarrowsOnlyTheAssignedUseOfASharedSum) {
 	SimpleOperationSet ops;
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
@@ -2784,6 +2827,9 @@ TEST_F(ArithmeticRegistry, NarrowsOnlyTheAssignedUseOfASharedSum) {
 	const Operation *conversion = ops.getExpr(roots[0].index);
 	EXPECT_EQ(conversion->func, Operation::CAST);
 	EXPECT_TRUE(conversion->operands.back() == roots[1]);
+	EXPECT_EQ(conversion->operands.back().signature().width, 9);
+	EXPECT_EQ(roots[0].signature().width, 8);
+	EXPECT_EQ(roots[1].signature().width, 9);
 	vector<Signature> expected = {byte, inferred[1]};
 	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == expected);
 	State state(0, Value::intOf(200));

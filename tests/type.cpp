@@ -1117,6 +1117,54 @@ TEST_F(BooleanTyping, ScalarLiteralReportsUnsupportedKinds) {
 	expectFailure(scalarLiteral(Value::undef()), false);
 }
 
+TEST_F(BooleanTyping, SignTestRequiresOneNumericScalar) {
+	Signature integer(Signature::INTEGER);
+	expectFailure(Operation::getSignature(Operation::NEGATIVE, {}), false);
+	expectFailure(Operation::getSignature(Operation::NEGATIVE, {integer, integer}), false);
+	expectFailure(Operation::getSignature(Operation::NEGATIVE, {numeric(Signature::INTEGER, 8)}), false);
+	for (Signature bad : {Signature(Signature::BOOL), Signature(Signature::WIRE),
+			Signature(Signature::TYPE, 7), Signature(Signature::TERM, 8), Signature(Signature::INTEGER, 9, {2})}) {
+		expectFailure(Operation::getSignature(Operation::NEGATIVE, {bad}, *this), true);
+	}
+}
+
+TEST_F(BooleanTyping, SignTestOfRuntimeChoiceRemainsUnconstrained) {
+	SimpleOperationSet ops;
+	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), -1, 1}));
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATIVE, {choice}))};
+	auto results = checkTypes(ops, roots, {{Signature::BOOL, boolId}}, *this);
+	EXPECT_TRUE(results.front() == Signature(Signature::BOOL));
+	ASSERT_TRUE(roots.front().isExpr());
+	for (bool flag : {true, false}) {
+		EXPECT_EQ(evaluate(ops, roots.front(), State(0, Value::boolOf(flag))).val.isTrue(), flag);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, SignTestFoldsAndChecksRuntimeInputs) {
+	for (Value input : {Value::intOf(-1), Value::intOf(0), Value::realOf(-0.25), Value::realOf(0.5),
+			Value::gnd(Value::REAL), Value::U(Value::REAL), Value::X(Value::REAL)}) {
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATIVE, {input})),
+			ops.pushExpr(Operation(Operation::NEGATIVE, {Operand::varOf(0)}))};
+		Signature source = input.type == Value::REAL ? numeric(Signature::REAL, 8, -2, 2, true)
+			: numeric(Signature::INTEGER, 8, 0, 2, input.ival < 0);
+		auto results = checkTypes(ops, roots, {source}, *this);
+		EXPECT_TRUE(results[0] == Signature(Signature::BOOL));
+		EXPECT_TRUE(results[1] == Signature(Signature::BOOL, boolId));
+		ASSERT_TRUE(roots[0].isConst());
+		Value folded = roots[0].cnst;
+		EXPECT_EQ(folded.type, Value::BOOL);
+		EXPECT_EQ(folded.state, input.state);
+		if (input.isValid()) {
+			EXPECT_EQ(folded.isTrue(), input.type == Value::REAL ? input.rval < 0 : input.ival < 0);
+		}
+		EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, input)).val, folded));
+		EXPECT_TRUE(checkTypes(ops, roots, {source}, *this) == results);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, BooleanDispatchChecksArityAndConstantKinds) {
 	Signature flag(Signature::BOOL);
 	for (auto func : {Operation::BOOLEAN_NOT, Operation::BOOLEAN_AND,

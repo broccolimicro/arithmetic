@@ -227,10 +227,10 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 
 ### Where to resume operator checking
 
-- The next small operator is `NEGATIVE` (the Boolean sign test `ltz`).
-  `NEGATION` is arithmetic minus. Check dispatch in `Operation::getSignature`
-  and `checkOperation`, then test folding and runtime evaluation in
-  [type tests](tests/type.cpp). Sign tests need no new numeric family.
+- Next up are ordering comparisons. The checked `NEGATIVE` sign test
+  (`isNegative`, printed as `ltz`) uses a zero matching the payload.
+  Review mixed integer and real payloads in both evaluators before
+  enabling ordering. `NEGATION` is arithmetic minus.
 - `checkRoot` currently preserves exact concrete matches and binds
   compatible unconstrained results. Conversion between distinct concrete
   numeric types at assignment is planned. Allow narrowing there, warn

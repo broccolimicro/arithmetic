@@ -410,6 +410,18 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 	return booleanGate(args, types);
 }
 
+Signature isNegative(Signature receiver, TypeSet types) {
+	if (receiver.empty()) {
+		internal("", "unresolved sign test operand", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (not receiver.bounds.empty() or (receiver.kind != Signature::INTEGER and receiver.kind != Signature::REAL)) {
+		error("", "sign test requires a numeric scalar", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return receiver.isUnconstrained() ? Signature(Signature::BOOL) : scalarBool(types);
+}
+
 Signature equal(Signature lhs, Signature rhs, TypeSet types) {
 	if (lhs.isUnconstrained() and rhs.isUnconstrained()) {
 		if (commonType(lhs, rhs).empty()) {

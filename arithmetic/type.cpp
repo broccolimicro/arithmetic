@@ -414,6 +414,53 @@ static bool numericScalar(const Signature &sig) {
 	return sig.bounds.empty() and (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL);
 }
 
+Signature negation(Signature receiver, TypeSet types) {
+	if (receiver.empty()) {
+		internal("", "unresolved negation operand", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (not numericScalar(receiver)) {
+		error("", "negation requires a numeric scalar", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (receiver.isUnconstrained()) {
+		return receiver;
+	}
+	if (receiver.width <= 0 or receiver.radix < 2) {
+		internal("", "missing numeric encoding for negation of type " + std::to_string(receiver.id), __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	// Signed odd-radix ranges are symmetric. All other ranges need one more digit.
+	if (receiver.isSigned and receiver.radix % 2 != 0) {
+		return receiver;
+	}
+	if (receiver.width == std::numeric_limits<int>::max()) {
+		error("", "negation result width exceeds the supported range", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (types.empty()) {
+		internal("", "cannot resolve widened negation without a type registry", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature encoding = receiver;
+	encoding.id = -1;
+	encoding.width++;
+	encoding.isSigned = true;
+	Signature result = types.resolveNumeric(receiver.id, encoding);
+	if (result.empty()) {
+		error("", "no signed specialization for negation of type " + std::to_string(receiver.id)
+			+ " at width " + std::to_string(encoding.width), __FILE__, __LINE__);
+		return result;
+	}
+	if (not result.isConcrete() or not result.bounds.empty() or result.kind != encoding.kind
+			or result.width != encoding.width or result.offset != encoding.offset
+			or result.radix != encoding.radix or not result.isSigned) {
+		internal("", "registry returned an incompatible negation result", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return result;
+}
+
 Signature ordering(Signature lhs, Signature rhs, TypeSet types) {
 	if (lhs.empty() or rhs.empty()) {
 		internal("", "unresolved ordering operand", __FILE__, __LINE__);

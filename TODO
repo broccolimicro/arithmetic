@@ -121,11 +121,9 @@ Recommended order
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 [ ] Specify truthiness and implement its signature rule.
-[ ] Exercise TypeSet::resolveNumeric during concrete negation. Check
-    signed counterparts and failed lookup. For addition, verify selection
-    of the leftmost concrete numeric operand in 1 + x and x + 1.
-[ ] Implement sufficient-width negation, addition, subtraction and
-    multiplication per docs/numeric-inference.md. Test mixed widths,
+[ ] Implement sufficient-width addition, subtraction and multiplication
+    per docs/numeric-inference.md. Pass the leftmost concrete numeric
+    operand's ID to resolveNumeric in 1 + x and x + 1. Test mixed widths,
     signedness, offsets, explicit radix conversion and carry preservation.
 [ ] Infer literal ranges before binding. Decide how to represent runtime
     bounds separately from Signature. Test x + 1000 and x + (flag ? 1000 : 2000).

@@ -230,8 +230,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Ordering compares numeric scalars directly across same-radix concrete
   families. Keep operands unbound so `uint<8> x < 1000` preserves 1000.
   Both evaluators share mixed payload comparison in value.cpp.
-  Concrete negation is the next small use of `TypeSet::resolveNumeric`.
-  The interface is tested directly. No operator calls it yet.
+  Concrete negation uses `TypeSet::resolveNumeric` to widen by one
+  signed digit. Signed odd-radix inputs retain their original ID.
+  Check encoding fields explicitly since signature equality ignores them.
 - `checkRoot` currently preserves exact concrete matches and binds
   compatible unconstrained results. Conversion between distinct concrete
   numeric types at assignment is planned. Allow narrowing there, warn

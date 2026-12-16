@@ -70,9 +70,9 @@ A host without numeric types can always return an empty signature.
 
 For example, two unsigned families can each have a signed nine-bit
 counterpart. The same encoding request yields different IDs depending
-on which family the caller selects. The interface is available today.
-[Concrete arithmetic](numeric-inference.md) will supply the leftmost
-concrete numeric operand's ID when inferring a result.
+on which family the caller selects. [Negation](numeric-inference.md#negation)
+uses the input type ID when widening. Binary arithmetic will use the
+leftmost concrete numeric operand's ID.
 
 ## Planned registry queries
 

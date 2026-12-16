@@ -129,7 +129,13 @@ Recommended order
 [ ] Implement fixed-width bitwise shifts. For uint<8> x = 200, verify
     x << 1 and x << n with n = 1 both yield 144. Widening to nine bits
     before shifting yields 400. Widening after shifting yields 144.
-    Define signed right shift and invalid counts before implementation.
+    Initially restrict the shifted operand to radix 2. Require an integer
+    count. Right shifts sign-fill signed values. All other shifts zero-fill.
+    Counts at least as large as the width fill the entire result. Reject
+    known negative counts at compile time and return X for negative counts
+    at runtime. Decide how checked shifts retain the encoding for evaluation.
+[ ] Revisit shifts for nonbinary encodings and consider reversing the
+    direction for negative counts.
 [ ] Implement division and remainder. Verify runtime zero-divisor behavior.
 [ ] Implement widened fixed-point inverse per docs/numeric-inference.md.
     Check both signs at the smallest nonzero magnitude and both range

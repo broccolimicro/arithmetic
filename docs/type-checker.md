@@ -6,8 +6,8 @@ A root that used to point to an addition may now hold its sum directly.
 
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker
-currently discards intermediate signatures after traversal. The graph keeps the IDs, member
-positions and conversions it needs for execution.
+caches [input signatures](#operand-signature-cache) on the updated graph
+alongside the IDs, member positions and conversions needed for execution.
 
 ## Entry points
 
@@ -61,10 +61,11 @@ repeating the same diagnostic. The checker skips unreachable operations.
 
 ## Operand signature cache
 
-**Agreed design, pending implementation.** Keep returning only root
-signatures. Also store the inferred signature on each operand in the
-checked graph so evaluation, rewriting and lowering can inspect the
-inputs of an operation without repeating inference.
+After a successful check, use `operand.signature()` on the updated graph
+to inspect a data input or root without repeating inference. The checker
+still returns only root signatures. Evaluation does not yet consume the
+cache. Until graph transformations preserve or invalidate it consistently,
+rerun `checkTypes` after editing the graph.
 
 For example, if `a` and `b` are both `uint<8>`, the sum in
 `(a + b) << n` needs nine bits. The shift reads `uint<9>` from its
@@ -87,8 +88,9 @@ left operand even when the runtime sum happens to fit in eight bits.
 - Graph edits must preserve valid signatures or invalidate affected
   operands and downstream results, including roots. Recheck invalidated
   graphs before any consumer relies on the cache.
-- Use checked operand signatures for [encoding-sensitive evaluation](evaluation.md#input-encodings).
-  Runtime values can carry stale signatures. No dynamic type checking
+- Planned [encoding-sensitive evaluation](evaluation.md#input-encodings)
+  will use checked operand signatures. Runtime values can carry stale
+  signatures. No dynamic type checking
   or registry lookup is needed to recover an input encoding.
 
 See [cache storage and writeback](implementation-details.md#operand-cache-storage)

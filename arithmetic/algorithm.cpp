@@ -552,7 +552,9 @@ static Signature bindOperand(Operation &curr, size_t index, Signature source, Si
 }
 
 static Operand insertCast(OperationSet operations, Operand source, Signature target) {
-	return operations.pushExpr(Operation(Operation::CAST, {Value::typeOf("", target), source}));
+	Operand result = operations.pushExpr(Operation(Operation::CAST, {Value::typeOf("", target), source}));
+	result.cnst.signature = target;
+	return result;
 }
 
 Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, Signature target, TypeSet types) {
@@ -563,11 +565,15 @@ Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, 
 	if (inferred.isUnconstrained() and target.isConcrete()) {
 		Signature bound = bindOperand(root, inferred, target, types);
 		if (not bound.empty() and not root.isConst()) {
+			root.cnst.signature = inferred;
 			root = insertCast(operations, root, bound);
 		}
 		return bound;
 	}
 	if (target.isConcrete() and inferred == target) {
+		if (root.isVar() or root.isExpr()) {
+			root.cnst.signature = inferred;
+		}
 		return target;
 	}
 	if (inferred.isConcrete() and target.isConcrete() and numericScalar(inferred) and numericScalar(target)) {
@@ -578,6 +584,7 @@ Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, 
 			if (root.isConst()) {
 				bindNumeric(root.cnst, target);
 			} else {
+				root.cnst.signature = inferred;
 				root = insertCast(operations, root, target);
 			}
 			return target;
@@ -753,6 +760,15 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 	return outputs.front();
 }
 
+// Refresh references after remapping. Constant signatures are part of their identity.
+static void cacheInputs(Operation &op, const vector<Signature> &variables, const vector<Signature> &expressions) {
+	for (Operand &arg : op.operands) {
+		if (arg.isVar() or arg.isExpr()) {
+			arg.cnst.signature = arg.getSignature(variables, expressions);
+		}
+	}
+}
+
 static Signature checkOperation(OperationSet operations, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
@@ -765,6 +781,9 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		});
 		if (curr.func != Operation::INVOKE) {
 			Signature result = failed ? Signature(Signature::UNKNOWN) : checkCall(curr, variables, expressions, types);
+			if (not result.empty()) {
+				cacheInputs(curr, variables, expressions);
+			}
 			operations.setExpr(curr);
 			if (result.empty()) {
 				return result;
@@ -842,8 +861,10 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		} else if (label.type == Value::LABEL) {
 			label.memberIndex = -1;
 		}
-		// Label equality ignores the cached position, including a cleared index.
-		operations.setExpr(curr);
+		if (result.empty()) {
+			// Preserve a cleared member index even on failure.
+			operations.setExpr(curr);
+		}
 	} else if (curr.func == Operation::INDEX) {
 		if (curr.operands.size() != 2 and curr.operands.size() != 3) {
 			internal("", "index expects a receiver, start and optional length", __FILE__, __LINE__);
@@ -903,13 +924,13 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		replacements.set(curr.op(), Operand(value));
 	}
 	// Finish validating the consumer before adding nodes. pushExpr may invalidate original.
-	if (curr.func != Operation::MEMBER and (not casts.empty() or curr.operands != original.operands)) {
-		for (const auto &[index, target] : casts) {
-			Operand &source = curr.operands[index];
-			source = insertCast(operations, source, target);
-		}
-		operations.setExpr(curr);
+	cacheInputs(curr, variables, expressions);
+	for (const auto &[index, target] : casts) {
+		Operand &source = curr.operands[index];
+		source = insertCast(operations, source, target);
 	}
+	// Reference equality ignores refreshed signatures and member positions.
+	operations.setExpr(curr);
 	return result;
 }
 
@@ -951,6 +972,9 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	for (Operand &root : roots) {
 		results.push_back(root.getSignature(variables, expressions));
 		root = replacements.map(root);
+		if (root.isVar() or root.isExpr()) {
+			root.cnst.signature = results.back();
+		}
 	}
 	eraseFoldedOperations(operations, replacements);
 	return results;

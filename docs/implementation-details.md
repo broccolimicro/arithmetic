@@ -42,10 +42,13 @@ can miss a refreshed or cleared `memberIndex`.
 
 ## Operand cache storage
 
-The planned [operand cache](type-checker.md#operand-signature-cache)
-reuses `Operand::cnst.signature`. Expose it through a read-only
-`Operand::signature()` accessor. Keep `getSignature(variables, expressions)`
-for inference. Only `CONST` uses the rest of the value as a payload.
+The [operand cache](type-checker.md#operand-signature-cache)
+stores variable and expression signatures in `Operand::cnst.signature`.
+Read them through `Operand::signature()`. This accessor returns a copy.
+For unbound scalar literals it derives the kind from the payload tag,
+leaving the stored signature empty so comparison with an unchecked
+literal still works. Use `getSignature(variables, expressions)` for
+inference. Only `CONST` uses the rest of the value as a payload.
 `VAR` and `EXPR` still use `index` to locate their values. This keeps
 `sizeof(Operand)` unchanged, although each use copies the signature
 and may allocate storage for array bounds.

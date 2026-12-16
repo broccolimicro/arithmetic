@@ -26,9 +26,10 @@ The `types` and `caller` arguments are optional where shown. Pass a
 ## Input encodings
 
 Today the operation evaluators collect values and pass them to static
-helpers that cannot see the original operands. The planned
-[operand cache](type-checker.md#operand-signature-cache) will let constant
-folding and runtime evaluation use the same checked input encodings.
+helpers that cannot see the original operands. The checker populates the
+[operand cache](type-checker.md#operand-signature-cache).
+Passing those encodings to both constant folding and runtime evaluation
+is still planned.
 
 | Operation | What the evaluator needs |
 | --- | --- |

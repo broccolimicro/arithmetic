@@ -111,6 +111,15 @@ Value Operand::getConst(vector<Value> expressions) const {
 	}
 }
 
+Signature Operand::signature() const {
+	// Unbound literals keep their implicit kind so checking preserves constant identity.
+	if (isConst() and cnst.signature.empty() and (cnst.type == Value::INT or cnst.type == Value::REAL
+			or cnst.type == Value::BOOL or cnst.type == Value::WIRE)) {
+		return scalarLiteral(cnst);
+	}
+	return cnst.signature;
+}
+
 Signature Operand::getSignature(const vector<Signature> &variables, const vector<Signature> &expressions) const {
 	switch (type) {
 	case CONST:

@@ -38,10 +38,13 @@ Signature scalarLiteral(const Value &value);
 // Find the common operand type of two unconstrained scalar constants.
 Signature commonType(Signature lhs, Signature rhs);
 
+// Floor to the encoding grid and wrap in radix complement. No registry or diagnostics.
+Value convertNumeric(Value value, BuiltinType target);
+
 // Return the concrete target for a compatible scalar constant without converting its value.
 Signature bindConstant(Signature constant, Signature target, TypeSet types);
 // Bind a caller-owned literal copy. Warn once for known precision loss or overflow.
-// Preserve the payload and leave the entire value unchanged on failure.
+// Convert known numeric encodings and leave the entire value unchanged on failure.
 Signature bindConstant(Value &constant, Signature target, TypeSet types);
 
 // Check an explicit conversion and return the requested target signature.

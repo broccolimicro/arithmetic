@@ -90,7 +90,7 @@ literal to an integer type fails. A `BOOL` requires the registered
 
 The signature overload checks compatibility without modifying a value.
 The `Value &` overload records a successful binding on a caller-owned
-copy. It preserves the payload and leaves the copy unchanged on failure.
+copy. It converts known numeric encodings and leaves the copy unchanged on failure.
 
 ```cpp
 Value zero = Value::intOf(0);
@@ -144,13 +144,19 @@ result. An empty signature still indicates a failure.
 There is currently no floating-point built-in. The value overload of
 `bindConstant` warns when a valid numeric constant falls between adjacent
 fixed-point values. For example, binding `1.25` to `fixed<8,-1,2>` warns
-and preserves the payload `1.25` with the requested signature. Signature-only
+and stores `1.0` with the requested signature. Signature-only
 checks and targets with unavailable encoding details skip the warning.
 The same overload checks integer and fixed-point ranges before rounding.
 If a binding both loses precision and overflows, it emits one warning.
 For example, `127.25` exceeds the maximum of `fixed<8>` and falls between
-two integer steps. Neither warning changes the payload or selects an
-overflow policy.
+two integer steps. The bound value is `127.0`.
+
+After checking for loss, `convertNumeric` rounds toward negative infinity
+to a multiple of `radix^offset`, then wraps the step count modulo
+`radix^width`. Signed encodings interpret the upper half as negative.
+At spacing 0.5, `1.75` becomes `1.5` and `-1.75` becomes `-2.0`.
+The helper leaves nonvalid inputs and unknown encodings unchanged.
+Only the consuming copy changes. Other uses retain the original value.
 
 For integers, the checker tests divisibility by the radix once per positive
 offset step. For reals, it checks whether the nearest representable step

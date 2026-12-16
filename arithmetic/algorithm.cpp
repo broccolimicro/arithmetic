@@ -532,6 +532,15 @@ static bool checkIndexOperand(Signature position, const Operand &operand, TypeSe
 	return true;
 }
 
+// Bind only the remapped copy at this use. Other consumers may need a different type.
+static Signature bindOperand(Operand &operand, Signature target, TypeSet types) {
+	if (not operand.isConst()) {
+		internal("", "expected a folded constant for binding", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return bindConstant(operand.cnst, target, types);
+}
+
 static Signature checkArray(const Operation &original, Operation &curr, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types) {
 	if (curr.operands.empty()) {
@@ -556,13 +565,7 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 			return item;
 		}
 		if (item.isUnconstrained()) {
-			// Bind the remapped copy for this use only, even when the source is shared.
-			Operand &arg = curr.operands[i];
-			if (not arg.isConst()) {
-				internal("", "array element constant was not folded", __FILE__, __LINE__);
-				return Signature(Signature::UNKNOWN);
-			}
-			item = bindConstant(arg.cnst, element, types);
+			item = bindOperand(curr.operands[i], element, types);
 			if (item.empty()) {
 				return item;
 			}
@@ -834,17 +837,12 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		for (const Operand &arg : original.operands) {
 			args.push_back(arg.getSignature(variables, expressions));
 		}
-		result = Operation::getSignature(curr.func, args, types);
-		if (not result.empty() and args[0].isUnconstrained() != args[1].isUnconstrained()) {
-			// The comparison validated the binding. Save it only on this use of the literal.
+		if (args.size() == 2 and not args[0].empty() and not args[1].empty()
+				and args[0].isUnconstrained() != args[1].isUnconstrained()) {
 			size_t literal = args[0].isUnconstrained() ? 0 : 1;
-			Operand &arg = curr.operands[literal];
-			if (not arg.isConst()) {
-				internal("", "comparison constant was not folded", __FILE__, __LINE__);
-				return Signature(Signature::UNKNOWN);
-			}
-			arg.cnst.signature = args[1 - literal];
+			args[literal] = bindOperand(curr.operands[literal], args[1 - literal], types);
 		}
+		result = Operation::getSignature(curr.func, args, types);
 	} else {
 		result = original.getSignature(variables, expressions, types);
 	}

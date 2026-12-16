@@ -360,8 +360,9 @@ an integer to Boolean or truncate a numeric intermediate. Commutative
 flattening, duplicate elimination and general rewriting are separate
 optimizations. See [BUGS](../BUGS) T01–T03.
 
-Typed arrays, equality and inequality bind independent copies of shared
-constants. For a shared `s = 1 + 2`, each comparison checks compatibility
+Typed arrays, equality and inequality use `bindOperand` to call
+`bindConstant` on each remapped copy. Equality checks the resulting
+operand signatures to infer the Boolean result. For a shared `s = 1 + 2`, each comparison checks compatibility
 and records the concrete operand signature on its own copy of `3`.
 The result is independent of the order in which the roots are supplied.
 

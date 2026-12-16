@@ -217,8 +217,8 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 
 - Check both graph INVOKE and declaration evaluation in template.cpp.
   Passing graph tests alone does not verify parameters, defaults or bounds.
-- Trace binding through equality and typed arrays separately. Equality
-  writes the signature directly, bypassing the Value binding overload.
+- Equality, inequality and typed arrays share bindOperand in algorithm.cpp.
+  Test one folded value shared across these uses and a bare root.
 - For registry integration tests use stable specialization IDs. The
   ArithmeticType fixture records type lookups with fresh IDs. Its
   TermRegistry subclass supplies stable term IDs for concrete overloads.

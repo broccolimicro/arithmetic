@@ -9,27 +9,17 @@
 
 namespace arithmetic {
 
-struct BuiltinType {
-	Signature::Kind kind = Signature::UNKNOWN;
-	// Numeric encoding only. Zero width means encoding details are unavailable.
-	int width = 0;
-	int offset = 0;
-	int radix = 2;
-	bool isSigned = false;
-};
-
 // A free call has an empty receiver. For methods, args excludes the receiver.
 // The host validates inputs and returns a stable term ID or a negative ID on failure.
 // Query successful IDs only. Outputs follow declaration order and may be empty.
 _INTERFACE_ARG(TypeSet,
-	(int, resolveType, (std::string type, std::vector<Value> params), (type, params)),
+	(Signature, resolveType, (std::string type, std::vector<Value> params), (type, params)),
 	(int, resolveTerm, (Signature receiver, std::string name, std::vector<Value> params, std::vector<Signature> args),
 		(receiver, name, params, args)),
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
 	(bool, isConstExpr, (int termId) const, (termId)),
 	(int, resolveMember, (int type, string name) const, (type, name)),
-	(Signature, memberType, (int type, int member) const, (type, member)),
-	(BuiltinType, builtinType, (int type) const, (type))
+	(Signature, memberType, (int type, int member) const, (type, member))
 );
 
 // Infer an unconstrained scalar constant from its value tag alone.
@@ -39,7 +29,7 @@ Signature scalarLiteral(const Value &value);
 Signature commonType(Signature lhs, Signature rhs);
 
 // Floor to the encoding grid and wrap in radix complement. No registry or diagnostics.
-Value convertNumeric(Value value, BuiltinType target);
+Value convertNumeric(Value value, const Signature &target);
 
 // Return the concrete target for a compatible scalar constant without converting its value.
 Signature bindConstant(Signature constant, Signature target, TypeSet types);

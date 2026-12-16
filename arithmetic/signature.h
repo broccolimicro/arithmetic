@@ -16,15 +16,24 @@ struct Signature {
 	};
 
 	Kind kind;
-	// Registry ID for TYPE or TERM. Unconstrained constant kinds use -1.
+	// Concrete types and terms have registry IDs. Unconstrained built-ins use -1.
 	int id;
 	// Array dimensions, outermost first. Scalars have no bounds.
 	std::vector<int> bounds;
+
+	// Cached numeric encoding of a resolved TYPE. Width zero means unknown.
+	// Identity remains kind, id and bounds.
+	int width = 0;
+	int offset = 0;
+	int radix = 2;
+	bool isSigned = false;
 
 	Signature(Kind kind, int id=-1, std::vector<int> bounds=std::vector<int>());
 	~Signature();
 
 	bool empty() const;
+	bool isType() const;
+	bool isConcrete() const;
 	bool isUnconstrained() const;
 };
 

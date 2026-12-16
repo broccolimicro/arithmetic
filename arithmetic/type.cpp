@@ -9,7 +9,7 @@
 namespace arithmetic {
 
 Signature::Signature(Kind kind, int id, std::vector<int> bounds) : kind(kind), id(id), bounds(bounds) {
-	if (isUnconstrained()) {
+	if (id < 0 and isType() and kind != TYPE) {
 		this->id = -1;
 	} else if (id < 0) {
 		this->kind = UNKNOWN;
@@ -23,8 +23,16 @@ bool Signature::empty() const {
 	return kind == UNKNOWN or ((kind == TYPE or kind == TERM) and id < 0);
 }
 
+bool Signature::isType() const {
+	return kind == TYPE or kind == INTEGER or kind == REAL or kind == BOOL or kind == WIRE;
+}
+
+bool Signature::isConcrete() const {
+	return isType() and id >= 0;
+}
+
 bool Signature::isUnconstrained() const {
-	return kind == INTEGER or kind == REAL or kind == BOOL or kind == WIRE;
+	return isType() and kind != TYPE and id < 0;
 }
 
 static bool comparable(const Signature &a, const Signature &b) {
@@ -99,9 +107,9 @@ static Signature scalarWire(TypeSet types) {
 	if (types.empty()) {
 		internal("", "cannot resolve wire without a type registry", __FILE__, __LINE__);
 	} else {
-		int wire = types.resolveType("wire", {});
-		if (wire >= 0) {
-			return Signature(Signature::TYPE, wire);
+		Signature wire = types.resolveType("wire", {});
+		if (wire.isConcrete() and wire.kind == Signature::WIRE and wire.bounds.empty()) {
+			return wire;
 		}
 		internal("", "cannot resolve the built-in wire type", __FILE__, __LINE__);
 	}
@@ -151,14 +159,15 @@ static Signature scalarBool(TypeSet types) {
 		internal("", "cannot infer Boolean result without a type registry", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result(Signature::TYPE, types.resolveType("bool", {}));
-	if (result.empty()) {
+	Signature result = types.resolveType("bool", {});
+	if (not result.isConcrete() or result.kind != Signature::BOOL or not result.bounds.empty()) {
 		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
 	}
 	return result;
 }
 
-static bool losesPrecision(const Value &value, BuiltinType target) {
+static bool losesPrecision(const Value &value, const Signature &target) {
 	if (value.type == Value::INT) {
 		// Avoid rounding large integers or overflowing radix^offset.
 		int64_t remaining = value.ival;
@@ -187,7 +196,7 @@ static bool losesPrecision(const Value &value, BuiltinType target) {
 	return (double)(std::round(scaled) * spacing) != value.rval;
 }
 
-static bool overflows(const Value &value, BuiltinType target) {
+static bool overflows(const Value &value, const Signature &target) {
 	long double number = value.type == Value::INT ? (long double)value.ival : value.rval;
 	if (number == 0 or not std::isfinite(number)) {
 		return false;
@@ -215,7 +224,7 @@ static bool overflows(const Value &value, BuiltinType target) {
 	return magnitude > (value.type == Value::REAL ? (double)endpoint : endpoint);
 }
 
-Value convertNumeric(Value value, BuiltinType target) {
+Value convertNumeric(Value value, const Signature &target) {
 	if (not value.isValid() or target.width <= 0 or target.radix < 2
 			or (target.kind != Signature::INTEGER and target.kind != Signature::REAL)
 			or (value.type != Value::INT and value.type != Value::REAL)) {
@@ -264,7 +273,7 @@ Value convertNumeric(Value value, BuiltinType target) {
 	return value;
 }
 
-static void warnBindingLoss(const Value &value, BuiltinType target) {
+static void warnBindingLoss(const Value &value, const Signature &target) {
 	if (not value.isValid() or target.width <= 0 or target.radix < 2
 			or (value.type != Value::INT and value.type != Value::REAL)) {
 		return;
@@ -290,25 +299,15 @@ static Signature checkBinding(Signature constant, Signature target, TypeSet type
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (target.kind != Signature::TYPE or not target.bounds.empty() or not constant.bounds.empty()) {
+	if (not target.isConcrete() or not target.bounds.empty() or not constant.bounds.empty()) {
 		error("", "constant binding requires scalar data", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	if (constant.kind == Signature::INTEGER or constant.kind == Signature::REAL) {
-		if (types.empty()) {
-			internal("", "cannot bind a numeric constant without a type registry", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		BuiltinType encoding = types.builtinType(target.id);
-		Signature::Kind kind = encoding.kind;
-		if (kind == Signature::UNKNOWN) {
-			internal("", "unknown constant target type " + std::to_string(target.id), __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		if (kind == Signature::REAL or (kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
+		if (target.kind == Signature::REAL or (target.kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
 			if (value) {
-				warnBindingLoss(*value, encoding);
-				*value = convertNumeric(*value, encoding);
+				warnBindingLoss(*value, target);
+				*value = convertNumeric(*value, target);
 			}
 			return target;
 		}
@@ -341,7 +340,7 @@ Signature bindConstant(Value &constant, Signature target, TypeSet types) {
 	return bound;
 }
 
-Signature cast(Signature target, Signature source, TypeSet types) {
+Signature cast(Signature target, Signature source, TypeSet) {
 	if (target.empty() or source.empty()) {
 		internal("", "cast requires resolved signatures", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -354,22 +353,12 @@ Signature cast(Signature target, Signature source, TypeSet types) {
 		return target;
 	}
 	if (target.bounds.empty()) {
-		auto classify = [&](const Signature &sig) {
-			if (sig.isUnconstrained()) {
-				return sig.kind;
-			}
-			return types.empty() ? Signature::UNKNOWN : types.builtinType(sig.id).kind;
-		};
-		Signature::Kind to = classify(target);
+		auto to = target.kind;
 		// A wire cast takes validity, including for arrays and structures.
 		if (to == Signature::WIRE) {
 			return target;
 		}
-		Signature::Kind from = classify(source);
-		if (to == Signature::UNKNOWN or from == Signature::UNKNOWN) {
-			internal("", "cannot classify cast operand without a known type", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
+		auto from = source.kind;
 		if (source.bounds.empty() and to != Signature::TYPE and from != Signature::TYPE) {
 			return target;
 		}
@@ -441,7 +430,7 @@ Signature equal(Signature lhs, Signature rhs, TypeSet types) {
 		}
 		return scalarBool(types);
 	}
-	if (lhs.kind != Signature::TYPE or rhs.kind != Signature::TYPE or lhs != rhs) {
+	if (not lhs.isConcrete() or not rhs.isConcrete() or lhs != rhs) {
 		error("", "equality requires the same data type and array dimensions", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -469,7 +458,7 @@ Signature ternary(Signature condition, Signature whenTrue, Signature whenFalse, 
 	if (whenFalse.isUnconstrained()) {
 		return bindConstant(whenFalse, whenTrue, types);
 	}
-	if (whenTrue.kind != Signature::TYPE or whenFalse.kind != Signature::TYPE or whenTrue != whenFalse) {
+	if (not whenTrue.isConcrete() or not whenFalse.isConcrete() or whenTrue != whenFalse) {
 		error("", "ternary branches must have the same data type and array dimensions", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -481,7 +470,7 @@ Signature array(Signature elementType, const std::vector<Signature> &elements) {
 		internal("", "unresolved array element type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (elementType.kind != Signature::TYPE) {
+	if (not elementType.isConcrete()) {
 		error("", "array construction requires an element type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}

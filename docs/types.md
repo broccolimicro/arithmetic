@@ -29,13 +29,16 @@ host namespace. Constructing either with a negative ID produces an empty
 `UNKNOWN` signature. Keep the template if you also need the original
 name or argument expressions.
 
-The four kinds `INTEGER`, `REAL`, `BOOL` and `WIRE` describe unconstrained
-encodings. They are nonempty and use ID `-1`. A runtime expression can
-also have an unconstrained encoding under the [inference contract](contextual-inference.md#encoding-and-constancy).
-Use `isUnconstrained()` to identify these four kinds and `empty()` to
-check for failure. Both return false for resolved types and terms.
-A resolved data type always uses
-`TYPE` and a registry ID, including for `bool` and `wire`.
+Built-ins keep their kind (`INTEGER`, `REAL`, `BOOL` or `WIRE`) through
+resolution. An ID of −1 means the encoding is unconstrained. A nonnegative
+ID selects a concrete specialization. For example, `Signature(Signature::REAL)`
+is unconstrained and `Signature(Signature::REAL, 42)` can describe a
+registered fixed-point type. Runtime expressions can also be
+[unconstrained](contextual-inference.md#encoding-and-constancy).
+
+Use `isType()` for data, `isConcrete()` for registered data and
+`isUnconstrained()` for open built-in encodings. Terms and empty
+signatures return false for all three. Use `empty()` to detect failure.
 
 ## Compare signatures
 
@@ -73,7 +76,7 @@ helper reports an internal failure and returns an empty signature.
 
 For example, `true` and `false` start as `Signature::BOOL`, while
 `vdd` and `gnd` start as `Signature::WIRE`. A variable declared as
-`bool` has kind `TYPE` and the registry's Boolean ID, even when its
+`bool` has kind `BOOL` and the registry's Boolean ID, even when its
 current value is `true`. Use the variable's declared signature for
 inference. Calling `scalarLiteral` on its runtime value would lose that
 identity.
@@ -82,7 +85,7 @@ identity.
 
 `bindConstant(constant, target, types)` returns the target signature
 for a compatible scalar constant. For numeric constants the helper
-queries `types.builtinType(target.id).kind` and applies the [numeric literal
+reads `target.kind` and applies the [numeric literal
 rules](#contextual-numeric-literals). For example, binding `1.0` to
 `fixed<8>` returns the exact registry ID of `fixed<8>`. Binding that same
 literal to an integer type fails. A `BOOL` requires the registered
@@ -324,14 +327,18 @@ no built-in meaning to that number.
 using namespace arithmetic;
 
 struct Registry {
-    int resolveType(std::string name, std::vector<Value> args) {
+    Signature resolveType(std::string name, std::vector<Value> args) {
         if (name == "fixed" && args.size() == 3 &&
             areSame(args[0], Value::intOf(12)) &&
             areSame(args[1], Value::intOf(-2)) &&
             areSame(args[2], Value::intOf(2))) {
-            return 42;
+            Signature result(Signature::REAL, 42);
+            result.width = 12;
+            result.offset = -2;
+            result.isSigned = true;
+            return result;
         }
-        return -1;
+        return Signature(Signature::UNKNOWN);
     }
 
     int resolveTerm(Signature, std::string, std::vector<Value>,
@@ -340,9 +347,6 @@ struct Registry {
     bool isConstExpr(int) const { return false; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
-    BuiltinType builtinType(int type) const {
-        return type == 42 ? BuiltinType{Signature::REAL, 12, -2, 2, true} : BuiltinType{};
-    }
 };
 
 int main() {
@@ -356,9 +360,9 @@ int main() {
     samples.bounds.push_back(Expression::varOf(1) + Expression::intOf(1));
 
     Signature result = samples.evaluate(inputs, types, Caller());
-    assert(result.kind == Signature::TYPE && result.id == 42);
+    assert(result.kind == Signature::REAL && result.id == 42);
     assert(result.bounds == std::vector<int>{8});
-    assert(types.builtinType(result.id).kind == Signature::REAL);
+    assert(result.width == 12 && result.offset == -2 && result.isSigned);
 
     Signature scalar = fixedSignature(12, -2).evaluateConst(types);
     assert(scalar.id == result.id && scalar.bounds.empty());
@@ -381,7 +385,7 @@ more bound expressions.
 
 ## Provide a TypeSet
 
-`TypeSet` is a non-owning interface to a host object. Implement all seven
+`TypeSet` is a non-owning interface to a host object. Implement all six
 methods with the signatures shown above, including the three `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
@@ -390,20 +394,23 @@ directly.
 
 | Method | Host responsibility |
 | --- | --- |
-| `resolveType(name, params)` | Look up or create the ID for a type specialization. |
+| `resolveType(name, params)` | Return a concrete scalar signature or an empty signature on failure. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
 | `resolveMember(type, name)` | Look up a member position in a known type. |
 | `memberType(type, member)` | Return the signature of a member. |
-| `builtinType(type)` | Return the intrinsic classification and numeric encoding for a registered ID. |
 
-`builtinType` returns a `BuiltinType`. Its `kind` is a `Signature::Kind`.
+Return the same kind, ID and numeric fields for each specialization
+through type resolution, member queries, term outputs and variable
+signatures. Pass that signature to `Value::typeOf(name, signature)`.
+The integer overload constructs a generic `TYPE` and cannot recover
+built-in classification from the ID alone.
+
 Signed and unsigned integers
 of any width return `INTEGER`. The current `fixed` and `ufixed` adapters return
 `REAL`. Boolean and wire types return `BOOL` and `WIRE` respectively.
-Other registered data types return `TYPE`. An invalid ID returns
-`UNKNOWN` and indicates an internal failure.
+Other registered data types return `TYPE`.
 
 For `INTEGER` and `REAL`, the host supplies `width`, `offset`, `radix`
 and `isSigned`. Integers use offset zero and radix two. A fixed-point
@@ -411,8 +418,7 @@ encoding has spacing `radix^offset`. For example, signed `fixed<12,-2,2>`
 has spacing 0.25. Width zero means encoding details are unavailable.
 Ignore the numeric fields for other kinds.
 
-The query leaves the concrete signature unchanged. For example,
-`fixed<8>` and `ufixed<8>` share a classification but retain distinct
+For example, `fixed<8>` and `ufixed<8>` share a classification but retain distinct
 registry IDs. Compare their original signatures for type equality.
 Array dimensions belong to the signature and are checked separately.
 
@@ -545,8 +551,8 @@ It performs no value conversion. Use `bindConstant` for implicit binding.
 
 For example, converting `fixed<16>` to `fixed<8>` explicitly returns
 the ID of `fixed<8>`. This grants no implicit conversion between the
-two types. The helper uses `builtinType` when it needs to classify
-registered scalars. Missing signatures or unavailable classifications
+two types. The helper reads the kind directly from each signature.
+Missing signatures
 produce internal diagnostics. Both failure paths return an empty signature.
 
 The graph checker routes explicit conversions involving user-defined
@@ -636,10 +642,10 @@ element, even though both types accept the literal `1.5`.
 For example, an empty array of four-element rows retains both dimensions.
 
 ```cpp
-Expression rowType(Value::typeOf("fixed", 42, {4}));
+Expression rowType(Value::typeOf("fixed", Signature(Signature::REAL, 42, {4})));
 Expression rows = arithmetic::array(rowType, {});
 Signature result = checkTypes(rows, {});
-assert(result == Signature(Signature::TYPE, 42, {0, 4}));
+assert(result == Signature(Signature::REAL, 42, {0, 4}));
 assert(rows.top.isConst() && rows.top.cnst.signature == result);
 ```
 
@@ -651,10 +657,8 @@ and returns the payload. It assumes checking already succeeded.
 
 For `Expression a` and `Expression i`, build a single selection with
 `a(i)`. The checker accepts scalar integer constants and registered
-integer types. The host classifies each concrete index type through
-`TypeSet::builtinType` and the checker requires `INTEGER`. An integer
-literal or a folded integer sum needs
-no registry. Real literals, including `1.0`, are rejected.
+integer types. Both carry `INTEGER` and require no registry lookup.
+Real literals, including `1.0`, are rejected.
 
 The checker uses a known integer value to check the outer bound.
 A variable index can change at runtime. Evaluation checks its value

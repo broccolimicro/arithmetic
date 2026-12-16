@@ -737,7 +737,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 			return Signature(Signature::UNKNOWN);
 		}
 		for (const Signature &arg : args) {
-			if ((arg.kind != Signature::INTEGER and arg.kind != Signature::REAL) or not arg.bounds.empty()) {
+			if (not arg.isUnconstrained() or (arg.kind != Signature::INTEGER and arg.kind != Signature::REAL) or not arg.bounds.empty()) {
 				error("", "constant arithmetic requires numeric scalar constants", __FILE__, __LINE__);
 				return Signature(Signature::UNKNOWN);
 			}

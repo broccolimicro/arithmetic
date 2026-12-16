@@ -171,7 +171,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Reject mixed unconstrained INTEGER and REAL
   without explicit casts before folding. Exact payload comparison remains
   useful for compatible concrete operands. Unlimited precision is deferred.
-- `fixed` and `ufixed` are concrete TYPE specializations. Do not add a
+- `fixed` and `ufixed` are concrete REAL specializations. Do not add a
   FIXED unconstrained kind. Keep width, offset (default 0) and radix
   (default 2). Spacing is `radix^offset`. Account for signedness when
   checking range. Signed encodings use radix complement. Check before
@@ -189,10 +189,10 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   unconstrained `WIRE` for all-constant inputs. Any concrete operand
   yields registered scalar `wire` without binding the other operands.
   [Boolean operators](docs/types.md#infer-boolean-operator-results)
-  require scalar `bool` inputs and return scalar `bool`. Reserve `INTEGER`,
-  `REAL`, `BOOL` and `WIRE` for unconstrained expressions. Only call
-  `scalarLiteral` on constants. Resolved data signatures always use
-  `TYPE` with a registry ID, including Boolean and wire results.
+  require scalar `bool` inputs and return scalar `bool`. Built-in signatures
+  retain `INTEGER`, `REAL`, `BOOL` or `WIRE` for both unconstrained
+  (ID −1) and concrete (ID ≥ 0) types. Use `isConcrete()` for registered
+  data. Only call `scalarLiteral` on constants.
   The evaluator still calls `boolOf`, so check
   types before folding can hide invalid operands. Truthiness is separate.
 - Report incompatible source operands as compiler errors. Unresolved
@@ -204,9 +204,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   length. Use the original edges for signatures and bind only copies in
   the remapped operation. Deprecated `Operation::ARRAY` groups raw values in Flow.
 - Bounds are outermost first. Indexing removes one dimension. Check
-  folded indices and defer variable bounds to evaluation. Use the host's
-  `TypeSet::builtinType(id).kind` to classify concrete scalar types. Signed and
-  unsigned integers return `INTEGER`. The current fixed and ufixed adapters return `REAL`.
+  folded indices and defer variable bounds to evaluation. Use the kind
+  returned by `TypeSet::resolveType`. Signed and unsigned integers
+  use `INTEGER`. Both fixed-point variants use `REAL`.
   Keep the original registry ID for equality. Only `INTEGER` qualifies
   as an index. Integer literals require no registry. Three-input `INDEX`
   takes a receiver, integer start and constant integer length. A variable
@@ -231,7 +231,10 @@ Read the [TypeSet proposal](docs/typeset-proposal.md) before changing
 the registry or typing operators. See [type.h](arithmetic/type.h) for
 the current interface.
 
-- Keep declaration processing in the host. Ask for concrete IDs, member
+- Keep declaration processing in the host. `resolveType` returns a complete
+  Signature including numeric encoding or UNKNOWN on failure. Preserve it
+  in `Value::typeOf(name, signature)` and across variable/member/term results.
+  Reserve TYPE for other registered data types. Ask for concrete IDs, member
   positions and signatures. Avoid fetching full Type or Term definitions
   into arithmetic. Migrate existing declaration consumers before removal.
 - Use `TypeSet::resolveTerm` for function calls. Implement

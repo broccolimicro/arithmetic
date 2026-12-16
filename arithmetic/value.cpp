@@ -326,10 +326,14 @@ Value Value::labelOf(std::string tag, int index) {
 }
 
 Value Value::typeOf(std::string name, int id, vector<int> bounds) {
+	return typeOf(name, Signature(Signature::TYPE, id, std::move(bounds)));
+}
+
+Value Value::typeOf(std::string name, Signature signature) {
 	Value v;
 	v.state = StateType::UNKNOWN;
 	v.type = ValType::TYPE;
-	v.signature = Signature(Signature::TYPE, id, std::move(bounds));
+	v.signature = signature;
 	v.sval = name;
 	return v;
 }

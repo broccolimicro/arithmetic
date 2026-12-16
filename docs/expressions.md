@@ -252,6 +252,14 @@ Choose the operation according to what should change.
 | Clean up the graph | `tidy()` or `tidy(types)` | Propagates constants, merges duplicates, and removes unreachable operations. |
 | Apply rewrite rules | `minimize()` or `minimized()` | Simplifies in place or returns a simplified copy, respectively. |
 
+Use `applyVars` and `applyExprs` for type-preserving renumbering. Move
+each declaration or producer with its index. Valid references keep their
+[cached signatures](type-checker.md#operand-signature-cache), including
+when `offsetExpr` shifts indices or `append` imports a graph. A mapping
+to the undefined sentinel clears the affected reference's signature.
+If a new UID denotes a different type, treat the edit as a substitution
+and recheck the graph before relying on its signatures.
+
 For multiple substitutions, supply one replacement for each UID in the same
 order. The algorithm visits the original operations once. Newly imported
 replacements are not recursively substituted in that pass.

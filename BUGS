@@ -143,13 +143,6 @@ T08  arithmetic/template.cpp, unchecked state-dependent declarations
      State-dependent evaluation bypasses checking for parameters, bounds
      and defaults. Constant declarations check all three on copies.
 
-T09  arithmetic/operation.cpp, Operand::applyVars and applyExprs
-     Both integer mapping overloads change the index without clearing the
-     signature when the result is UNDEF. Observed with applyVars(int)
-     mapping a checked uint<8> to UNDEF. Mapping to a uint<16> UID also
-     retains width 8 until rechecking. A pure renumbering can preserve
-     the cache only if the declaration moves with the UID.
-
 T10  arithmetic/algorithm.cpp, tidy duplicate elimination
      Check two separate x + x roots with uint<8> x. After tidy and root
      remapping, both point at the same producer but the redirected root

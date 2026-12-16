@@ -120,7 +120,7 @@ Recommended order
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Implement numeric ordering, then specify truthiness.
+[ ] Specify truthiness and implement its signature rule.
 [ ] Add TypeSet::resolveNumeric(typeId, encoding) per docs/typeset-proposal.md.
     Test distinct families sharing an encoding, signed counterparts and
     selection of the leftmost concrete numeric operand in 1 + x and x + 1.

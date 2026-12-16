@@ -72,7 +72,7 @@ repeating the same diagnostic. The checker skips unreachable operations.
 | [Cast](#casts-today-and-planned-work) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
-**Limits.** Graph checking still lacks concrete arithmetic, shifts, ordering, truthiness,
+**Limits.** Graph checking still lacks concrete arithmetic, shifts, truthiness,
 inverse, structure construction and tuple results. Unsupported operations
 report internal failures. See [numeric inference](numeric-inference.md) for
 the planned arithmetic rules and [TODO](../TODO) for remaining work.
@@ -94,11 +94,20 @@ because a bare `{}` can select the static overload's integer parameter.
 | `BOOLEAN_NOT` | One | Scalar Boolean |
 | `BOOLEAN_AND`, `BOOLEAN_OR`, `BOOLEAN_XOR` | One or more | Scalar Boolean |
 | `EQUAL`, `NOT_EQUAL` | Two compatible data operands | Unconstrained `BOOL` for two unconstrained operands, registered `bool` otherwise |
+| `LESS`, `LESS_EQUAL`, `GREATER`, `GREATER_EQUAL` | Two compatible numeric scalars | Unconstrained `BOOL` for two unconstrained inputs, registered `bool` otherwise |
 | `NEGATIVE` (sign test) | One integer or real scalar | Unconstrained `BOOL` for an unconstrained input, registered `bool` otherwise |
 | `NEGATION` | One unconstrained numeric scalar | Same numeric kind |
 | `ADD`, `SUBTRACT`, `MULTIPLY` | One or more unconstrained scalars of one numeric kind | Same numeric kind |
 | `INTDIV` | Two unconstrained scalars of one numeric kind | Integer division for integers, real division for reals |
 | `INTMOD` | Two unconstrained integers | `INTEGER` |
+
+Ordering compares values directly. For an eight-bit unsigned `x`,
+`x < 1000` keeps the full literal and still waits for `x` to become valid.
+Concrete numeric operands may differ in family, width, signedness and
+offset. Different radices require an explicit cast. Two unconstrained
+inputs must have the same numeric kind. An unconstrained integer can
+also compare with concrete fixed point. An unconstrained real needs
+an explicit cast to compare with an integer.
 
 Boolean operations require scalar Boolean operands. Unconstrained inputs alone
 yield unconstrained `BOOL`. Mixing those operands with registered

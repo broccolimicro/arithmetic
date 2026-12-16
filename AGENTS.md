@@ -227,10 +227,11 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 
 ### Where to resume operator checking
 
-- Next up are ordering comparisons. The checked `NEGATIVE` sign test
-  (`isNegative`, printed as `ltz`) uses a zero matching the payload.
-  Review mixed integer and real payloads in both evaluators before
-  enabling ordering. `NEGATION` is arithmetic minus.
+- Ordering compares numeric scalars directly across same-radix concrete
+  families. Keep operands unbound so `uint<8> x < 1000` preserves 1000.
+  Both evaluators share mixed payload comparison in value.cpp.
+  The next decisions concern truthiness. Numeric widening can proceed
+  independently with the proposed `resolveNumeric` query.
 - `checkRoot` currently preserves exact concrete matches and binds
   compatible unconstrained results. Conversion between distinct concrete
   numeric types at assignment is planned. Allow narrowing there, warn

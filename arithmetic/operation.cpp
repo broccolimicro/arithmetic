@@ -716,6 +716,15 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		return booleanNot(args.front(), types);
 	case NEGATIVE:
 		return isNegative(args.front(), types);
+	case LESS:
+	case LESS_EQUAL:
+	case GREATER:
+	case GREATER_EQUAL:
+		if (args.size() != 2) {
+			internal("", "ordering expects two operands", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return ordering(args[0], args[1], types);
 	case BOOLEAN_AND:
 		return booleanAnd(std::move(args), types);
 	case BOOLEAN_OR:

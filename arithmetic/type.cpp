@@ -410,12 +410,38 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 	return booleanGate(args, types);
 }
 
+static bool numericScalar(const Signature &sig) {
+	return sig.bounds.empty() and (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL);
+}
+
+Signature ordering(Signature lhs, Signature rhs, TypeSet types) {
+	if (lhs.empty() or rhs.empty()) {
+		internal("", "unresolved ordering operand", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (not numericScalar(lhs) or not numericScalar(rhs)) {
+		error("", "ordering requires two numeric scalars", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (lhs.isConcrete() and rhs.isConcrete()) {
+		if (lhs.radix != rhs.radix) {
+			error("", "ordering across different radices requires an explicit cast", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+	} else if (lhs.kind != rhs.kind and
+			(lhs.kind == Signature::REAL ? lhs : rhs).isUnconstrained()) {
+		error("", "comparing an unconstrained real with an integer requires an explicit cast", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return lhs.isUnconstrained() and rhs.isUnconstrained() ? Signature(Signature::BOOL) : scalarBool(types);
+}
+
 Signature isNegative(Signature receiver, TypeSet types) {
 	if (receiver.empty()) {
 		internal("", "unresolved sign test operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not receiver.bounds.empty() or (receiver.kind != Signature::INTEGER and receiver.kind != Signature::REAL)) {
+	if (not numericScalar(receiver)) {
 		error("", "sign test requires a numeric scalar", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}

@@ -2773,6 +2773,66 @@ struct ArithmeticRegistry : BooleanTyping {
 	}
 };
 
+TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined) {
+	Signature type = numeric(Signature::REAL, 12, -3, 10, true, 7);
+	type.bounds = {2, 4};
+	SimpleOperationSet ops;
+	Operand identity = ops.pushExpr(Operation(Operation::IDENTITY, {Operand::varOf(0)}));
+	vector<Operand> roots = {Operand::varOf(0), identity};
+	checkTypes(ops, roots, {type});
+
+	auto check = [&](auto mapping) {
+		mapping.set(0, 5);
+		mapping.set(5, mapping.undef);
+		for (Operand edge : roots) {
+			edge.applyVars(mapping).applyExprs(mapping);
+			EXPECT_EQ(edge.index, 5u);
+			Signature cached = edge.signature();
+			ASSERT_FALSE(cached.empty());
+			EXPECT_TRUE(cached == type);
+			EXPECT_EQ(cached.width, 12);
+			EXPECT_EQ(cached.offset, -3);
+			EXPECT_EQ(cached.radix, 10);
+			EXPECT_TRUE(cached.isSigned);
+			edge.applyVars(mapping).applyExprs(mapping);
+			EXPECT_TRUE(edge.isUndef());
+			EXPECT_TRUE(edge.signature().empty());
+		}
+	};
+	check(Mapping<int>(-1));
+	check(Mapping<size_t>(std::numeric_limits<size_t>::max()));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(OperandCache, OffsetAndAppendPreserveCheckedReferences) {
+	Signature type(Signature::TYPE, 7, {2, 4});
+	Expression source;
+	Operand inner = source.pushExpr(Operation(Operation::IDENTITY, {Operand::varOf(0)}));
+	source.top = source.pushExpr(Operation(Operation::IDENTITY, {inner}));
+	ASSERT_TRUE(checkTypes(source, {type}) == type);
+	Operand shifted = source.top;
+	shifted.offsetExpr(3);
+	EXPECT_EQ(shifted.index, source.top.index + 3);
+	EXPECT_TRUE(shifted.signature() == type);
+
+	Expression destination;
+	destination.pushExpr(Operation(Operation::IDENTITY, {Operand::intOf(1)}));
+	Operand imported = destination.append(source);
+	ASSERT_NE(imported.index, source.top.index);
+	EXPECT_TRUE(imported.signature() == type);
+	const Operation *outer = destination.getExpr(imported.index);
+	ASSERT_NE(outer, nullptr);
+	const Operand &edge = outer->operands.front();
+	ASSERT_TRUE(edge.isExpr());
+	EXPECT_NE(edge.index, inner.index);
+	EXPECT_TRUE(edge.signature() == type);
+	const Operation *copied = destination.getExpr(edge.index);
+	ASSERT_NE(copied, nullptr);
+	EXPECT_TRUE(copied->operands.front() == Operand::varOf(0));
+	EXPECT_TRUE(copied->operands.front().signature() == type);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, RefreshesOperandSignaturesWithoutChangingReferenceIdentity) {
 	SimpleOperationSet ops;
 	Operand x = Operand::varOf(0);

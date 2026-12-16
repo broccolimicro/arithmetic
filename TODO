@@ -112,9 +112,6 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Test applyVars and applyExprs with int and size_t mappings (T09).
-    Clear signatures on UNDEF. Verify type-preserving renumbering,
-    offsetExpr and append with nonzero index offsets.
 [ ] Preserve checked references when tidy shares duplicate operations
     (T10). Test two retained roots and a nested consumer before rechecking.
 [ ] Guard checked graphs against type-changing tidy steps (T11). Test

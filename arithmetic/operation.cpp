@@ -248,6 +248,7 @@ Operand &Operand::applyVars(const Mapping<size_t> &m) {
 		index = m.map(index);
 		if (index == m.undef) {
 			type = UNDEF;
+			cnst.signature = Signature(Signature::UNKNOWN);
 		}
 	}
 	return *this;
@@ -258,6 +259,7 @@ Operand &Operand::applyExprs(const Mapping<size_t> &m) {
 		index = m.map(index);
 		if (index == m.undef) {
 			type = UNDEF;
+			cnst.signature = Signature(Signature::UNKNOWN);
 		}
 	}
 	return *this;
@@ -268,6 +270,7 @@ Operand &Operand::applyVars(const Mapping<int> &m) {
 		index = m.map(index);
 		if ((int)index == m.undef) {
 			type = UNDEF;
+			cnst.signature = Signature(Signature::UNKNOWN);
 		}
 	}
 	return *this;
@@ -278,6 +281,7 @@ Operand &Operand::applyExprs(const Mapping<int> &m) {
 		index = m.map(index);
 		if ((int)index == m.undef) {
 			type = UNDEF;
+			cnst.signature = Signature(Signature::UNKNOWN);
 		}
 	}
 	return *this;

@@ -64,8 +64,9 @@ repeating the same diagnostic. The checker skips unreachable operations.
 After a successful check, use `operand.signature()` on the updated graph
 to inspect a data input or root without repeating inference. The checker
 still returns only root signatures. Evaluation does not yet consume the
-cache. Until graph transformations preserve or invalidate it consistently,
-rerun `checkTypes` after editing the graph.
+cache. [Type-preserving renumbering](expressions.md#transform-an-expression)
+keeps valid caches. Rerun `checkTypes` after other graph edits before
+reading cached signatures.
 
 For example, if `a` and `b` are both `uint<8>`, the sum in
 `(a + b) << n` needs nine bits. The shift reads `uint<9>` from its

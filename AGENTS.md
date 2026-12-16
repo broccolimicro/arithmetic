@@ -158,7 +158,7 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   Never insert implicit user-defined conversions.
 - [Per-use conversions](docs/contextual-inference.md#explicit-conversions-at-each-use)
   use CAST for both user casts and permitted implicit runtime conversions.
-  Equality, inequality and typed arrays stage runtime casts until the
+  Equality, inequality, ternary branches and typed arrays stage casts until the
   consumer passes. Follow tidy and replace when adding operations. Copy
   the consumer, finish reading original edges before pushExpr, then
   write the updated copy back with setExpr.
@@ -188,7 +188,9 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
 - Unconstrained means the encoding is open. A runtime Boolean condition
   can select two INTEGER, REAL, BOOL or WIRE branches and preserve their
   common kind. Never infer constancy from `isUnconstrained()` or duplicate
-  runtime behavior to bind a use.
+  runtime behavior to bind a use. TERNARY checks both branches even for
+  a constant condition. Both evaluators propagate N, U or X from the
+  condition through every result element, even for identical branches.
 - Check `Signature::empty()` before comparison. Comparing an empty
   signature reports an internal failure. Equality includes kind, ID and
   ordered bounds. `ident` preserves all three, including for terms.
@@ -223,29 +225,52 @@ Follow the expression builder names and add cases to [type tests](tests/type.cpp
   wire fallback belongs to physical lowering. Scalar bit selection
   typing remains pending.
 
+### Where to resume operator checking
+
+- The next small operator is `NEGATIVE` (the Boolean sign test `ltz`).
+  `NEGATION` is arithmetic minus. Check dispatch in `Operation::getSignature`
+  and `checkOperation`, then test folding and runtime evaluation in
+  [type tests](tests/type.cpp). Sign tests need no new numeric family.
+- `checkRoot` currently preserves exact concrete matches and binds
+  compatible unconstrained results. Conversion between distinct concrete
+  numeric types at assignment is planned. Allow narrowing there, warn
+  on established loss and keep user conversions explicit. Preserve
+  strict overload matching.
+
 ### Planned numeric inference
 
 - Read [numeric inference](docs/numeric-inference.md) before extending
   concrete arithmetic. Infer sufficient range and resolution bottom-up.
   Use literal values before binding. Keep range facts separate from
-  type identity. Backward width reduction belongs to later lowering.
+  type identity. How to store runtime ranges remains open. Backward
+  width reduction belongs to later lowering. Preserve the carry in
+  `(a + b) / 2` even when the destination has the same width as `a`.
 - Preserve the leftmost concrete operand's family during resolution
   and rewrites. Identical encodings may have distinct IDs. Unsigned
   subtraction may produce signed data. Require explicit radix changes.
 - Shifts preserve the left encoding even for known counts. Widen before
   shifting to retain high bits. For [fixed-point inverse](docs/numeric-inference.md#fixed-point-inverse),
   widen by one digit. Use offset `1-w-o` for signed binary and `-w-o`
-  otherwise. Floor to the output grid. Keep nonzero reciprocals nonzero.
+  otherwise, where `w` and `o` are the input width and offset. Floor
+  to the output grid. Keep nonzero reciprocals nonzero. Test both
+  signed binary endpoints and decimal inputs. The extra binary offset
+  adjustment would incorrectly round `inverse(499)` to zero for
+  `fixed<3,0,10>`.
 - The [planned registry queries](docs/typeset-proposal.md#planned-registry-queries)
-  are resolveNumeric, termInputs and memberCount. Check type.h for the
-  implemented interface before using them.
+  are absent from the current interface. Use `resolveNumeric(typeId,
+  encoding)` for specialization, `memberCount(typeId)` with `memberType`
+  for positional construction and `termInputs(termId)` for conversions
+  after overload selection. Match execution order, including a member
+  receiver once. A constructor receives only the source. Defer tuples.
 
 ### Review checkpoints
 
 - Check both graph INVOKE and declaration evaluation in template.cpp.
   Passing graph tests alone does not verify parameters, defaults or bounds.
-- Equality, inequality and typed arrays share bindOperand in algorithm.cpp.
-  Test one folded value shared across these uses and a bare root.
+- Equality, inequality, ternary branches, typed arrays and `checkRoot`
+  share `bindOperand` in algorithm.cpp. Test a shared producer with two
+  destination encodings and a bare root. Recheck after cleanup and verify
+  that a runtime call executes once per graph evaluation.
 - For registry integration tests use stable specialization IDs. The
   ArithmeticType fixture records type lookups with fresh IDs. Its
   TermRegistry subclass supplies stable term IDs for concrete overloads.

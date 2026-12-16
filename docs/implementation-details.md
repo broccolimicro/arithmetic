@@ -20,6 +20,14 @@ fields. A `Value::TYPE` and a `Value::TERM` can have the same spelling
 and even the same numeric ID. The signature kind distinguishes their
 identities. Ordered array dimensions live in `signature.bounds`.
 
+`resolveType` supplies the built-in kind, registry ID and numeric fields
+(`width`, `offset`, `radix`, `isSigned`) together. A width of zero means
+encoding details are unavailable. Binding and checked cast targets
+retain the signature. Equality and ordering use only kind, ID and bounds.
+An integer and a fixed-point type can have identical grids. Their kinds
+remain `INTEGER` and `REAL` respectively. Read the checked target during
+conversion. Runtime input signatures may be stale.
+
 ## Casts before and after checking
 
 Consider a source in variable slot 0 and a cast to `Buffer<8>`.

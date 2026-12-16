@@ -37,7 +37,7 @@ the former name-only specialization step and the registry's Boolean
 
 ```cpp
 struct TypeSet {
-    int resolveType(std::string name, std::vector<Value> params);
+    Signature resolveType(std::string name, std::vector<Value> params);
     int resolveTerm(Signature receiver, std::string name,
                     std::vector<Value> params, std::vector<Signature> args);
     std::vector<Signature> termOutputs(int termId) const;
@@ -45,9 +45,12 @@ struct TypeSet {
 
     int resolveMember(int type, std::string name) const;
     Signature memberType(int type, int member) const;
-    BuiltinType builtinType(int type) const;
 };
 ```
+
+`resolveType` returns the [canonical signature](types.md#provide-a-typeset)
+including the built-in classification, specialization ID and numeric
+encoding. Failure returns an empty signature. Term selection still returns an ID.
 
 The `termOutputs` query returns signatures in declaration order.
 Only query a successful ID. A negative ID signals failure. An empty output

@@ -505,23 +505,11 @@ static Value foldCheckedConstant(const Operation &op, const Signature &result, T
 	return value;
 }
 
-static bool checkIndexOperand(Signature position, const Operand &operand, TypeSet types) {
+static bool checkIndexOperand(Signature position, const Operand &operand) {
 	if (position.empty()) {
 		return false;
 	}
-	Signature::Kind kind = position.kind;
-	if (position.kind == Signature::TYPE and position.bounds.empty()) {
-		if (types.empty()) {
-			internal("", "cannot classify an array index without a type registry", __FILE__, __LINE__);
-			return false;
-		}
-		kind = types.builtinType(position.id).kind;
-		if (kind == Signature::UNKNOWN) {
-			internal("", "unknown array index type " + std::to_string(position.id), __FILE__, __LINE__);
-			return false;
-		}
-	}
-	if (kind != Signature::INTEGER or not position.bounds.empty()) {
+	if (position.kind != Signature::INTEGER or not position.bounds.empty()) {
 		error("", "array index must be a scalar integer", __FILE__, __LINE__);
 		return false;
 	}
@@ -552,7 +540,7 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 		return element;
 	}
 	const Operand &decl = curr.operands.front();
-	if (not decl.isConst() or decl.cnst.type != Value::TYPE or element.kind != Signature::TYPE) {
+	if (not decl.isConst() or decl.cnst.type != Value::TYPE or not element.isConcrete()) {
 		error("", "array construction requires an element type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -646,9 +634,9 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 			// The target specialization is the constructor's lookup receiver.
 			// The source remains its only runtime argument.
 			const string &name = target.sval;
-			castType = Value::typeOf(name, types.resolveType(name, params));
-			receiver = castType.signature;
-			if (receiver.empty()) {
+			receiver = types.resolveType(name, params);
+			castType = Value::typeOf(name, receiver);
+			if (not receiver.isConcrete()) {
 				error("", "unable to resolve cast target '" + name + "'", __FILE__, __LINE__);
 				return failed;
 			}
@@ -657,13 +645,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 				call = Operation(operands.back(), call.exprIndex);
 				return receiver;
 			}
-			auto to = types.builtinType(receiver.id).kind;
-			auto from = source.isUnconstrained() ? source.kind : types.builtinType(source.id).kind;
-			if (to == Signature::UNKNOWN or from == Signature::UNKNOWN) {
-				internal("", "unknown type in cast to " + name, __FILE__, __LINE__);
-				return failed;
-			}
-			if (to != Signature::TYPE and from != Signature::TYPE) {
+			if (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE) {
 				if (cast(receiver, source, types).empty()) {
 					return failed;
 				}
@@ -815,7 +797,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		}
 		for (size_t i = 1; i < curr.operands.size(); ++i) {
 			Signature position = original.operands[i].getSignature(variables, expressions);
-			if (not checkIndexOperand(position, curr.operands[i], types)) {
+			if (not checkIndexOperand(position, curr.operands[i])) {
 				return result;
 			}
 		}

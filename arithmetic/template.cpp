@@ -78,9 +78,10 @@ static Signature resolveSignature(const string &name, const vector<Value> &param
 	if (not checkTemplateParameters(params)) {
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result(Signature::TYPE, types.resolveType(name, params));
-	if (result.empty()) {
+	Signature result = types.resolveType(name, params);
+	if (not result.isConcrete()) {
 		error("", "unable to resolve type '" + typeName(name, params) + "'", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
 	}
 	return result;
 }
@@ -311,9 +312,10 @@ Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
 		if (not checkTemplateParameters(params)) {
 			return Value::undef();
 		}
-		int id = types.resolveType(v0.sval, params);
-		if (id >= 0) {
-			v0.signature = Signature(Signature::TYPE, id, v0.signature.bounds);
+		Signature resolved = types.resolveType(v0.sval, params);
+		if (resolved.isConcrete()) {
+			resolved.bounds.insert(resolved.bounds.begin(), v0.signature.bounds.begin(), v0.signature.bounds.end());
+			v0.signature = resolved;
 			return v0;
 		}
 

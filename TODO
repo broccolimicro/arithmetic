@@ -116,6 +116,9 @@ Recommended order
     intrinsic conversions by name only for bool, wire, int and real.
     Cover aliases, parameter defaults and ordered target bounds. Keep
     encoding information needed for execution in the checked graph.
+[ ] Future Encoder interface for numeric conversion by resolved type ID.
+    Share conversion behavior across binding, folding and simulation.
+    Physical wire encoding and decoding belong to sublanguage lowering.
 [ ] Determine each use's required signature independently of the result.
     Bind a folded copy or insert CAST on the consumer edge for permitted
     implicit conversions. Share this logic across equality, typed arrays,

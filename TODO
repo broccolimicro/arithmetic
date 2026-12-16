@@ -126,8 +126,6 @@ Recommended order
     resolveNumeric in 1 + x and x + 1.
 [ ] Infer literal ranges before binding. Decide how to represent runtime
     bounds separately from Signature. Test x + 1000 and x + (flag ? 1000 : 2000).
-[ ] Extend checkRoot to permit concrete numeric assignment conversions.
-    Test loss warnings, explicit casts and preservation of shared producers.
 [ ] Implement fixed-width bitwise shifts. For uint<8> x = 200, verify
     x << 1 and x << n with n = 1 both yield 144. Widening to nine bits
     before shifting yields 400. Widening after shifting yields 144.

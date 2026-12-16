@@ -1,8 +1,7 @@
 # Numeric inference
 
 **Design target.** The [checker guide](type-checker.md#operation-coverage)
-lists what works today. Concrete division, checked shifts and implicit
-conversion between different concrete numeric types at assignment are
+lists what works today. Concrete division and checked shifts are
 still planned.
 
 ## Why the carry matters
@@ -227,8 +226,8 @@ binary offset adjustment here would round the reciprocal of 499 to zero.
 
 ## Assignment, rewriting and lowering
 
-Allow implicit numeric narrowing at assignment, including conversion to
-unsigned, with [loss diagnostics](contextual-inference.md#numeric-compatibility-and-diagnostics)
+At assignment, `checkRoot` converts concrete numeric scalars of the same
+radix, including narrowing and conversion to unsigned. It issues [loss diagnostics](contextual-inference.md#numeric-compatibility-and-diagnostics)
 when available information establishes loss. Explicit numeric casts
 suppress those warnings. Keep cross-radix and user-defined conversions
 explicit. These rules apply at a destination. They do not relax overload

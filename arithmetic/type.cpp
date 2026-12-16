@@ -279,7 +279,7 @@ static void warnBindingLoss(const Value &value, const Signature &target) {
 			or (value.type != Value::INT and value.type != Value::REAL)) {
 		return;
 	}
-	bool precision = target.kind == Signature::REAL and losesPrecision(value, target);
+	bool precision = losesPrecision(value, target);
 	bool overflow = overflows(value, target);
 	if (not precision and not overflow) {
 		return;
@@ -295,7 +295,13 @@ static void warnBindingLoss(const Value &value, const Signature &target) {
 	warning("", "binding " + value.to_string() + " to " + name + " " + loss, __FILE__, __LINE__);
 }
 
-static Signature checkBinding(Signature constant, Signature target, TypeSet types, Value *value) {
+void bindNumeric(Value &value, const Signature &target) {
+	warnBindingLoss(value, target);
+	value = convertNumeric(value, target);
+	value.signature = target;
+}
+
+Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 	if (not constant.isUnconstrained() or target.empty() or target.isUnconstrained()) {
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -306,10 +312,6 @@ static Signature checkBinding(Signature constant, Signature target, TypeSet type
 	}
 	if (constant.kind == Signature::INTEGER or constant.kind == Signature::REAL) {
 		if (target.kind == Signature::REAL or (target.kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
-			if (value) {
-				warnBindingLoss(*value, target);
-				*value = convertNumeric(*value, target);
-			}
 			return target;
 		}
 		error("", constant.kind == Signature::INTEGER ? "integer constant requires a numeric type" :
@@ -325,17 +327,15 @@ static Signature checkBinding(Signature constant, Signature target, TypeSet type
 	return Signature(Signature::UNKNOWN);
 }
 
-Signature bindConstant(Signature constant, Signature target, TypeSet types) {
-	return checkBinding(constant, target, types, nullptr);
-}
-
 Signature bindConstant(Value &constant, Signature target, TypeSet types) {
 	Signature literal = constant.signature.empty() ? scalarLiteral(constant) : constant.signature;
 	if (literal.empty()) {
 		return literal;
 	}
-	Signature bound = checkBinding(literal, target, types, &constant);
-	if (not bound.empty()) {
+	Signature bound = bindConstant(literal, target, types);
+	if (numericScalar(bound)) {
+		bindNumeric(constant, bound);
+	} else if (not bound.empty()) {
 		constant.signature = bound;
 	}
 	return bound;
@@ -411,7 +411,7 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 	return booleanGate(args, types);
 }
 
-static bool numericScalar(const Signature &sig) {
+bool numericScalar(const Signature &sig) {
 	return sig.bounds.empty() and (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL);
 }
 

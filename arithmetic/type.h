@@ -31,6 +31,11 @@ Signature scalarLiteral(const Value &value);
 // Find the common operand type of two unconstrained scalar constants.
 Signature commonType(Signature lhs, Signature rhs);
 
+bool numericScalar(const Signature &sig);
+
+// Convert a validated numeric constant at an implicit use and diagnose known loss.
+void bindNumeric(Value &value, const Signature &target);
+
 // Floor to the encoding grid and wrap in radix complement. No registry or diagnostics.
 Value convertNumeric(Value value, const Signature &target);
 

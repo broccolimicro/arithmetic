@@ -2768,6 +2768,75 @@ struct ArithmeticRegistry : BooleanTyping {
 	}
 };
 
+TEST_F(ArithmeticRegistry, NarrowsOnlyTheAssignedUseOfASharedSum) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Operand x = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	vector<Operand> roots = {sum, sum};
+	auto inferred = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_EQ(inferred[0].width, 9);
+	testing::internal::CaptureStdout();
+	EXPECT_TRUE(checkRoot(ops, roots[0], inferred[0], byte) == byte);
+	EXPECT_TRUE(testing::internal::GetCapturedStdout().empty());
+	ASSERT_EQ(ops.size(), 2u);
+	ASSERT_TRUE(roots[0].isExpr());
+	const Operation *conversion = ops.getExpr(roots[0].index);
+	EXPECT_EQ(conversion->func, Operation::CAST);
+	EXPECT_TRUE(conversion->operands.back() == roots[1]);
+	vector<Signature> expected = {byte, inferred[1]};
+	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == expected);
+	State state(0, Value::intOf(200));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[0], state).val, Value::intOf(144)));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[1], state).val, Value::intOf(400)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, ConvertsKnownNumericRootsAndWarnsOnlyOnLoss) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature fixed = numeric(Signature::REAL, 12, -2, 2, true, 2);
+	auto check = [&](Value input, Signature from, Signature to, Value expected, string loss) {
+		input.signature = from;
+		Operand root(input);
+		testing::internal::CaptureStdout();
+		EXPECT_TRUE(checkRoot(ops, root, from, to) == to);
+		EXPECT_TRUE(checkRoot(ops, root, to, to) == to);
+		string output = testing::internal::GetCapturedStdout();
+		if (loss.empty()) {
+			EXPECT_TRUE(output.empty()) << output;
+		} else {
+			EXPECT_NE(output.find(loss), string::npos) << output;
+			EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+			flag_warnings(-1);
+		}
+		ASSERT_TRUE(root.isConst());
+		EXPECT_TRUE(root.cnst.signature == to);
+		EXPECT_TRUE(sameData(root.cnst, expected));
+	};
+	check(Value::realOf(1.5), fixed, byte, Value::intOf(1), "loses precision");
+	check(Value::intOf(-1), fixed, byte, Value::intOf(255), "overflows");
+	check(Value::intOf(255), byte, fixed, Value::intOf(255), "");
+	EXPECT_EQ(ops.size(), 0u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RejectsImplicitRadixAndNonScalarConversions) {
+	SimpleOperationSet ops;
+	Operand root = Operand::varOf(0);
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature decimal = numeric(Signature::REAL, 4, -1, 10, true, 2);
+	expectFailure(checkRoot(ops, root, byte, decimal), true);
+	expectFailure(checkRoot(ops, root, byte, {Signature::TYPE, 3}), true);
+	expectFailure(checkRoot(ops, root, {Signature::BOOL, boolId}, byte), true);
+	Signature wide = numeric(Signature::INTEGER, 16, 0, 2, false, 4);
+	byte.bounds = wide.bounds = {2};
+	expectFailure(checkRoot(ops, root, byte, wide), true);
+	EXPECT_TRUE(root == Operand::varOf(0));
+	EXPECT_EQ(ops.size(), 0u);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);

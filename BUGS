@@ -61,12 +61,6 @@ W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
 State and rewriting
 -------------------
 
-S01  arithmetic/state.cpp, operator==
-     When the right state is longer and the common prefix matches, the
-     final loop reads s0.values[i] beyond its end. Compare an empty left
-     state with a one-slot right state under a bounds checker. Check both
-     orders and consistency with operator!= for trailing U and UNDEF.
-
 S02  arithmetic/value.cpp, localAssign
      An unstable local write of the existing known value produces X.
      A vacuous write should preserve the value. The simulator can filter

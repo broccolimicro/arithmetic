@@ -277,7 +277,7 @@ bool operator==(State s0, State s1) {
 		}
 	}
 	for (int i = m0; i < (int)s1.values.size(); i++) {
-		if (not s0.values[i].isUndef() and not s1.values[i].isUnknown()) {
+		if (not s1.values[i].isUndef() and not s1.values[i].isUnknown()) {
 			return false;
 		}
 	}

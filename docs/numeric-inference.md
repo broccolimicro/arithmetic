@@ -1,7 +1,7 @@
 # Numeric inference
 
 **Design target.** The [checker guide](type-checker.md#operation-coverage)
-lists what works today. Concrete multiplication, division, checked shifts and implicit
+lists what works today. Concrete division, checked shifts and implicit
 conversion between different concrete numeric types at assignment are
 still planned.
 
@@ -40,7 +40,7 @@ use binary encodings.
 | Addition | Use the finer input spacing. Add the lower bounds and the upper bounds separately. Allow for carry. | `uint<8> + uint<16> → uint<17>` |
 | Subtraction | Use the finer spacing. Subtract the largest right value from the smallest left value and vice versa. | `uint<8> - uint<8> → int<9>` |
 | Negation | Preserve spacing. Negate and exchange the endpoints, allowing for the most negative input. | `-int<8> → int<9>` |
-| Multiplication | Add offsets. Bound all four endpoint products. Adding widths suffices for ordinary binary operands. | `fixed<8,-2> * fixed<8,-3> → fixed<16,-5>` |
+| Multiplication | Sum widths and offsets across all operands. | `fixed<8,-2> * fixed<8,-3> → fixed<16,-5>` |
 | Ordering and sign tests | Compare numeric values and return a scalar Boolean. | `x < y`, `ltz(x)` |
 
 Promote mixed signed and unsigned operands to a sufficient signed range.
@@ -82,6 +82,22 @@ uses the finest spacing and resolves the whole result once through
 the first operand's family. A one-input `SUBTRACT` preserves the input.
 Unary minus uses `NEGATION`.
 
+### Multiplication
+
+For concrete factors of the same radix, sum their widths and offsets.
+The result is signed if any factor is signed and fixed point if any
+factor is fixed point. Resolve once through the first operand's family.
+A single operand retains its type.
+
+No extra carry digit is needed. For example, the largest positive
+product of two signed eight-bit integers is `(-128) × (-128) = 16384`.
+That exceeds the signed fifteen-bit maximum by one and fits in sixteen
+bits. More generally, a factor of width `w` in radix `r` has magnitude
+below `r^w` in units of its spacing. A signed factor has magnitude at
+most half that bound. With two or more factors, the product therefore
+fits the summed width even for odd radices. This width can be larger
+than the minimum.
+
 ### Negation
 
 The checker preserves an unconstrained integer or real. A concrete
@@ -115,7 +131,7 @@ integer. It does not make the expression constant.
 
 ## Constants and runtime ranges
 
-Mixing concrete and unconstrained operands in addition and subtraction remains planned.
+Mixing concrete and unconstrained operands in addition, subtraction and multiplication remains planned.
 In arithmetic, include the literal's mathematical value when computing
 the output range. Converting it to the peer's encoding first could lose
 data. For `uint<8> x`, these are sufficient results.

@@ -196,6 +196,21 @@ TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
 	EXPECT_FALSE(encoding.hasEncoding());
 }
 
+TEST(SignatureIdentity, PreservesShapeWithUnconstrainedElements) {
+	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		Signature matrix(kind, -1, {2, 3});
+		EXPECT_TRUE(matrix.isUnconstrained());
+		EXPECT_FALSE(matrix.isScalar());
+		EXPECT_TRUE(matrix != Signature(kind, -1, {3, 2}));
+		EXPECT_TRUE(matrix != Signature(kind, 42, {2, 3}));
+		EXPECT_TRUE(arithmetic::slice(matrix, 2, 0) == Signature(kind, -1, {0, 3}));
+		Signature row = arithmetic::index(matrix, 1);
+		EXPECT_TRUE(row == Signature(kind, -1, {3}));
+		EXPECT_TRUE(arithmetic::index(row, 0) == Signature(kind));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(SignatureIdentity, OnlyBuiltinsWithoutIdsAreUnconstrained) {
 	EXPECT_FALSE(Signature(Signature::UNKNOWN).isUnconstrained());
 	EXPECT_FALSE(Signature(Signature::TYPE, 0).isUnconstrained());

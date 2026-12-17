@@ -109,8 +109,6 @@ Recommended order
 4.1 Representation and identity
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Decide whether unconstrained signatures may carry bounds. Enforce
-    the decision consistently at construction and in the helpers.
 [ ] Should Signature::hasEncoding() also require isNumeric() and
     isConcrete()? Today it checks only width > 0 and radix >= 2. Review
     callers that use encoding metadata before registry lookup. Test

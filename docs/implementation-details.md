@@ -53,7 +53,9 @@ inference. Only `CONST` uses the rest of the value as a payload.
 `sizeof(Operand)` unchanged, although each use copies the signature
 and may allocate storage for array bounds.
 
-Write the cache on the final remapped operands and roots. As with member
+Use `Operand::cacheSignature()` on the final remapped operands and roots.
+It only writes VAR and EXPR references. Bind constants separately because
+their signatures participate in identity. As with member
 positions, a cache update alone can leave `curr.operands != original.operands`
 false. Write back refreshed metadata explicitly. Check numeric fields
 individually in tests because signature equality ignores encoding details.
@@ -93,7 +95,7 @@ are illustrative. The formatted expression omits the constructor operand.
 | Resolved | `CAST` | 0 | `[TYPE("Buffer", 70), TERM("Buffer", 102), VAR(0)]` |
 
 The [builder](../arithmetic/expression.cpp) places template arguments
-immediately after the label. The [checker](../arithmetic/algorithm.cpp)
+immediately after the label. The [checker](../arithmetic/check.cpp)
 folds those arguments and uses them twice before discarding them.
 
 1. `resolveType("Buffer", {8})` selects the target specialization.
@@ -104,7 +106,7 @@ folds those arguments and uses them twice before discarding them.
 
 The checked operation keeps both IDs because they answer different
 questions. Operand 0 tells a consumer which type the cast produces.
-Operand 1 tells the [evaluator](../arithmetic/operation.cpp) which
+Operand 1 tells the [evaluator](../arithmetic/evaluate.cpp) which
 constructor to execute. Operand 2 supplies the only runtime argument.
 No target instance exists before construction. Rechecking uses the stored
 IDs without repeating overload selection.
@@ -162,7 +164,7 @@ Read the updated roots after `checkTypes`. Folding can replace a root and
 remove its producer. For a surviving cast, inspect the operands directly
 because the printed form hides dispatch metadata. Check both runtime
 dispatch and constant eligibility. The `CastRegistry` and `TermRegistry`
-fixtures in [tests/type.cpp](../tests/type.cpp) exercise these paths.
+cases in [tests/call.cpp](../tests/call.cpp) exercise these paths.
 
 ```sh
 make tests

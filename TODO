@@ -245,25 +245,11 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Encapsulate reference signature writes on Operand. Keep a constant's
-    bound signature distinct from a variable or expression cache. Consider
-    moving Operand definitions to operand.cpp if that improves navigation.
-[ ] Extract graph checking, binding and inline folding into check.cpp.
-    Keep public entry points in algorithm.h during the move.
-[ ] Group numeric conversion, loss checks and result inference in numeric.cpp.
-    Leave the future encoder interface open.
-[ ] Split tests/type.cpp by responsibility. Group signature, numeric,
-    intrinsic, template, call, graph checking and cache tests separately.
-    Share registry fixtures and verify the same test names are discovered.
 [ ] Simplify checkOperation and checkCall by moving local resolution into
     Operation. Read signatures from original edges and values from remapped
     operands. Stage casts until validation succeeds. Inserting nodes can
     invalidate references, so finish reading the original before insertion.
     Verify shared roots, failed checks and rechecking resolved calls.
-[ ] Extract evaluation into evaluate.cpp. Share operator behavior where
+[ ] Share operator behavior in evaluate.cpp where
     constant and runtime semantics agree. Preserve writable references,
     constant eligibility checks and separate caller dispatch.
-[ ] Update docs/architecture.md and add a worked operator example to
-    docs/development.md. Trace construction, inference, optional binding,
-    folding, evaluation, rewrite safety and tests. Explain when an intrinsic
-    can use ordinary dispatch without changing the graph checker.

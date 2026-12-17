@@ -69,7 +69,7 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
 - Check both graph INVOKE and declaration evaluation in template.cpp.
   Passing graph tests alone does not verify parameters, defaults or bounds.
 - Equality, inequality, ternary branches, typed arrays and `checkRoot`
-  share `bindOperand` in algorithm.cpp. Test a shared producer with two
+  share `bindOperand` in [check.cpp](arithmetic/check.cpp). Test a shared producer with two
   destination encodings and a bare root. Recheck after cleanup and verify
   that a runtime call executes once per graph evaluation.
 - For registry integration tests use stable specialization IDs. The

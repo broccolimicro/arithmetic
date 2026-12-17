@@ -1,0 +1,694 @@
+#include "type_fixtures.h"
+
+namespace arithmetic_test {
+
+TEST_F(BooleanTyping, OrderingChecksKindsAndConcreteRadices) {
+	Signature integer(Signature::INTEGER), real(Signature::REAL), flag(Signature::BOOL, boolId);
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature fixed = numeric(Signature::REAL, 16, -3, 2, true, 2);
+	Signature decimal = numeric(Signature::REAL, 8, -1, 10, false, 3);
+	for (auto op : {Operation::LESS, Operation::LESS_EQUAL, Operation::GREATER, Operation::GREATER_EQUAL}) {
+		expectFailure(Operation::getSignature(op, {integer}), false);
+		expectFailure(Operation::getSignature(op, {integer, byte}), false);
+		for (auto kind : {integer, real}) {
+			EXPECT_TRUE(Operation::getSignature(op, {kind, kind}) == Signature(Signature::BOOL));
+			EXPECT_TRUE(Operation::getSignature(op, {kind, fixed}, *this) == flag);
+			expectFailure(Operation::getSignature(op, {kind, kind, kind}), false);
+		}
+		EXPECT_TRUE(Operation::getSignature(op, {byte, fixed}, *this) == flag);
+		EXPECT_TRUE(Operation::getSignature(op, {fixed, byte}, *this) == flag);
+		EXPECT_TRUE(Operation::getSignature(op, {decimal, integer}, *this) == flag);
+		expectFailure(Operation::getSignature(op, {decimal, fixed}, *this), true);
+		expectFailure(Operation::getSignature(op, {integer, real}, *this), true);
+		expectFailure(Operation::getSignature(op, {real, byte}, *this), true);
+		for (auto bad : {Signature(Signature::BOOL), Signature(Signature::WIRE), Signature(Signature::TYPE, 7),
+				Signature(Signature::TERM, 8), Signature(Signature::INTEGER, 9, {2})}) {
+			expectFailure(Operation::getSignature(op, {byte, bad}, *this), true);
+		}
+	}
+}
+
+TEST_F(BooleanTyping, OrderingPreservesLargeLiteralsAndFoldsMixedPayloads) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature flag(Signature::BOOL, boolId);
+	Value fraction = Value::realOf(-0.25);
+	fraction.signature = numeric(Signature::REAL, 8, -2, 2, true, 2);
+	vector<Operand> roots;
+	for (auto op : {Operation::LESS, Operation::LESS_EQUAL, Operation::GREATER, Operation::GREATER_EQUAL}) {
+		roots.push_back(ops.pushExpr(Operation(op, {Operand::varOf(0), 1000})));
+		roots.push_back(ops.pushExpr(Operation(op, {fraction, 0})));
+		roots.push_back(ops.pushExpr(Operation(op, {0, 0})));
+	}
+	auto results = checkTypes(ops, roots, {byte}, *this);
+	for (size_t i = 0; i < roots.size(); i += 3) {
+		EXPECT_TRUE(results[i] == flag);
+		EXPECT_TRUE(results[i+1] == flag);
+		EXPECT_TRUE(results[i+2] == Signature(Signature::BOOL));
+		ASSERT_TRUE(roots[i].isExpr());
+		EXPECT_TRUE(ops.getExpr(roots[i].index)->operands[1] == Operand::intOf(1000));
+		EXPECT_TRUE(sameData(evaluate(ops, roots[i], State(0, Value::intOf(255))).val, Value::boolOf(i < 6)));
+		ASSERT_TRUE(roots[i+1].isConst());
+		EXPECT_TRUE(sameData(roots[i+1].cnst, Value::boolOf(i < 6)));
+		EXPECT_TRUE(roots[i+2] == Operand::boolOf(i == 3 or i == 9));
+	}
+	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == results);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, OrderingComparesMixedPayloadsWithoutRounding) {
+	Value larger = Value::intOf(9007199254740993LL);
+	Value smaller = Value::realOf(0x1p53);
+	EXPECT_TRUE((larger > smaller).isTrue());
+	EXPECT_TRUE((smaller < larger).isTrue());
+	EXPECT_TRUE(sameData(larger <= smaller, Value::boolOf(false)));
+	EXPECT_TRUE(sameData(smaller >= larger, Value::boolOf(false)));
+	EXPECT_TRUE((Value::intOf(INT64_MAX) < Value::realOf(0x1p63)).isTrue());
+	EXPECT_TRUE((Value::realOf(-0x1p63) >= Value::intOf(INT64_MIN)).isTrue());
+	for (Value input : {Value::gnd(Value::REAL), Value::U(Value::REAL), Value::X(Value::REAL)}) {
+		Value result = larger <= input;
+		EXPECT_EQ(result.type, Value::BOOL);
+		EXPECT_EQ(result.state, input.state);
+	}
+}
+
+TEST_F(BooleanTyping, SignTestRequiresOneNumericScalar) {
+	Signature integer(Signature::INTEGER);
+	expectFailure(Operation::getSignature(Operation::NEGATIVE, {}), false);
+	expectFailure(Operation::getSignature(Operation::NEGATIVE, {integer, integer}), false);
+	expectFailure(Operation::getSignature(Operation::NEGATIVE, {numeric(Signature::INTEGER, 8)}), false);
+	for (Signature bad : {Signature(Signature::BOOL), Signature(Signature::WIRE),
+			Signature(Signature::TYPE, 7), Signature(Signature::TERM, 8), Signature(Signature::INTEGER, 9, {2})}) {
+		expectFailure(Operation::getSignature(Operation::NEGATIVE, {bad}, *this), true);
+	}
+}
+
+TEST_F(BooleanTyping, SignTestOfRuntimeChoiceRemainsUnconstrained) {
+	SimpleOperationSet ops;
+	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), -1, 1}));
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATIVE, {choice}))};
+	auto results = checkTypes(ops, roots, {{Signature::BOOL, boolId}}, *this);
+	EXPECT_TRUE(results.front() == Signature(Signature::BOOL));
+	ASSERT_TRUE(roots.front().isExpr());
+	for (bool flag : {true, false}) {
+		EXPECT_EQ(evaluate(ops, roots.front(), State(0, Value::boolOf(flag))).val.isTrue(), flag);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, SignTestFoldsAndChecksRuntimeInputs) {
+	for (Value input : {Value::intOf(-1), Value::intOf(0), Value::realOf(-0.25), Value::realOf(0.5),
+			Value::gnd(Value::REAL), Value::U(Value::REAL), Value::X(Value::REAL)}) {
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATIVE, {input})),
+			ops.pushExpr(Operation(Operation::NEGATIVE, {Operand::varOf(0)}))};
+		Signature source = input.type == Value::REAL ? numeric(Signature::REAL, 8, -2, 2, true)
+			: numeric(Signature::INTEGER, 8, 0, 2, input.ival < 0);
+		auto results = checkTypes(ops, roots, {source}, *this);
+		EXPECT_TRUE(results[0] == Signature(Signature::BOOL));
+		EXPECT_TRUE(results[1] == Signature(Signature::BOOL, boolId));
+		ASSERT_TRUE(roots[0].isConst());
+		Value folded = roots[0].cnst;
+		EXPECT_EQ(folded.type, Value::BOOL);
+		EXPECT_EQ(folded.state, input.state);
+		if (input.isValid()) {
+			EXPECT_EQ(folded.isTrue(), input.type == Value::REAL ? input.rval < 0 : input.ival < 0);
+		}
+		EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, input)).val, folded));
+		EXPECT_TRUE(checkTypes(ops, roots, {source}, *this) == results);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, BindsNumericConstantsToCompatibleScalarTypes) {
+	Signature integer = scalarLiteral(Value::intOf(0));
+	Signature real = scalarLiteral(Value::realOf(1.0));
+	for (int id : {SignedInteger, UnsignedInteger, Fixed, UFixed, Real}) {
+		Signature target = sample(id);
+		EXPECT_TRUE(bindConstant(integer, target, *this) == target);
+		if (id == SignedInteger or id == UnsignedInteger) {
+			expectFailure(bindConstant(real, target, *this), true);
+		} else {
+			EXPECT_TRUE(bindConstant(real, target, *this) == target);
+		}
+	}
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, NumericEncodingIsCachedOutsideIdentity) {
+	Signature target = fixedSignature(8, -1, 10).evaluateConst(*this);
+	Signature bare(target.kind, target.id);
+	EXPECT_EQ(bare.width, 0);
+	EXPECT_EQ(bare.offset, 0);
+	EXPECT_EQ(bare.radix, 2);
+	EXPECT_FALSE(bare.isSigned);
+	Value literal = Value::realOf(1.2);
+	Signature bound = bindConstant(literal, target, *this);
+	Signature inferred = bindConstant(Signature(Signature::REAL), target, *this);
+	for (const Signature &sig : {bound, inferred, literal.signature}) {
+		EXPECT_EQ(sig.width, 8);
+		EXPECT_EQ(sig.offset, -1);
+		EXPECT_EQ(sig.radix, 10);
+		EXPECT_TRUE(sig.isSigned);
+		EXPECT_TRUE(sig == bare);
+		EXPECT_FALSE(sig != bare);
+		EXPECT_FALSE(sig < bare);
+		EXPECT_FALSE(bare < sig);
+	}
+	EXPECT_EQ(bare.width, 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(NumericConversion, FloorsBeforeWrapping) {
+	Signature half = numeric(Signature::REAL, 8, -1, 2, true);
+	EXPECT_EQ(convertNumeric(1.75, half).rval, 1.5);
+	EXPECT_EQ(convertNumeric(-1.75, half).rval, -2.0);
+	EXPECT_EQ(convertNumeric(-64.25, half).rval, 63.5);
+	EXPECT_EQ(convertNumeric(64, half).ival, -64);
+	EXPECT_EQ(convertNumeric(-1, numeric(Signature::INTEGER, 8)).ival, 255);
+	EXPECT_EQ(convertNumeric(128, numeric(Signature::INTEGER, 8, 0, 2, true)).ival, -128);
+	EXPECT_EQ(convertNumeric(-501, numeric(Signature::REAL, 3, 0, 10, true)).ival, 499);
+	EXPECT_EQ(convertNumeric(5, numeric(Signature::REAL, 2, 0, 3, true)).ival, -4);
+	EXPECT_EQ(convertNumeric(-5, numeric(Signature::REAL, 2, 0, 3, true)).ival, 4);
+	EXPECT_EQ(convertNumeric(1.2, numeric(Signature::REAL, 3, -1, 10)).rval, 1.2);
+	EXPECT_EQ(convertNumeric(-0.01, numeric(Signature::REAL, 3, -1, 10)).rval, 99.9);
+	EXPECT_EQ(convertNumeric(-3, numeric(Signature::REAL, 8, 1, 2, true)).ival, -4);
+}
+
+TEST_F(BooleanTyping, WarnsOnlyForKnownFixedPointPrecisionLoss) {
+	auto check = [&](Value value, Signature target, bool warn) {
+		Value original = value;
+		testing::internal::CaptureStdout();
+		Signature bound = bindConstant(value, target, *this);
+		string output = testing::internal::GetCapturedStdout();
+		if (warn) {
+			EXPECT_NE(output.find("loses precision"), string::npos);
+			EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+			flag_warnings(-1);
+		} else {
+			EXPECT_TRUE(output.empty()) << output;
+		}
+		EXPECT_TRUE(bound == target);
+		EXPECT_TRUE(value.signature == target);
+		EXPECT_TRUE(sameData(convertNumeric(original, target), value));
+	};
+	Signature half = fixedSignature(8, -1).evaluateConst(*this);
+	Signature even = fixedSignature(64, 1).evaluateConst(*this);
+	Signature decimal = sample(UFixed);
+	check(Value::realOf(1.5), half, false);
+	check(Value::realOf(-1.25), half, true);
+	check(Value::realOf(1.2), decimal, false);
+	check(Value::realOf(1.25), decimal, true);
+	check(Value::intOf(3), even, true);
+	check(Value::intOf(0), even, false);
+	check(Value::intOf(std::numeric_limits<int64_t>::min()), even, false);
+	check(Value::intOf(std::numeric_limits<int64_t>::max()), even, true);
+	check(Value::realOf(1.25), Signature(Signature::REAL, Real), false);
+	check(Value::gnd(Value::REAL), half, false);
+	testing::internal::CaptureStdout();
+	EXPECT_TRUE(bindConstant(Signature(Signature::REAL), half, *this) == half);
+	EXPECT_TRUE(testing::internal::GetCapturedStdout().empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ChecksNumericRangeBeforeRoundingAndWarnsOnce) {
+	auto check = [&](Signature target, Value value, string loss = "") {
+		Value original = value;
+		testing::internal::CaptureStdout();
+		Signature bound = bindConstant(value, target, *this);
+		string output = testing::internal::GetCapturedStdout();
+		if (loss.empty()) {
+			EXPECT_TRUE(output.empty()) << output;
+		} else {
+			EXPECT_NE(output.find("warning: "), string::npos);
+			EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+			EXPECT_NE(output.find(loss), string::npos) << output;
+			flag_warnings(-1);
+		}
+		EXPECT_TRUE(bound == target);
+		EXPECT_TRUE(value.signature == target);
+		EXPECT_TRUE(sameData(convertNumeric(original, target), value));
+	};
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	check(word, 127);
+	check(word, -128);
+	check(word, 128, "overflows");
+	check(word, -129, "overflows");
+	check(word, 127.25, "loses precision and overflows");
+	check(word, -128.25, "loses precision and overflows");
+	Signature byte = ufixedSignature(8).evaluateConst(*this);
+	check(byte, 255);
+	check(byte, 256, "overflows");
+	check(byte, -1, "overflows");
+	Signature decimal = fixedSignature(3, 0, 10).evaluateConst(*this);
+	check(decimal, -500);
+	check(decimal, 499);
+	check(decimal, -501, "overflows");
+	check(decimal, 500, "overflows");
+	Signature tenths = ufixedSignature(3, -1, 10).evaluateConst(*this);
+	check(tenths, 99.9);
+	check(tenths, 100.0, "overflows");
+	Signature half = fixedSignature(8, -1).evaluateConst(*this);
+	check(half, 63.5);
+	check(half, 64, "overflows");
+	Signature even = fixedSignature(8, 1).evaluateConst(*this);
+	check(even, 254);
+	check(even, 255, "loses precision and overflows");
+	Signature ternary = fixedSignature(2, 0, 3).evaluateConst(*this);
+	check(ternary, -4);
+	check(ternary, 4);
+	check(ternary, -5, "overflows");
+	check(ternary, 5, "overflows");
+	Signature wide = fixedSignature(64).evaluateConst(*this);
+	check(wide, Value::intOf(std::numeric_limits<int64_t>::max()));
+	check(wide, Value::intOf(std::numeric_limits<int64_t>::min()));
+	check(wide, Value::realOf(0x1p63), "overflows");
+	check(sample(SignedInteger), Value::intOf(2147483648LL), "overflows");
+	check(sample(UnsignedInteger), 65535);
+	check(sample(UnsignedInteger), 65536, "overflows");
+	check(Signature(Signature::REAL, Real), 1e100);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, WarnsOnceWhenBindingSharedConstantAtLossyUse) {
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature half = fixedSignature(8, -1).evaluateConst(*this);
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::ADD, {Operand::realOf(1.0), Operand::realOf(0.5)}));
+	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", half), source}));
+	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
+	vector<Operand> roots = {array, comparison, source};
+	testing::internal::CaptureStdout();
+	auto results = arithmetic::checkTypes(ops, roots, {word}, *this);
+	auto again = arithmetic::checkTypes(ops, roots, {word}, *this);
+	string output = testing::internal::GetCapturedStdout();
+	EXPECT_NE(output.find("fixed<8,0,2> loses precision"), string::npos);
+	EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+	flag_warnings(-1);
+	EXPECT_TRUE(results == again);
+	ASSERT_EQ(roots[0].cnst.arr.size(), 1u);
+	EXPECT_TRUE(sameData(roots[0].cnst.arr.front(), Value::realOf(1.5)));
+	ASSERT_NE(ops.getExpr(roots[1].index), nullptr);
+	EXPECT_TRUE(sameData(ops.getExpr(roots[1].index)->operands.front().cnst, Value::realOf(1.0)));
+	EXPECT_TRUE(roots[2] == Operand::realOf(1.5));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsInvalidNumericBindings) {
+	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature fixed(Signature::REAL, Fixed);
+	for (Signature literal : {Signature(Signature::INTEGER), Signature(Signature::REAL)}) {
+		for (Signature target : {point, Signature(Signature::BOOL, boolId), Signature(Signature::WIRE, wireId),
+				Signature(Signature::REAL, Fixed, {0}), Signature(Signature::TERM, Fixed)}) {
+			expectFailure(bindConstant(literal, target, *this), true);
+		}
+		expectFailure(bindConstant(Signature(literal.kind, -1, {1}), fixed, *this), true);
+		EXPECT_TRUE(bindConstant(literal, fixed, TypeSet()) == fixed);
+		expectFailure(bindConstant(literal, Signature(Signature::TYPE, 99), *this), true);
+	}
+}
+
+TEST_F(ArithmeticRegistry, NarrowsOnlyTheAssignedUseOfASharedSum) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Operand x = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	vector<Operand> roots = {sum, sum};
+	auto inferred = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_EQ(inferred[0].width, 9);
+	testing::internal::CaptureStdout();
+	EXPECT_TRUE(checkRoot(ops, roots[0], inferred[0], byte) == byte);
+	EXPECT_TRUE(testing::internal::GetCapturedStdout().empty());
+	ASSERT_EQ(ops.size(), 2u);
+	ASSERT_TRUE(roots[0].isExpr());
+	const Operation *conversion = ops.getExpr(roots[0].index);
+	EXPECT_EQ(conversion->func, Operation::CAST);
+	EXPECT_TRUE(conversion->operands.back() == roots[1]);
+	EXPECT_EQ(conversion->operands.back().signature().width, 9);
+	EXPECT_EQ(roots[0].signature().width, 8);
+	EXPECT_EQ(roots[1].signature().width, 9);
+	vector<Signature> expected = {byte, inferred[1]};
+	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == expected);
+	State state(0, Value::intOf(200));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[0], state).val, Value::intOf(144)));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[1], state).val, Value::intOf(400)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, ConvertsKnownNumericRootsAndWarnsOnlyOnLoss) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature fixed = numeric(Signature::REAL, 12, -2, 2, true, 2);
+	auto check = [&](Value input, Signature from, Signature to, Value expected, string loss) {
+		input.signature = from;
+		Operand root(input);
+		testing::internal::CaptureStdout();
+		EXPECT_TRUE(checkRoot(ops, root, from, to) == to);
+		EXPECT_TRUE(checkRoot(ops, root, to, to) == to);
+		string output = testing::internal::GetCapturedStdout();
+		if (loss.empty()) {
+			EXPECT_TRUE(output.empty()) << output;
+		} else {
+			EXPECT_NE(output.find(loss), string::npos) << output;
+			EXPECT_EQ(output.find("warning: "), output.rfind("warning: "));
+			flag_warnings(-1);
+		}
+		ASSERT_TRUE(root.isConst());
+		EXPECT_TRUE(root.cnst.signature == to);
+		EXPECT_TRUE(sameData(root.cnst, expected));
+	};
+	check(Value::realOf(1.5), fixed, byte, Value::intOf(1), "loses precision");
+	check(Value::intOf(-1), fixed, byte, Value::intOf(255), "overflows");
+	check(Value::intOf(255), byte, fixed, Value::intOf(255), "");
+	EXPECT_EQ(ops.size(), 0u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RejectsImplicitRadixAndNonScalarConversions) {
+	SimpleOperationSet ops;
+	Operand root = Operand::varOf(0);
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature decimal = numeric(Signature::REAL, 4, -1, 10, true, 2);
+	expectFailure(checkRoot(ops, root, byte, decimal), true);
+	expectFailure(checkRoot(ops, root, byte, {Signature::TYPE, 3}), true);
+	expectFailure(checkRoot(ops, root, {Signature::BOOL, boolId}, byte), true);
+	Signature wide = numeric(Signature::INTEGER, 16, 0, 2, false, 4);
+	byte.bounds = wide.bounds = {2};
+	expectFailure(checkRoot(ops, root, byte, wide), true);
+	EXPECT_TRUE(root == Operand::varOf(0));
+	EXPECT_EQ(ops.size(), 0u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);
+	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 3);
+	auto check = [&](vector<Signature> args, int width, bool sign) {
+		requests.clear();
+		Signature result = Operation::getSignature(Operation::ADD, args, *this);
+		ASSERT_EQ(requests.size(), 1u);
+		EXPECT_EQ(requests.front().first, args.front().id);
+		EXPECT_EQ(requests.front().second.id, -1);
+		EXPECT_EQ(result.width, width);
+		EXPECT_EQ(result.isSigned, sign);
+	};
+	check({byte, byte}, 9, false);
+	check({byte, byte, byte, byte}, 10, false);
+	check({byte, word}, 17, false);
+	check({signedByte, signedByte}, 9, true);
+	check({byte, signedByte}, 10, true);
+	check({signedByte, byte}, 10, true);
+	Signature bit = numeric(Signature::INTEGER, 1);
+	check({bit, bit, bit}, 2, false);
+	Signature trit = numeric(Signature::INTEGER, 1, 0, 3, true);
+	check({trit, trit, trit, trit}, 2, true);
+	Signature wide = numeric(Signature::INTEGER, 1000000);
+	check({wide, bit}, 1000001, false);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, AlignsOffsetsAndPreservesFractionsDuringFoldingAndEvaluation) {
+	SimpleOperationSet ops;
+	Value a = Value::intOf(1), b = Value::realOf(0.5);
+	a.signature = numeric(Signature::REAL, 8, -2, 2, true, 1);
+	b.signature = numeric(Signature::REAL, 8, -3, 2, true, 2);
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::ADD, {a, b})),
+		ops.pushExpr(Operation(Operation::ADD, {Operand::varOf(0), b}))};
+	auto results = checkTypes(ops, roots, {a.signature}, *this);
+	for (const Signature &result : results) {
+		EXPECT_EQ(result.id, 101);
+		EXPECT_EQ(result.kind, Signature::REAL);
+		EXPECT_EQ(result.offset, -3);
+		EXPECT_EQ(result.width, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	ASSERT_TRUE(roots[0].isConst());
+	EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+	EXPECT_TRUE(sameData(roots[0].cnst, Value::realOf(1.5)));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, Value::realOf(1.5)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RejectsUnsupportedSumsBeforeLookup) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	for (auto bad : {Signature(Signature::INTEGER), Signature(Signature::BOOL), Signature(Signature::TERM, 2),
+			Signature(Signature::INTEGER, 1, {2}), numeric(Signature::REAL, 8, -2, 10),
+			numeric(Signature::INTEGER, std::numeric_limits<int>::max())}) {
+		expectFailure(Operation::getSignature(Operation::ADD, {byte, bad}, *this), true);
+	}
+	expectFailure(Operation::getSignature(Operation::ADD, {byte, byte}), false);
+	expectFailure(Operation::getSignature(Operation::ADD, {byte, Signature(Signature::INTEGER, 1)}, *this), false);
+	EXPECT_TRUE(requests.empty());
+}
+
+TEST_F(ArithmeticRegistry, SubtractionReversesAllFollowingRanges) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 2);
+	EXPECT_TRUE(Operation::getSignature(Operation::SUBTRACT, {byte}) == byte);
+	auto check = [&](vector<Signature> args, int width) {
+		requests.clear();
+		Signature result = Operation::getSignature(Operation::SUBTRACT, args, *this);
+		ASSERT_EQ(requests.size(), 1u);
+		EXPECT_EQ(requests.front().first, args.front().id);
+		EXPECT_EQ(result.width, width);
+		EXPECT_TRUE(result.isSigned);
+	};
+	check({byte, byte}, 9);
+	check({signedByte, signedByte}, 9);
+	check({byte, signedByte}, 10);
+	check({signedByte, byte}, 10);
+	check({byte, byte, byte, byte}, 11);
+	Signature bit = numeric(Signature::INTEGER, 1, 0, 2, true);
+	check({bit, bit}, 2);
+	Signature trit = numeric(Signature::INTEGER, 1, 0, 3);
+	check({trit, trit, trit}, 2);
+	expectFailure(Operation::getSignature(Operation::SUBTRACT, {byte, trit}, *this), true);
+	expectFailure(Operation::getSignature(Operation::SUBTRACT, {byte, Signature(Signature::INTEGER)}, *this), true);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, SubtractionPreservesOperandOrderAndFractionalPrecision) {
+	SimpleOperationSet ops;
+	Value a = Value::intOf(1), b = Value::realOf(0.75);
+	a.signature = numeric(Signature::REAL, 8, -2, 2, true, 1);
+	b.signature = numeric(Signature::REAL, 8, -3, 2, true, 2);
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::SUBTRACT, {a, b, b})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {Operand::varOf(0), b, b}))};
+	auto results = checkTypes(ops, roots, {a.signature}, *this);
+	for (const Signature &result : results) {
+		EXPECT_EQ(result.id, 101);
+		EXPECT_EQ(result.kind, Signature::REAL);
+		EXPECT_EQ(result.offset, -3);
+		EXPECT_EQ(result.width, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	ASSERT_TRUE(roots[0].isConst());
+	EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+	EXPECT_TRUE(sameData(roots[0].cnst, Value::realOf(-0.5)));
+	EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, Value::realOf(-0.5)));
+	EXPECT_TRUE(checkTypes(ops, roots, {a.signature}, *this) == results);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MultiplicationSumsWidthsAndOffsetsOnce) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature a = numeric(Signature::REAL, 8, -2, 2, true, 2);
+	Signature b = numeric(Signature::REAL, 8, -3, 2, false, 3);
+	EXPECT_TRUE(Operation::getSignature(Operation::MULTIPLY, {byte}) == byte);
+	EXPECT_TRUE(requests.empty());
+	Signature result = Operation::getSignature(Operation::MULTIPLY, {byte, a, b}, *this);
+	ASSERT_EQ(requests.size(), 1u);
+	EXPECT_EQ(requests.front().first, byte.id);
+	EXPECT_EQ(result.id, 101);
+	EXPECT_EQ(result.kind, Signature::REAL);
+	EXPECT_EQ(result.width, 24);
+	EXPECT_EQ(result.offset, -5);
+	EXPECT_TRUE(result.isSigned);
+	Signature trit = numeric(Signature::INTEGER, 1, 0, 3, false, 4);
+	result = Operation::getSignature(Operation::MULTIPLY, {trit, trit}, *this);
+	EXPECT_EQ(result.width, 2);
+	EXPECT_EQ(result.radix, 3);
+	EXPECT_FALSE(result.isSigned);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MultiplicationPreservesBoundariesAndFractions) {
+	auto check = [&](Value a, Value b, Value expected) {
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::MULTIPLY, {a, b})),
+			ops.pushExpr(Operation(Operation::MULTIPLY, {Operand::varOf(0), b}))};
+		auto results = checkTypes(ops, roots, {a.signature}, *this);
+		for (const Signature &result : results) {
+			EXPECT_EQ(result.width, 16);
+			EXPECT_EQ(result.isSigned, a.signature.isSigned or b.signature.isSigned);
+		}
+		ASSERT_TRUE(roots[0].isConst());
+		EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+		EXPECT_TRUE(sameData(roots[0].cnst, expected));
+		EXPECT_TRUE(sameData(evaluate(ops, roots[1], State(0, a)).val, expected));
+		EXPECT_TRUE(checkTypes(ops, roots, {a.signature}, *this) == results);
+	};
+	Value low = Value::intOf(-128), high = Value::intOf(255), half = Value::realOf(0.5);
+	low.signature = numeric(Signature::INTEGER, 8, 0, 2, true, 1);
+	high.signature = numeric(Signature::INTEGER, 8, 0, 2, false, 2);
+	half.signature = numeric(Signature::REAL, 8, -1, 2, true, 3);
+	check(low, low, Value::intOf(16384));
+	check(low, high, Value::intOf(-32640));
+	check(high, high, Value::intOf(65025));
+	check(high, half, Value::realOf(127.5));
+	check(half, high, Value::realOf(127.5));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MultiplicationChecksEncodingLimitsBeforeLookup) {
+	const int maximum = std::numeric_limits<int>::max();
+	Signature one = numeric(Signature::REAL, 1, 1);
+	Signature minus = numeric(Signature::REAL, 1, -1);
+	Signature large = numeric(Signature::REAL, 1, maximum);
+	Signature small = numeric(Signature::REAL, 1, std::numeric_limits<int>::min());
+	for (Signature bad : {large, numeric(Signature::REAL, maximum), numeric(Signature::REAL, 8, 0, 10),
+			Signature(Signature::INTEGER), Signature(Signature::BOOL)}) {
+		expectFailure(Operation::getSignature(Operation::MULTIPLY, {one, bad}, *this), true);
+	}
+	expectFailure(Operation::getSignature(Operation::MULTIPLY, {small, minus}, *this), true);
+	EXPECT_TRUE(requests.empty());
+	Signature result = Operation::getSignature(Operation::MULTIPLY, {large, one, minus}, *this);
+	EXPECT_EQ(result.offset, maximum);
+	EXPECT_TRUE(is_clean());
+}
+
+struct NumericRegistry : BooleanTyping {
+	Signature resolveNumeric(int typeId, Signature encoding) const {
+		EXPECT_EQ(encoding.id, -1);
+		if (typeId == 30 or typeId == 31) return numeric(Signature::INTEGER, 9, 0, 2, true, 32);
+		if (typeId == 40) return numeric(Signature::INTEGER, 3, 0, 3, true, 41);
+		// Two unsigned families each have a signed nine-digit counterpart.
+		if (encoding.kind != Signature::REAL or encoding.width != 9 or encoding.offset != -2
+				or encoding.radix != 10 or not encoding.isSigned) {
+			return Signature(Signature::UNKNOWN);
+		}
+		if (typeId == 10) return numeric(Signature::REAL, 9, -2, 10, true, 11);
+		if (typeId == 20) return numeric(Signature::REAL, 9, -2, 10, true, 21);
+		return Signature(Signature::UNKNOWN);
+	}
+};
+
+TEST_F(NumericRegistry, ResolvesSignedCounterpartsWithinEachFamily) {
+	const TypeSet types(*this);
+	Signature request = numeric(Signature::REAL, 9, -2, 10, true, -1);
+	Signature first = types.resolveNumeric(10, request);
+	Signature second = types.resolveNumeric(20, request);
+	EXPECT_EQ(first.id, 11);
+	EXPECT_EQ(second.id, 21);
+	for (const Signature &result : {first, second}) {
+		EXPECT_EQ(result.kind, request.kind);
+		EXPECT_EQ(result.width, request.width);
+		EXPECT_EQ(result.offset, request.offset);
+		EXPECT_EQ(result.radix, request.radix);
+		EXPECT_TRUE(result.isSigned);
+		EXPECT_TRUE(result.bounds.empty());
+	}
+	EXPECT_TRUE(types.resolveNumeric(99, request).empty());
+	request.width = 10;
+	EXPECT_TRUE(types.resolveNumeric(10, request).empty());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(NumericRegistry, NegationWidensOnlyAsNeeded) {
+	for (auto kind : {Signature::INTEGER, Signature::REAL}) {
+		Signature open(kind);
+		EXPECT_TRUE(Operation::getSignature(Operation::NEGATION, {open}) == open);
+	}
+	for (bool sign : {false, true}) {
+		Signature fixed = numeric(Signature::REAL, 8, -2, 10, sign, sign ? 20 : 10);
+		Signature result = Operation::getSignature(Operation::NEGATION, {fixed}, *this);
+		EXPECT_EQ(result.id, sign ? 21 : 11);
+		EXPECT_EQ(result.width, 9);
+		EXPECT_EQ(result.offset, -2);
+		EXPECT_EQ(result.radix, 10);
+		EXPECT_TRUE(result.isSigned);
+	}
+	Signature symmetric = numeric(Signature::INTEGER, 3, 0, 3, true, 41);
+	EXPECT_TRUE(Operation::getSignature(Operation::NEGATION, {symmetric}) == symmetric);
+	Signature ternary = numeric(Signature::INTEGER, 2, 0, 3, false, 40);
+	EXPECT_TRUE(Operation::getSignature(Operation::NEGATION, {ternary}, *this) == symmetric);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(NumericRegistry, NegationPreservesEndpointsWhenFoldingAndEvaluating) {
+	for (bool sign : {false, true}) {
+		SimpleOperationSet ops;
+		Value input = Value::intOf(sign ? -128 : 255);
+		input.signature = numeric(Signature::INTEGER, 8, 0, 2, sign, sign ? 30 : 31);
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATION, {input})),
+			ops.pushExpr(Operation(Operation::NEGATION, {Operand::varOf(0)}))};
+		auto results = checkTypes(ops, roots, {input.signature}, *this);
+		for (const Signature &result : results) {
+			EXPECT_EQ(result.id, 32);
+			EXPECT_EQ(result.width, 9);
+			EXPECT_TRUE(result.isSigned);
+		}
+		ASSERT_TRUE(roots[0].isConst());
+		EXPECT_TRUE(roots[0].cnst.signature == results[0]);
+		expectInteger(roots[0].cnst, -input.ival);
+		expectInteger(evaluate(ops, roots[1], State(0, input)).val, -input.ival);
+		EXPECT_TRUE(checkTypes(ops, roots, {input.signature}, *this) == results);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(NumericRegistry, NegationDiagnosesInvalidInputsAndLookupFailures) {
+	for (Signature bad : {Signature(Signature::BOOL), Signature(Signature::WIRE), Signature(Signature::TYPE, 1),
+			Signature(Signature::TERM, 2), Signature(Signature::INTEGER, 3, {2})}) {
+		expectFailure(Operation::getSignature(Operation::NEGATION, {bad}, *this), true);
+	}
+	expectFailure(arithmetic::negation(Signature(Signature::INTEGER, 30), *this), false);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 8), TypeSet()), false);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 8, 0, 2, true, 99), *this), true);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 7, 0, 2, true, 30), *this), false);
+	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, std::numeric_limits<int>::max()), *this), true);
+}
+
+TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {
+	TypeSet types(*this);
+	Signature binary = types.resolveType("fixed", {8, -2, 2});
+	EXPECT_EQ(binary.kind, Signature::REAL);
+	EXPECT_EQ(binary.width, 8);
+	EXPECT_EQ(binary.offset, -2);
+	EXPECT_EQ(binary.radix, 2);
+	EXPECT_TRUE(binary.isSigned);
+	Signature decimal = types.resolveType("ufixed", {6, -1, 10});
+	EXPECT_EQ(decimal.kind, Signature::REAL);
+	EXPECT_EQ(decimal.width, 6);
+	EXPECT_EQ(decimal.offset, -1);
+	EXPECT_EQ(decimal.radix, 10);
+	EXPECT_FALSE(decimal.isSigned);
+	EXPECT_TRUE(binary != decimal);
+}
+
+TEST_F(ArithmeticType, RejectsUnknownIndexTypeAsInternalFailure) {
+	Expression expr = Expression::varOf(0)(Expression::varOf(1));
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, {Signature::UNKNOWN}}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ConcreteIntegerIndexNeedsNoRegistry) {
+	for (int id : {SignedInteger, UnsignedInteger}) {
+		Expression expr = Expression::varOf(0)(Expression::varOf(1));
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 42, {4}}, sample(id)}) == Signature(Signature::TYPE, 42));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ClassifiedBuiltinsDoNotEnableConcreteArithmetic) {
+	Signature a = fixedSignature(8).evaluateConst(*this);
+	Signature b = fixedSignature(16).evaluateConst(*this);
+	Expression sum = Expression::varOf(0) + Expression::varOf(1);
+	expectFailure(checkTypes(sum, {a, b}, *this), true);
+}
+
+}

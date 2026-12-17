@@ -1,0 +1,797 @@
+#include "operation.h"
+#include "template.h"
+
+#include <common/message.h>
+#include <common/text.h>
+
+namespace arithmetic {
+
+static Value intrinsicCast(const Value &target, Value source) {
+	if (target.type == Value::TYPE) {
+		const Signature &sig = target.signature;
+		if (sig.kind == Signature::BOOL) {
+			return boolOf(source);
+		}
+		if (sig.kind == Signature::WIRE) {
+			return wireOf(source);
+		}
+		if (sig.isNumeric()) {
+			// Keep valid numeric inputs at source precision until quantization.
+			if (not source.isValid() or (source.type != Value::INT and source.type != Value::REAL)) {
+				source = sig.kind == Signature::INTEGER ? intOf(source) : realOf(source);
+			}
+			return convertNumeric(source, sig);
+		}
+		internal("", "expected a built-in signature for intrinsic cast", __FILE__, __LINE__);
+		return Value::undef();
+	}
+	// Only legacy, unchecked LABEL operands carry no signature.
+	return cast(target.sval, source);
+}
+
+static bool validCall(const Value *target, bool missingReceiver, bool missingCaller) {
+	if (target == nullptr or target->type != Value::TERM or target->signature.kind != Signature::TERM
+		or target->signature.empty()) {
+		internal("", "expected a resolved term before call evaluation", __FILE__, __LINE__);
+		return false;
+	}
+	if (missingReceiver or missingCaller) {
+		internal("", missingReceiver ? "missing member call receiver" : "missing caller for " + target->sval,
+			__FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
+// Preserve the branch layout without exposing data from an unselected branch.
+static void propagateCondition(Value &result, Value::StateType state) {
+	result.state = state;
+	for (Value &item : result.arr) {
+		propagateCondition(item, state);
+	}
+}
+
+static Value evaluateNegative(const Value &input) {
+	return input < (input.type == Value::REAL ? Value::realOf(0) : Value::intOf(0));
+}
+
+static Value evaluateTernary(const Value &condition, const Value &whenTrue, const Value &whenFalse) {
+	if (condition.isValid()) {
+		return condition.isTrue() ? whenTrue : whenFalse;
+	}
+	Value result = whenTrue;
+	propagateCondition(result, condition.state);
+	return result;
+}
+
+ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller caller) {
+	if (func == Operation::VALIDITY) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: validity operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return isValid(args[0].val);
+	} else if (func == Operation::WIRE_NOT) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: wire not (~) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return ~args[0].val;
+	} else if (func == Operation::WIRE_OR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return wireOf(args[0].val);
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result | args[i].val;
+		}
+		return result;
+	} else if (func == Operation::WIRE_AND) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return wireOf(args[0].val);
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result & args[i].val;
+		}
+		return result;
+	} else if (func == Operation::WIRE_XOR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return wireOf(args[0].val);
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result ^ args[i].val;
+		}
+		return result;
+	} else if (func == Operation::TRUTHINESS) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: truthiness operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return isTrue(args[0].val);
+	} else if (func == Operation::BOOLEAN_NOT) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: boolean not operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return !args[0].val;
+	} else if (func == Operation::BOOLEAN_OR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return boolOf(args[0].val);
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result or args[i].val;
+		}
+		return result;
+	} else if (func == Operation::BOOLEAN_AND) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return boolOf(args[0].val);
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result and args[i].val;
+		}
+		return result;
+	} else if (func == Operation::BOOLEAN_XOR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return boolOf(args[0].val);
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = (result and !args[i].val) or (!result and args[i].val);
+		}
+		return result;
+	} else if (func == Operation::EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val == args[1].val);
+	} else if (func == Operation::NOT_EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val != args[1].val);
+	} else if (func == Operation::LESS) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val <  args[1].val);
+	} else if (func == Operation::GREATER) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val >  args[1].val);
+	} else if (func == Operation::LESS_EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val <= args[1].val);
+	} else if (func == Operation::GREATER_EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val >= args[1].val);
+	} else if (func == Operation::NEGATIVE) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: function %d expected 1 operand, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		return evaluateNegative(args[0].val);
+	} else if (func == Operation::TERNARY) { // ternary operator
+		if (args.empty() or args.size() > 3u) {
+			printf("internal:%s:%d: function %d expected 1 to 3 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		} else if (args.size() == 2u) {
+			args.push_back(Value::X());
+		}
+		return evaluateTernary(args[0].val, args[1].val, args[2].val);
+	} else if (func == Operation::IDENTITY) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: identity (+) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return args[0];
+	} else if (func == Operation::NEGATION) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: negation (-) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return -args[0].val;
+	} else if (func == Operation::INVERSE) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: inverse (1/x) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return inv(args[0].val);
+	} else if (func == Operation::SHIFT_LEFT) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val << args[1].val);
+	} else if (func == Operation::SHIFT_RIGHT) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val >> args[1].val);
+	} else if (func == Operation::ADD) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result + args[i].val;
+		}
+		return result;
+	} else if (func == Operation::SUBTRACT) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result - args[i].val;
+		}
+		return result;
+	} else if (func == Operation::MULTIPLY) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		Value result = args[0].val;
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result * args[i].val;
+		}
+		return result;
+	} else if (func == Operation::INTDIV) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val /  args[1].val);
+	} else if (func == Operation::INTMOD) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0].val %  args[1].val);
+	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
+		const Value *target = args.empty() ? nullptr : &args.front().val;
+		if (not validCall(target, func == Operation::MEMBER_CALL and args.size() < 2, caller.empty())) {
+			return Value::undef();
+		}
+		int termId = target->signature.id;
+		args.erase(args.begin());
+		return caller.evaluateCall(termId, std::move(args));
+	} else if (func == Operation::CAST) {
+		if (args.size() == 3 and args[0].val.type == Value::TYPE) {
+			return Operation::evaluate(CALL, {args[1], args[2]}, types, caller);
+		}
+		if (args.size() != 2u) {
+			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+
+		if (args[0].val.type == Value::LABEL or args[0].val.type == Value::TYPE) {
+			return intrinsicCast(args[0].val, args[1].val);
+		} else {
+			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
+			return Value::X();
+		}
+	} else if (func == Operation::LEGACY_ARRAY or func == Operation::TYPED_ARRAY) {
+		vector<Value> values;
+		values.reserve(args.size());
+		for (const auto &arg : args) {
+			values.push_back(arg.val);
+		}
+		return Operation::evaluateConstExpr(func, values);
+	} else if (func == Operation::INDEX) {
+		if (args.size() == 2) {
+			return index(args[0], args[1].val);
+		} else if (args.size() == 3) {
+			return index(args[0], args[1].val, args[2].val);
+		}
+		printf("internal:%s:%d: index operator expected 2 or 3 operands, found %zu\n", __FILE__, __LINE__, args.size());
+		return Value::X();
+	} else if (func == Operation::STRUCT) { // concat arrays
+		if (args.empty()) {
+			printf("internal:%s:%d: struct ({}) operator expected type name\n", __FILE__, __LINE__);
+			return Value::X();
+		}
+		if (args[0].val.type != Value::LABEL) {
+			printf("internal:%s:%d: struct ({}) operator expected string name, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
+			return Value::X();
+		}
+		vector<Value> arr;
+		for (size_t i = 1; i < args.size(); i++) {
+			arr.push_back(args[i].val);
+		}
+		return Value::structOf(args[0].val.sval, arr);
+	} else if (func == Operation::MEMBER) {
+		if (args.size() != 2u) {
+			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		} else if (args[1].val.type != Value::LABEL) {
+			printf("internal:%s:%d: '.' operator expected string name, found %s\n", __FILE__, __LINE__, ::to_string(args[1].val).c_str());
+			return Value::X();
+		}
+
+		return member(args[0], args[1].val);
+	} else if (func == Operation::INVOKE) {
+		if (args.empty()) {
+			internal("", "template operator expects at least 1 argument, found none", __FILE__, __LINE__);
+			return Value::X();
+		}
+
+		if (not types.empty()) {
+			vector<Value> params;
+			for (size_t i = 1; i < args.size(); i++) {
+				params.push_back(args[i].val);
+			}
+			return invoke(args[0].val, params, types);
+		}
+	}
+	printf("internal:%s:%d: function %d with %d args not implemented\n", __FILE__, __LINE__, func, (int)args.size());
+	return Value::X();
+}
+
+ValRef Operation::evaluate(State values, vector<ValRef> expressions, TypeSet types, Caller caller) const {
+	if (numParams != 0) {
+		internal("", "call still has template parameters during evaluation", __FILE__, __LINE__);
+		return Value::undef();
+	}
+	vector<ValRef> args;
+	args.reserve(operands.size());
+	for (int i = 0; i < (int)operands.size(); i++) {
+		args.push_back(operands[i].get(values, expressions));
+	}
+
+	return Operation::evaluate(func, args, types, caller);
+}
+
+Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, CallerConstExpr caller) {
+	if (func == Operation::VALIDITY) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: validity operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return isValid(args[0]);
+	} else if (func == Operation::WIRE_NOT) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: wire not (~) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return ~args[0];
+	} else if (func == Operation::WIRE_OR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return wireOf(args[0]);
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result | args[i];
+		}
+		return result;
+	} else if (func == Operation::WIRE_AND) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return wireOf(args[0]);
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result & args[i];
+		}
+		return result;
+	} else if (func == Operation::WIRE_XOR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return wireOf(args[0]);
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result ^ args[i];
+		}
+		return result;
+	} else if (func == Operation::TRUTHINESS) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: truthiness operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return isTrue(args[0]);
+	} else if (func == Operation::BOOLEAN_NOT) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: boolean not operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return !args[0];
+	} else if (func == Operation::BOOLEAN_OR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return boolOf(args[0]);
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result or args[i];
+		}
+		return result;
+	} else if (func == Operation::BOOLEAN_AND) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return boolOf(args[0]);
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result and args[i];
+		}
+		return result;
+	} else if (func == Operation::BOOLEAN_XOR) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return boolOf(args[0]);
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = (result and !args[i]) or (!result and args[i]);
+		}
+		return result;
+	} else if (func == Operation::EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] == args[1]);
+	} else if (func == Operation::NOT_EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] != args[1]);
+	} else if (func == Operation::LESS) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] <  args[1]);
+	} else if (func == Operation::GREATER) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] >  args[1]);
+	} else if (func == Operation::LESS_EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] <= args[1]);
+	} else if (func == Operation::GREATER_EQUAL) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] >= args[1]);
+	} else if (func == Operation::NEGATIVE) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: function %d expected 1 operand, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		return evaluateNegative(args[0]);
+	} else if (func == Operation::TERNARY) { // ternary operator
+		if (args.empty() or args.size() > 3u) {
+			printf("internal:%s:%d: function %d expected 1 to 3 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		} else if (args.size() == 2u) {
+			args.push_back(Value::X());
+		}
+		return evaluateTernary(args[0], args[1], args[2]);
+	} else if (func == Operation::IDENTITY) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: identity (+) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return args[0];
+	} else if (func == Operation::NEGATION) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: negation (-) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return -args[0];
+	} else if (func == Operation::INVERSE) {
+		if (args.size() != 1u) {
+			printf("internal:%s:%d: inverse (1/x) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+		return inv(args[0]);
+	} else if (func == Operation::SHIFT_LEFT) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] << args[1]);
+	} else if (func == Operation::SHIFT_RIGHT) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] >> args[1]);
+	} else if (func == Operation::ADD) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result + args[i];
+		}
+		return result;
+	} else if (func == Operation::SUBTRACT) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result - args[i];
+		}
+		return result;
+	} else if (func == Operation::MULTIPLY) {
+		if (args.empty()) {
+			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		Value result = args[0];
+		for (size_t i = 1u; i < args.size(); i++) {
+			result = result * args[i];
+		}
+		return result;
+	} else if (func == Operation::INTDIV) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] /  args[1]);
+	} else if (func == Operation::INTMOD) {
+		if (args.empty() or args.size() > 2u) {
+			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
+			return Value::X();
+		}
+		if (args.size() == 1u) {
+			return args[0];
+		}
+		return (args[0] %  args[1]);
+	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
+		const Value *target = args.empty() ? nullptr : &args.front();
+		if (not validCall(target, func == Operation::MEMBER_CALL and args.size() < 2, caller.empty())) {
+			return Value::undef();
+		}
+		int termId = target->signature.id;
+		if (types.empty()) {
+			internal("", "constant call requires a term registry", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		if (not types.isConstExpr(termId)) {
+			error("", "term '" + target->sval + "' cannot be evaluated at compile time", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		args.erase(args.begin());
+		return caller.evaluateCallConstExpr(termId, std::move(args));
+	} else if (func == Operation::CAST) {
+		if (args.size() == 3 and args[0].type == Value::TYPE) {
+			return Operation::evaluateConstExpr(CALL, {args[1], args[2]}, types, caller);
+		}
+		if (args.size() != 2u) {
+			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		}
+
+		if (args[0].type == Value::LABEL or args[0].type == Value::TYPE) {
+			return intrinsicCast(args[0], args[1]);
+		} else {
+			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
+			return Value::X();
+		}
+	} else if (func == Operation::TYPED_ARRAY) {
+		if (args.empty() or args.front().type != Value::TYPE) {
+			error("", "array construction requires an element type", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		return Value::arrOf(vector<Value>(args.begin() + 1, args.end()));
+	} else if (func == Operation::LEGACY_ARRAY) {
+		return Value::arrOf(args);
+	} else if (func == Operation::INDEX) {
+		if (args.size() == 2) {
+			return index(args[0], args[1]);
+		} else if (args.size() == 3) {
+			return index(args[0], args[1], args[2]);
+		}
+		printf("internal:%s:%d: index operator expected 2 or 3 operands, found %zu\n", __FILE__, __LINE__, args.size());
+		return Value::X();
+	} else if (func == Operation::STRUCT) { // concat arrays
+		if (args.empty()) {
+			printf("internal:%s:%d: struct ({}) operator expected type name\n", __FILE__, __LINE__);
+			return Value::X();
+		}
+		if (args[0].type != Value::LABEL) {
+			printf("internal:%s:%d: struct ({}) operator expected type name, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
+			return Value::X();
+		}
+		vector<Value> arr;
+		for (size_t i = 1; i < args.size(); i++) {
+			arr.push_back(args[i]);
+		}
+		return Value::structOf(args[0].sval, arr);
+	} else if (func == Operation::MEMBER) {
+		if (args.size() != 2u) {
+			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
+			return Value::X();
+		} else if (args[1].type != Value::LABEL) {
+			printf("internal:%s:%d: '.' operator expected string name, found %s\n", __FILE__, __LINE__, ::to_string(args[1]).c_str());
+			return Value::X();
+		}
+
+		return member(args[0], args[1]);
+	} else if (func == Operation::INVOKE) {
+		if (args.empty()) {
+			internal("", "template operator expects at least 1 argument, found none", __FILE__, __LINE__);
+			return Value::X();
+		}
+		if (not types.empty()) {
+			vector<Value> params;
+			for (size_t i = 1; i < args.size(); i++) {
+				params.push_back(args[i]);
+			}
+			return invoke(args[0], params, types);
+		}
+	}
+	printf("internal:%s:%d: function %d not implemented\n", __FILE__, __LINE__, func);
+	return Value::X();
+}
+
+Value Operation::evaluateConstExpr(vector<Value> expressions, TypeSet types, CallerConstExpr caller) const {
+	if (numParams != 0) {
+		internal("", "call still has template parameters during evaluation", __FILE__, __LINE__);
+		return Value::undef();
+	}
+	vector<Value> args;
+	args.reserve(operands.size());
+	for (int i = 0; i < (int)operands.size(); i++) {
+		args.push_back(operands[i].getConst(expressions));
+	}
+
+	return Operation::evaluateConstExpr(func, args, types, caller);
+}
+
+}

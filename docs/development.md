@@ -47,7 +47,7 @@ filenames.
 
 ## Troubleshooting builds
 
-The [type tests](../tests/type.cpp) record registry lookups and verify the
+The [shared fixtures](../tests/type_fixtures.h) record registry lookups and verify the
 returned signature IDs and bounds. Run `./test --gtest_filter=MemberResolution.*` for
 [member resolution](evaluation.md#member-selection) and nested writes.
 The [expression tests](../tests/expression.cpp) also cover evaluation
@@ -94,6 +94,47 @@ test results as evidence about the new implementation.
    translate incoming roots with `append`.
 5. Exercise the builder, printed form, both evaluation paths, invalid
    argument counts, and behavior after cleanup.
+
+### Follow multiplication through the library
+
+Start with two signed eight-bit inputs. The product of −128 and −128 is
+16,384, one more than a signed fifteen-bit result can represent.
+
+1. In [expression.cpp](../arithmetic/expression.cpp), `operator*` appends
+   the right graph and pushes MULTIPLY with both operand references.
+2. [Operation::getSignature](../arithmetic/operation.cpp) dispatches to
+   [multiply](../arithmetic/numeric.cpp). It sums the widths and requests
+   the signed sixteen-bit result from the first input's numeric family.
+   See the [multiplication rule](numeric-inference.md#multiplication).
+3. The [checker](../arithmetic/check.cpp) can infer this result from the
+   input signatures alone. Use ordinary dispatch for such operators. Add
+   special handling when a rule needs operand values, metadata or graph
+   edits, as with a slice length or a cast at a particular use.
+4. For constant inputs the checker can fold the product. For runtime
+   inputs it retains the operation. Both [evaluation paths](../arithmetic/evaluate.cpp)
+   use [value multiplication](../arithmetic/value.cpp).
+5. Review [cleanup](../arithmetic/algorithm.cpp) and [rewrite rules](../arithmetic/rewrite.cpp).
+   Swapping factors can change the selected family. Replacing `x * 0`
+   with zero can lose the dependency on the arrival of `x`.
+
+Run `./test --gtest_filter='ArithmeticRegistry.Multiplication*'` to exercise
+the [numeric tests](../tests/numeric.cpp).
+
+### Find a type system test
+
+| Behavior | Test file |
+| --- | --- |
+| Identity, comparison and classification | [signature.cpp](../tests/signature.cpp) |
+| Gates, comparisons, arrays and selections | [type.cpp](../tests/type.cpp) |
+| Arithmetic, conversion and loss diagnostics | [numeric.cpp](../tests/numeric.cpp) |
+| Declaration defaults, bounds and invocation | [template.cpp](../tests/template.cpp) |
+| Calls, constructors and constant dispatch | [call.cpp](../tests/call.cpp) |
+| Graph traversal, root binding and members | [check.cpp](../tests/check.cpp) |
+| Cached signatures and graph transformations | [cache.cpp](../tests/cache.cpp) |
+
+Keep fixtures shared across files in [type_fixtures.h](../tests/type_fixtures.h)
+inside `arithmetic_test`. Google Test needs the same fixture type in every
+file that contributes to a suite.
 
 ### Extend a value kind or type declaration
 
@@ -148,7 +189,7 @@ the surrounding elements after writing through the returned reference.
 - For a graph transformation, check the new root and the evaluated result.
   Include a shared dependency if the change can remove operations.
 - For an expected diagnostic, inspect the diagnostic state and restore it
-  before the next test. The bound checks in [tests/type.cpp](../tests/type.cpp)
+  before the next test. The bound checks in [tests/template.cpp](../tests/template.cpp)
   illustrate the use of `is_clean()` and `flag_errors(-1)`.
 - Update the relevant [guide](README.md) when behavior changes. Run its
   examples with the [documented link command](integration.md#build-and-ownership)

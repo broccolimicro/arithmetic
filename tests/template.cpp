@@ -1,0 +1,667 @@
+#include "type_fixtures.h"
+
+namespace arithmetic_test {
+
+TEST(TemplateConstness, ChecksSignatureAndOnlySuppliedDefaults) {
+	SignatureTemplate fixed = fixedSignature(8);
+	SignatureTemplate dependent = fixedSignature(Expression::varOf(0));
+	Expression literal = Expression::intOf(1);
+	Expression variable = Expression::varOf(1);
+
+	EXPECT_TRUE(InstanceTemplate("x", fixed).isConst());
+	EXPECT_TRUE(InstanceTemplate("x", fixed, literal).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", fixed, variable).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", dependent).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", dependent, literal).isConst());
+	EXPECT_FALSE(InstanceTemplate("x", dependent, variable).isConst());
+}
+
+TEST(TemplateConstness, BuiltinsWithRequiredParametersAreConstant) {
+	EXPECT_TRUE(fixedType().isConst());
+	EXPECT_TRUE(ufixedType().isConst());
+	EXPECT_TRUE(chanType().isConst());
+}
+
+TEST_F(TermRegistry, ChecksConstantDeclarationCallsOnACopy) {
+	RecordingCaller caller;
+	SignatureTemplate declaration("fixed", {call("increment", {Expression::intOf(7)})});
+	Signature result = declaration.evaluateConst(*this, caller);
+	Value eight = Value::intOf(8);
+	eight.signature = word;
+	expectSignature(result, "fixed", {eight});
+	EXPECT_EQ(caller.calls, vector<int>({7}));
+	EXPECT_EQ(selections, 1);
+	const Expression &original = declaration.params.front();
+	ASSERT_TRUE(original.top.isExpr());
+	EXPECT_EQ(original.getExpr(original.top.index)->operands.front().cnst.type, Value::LABEL);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RejectsNonconstantDeclarationParametersBeforeTypeLookup) {
+	RecordingCaller caller;
+	Expression runtime = call("foo", {call("ready", {})}, {Expression::intOf(16)});
+	SignatureTemplate declaration("buffer", {runtime});
+	EXPECT_TRUE(declaration.evaluateConst(*this, caller).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_EQ(caller.calls, vector<int>({10}));
+	SignatureTemplate missingCaller("buffer", {call("ready", {})});
+	EXPECT_TRUE(missingCaller.evaluateConst(*this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, ChecksDeclarationArithmeticBeforeTypeLookup) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression arg : {one + real, real + one, Expression::U(Value::INT), Expression::varOf(0)}) {
+		SignatureTemplate declaration("fixed", {arg});
+		EXPECT_TRUE(declaration.evaluateConst(*this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(lookups.empty());
+	}
+	SignatureTemplate valid("fixed", {Expression::intOf(7) + one});
+	expectSignature(valid.evaluateConst(*this), "fixed", {Value::intOf(8)});
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
+	RecordingCaller caller;
+	Expression width = call("increment", {Expression::intOf(7)});
+	Expression bound = call("increment", {Expression::intOf(3)});
+	Expression initial = call("increment", {Expression::intOf(9)});
+	for (Expression *expr : {&width, &bound, &initial}) {
+		ASSERT_TRUE(checkTypes(*expr, {}, *this) == word);
+	}
+	SignatureTemplate buffer("buffer", {width}, {bound});
+	TypeTemplate declaration("Block",
+		{InstanceTemplate("size", SignatureTemplate("Word"), initial)},
+		{InstanceTemplate("data", buffer)});
+	EXPECT_FALSE(declaration.isConst());
+	EXPECT_TRUE(declaration.isConst(*this));
+	for (bool constant : {true, false}) {
+		Type result = constant ? declaration.evaluateConst(*this, caller) : declaration.evaluate(State(), *this, caller);
+		ASSERT_EQ(result.params.size(), 1u);
+		expectInteger(result.params[0].defaultValue, 10);
+		ASSERT_EQ(result.members.size(), 1u);
+		Value eight = Value::intOf(8);
+		if (constant) {
+			eight.signature = word;
+		}
+		expectSignature(result.members[0].type, "buffer", {eight}, {4});
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, InvokesTemplateWithConstantCallResult) {
+	RecordingCaller caller;
+	Expression width = call("increment", {Expression::intOf(7)});
+	ASSERT_TRUE(checkTypes(width, {}, *this) == word);
+	Expression expr = invoke(Expression(Value::typeOf("fixed")), {width});
+	ASSERT_FALSE(checkTypes(expr, {}, *this, caller).empty());
+	Value result = evaluateConstExpr(expr, expr.top, *this, caller);
+	ASSERT_EQ(result.type, Value::TYPE);
+	Value eight = Value::intOf(8);
+	eight.signature = word;
+	expectSignature(result.signature, "fixed", {eight});
+}
+
+Expression fixedInvocation() {
+	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
+}
+
+TEST_F(ArithmeticType, ChecksNestedInvocationsAfterSubstitutionWithoutTidy) {
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
+	Expression data = invoke(Expression(Value::typeOf("fixed")), {width});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+	channel.substitute({0}, {Expression::intOf(7)});
+	Signature result = arithmetic::checkTypes(channel, {}, *this);
+	ASSERT_TRUE(channel.top.isConst());
+	EXPECT_TRUE(areSame(channel.top.cnst, Value::typeOf("chan", 1)));
+	EXPECT_EQ(channel.size(), 0u);
+	ASSERT_EQ(lookups.size(), 2u);
+	expectSignature(Signature(Signature::REAL, 0), "fixed", {Value::intOf(8)});
+	expectSignature(result, "chan", {Value::typeOf("fixed", Signature(Signature::REAL, 0))});
+	EXPECT_TRUE(arithmetic::checkTypes(channel, {}) == result);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, PreservesArrayTypeThroughSpecialization) {
+	Expression word = invoke(Expression(Value::typeOf("fixed", -1, {4})), {Expression::intOf(8)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {word});
+	Signature result = arithmetic::checkTypes(channel, {}, *this);
+	ASSERT_EQ(lookups.size(), 2u);
+	expectSignature(result, "chan", {Value::typeOf("fixed", Signature(Signature::REAL, 0, {4}))});
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RechecksFoldedStructureWithoutRegistry) {
+	Expression point = invoke(Expression(Value::structOf("Point", {1})), {Expression::intOf(8)});
+	Signature result = arithmetic::checkTypes(point, {}, *this);
+	ASSERT_EQ(lookups.size(), 1u);
+	expectSignature(result, "Point", {Value::intOf(8)});
+	ASSERT_TRUE(point.top.isConst());
+	EXPECT_TRUE(areSame(point.top.cnst, Value::structOf("Point", {1}, result.id)));
+	Signature rechecked = arithmetic::checkTypes(point, {});
+	ASSERT_FALSE(rechecked.empty());
+	EXPECT_TRUE(rechecked == result);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RejectsStructuresWithoutResolvedIdentity) {
+	for (Expression expr : {Expression::structOf("Point", {1}), Expression::structOf("", {1})}) {
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, SharesFoldedParametersAndResolvedIdentities) {
+	SimpleOperationSet ops;
+	Operand width = ops.pushExpr(Operation(Operation::MULTIPLY, {Operand::intOf(2), Operand::intOf(4)}));
+	Operand word = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("fixed"), width}));
+	Operand channel = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("chan"), word}));
+	Operand term(Value::termOf("foo", 42));
+	vector<Operand> roots = {channel, term, width, word, channel};
+	auto results = arithmetic::checkTypes(ops, roots, {}, *this);
+	ASSERT_EQ(results.size(), roots.size());
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(ops.size(), 0u);
+	expectSignature(results[3], "fixed", {Value::intOf(8)});
+	expectSignature(results[0], "chan", {Value::typeOf("fixed", Signature(Signature::REAL, results[3].id))});
+	EXPECT_TRUE(results[1] == Signature(Signature::TERM, 42));
+	EXPECT_TRUE(areSame(roots[1].cnst, Value::termOf("foo", 42)));
+	EXPECT_TRUE(results[2] == Signature(Signature::INTEGER));
+	EXPECT_TRUE(roots[2] == Operand::intOf(8));
+	EXPECT_TRUE(results[4] == results[0]);
+	EXPECT_TRUE(roots[4] == roots[0]);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ChecksConstantArithmeticInTheCommonNumericKind) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression sum : {Expression::realOf(1.0) + real, real + Expression::realOf(1.0)}) {
+		EXPECT_TRUE(arithmetic::checkTypes(sum, {}) == Signature(Signature::REAL));
+		EXPECT_TRUE(sum.top == Operand::realOf(3.5));
+		EXPECT_EQ(sum.size(), 0u);
+	}
+	Expression value = -(Expression::intOf(9) - one) / Expression::intOf(3);
+	EXPECT_TRUE(arithmetic::checkTypes(value, {}) == Signature(Signature::INTEGER));
+	EXPECT_TRUE(value.top == Operand::intOf(-2));
+	Expression remainder = Expression::intOf(9) % Expression::intOf(4);
+	EXPECT_TRUE(arithmetic::checkTypes(remainder, {}) == Signature(Signature::INTEGER));
+	EXPECT_TRUE(remainder.top == Operand::intOf(1));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ChecksInvocationFailuresOnceBeforeLookingUpConsumers) {
+	Expression bad = invoke(Expression(Value::typeOf("")), {Expression::intOf(8)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {bad});
+	Expression deferred = invoke(Expression(Value::typeOf("fixed")), {Expression::varOf(0)});
+	Expression unknown = invoke(Expression(Value::typeOf("fixed")), {Expression::U(Value::INT)});
+	for (Expression expr : {channel, deferred, unknown}) {
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {{Signature::TYPE, 7}}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	Expression missing = fixedInvocation();
+	EXPECT_TRUE(arithmetic::checkTypes(missing, {}).empty());
+	EXPECT_TRUE(missing.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, RejectsInvalidArithmeticBeforeTemplateLookup) {
+	Expression one = Expression::intOf(1);
+	Expression maxInt = Expression::intOf(std::numeric_limits<int64_t>::max());
+	Expression maxReal = Expression::realOf(std::numeric_limits<double>::max());
+	for (Expression width : {one + Expression::realOf(2.5), Expression::realOf(2.5) + one,
+			one + Expression::boolOf(true), maxInt + one,
+			maxReal * Expression::realOf(2.0), one / Expression::intOf(0), one % Expression::realOf(2.0)}) {
+		Expression expr = invoke(Expression(Value::typeOf("fixed")), {width});
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, DistinguishesResolvedTypeValuesFromData) {
+	Expression expr = isValid(fixedInvocation());
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	ASSERT_EQ(lookups.size(), 1u);
+	EXPECT_EQ(lookups.front().name, "fixed");
+}
+
+TEST_F(ArithmeticType, TidyDefersInvocationsWithoutRegistry) {
+	for (Expression expr : {fixedInvocation(), invoke(Expression(Value::typeOf("wire")), {})}) {
+		expr.tidy();
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::INVOKE);
+		expr.tidy(*this);
+		ASSERT_TRUE(expr.top.isConst());
+		EXPECT_EQ(expr.top.cnst.type, Value::TYPE);
+		EXPECT_EQ(expr.size(), 0u);
+	}
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[0].name, "fixed");
+	EXPECT_EQ(lookups[1].name, "wire");
+	EXPECT_TRUE(lookups[1].params.empty());
+}
+
+TEST_F(ArithmeticType, TidySpecializesNestedInvocationsAfterSubstitution) {
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
+	Expression data = invoke(Expression(Value::typeOf("fixed")), {width});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+	channel.tidy(*this);
+	EXPECT_TRUE(lookups.empty());
+	ASSERT_TRUE(channel.top.isExpr());
+
+	channel.substitute({0}, {Expression::intOf(7)});
+	channel.tidy(*this);
+	ASSERT_TRUE(channel.top.isConst());
+	EXPECT_TRUE(areSame(channel.top.cnst, Value::typeOf("chan", 1)));
+	EXPECT_EQ(channel.size(), 0u);
+	expectSignature(Signature(Signature::REAL, 0), "fixed", {Value::intOf(8)});
+	expectSignature(Signature(Signature::TYPE, 1), "chan", {Value::typeOf("fixed", Signature(Signature::REAL, 0))});
+	channel.tidy(*this);
+	EXPECT_EQ(lookups.size(), 2u);
+}
+
+TEST_F(ArithmeticType, TidyDefersUnresolvedParameters) {
+	for (Expression param : {Expression::varOf(0), Expression(Value::typeOf("T")),
+			Expression(Value::termOf("f")), Expression::arrOf({Value::typeOf("T")}),
+			Expression::U(Value::INT)}) {
+		Expression expr = invoke(Expression(Value::typeOf("buffer")), {param});
+		expr.tidy(*this);
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::INVOKE);
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, DeclarationLookupNeverFallsBackToTerms) {
+	SignatureTemplate missing("", {Expression::intOf(8)});
+	for (bool constant : {true, false}) {
+		Signature result = constant ? missing.evaluateConst(*this) : missing.evaluate(State(), *this, Caller());
+		EXPECT_TRUE(result.empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(ArithmeticType, RejectsTermsAsTypeParameters) {
+	Value term = Value::termOf("foo", 42);
+	for (Value param : {term, Value::arrOf({term})}) {
+		SignatureTemplate declaration("chan", {Expression(param)});
+		for (bool constant : {true, false}) {
+			Signature result = constant ? declaration.evaluateConst(*this) : declaration.evaluate(State(), *this, Caller());
+			EXPECT_TRUE(result.empty());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			ASSERT_TRUE(is_clean());
+		}
+		Expression expr = invoke(Expression(Value::typeOf("chan")), {Expression(param)});
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+void expectInvocationFailure(Expression expr, TypeSet types, bool requireConcrete) {
+	ASSERT_TRUE(is_clean());
+	expr.tidy(types, requireConcrete);
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(expr.isUndef());
+}
+
+TEST_F(ArithmeticType, RequireConcreteResolvesAndPreservesConstants) {
+	Expression expr = fixedInvocation();
+	expr.tidy(*this, true);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("fixed", Signature(Signature::REAL, 0))));
+	expr.tidy(TypeSet(), true);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("fixed", Signature(Signature::REAL, 0))));
+	EXPECT_EQ(lookups.size(), 1u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RequireConcreteRejectsDeferredInvocations) {
+	Expression data = invoke(Expression(Value::typeOf("fixed")), {Expression::varOf(0)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {data});
+	expectInvocationFailure(data, *this, true);
+	expectInvocationFailure(channel, *this, true);
+	expectInvocationFailure(fixedInvocation(), TypeSet(), true);
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, FailedLookupsReportOnceInEitherMode) {
+	Expression unnamed = invoke(Expression(Value::typeOf("")), {Expression::intOf(8)});
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {unnamed});
+	for (bool requireConcrete : {false, true}) {
+		expectInvocationFailure(unnamed, *this, requireConcrete);
+		expectInvocationFailure(channel, *this, requireConcrete);
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, InvocationDoesNotSpecializeTerms) {
+	for (Value target : {Value::termOf("foo"), Value::termOf("foo", 42)}) {
+		Expression expr = invoke(Expression(target), {Expression::intOf(8)});
+		expr.tidy(*this);
+		ASSERT_TRUE(expr.top.isExpr());
+		expectInvocationFailure(expr, *this, true);
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_TRUE(expr.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+
+		EXPECT_TRUE(arithmetic::invoke(target, {Value::intOf(8)}, *this).isUnstable());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ArithmeticType, PreservesInvocationParameterOrderAndDependencies) {
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
+	Expression offset = Expression::varOf(1) - Expression::intOf(3);
+	Expression expr = invoke(Expression(Value::typeOf("fixed")), {width, offset, Expression::intOf(2)});
+	EXPECT_FALSE(expr.isConstant());
+	State inputs(0, Value::intOf(7));
+	inputs.push_back(Value::intOf(1));
+	Value result = evaluate(expr, expr.top, inputs, *this).val;
+	ASSERT_EQ(result.type, Value::TYPE);
+	expectFixedSignature(result.signature, "fixed", 8, -2, 2);
+}
+
+TEST_F(ArithmeticType, EvaluatesNestedConstantInvocationsInsideOut) {
+	Expression channel = invoke(Expression(Value::typeOf("chan")), {fixedInvocation()});
+	ASSERT_FALSE(checkTypes(channel, {}, *this).empty());
+	Value result = evaluateConstExpr(channel, channel.top, *this);
+
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[0].name, "fixed");
+	ASSERT_EQ(lookups[0].params.size(), 1u);
+	expectInteger(lookups[0].params[0], 8);
+	EXPECT_EQ(lookups[1].name, "chan");
+	ASSERT_EQ(lookups[1].params.size(), 1u);
+	EXPECT_TRUE(areSame(lookups[1].params[0], Value::typeOf("fixed", Signature(Signature::REAL, 0))));
+	EXPECT_TRUE(areSame(result, Value::typeOf("chan", 1)));
+}
+
+TEST_F(ArithmeticType, ResolvesConstantSignatureArgument) {
+	Signature channel = chanSignature(fixedInvocation()).evaluateConst(*this);
+	expectSignature(channel, "chan", {Value::typeOf("fixed", Signature(Signature::REAL, 0))});
+}
+
+TEST_F(ArithmeticType, ChecksSuppliedDefaultsBeforeEvaluation) {
+	Expression one = Expression::intOf(1);
+	Expression half = Expression::realOf(2.5);
+	for (Expression expr : {one + half, half + one}) {
+		InstanceTemplate declaration("x", fixedSignature(8), expr);
+		EXPECT_TRUE(declaration.evaluateConst(*this).defaultValue.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(BooleanTyping, BindsLiteralDefaultsOnCopies) {
+	for (Expression literal : {Expression::intOf(8), Expression::realOf(2.5)}) {
+		InstanceTemplate declaration("x", fixedSignature(8), literal);
+		Instance result = declaration.evaluateConst(*this);
+		ASSERT_FALSE(result.defaultValue.isUndef());
+		EXPECT_TRUE(result.defaultValue.signature == result.type);
+		EXPECT_TRUE(sameData(result.defaultValue, literal.top.cnst.type == Value::REAL ? Value::realOf(2.0) : Value::intOf(8)));
+		EXPECT_TRUE(sameData(declaration.defaultValue.top.cnst, literal.top.cnst));
+		EXPECT_TRUE(declaration.defaultValue.top.cnst.signature.empty());
+	}
+	InstanceTemplate flag("flag", boolSignature(), Expression::boolOf(true));
+	Instance result = flag.evaluateConst(*this);
+	EXPECT_TRUE(result.defaultValue.signature == result.type);
+	EXPECT_TRUE(InstanceTemplate("x", fixedSignature(8)).evaluateConst(*this).defaultValue.isUndef());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, RejectsIncompatibleDefaultKindsAndBounds) {
+	Value array = Value::arrOf({Value::boolOf(true)});
+	array.signature = Signature(Signature::BOOL, boolId, {1});
+	for (const auto &declaration : {
+			InstanceTemplate("flag", boolSignature(), Expression::intOf(1)),
+			InstanceTemplate("element", typeSignature(), Expression::intOf(1)),
+			InstanceTemplate("x", fixedSignature(8), fixedInvocation()),
+			InstanceTemplate("flags", SignatureTemplate("bool", {}, {Expression::intOf(2)}), Expression(array))}) {
+		Instance result = declaration.evaluateConst(*this);
+		EXPECT_FALSE(result.type.empty());
+		EXPECT_TRUE(result.defaultValue.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TermRegistry, RequiresExactTypeForFoldedDefault) {
+	RecordingCaller caller;
+	Expression initial = call("increment", {Expression::intOf(7)});
+	InstanceTemplate declaration("size", SignatureTemplate("Word"), initial);
+	Instance result = declaration.evaluateConst(*this, caller);
+	EXPECT_TRUE(result.defaultValue.signature == word);
+	EXPECT_TRUE(is_clean());
+	InstanceTemplate mismatch("size", ufixedSignature(16), initial);
+	EXPECT_TRUE(mismatch.evaluateConst(*this, caller).defaultValue.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	InstanceTemplate missing("size", SignatureTemplate(""), initial);
+	EXPECT_TRUE(missing.evaluateConst(*this, caller).type.empty());
+	EXPECT_EQ(caller.calls, vector<int>({7, 7}));
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, ResolvesConstantInstanceDefault) {
+	InstanceTemplate declaration("element", typeSignature(), fixedInvocation());
+	Instance instance = declaration.evaluateConst(*this);
+	ASSERT_EQ(instance.defaultValue.type, Value::TYPE);
+	expectSignature(instance.defaultValue.signature, "fixed", {Value::intOf(8)});
+}
+
+TEST_F(ArithmeticType, ResolvesInvocationBeforeCheckingBoundKind) {
+	SignatureTemplate declaration("wire", {}, {fixedInvocation()});
+	ASSERT_TRUE(is_clean());
+	Signature signature = declaration.evaluateConst(*this);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(signature.empty());
+	ASSERT_EQ(lookups.size(), 2u);
+	EXPECT_EQ(lookups[1].name, "fixed");
+}
+
+TEST_F(ArithmeticType, EvaluatesSignatureParametersAndBoundsSeparately) {
+	State values;
+	values.push_back(Value::intOf(4));
+	values.push_back(Value::intOf(8));
+
+	SignatureTemplate declaration("buffer",
+		{Expression::varOf(1) + Expression::intOf(1)},
+		{Expression::varOf(0), Expression::intOf(2)});
+	Signature signature = declaration.evaluate(values, *this, Caller());
+
+	expectSignature(signature, "buffer", {Value::intOf(9)}, {4, 2});
+}
+
+TEST_F(ArithmeticType, ChecksConstantBoundArithmeticBeforeRangeValidation) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression bound : {one + real, real + one, Expression::varOf(0)}) {
+		SignatureTemplate declaration("wire", {}, {one, bound});
+		Signature result = declaration.evaluateConst(*this);
+		EXPECT_TRUE(result.empty());
+		EXPECT_TRUE(result.bounds.empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	SignatureTemplate valid("wire", {}, {Expression::intOf(7) + one});
+	expectSignature(valid.evaluateConst(*this), "wire", {}, {8});
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, ChecksConstantBoundsOnCopiesAndStopsAtFirstFailure) {
+	RecordingCaller caller;
+	Expression seven = Expression::intOf(7);
+	Expression bound = call("increment", {seven});
+	SignatureTemplate valid("wire", {}, {bound});
+	expectSignature(valid.evaluateConst(*this, caller), "wire", {}, {8});
+	EXPECT_EQ(caller.calls, vector<int>({7}));
+	const Expression &original = valid.bounds.front();
+	ASSERT_TRUE(original.top.isExpr());
+	EXPECT_EQ(original.getExpr(original.top.index)->operands.front().cnst.type, Value::LABEL);
+
+	SignatureTemplate invalid("wire", {}, {seven, call("test", {seven}), bound});
+	Signature result = invalid.evaluateConst(*this, caller);
+	EXPECT_TRUE(result.empty());
+	EXPECT_TRUE(result.bounds.empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(selections, 2);
+	EXPECT_EQ(caller.calls, vector<int>({7}));
+}
+
+TEST_F(ArithmeticType, AcceptsZeroAndMaximumArrayBounds) {
+	const int maximum = std::numeric_limits<int>::max();
+	SignatureTemplate declaration("wire", {}, {Expression::intOf(0), Expression::intOf(maximum)});
+	expectSignature(declaration.evaluateConst(*this), "wire", {}, {0, maximum});
+	expectSignature(declaration.evaluate(State(), *this, Caller()), "wire", {}, {0, maximum});
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticType, RejectsInvalidArrayBoundsWithoutPartialSignatures) {
+	for (const Expression &bound : {Expression::boolOf(true), Expression::realOf(1.5),
+			Expression::U(Value::INT), Expression::intOf(-1),
+			Expression::intOf(int64_t(std::numeric_limits<int>::max()) + 1)}) {
+		SignatureTemplate declaration("wire", {}, {Expression::intOf(4), bound});
+		for (bool constant : {true, false}) {
+			ASSERT_TRUE(is_clean());
+			Signature signature = constant ? declaration.evaluateConst(*this)
+				: declaration.evaluate(State(), *this, Caller());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			EXPECT_TRUE(signature.empty());
+			EXPECT_TRUE(signature.bounds.empty());
+		}
+	}
+}
+
+TEST_F(ArithmeticType, ResolvesConstantSignatureWithMixedArguments) {
+	SignatureTemplate declaration("buffer", {Expression::intOf(12), Expression::boolOf(true)},
+		{Expression::intOf(3), Expression::intOf(5)});
+	Signature signature = declaration.evaluateConst(*this);
+	expectSignature(signature, "buffer", {Value::intOf(12), Value::boolOf(true)}, {3, 5});
+}
+
+TEST_F(ArithmeticType, EvaluatesTypeParametersAndMembers) {
+	State values;
+	values.push_back(Value::intOf(13));
+
+	TypeTemplate declaration("register",
+		{InstanceTemplate("width", ufixedSignature(Expression::intOf(16)), Expression::varOf(0))},
+		{InstanceTemplate("data", fixedSignature(Expression::varOf(0), Expression::intOf(-2))),
+		 InstanceTemplate("ready", boolSignature(), Expression::boolOf(false))});
+	Type type = declaration.evaluate(values, *this, Caller());
+
+	EXPECT_EQ(type.name, "register");
+	ASSERT_EQ(type.params.size(), 1u);
+	EXPECT_EQ(type.params[0].name, "width");
+	expectFixedSignature(type.params[0].type, "ufixed", 16, 0, 2);
+	expectInteger(type.params[0].defaultValue, 13);
+	ASSERT_EQ(type.members.size(), 2u);
+	EXPECT_EQ(type.members[0].name, "data");
+	expectFixedSignature(type.members[0].type, "fixed", 13, -2, 2);
+	EXPECT_TRUE(type.members[0].defaultValue.isUndef());
+	EXPECT_EQ(type.members[1].name, "ready");
+	expectSignature(type.members[1].type, "bool");
+	ASSERT_EQ(type.members[1].defaultValue.type, Value::BOOL);
+	EXPECT_FALSE(type.members[1].defaultValue.bval);
+}
+
+TEST_F(ArithmeticType, EvaluatesBuiltinSignatures) {
+	expectSignature(typeSignature().evaluateConst(*this), "type");
+	expectSignature(wireSignature().evaluateConst(*this), "wire");
+	expectSignature(boolSignature().evaluateConst(*this), "bool");
+
+	Value wire = Value::typeOf("wire", 1);
+	State values(0, wire);
+	expectSignature(chanSignature(Expression::varOf(0)).evaluate(values, *this, Caller()), "chan", {wire});
+	expectSignature(chanSignature(wire).evaluateConst(*this), "chan", {wire});
+
+	expectFixedSignature(ufixedSignature(16).evaluateConst(*this), "ufixed", 16, 0, 2);
+	expectFixedSignature(fixedSignature(32, -4, 10).evaluateConst(*this), "fixed", 32, -4, 10);
+	expectFixedSignature(fixedSignature(Expression::intOf(32), Expression::intOf(-4),
+		Expression::intOf(10)).evaluate(State(), *this, Caller()), "fixed", 32, -4, 10);
+}
+
+TEST_F(ArithmeticType, DeclaresBuiltinTypeParameters) {
+	for (const TypeTemplate &declaration : {typeType(), wireType(), boolType()}) {
+		Type type = declaration.evaluate(State(), *this, Caller());
+		EXPECT_EQ(type.name, declaration.name);
+		EXPECT_TRUE(type.params.empty());
+		EXPECT_TRUE(type.members.empty());
+	}
+
+	Type channel = chanType().evaluate(State(), *this, Caller());
+	EXPECT_EQ(channel.name, "chan");
+	ASSERT_EQ(channel.params.size(), 1u);
+	EXPECT_EQ(channel.params[0].name, "type");
+	expectSignature(channel.params[0].type, "type");
+	EXPECT_TRUE(channel.params[0].defaultValue.isUndef());
+	EXPECT_TRUE(channel.members.empty());
+
+	for (const TypeTemplate &declaration : {ufixedType(), fixedType()}) {
+		SCOPED_TRACE(declaration.name);
+		Type type = declaration.evaluate(State(), *this, Caller());
+		EXPECT_EQ(type.name, declaration.name);
+		EXPECT_TRUE(type.members.empty());
+		ASSERT_EQ(type.params.size(), 3u);
+		EXPECT_EQ(type.params[0].name, "width");
+		expectFixedSignature(type.params[0].type, "ufixed", 16, 0, 2);
+		EXPECT_TRUE(type.params[0].defaultValue.isUndef());
+		EXPECT_EQ(type.params[1].name, "offset");
+		expectFixedSignature(type.params[1].type, "fixed", 32, 0, 2);
+		expectInteger(type.params[1].defaultValue, 0);
+		EXPECT_EQ(type.params[2].name, "radix");
+		expectFixedSignature(type.params[2].type, "ufixed", 8, 0, 2);
+		expectInteger(type.params[2].defaultValue, 2);
+	}
+}
+
+}

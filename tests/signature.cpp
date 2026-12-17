@@ -1,0 +1,276 @@
+#include "type_fixtures.h"
+
+namespace arithmetic_test {
+
+TEST(Identity, ComparesResolvedKindAndIndex) {
+	for (auto make : {static_cast<decltype(&Value::termOf)>(Value::typeOf), Value::termOf}) {
+		Value a = make("a", 0, {});
+		Value alias = make("alias", 0, {});
+		Value other = make("a", 1, {});
+		EXPECT_TRUE(areSame(a, a));
+		EXPECT_TRUE(areSame(a, alias));
+		EXPECT_EQ(order(a, alias), 0);
+		EXPECT_FALSE(areSame(a, other));
+		EXPECT_LT(order(a, other), 0);
+		EXPECT_GT(order(other, a), 0);
+		EXPECT_FALSE(areSame(Value::U(), a));
+		EXPECT_FALSE(areSame(a, Value::U()));
+	}
+	Value type = Value::typeOf("a", 0);
+	Value term = Value::termOf("a", 0);
+	EXPECT_FALSE(areSame(type, term));
+	EXPECT_NE(order(type, term), 0);
+	EXPECT_EQ(order(type, term), -order(term, type));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, IncludesBoundsAndIgnoresLabelPositions) {
+	Value row = Value::typeOf("word", 4, {8});
+	Value matrix = Value::typeOf("word", 4, {8, 2});
+	EXPECT_FALSE(areSame(row, matrix));
+	EXPECT_LT(order(row, matrix), 0);
+	EXPECT_TRUE(Operand(matrix).getSignature() == Signature(Signature::TYPE, 4, {8, 2}));
+	Value label = Value::labelOf("x", 2);
+	EXPECT_TRUE(areSame(label, Value::labelOf("x", 7)));
+	EXPECT_EQ(order(label, Value::labelOf("x", 7)), 0);
+	EXPECT_TRUE(label.signature.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, SimulationIgnoresBindingsRecursively) {
+	Value a = Value::intOf(3);
+	Value b = a;
+	a.signature = Signature(Signature::TYPE, 1);
+	b.signature = Signature(Signature::TYPE, 2);
+	EXPECT_TRUE((a == b).isTrue());
+	Expression guard = ident(Expression::varOf(0));
+	EXPECT_EQ(passesGuard(State(0, a), State(0, b), guard, nullptr), 1);
+	EXPECT_EQ(passesGuard(State(0, a), State(0, Value::intOf(4)), guard, nullptr), 0);
+	Value lhs = Value::arrOf({a});
+	Value rhs = Value::arrOf({b});
+	EXPECT_FALSE(areSame(lhs, rhs));
+	EXPECT_LT(order(lhs, rhs), 0);
+	EXPECT_TRUE(State(0, lhs) == State(0, rhs));
+	EXPECT_FALSE(State(0, lhs) < State(0, rhs));
+	EXPECT_TRUE(vacuousAssign(lhs, rhs, true));
+	remoteAssign(lhs, rhs, true);
+	EXPECT_TRUE(lhs.isValid());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, ComparesStructureTypeBeforeMembers) {
+	Value point = Value::structOf("Point", {1, 2}, 0);
+	Value alias = Value::structOf("Position", {1, 2}, 0);
+	Value changed = Value::structOf("Point", {1, 3}, 0);
+	Value other = Value::structOf("Vector", {1, 2}, 1);
+	EXPECT_TRUE(areSame(point, point));
+	EXPECT_TRUE(areSame(point, alias));
+	EXPECT_EQ(order(point, alias), 0);
+	EXPECT_FALSE(areSame(point, changed));
+	EXPECT_LT(order(point, changed), 0);
+	EXPECT_FALSE(areSame(point, other));
+	EXPECT_LT(order(changed, other), 0);
+	EXPECT_GT(order(other, changed), 0);
+	EXPECT_FALSE(areSame(Value::arrOf({point}), Value::arrOf({other})));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, DistinguishesRecursiveIdentityFromParameterReadiness) {
+	Value anonymous = Value::structOf("", {Value::intOf(1)});
+	EXPECT_FALSE(anonymous.isUnresolvedIdentity());
+	EXPECT_TRUE(anonymous.hasUnresolvedIdentity());
+	EXPECT_TRUE(anonymous.isConcreteParameter());
+	EXPECT_FALSE(anonymous.containsTerm());
+
+	Value nested = Value::structOf("Outer", {Value::arrOf({Value::termOf("f")})}, 1);
+	EXPECT_FALSE(nested.isUnresolvedIdentity());
+	EXPECT_TRUE(nested.hasUnresolvedIdentity());
+	EXPECT_FALSE(nested.isConcreteParameter());
+	EXPECT_TRUE(nested.containsTerm());
+
+	nested.arr.front().arr.front() = Value::termOf("f", 2);
+	EXPECT_FALSE(nested.hasUnresolvedIdentity());
+	EXPECT_TRUE(nested.isConcreteParameter());
+	EXPECT_TRUE(nested.containsTerm());
+}
+
+TEST(Identity, AnonymousStructuresShareOnlySortPosition) {
+	Value anonymous = Value::structOf("", {1, 2});
+	Value named = Value::structOf("Point", {1, 2}, 0);
+	EXPECT_FALSE(areSame(anonymous, anonymous));
+	EXPECT_FALSE(areSame(anonymous, named));
+	EXPECT_FALSE(areSame(named, anonymous));
+	EXPECT_EQ(order(anonymous, Value::structOf("", {3})), 0);
+	EXPECT_LT(order(anonymous, named), 0);
+	EXPECT_GT(order(named, anonymous), 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, ReportsUnresolvedComparisons) {
+	for (Value unresolved : {Value::typeOf("T"), Value::termOf("f"), Value::structOf("T", {1})}) {
+		for (Value other : {unresolved, Value::typeOf("T", 0), Value::termOf("f", 0), Value::structOf("T", {1}, 0)}) {
+			for (bool reverse : {false, true}) {
+				Value a = reverse ? other : unresolved;
+				Value b = reverse ? unresolved : other;
+				ASSERT_TRUE(is_clean());
+				EXPECT_FALSE(areSame(a, b));
+				EXPECT_FALSE(is_clean());
+				flag_internal(-1);
+				ASSERT_TRUE(is_clean());
+				order(a, b);
+				EXPECT_FALSE(is_clean());
+				flag_internal(-1);
+				ASSERT_TRUE(is_clean());
+			}
+		}
+	}
+}
+
+TEST(Identity, SkipsUnresolvedAndAnonymousDuplicates) {
+	for (Value pending : {Value::typeOf("T"), Value::termOf("f"), Value::arrOf({Value::typeOf("T")}),
+			Value::structOf("T", {1}), Value::structOf("", {1}), Value::arrOf({Value::structOf("T", {1})})}) {
+		Expression expr;
+		expr.push(Operation::INVOKE, {pending, Operand::varOf(0)});
+		Operand first = expr.top;
+		expr.push(Operation::INVOKE, {pending, Operand::varOf(0)});
+		Operand second = expr.top;
+		EXPECT_NE(first.index, second.index);
+		expr.push(Operation::INVOKE, {Value::typeOf("T", 0), Operand::varOf(0)});
+		Operand resolved = expr.top;
+		Operand alias = expr.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("alias", 0), Operand::varOf(0)}));
+		expr.push(Operation::LEGACY_ARRAY, {first, second, resolved, alias});
+		expr.tidy();
+		ASSERT_TRUE(expr.top.isExpr());
+		auto root = expr.getExpr(expr.top.index);
+		ASSERT_EQ(root->operands.size(), 4u);
+		EXPECT_NE(root->operands[0].index, root->operands[1].index);
+		EXPECT_EQ(root->operands[2].index, root->operands[3].index);
+		EXPECT_EQ(expr.exprIndex().size(), 4u);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST(SignatureIdentity, PreservesResolvedTypesTermsAndBounds) {
+	for (Signature input : {Signature(Signature::TYPE, 0), Signature(Signature::TERM, 42),
+			Signature(Signature::TYPE, 7, {4, 8}), Signature(Signature::TYPE, 7, {0})}) {
+		EXPECT_TRUE(ident(input) == input);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureIdentity, ReportsUnresolvedInputAsInternalFailure) {
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(ident(Signature(Signature::UNKNOWN)).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureIdentity, ClassifiesDataSeparatelyFromTermsAndFailedLookups) {
+	Signature data(Signature::TYPE, 0);
+	EXPECT_TRUE(data.isType());
+	EXPECT_TRUE(data.isConcrete());
+	for (Signature other : {Signature(Signature::TERM, 0), Signature(Signature::UNKNOWN)}) {
+		EXPECT_FALSE(other.isType());
+		EXPECT_FALSE(other.isConcrete());
+		EXPECT_FALSE(other.isUnconstrained());
+	}
+}
+
+TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
+	Signature literal(Signature::INTEGER);
+	EXPECT_TRUE(literal.isScalar());
+	EXPECT_TRUE(literal.isNumeric());
+	EXPECT_FALSE(literal.hasEncoding());
+
+	Signature array(Signature::REAL, 1, {0});
+	EXPECT_FALSE(array.isScalar());
+	EXPECT_TRUE(array.isNumeric());
+	EXPECT_FALSE(numericScalar(array));
+
+	Signature encoding(Signature::BOOL);
+	EXPECT_FALSE(encoding.isNumeric());
+	encoding.width = 1;
+	EXPECT_TRUE(encoding.hasEncoding());
+	encoding.radix = 1;
+	EXPECT_FALSE(encoding.hasEncoding());
+}
+
+TEST(SignatureIdentity, OnlyBuiltinsWithoutIdsAreUnconstrained) {
+	EXPECT_FALSE(Signature(Signature::UNKNOWN).isUnconstrained());
+	EXPECT_FALSE(Signature(Signature::TYPE, 0).isUnconstrained());
+	EXPECT_FALSE(Signature(Signature::TERM, 0).isUnconstrained());
+	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		EXPECT_TRUE(Signature(kind).isUnconstrained());
+	}
+}
+
+TEST(SignatureIdentity, PreservesUnconstrainedConstantsWithoutRegistryIds) {
+	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
+		Signature constant(kind);
+		EXPECT_FALSE(constant.empty());
+		EXPECT_EQ(constant.kind, kind);
+		EXPECT_EQ(constant.id, -1);
+		EXPECT_TRUE(constant.bounds.empty());
+		EXPECT_TRUE(ident(constant) == constant);
+		Signature concrete(kind, 42);
+		EXPECT_TRUE(concrete.isConcrete());
+		EXPECT_TRUE(concrete.isType());
+		EXPECT_FALSE(concrete.isUnconstrained());
+		EXPECT_TRUE(concrete != constant);
+		EXPECT_EQ(concrete.id, 42);
+	}
+	for (auto kind : {Signature::TYPE, Signature::TERM}) {
+		Signature missing(kind);
+		EXPECT_TRUE(missing.empty());
+		EXPECT_EQ(missing.kind, Signature::UNKNOWN);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureComparison, OrdersByKindIdAndBounds) {
+	vector<Signature> ordered = {
+		{Signature::TYPE, 0},
+		{Signature::TYPE, 0, {1}},
+		{Signature::TYPE, 0, {4}},
+		{Signature::TYPE, 0, {4, 8}},
+		{Signature::TYPE, 0, {8, 4}},
+		{Signature::TYPE, 1},
+		{Signature::TERM, 0},
+		{Signature::TERM, 1},
+		{Signature::INTEGER},
+		{Signature::REAL},
+		{Signature::BOOL},
+		{Signature::WIRE}
+	};
+	for (size_t i = 0; i < ordered.size(); ++i) {
+		for (size_t j = 0; j < ordered.size(); ++j) {
+			EXPECT_EQ(ordered[i] == ordered[j], i == j);
+			EXPECT_EQ(ordered[i] != ordered[j], i != j);
+			EXPECT_EQ(ordered[i] < ordered[j], i < j);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(SignatureComparison, ReportsEmptyOperandsAsInternalFailures) {
+	Signature empty(Signature::UNKNOWN);
+	Signature resolved(Signature::TYPE, 0);
+	auto check = [](Signature a, Signature b) {
+		ASSERT_TRUE(is_clean());
+		EXPECT_FALSE(a == b);
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_FALSE(a != b);
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_FALSE(a < b);
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	};
+	check(empty, resolved);
+	check(resolved, empty);
+	check(empty, empty);
+}
+
+}

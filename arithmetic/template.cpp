@@ -1,6 +1,8 @@
 #include "template.h"
 
 #include "algorithm.h"
+#include <algorithm>
+#include <functional>
 
 namespace arithmetic {
 
@@ -38,24 +40,11 @@ static bool appendBound(Signature &result, const Value &size) {
 }
 
 bool isConcreteParameter(const Value &value) {
-	if (value.type == Value::TYPE or value.type == Value::TERM) {
-		return not value.signature.empty();
-	}
-	if (not value.isValid() or value.isUndef()) {
-		return false;
-	}
-	if (value.type == Value::STRUCT and not value.sval.empty() and value.signature.empty()) {
-		return false;
-	}
-	return all_of(value.arr.begin(), value.arr.end(), isConcreteParameter);
-}
-
-static bool containsTerm(const Value &value) {
-	return value.type == Value::TERM or any_of(value.arr.begin(), value.arr.end(), containsTerm);
+	return value.isConcreteParameter();
 }
 
 bool checkTemplateParameters(const vector<Value> &params) {
-	if (any_of(params.begin(), params.end(), containsTerm)) {
+	if (any_of(params.begin(), params.end(), std::mem_fn(&Value::containsTerm))) {
 		error("", "terms are not supported as template parameters", __FILE__, __LINE__);
 		return false;
 	}
@@ -91,7 +80,7 @@ static Value checkConstant(Expression expr, TypeSet types, CallerConstExpr calle
 	if (expr.top.isExpr() and checkTypes(expr, {}, types, caller).empty()) {
 		return Value::undef();
 	}
-	if (not expr.top.isConst() or not isConcreteParameter(expr.top.cnst)) {
+	if (not expr.top.isConst() or not expr.top.cnst.isConcreteParameter()) {
 		error("", "expected a constant " + context, __FILE__, __LINE__);
 		return Value::undef();
 	}

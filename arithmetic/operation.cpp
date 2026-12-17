@@ -668,20 +668,9 @@ bool Operation::isStructured() const {
 	return false;
 }
 
-static bool containsUnresolvedIdentity(const Value &value) {
-	// Neither anonymous nor unresolved named structures can be merged.
-	if (value.type == Value::STRUCT and value.signature.empty()) {
-		return true;
-	}
-	if (value.type == Value::ARRAY or value.type == Value::STRUCT) {
-		return any_of(value.arr.begin(), value.arr.end(), containsUnresolvedIdentity);
-	}
-	return value.isUnresolvedIdentity();
-}
-
 bool Operation::hasUnresolvedIdentity() const {
 	for (const Operand &arg : operands) {
-		if (arg.isConst() and containsUnresolvedIdentity(arg.cnst)) {
+		if (arg.isConst() and arg.cnst.hasUnresolvedIdentity()) {
 			return true;
 		}
 	}

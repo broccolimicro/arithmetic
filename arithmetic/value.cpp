@@ -1,6 +1,7 @@
 #include "expression.h"
 
 #include <common/message.h>
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <sstream>
@@ -649,6 +650,30 @@ ostream &operator<<(ostream &os, ValRef lval) {
 
 bool Value::isUnresolvedIdentity() const {
 	return (type == TYPE or type == TERM or (type == STRUCT and not sval.empty())) and signature.empty();
+}
+
+bool Value::hasUnresolvedIdentity() const {
+	if (type == STRUCT and signature.empty()) {
+		return true;
+	}
+	if (type == ARRAY or type == STRUCT) {
+		return any_of(arr.begin(), arr.end(), std::mem_fn(&Value::hasUnresolvedIdentity));
+	}
+	return isUnresolvedIdentity();
+}
+
+bool Value::isConcreteParameter() const {
+	if (type == TYPE or type == TERM) {
+		return not signature.empty();
+	}
+	if (not isValid() or isUndef() or isUnresolvedIdentity()) {
+		return false;
+	}
+	return all_of(arr.begin(), arr.end(), std::mem_fn(&Value::isConcreteParameter));
+}
+
+bool Value::containsTerm() const {
+	return type == TERM or any_of(arr.begin(), arr.end(), std::mem_fn(&Value::containsTerm));
 }
 
 static bool checkIdentities(const Value &a, const Value &b) {

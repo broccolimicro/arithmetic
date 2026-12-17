@@ -1,3 +1,5 @@
+#include "operand.h"
+
 #include "operation.h"
 
 #include <common/message.h>

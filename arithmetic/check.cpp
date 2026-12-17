@@ -1,3 +1,5 @@
+#include "check.h"
+
 #include "algorithm.h"
 #include "template.h"
 

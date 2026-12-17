@@ -5,6 +5,7 @@
 #include <array>
 #include <string>
 
+#include "numeric.h"
 #include "value.h"
 
 namespace arithmetic {
@@ -30,14 +31,6 @@ Signature scalarLiteral(const Value &value);
 
 // Find the common operand type of two unconstrained scalar constants.
 Signature commonType(Signature lhs, Signature rhs);
-
-bool numericScalar(const Signature &sig);
-
-// Convert a validated numeric constant at an implicit use and diagnose known loss.
-void bindNumeric(Value &value, const Signature &target);
-
-// Floor to the encoding grid and wrap in radix complement. No registry or diagnostics.
-Value convertNumeric(Value value, const Signature &target);
 
 // Return the concrete target for a compatible scalar constant without converting its value.
 Signature bindConstant(Signature constant, Signature target, TypeSet types);
@@ -68,10 +61,6 @@ Signature booleanAnd(std::vector<Signature> args, TypeSet types);
 Signature booleanOr(std::vector<Signature> args, TypeSet types);
 Signature booleanXor(std::vector<Signature> args, TypeSet types);
 
-Signature add(const std::vector<Signature> &args, TypeSet types);
-Signature subtract(const std::vector<Signature> &args, TypeSet types);
-Signature multiply(const std::vector<Signature> &args, TypeSet types);
-Signature negation(Signature receiver, TypeSet types);
 Signature isNegative(Signature receiver, TypeSet types);
 Signature ordering(Signature lhs, Signature rhs, TypeSet types);
 

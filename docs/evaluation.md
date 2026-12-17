@@ -75,7 +75,7 @@ For this graph, the evaluator can compute the result in two steps.
 | `ADD(VAR(1), CONST(2))` | 5 and 2 | 7 |
 | `SUBTRACT(VAR(0), EXPR(0))` | 20 and 7 | 13 |
 
-[`evaluate`](../arithmetic/algorithm.cpp) returns immediately for a literal
+[`evaluate`](../arithmetic/evaluate.cpp) returns immediately for a literal
 or variable root. For an operation root it walks the reachable graph with
 `ConstUpIterator`. Dependencies are evaluated before their consumers. A
 temporary vector indexed by operation ID holds each intermediate `ValRef`,

@@ -676,6 +676,15 @@ TEST(ArrayConstruction, PreservesDeclaredTypeAndInnerBounds) {
 	EXPECT_TRUE(bit.bounds.empty());
 }
 
+TEST(ArrayConstruction, RequiresConcreteElementEncodingEvenWhenEmpty) {
+	ASSERT_TRUE(is_clean());
+	Signature row(Signature::INTEGER, -1, {3});
+	EXPECT_TRUE(arithmetic::array(row, {}).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(ArrayConstruction, RejectsIncompatibleAndUnresolvedElements) {
 	Signature row(Signature::TYPE, 42, {3});
 	for (Signature other : {Signature(Signature::TYPE, 41, {3}), Signature(Signature::TYPE, 42, {4}),

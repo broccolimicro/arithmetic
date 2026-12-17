@@ -42,6 +42,15 @@ Use `isType()` for data, `isConcrete()` for registered data and
 `isUnconstrained()` for open built-in encodings. Terms and empty
 signatures return false for all three. Use `empty()` to detect failure.
 
+Array shape is independent of element encoding. For example,
+`Signature(Signature::INTEGER, -1, {2, 3})` describes two rows of three
+integers whose encoding is still open. Indexing once gives a row of
+three unconstrained integers. Indexing again gives an unconstrained scalar.
+
+The array constructor still requires an explicit concrete element type,
+even for an empty array. Contextual binding applies to individual scalar
+elements. Binding an entire unconstrained array is deferred.
+
 ## Compare signatures
 
 For nonempty signatures, `==` and `!=` compare the kind, registry ID and

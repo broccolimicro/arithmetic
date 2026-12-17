@@ -20,7 +20,9 @@ The `tests/` directory is exempt and may use shared headers.
 - [BUGS](BUGS) tracks observed discrepancies and open investigations.
   [TODO](TODO) describes planned work. Recheck the current code and callers
   before assuming an entry is still open. Keep design decisions, observed
-  behavior, and proposals distinct when updating docs.
+  behavior, and proposals distinct when updating docs. Keep open proposals
+  in [proposals](proposals/README.md). Retire completed plans after
+  recording the resulting behavior in the guides.
 - For a simulation question, trace `enabled()` and `fire()` in
   `../chp/chp/simulator.cpp` and compare `../hse/hse/simulator.cpp`.
   HSE is a useful physical reference with different assumptions about
@@ -52,7 +54,7 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
   [storage and writeback](docs/implementation-details.md#operand-cache-storage) and
   [input encodings](docs/evaluation.md#input-encodings).
   Check implementation progress in [TODO](TODO) sections 4.2 and 4.3.
-- For registry and call changes, compare the [TypeSet proposal](docs/typeset-proposal.md)
+- For registry and call changes, compare the [call resolution guide](docs/call-resolution.md)
   with [the current interface](arithmetic/type.h).
 - For numeric operators, operand storage, evaluation or rewriting, reread
   [numeric inference](docs/numeric-inference.md) and

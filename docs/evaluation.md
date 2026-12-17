@@ -14,7 +14,7 @@ returns just a `Value`.
 | One operation and its evaluated arguments | `Operation::evaluate(func, args, types, caller)` | `ValRef` |
 | One operation and constant arguments | `Operation::evaluateConstExpr(func, args, types, caller)` | `Value` |
 
-The [graph functions](../arithmetic/algorithm.h) accept a `ConstOperationSet`.
+The [graph functions](../arithmetic/evaluate.h) accept a `ConstOperationSet`.
 An `Expression` provides that interface directly. Pass `expr.top` for its
 result or another operand from the same operation set to inspect an intermediate
 result. The [operation functions](../arithmetic/operation.h) dispatch a single

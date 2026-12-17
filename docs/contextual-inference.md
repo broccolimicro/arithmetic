@@ -58,7 +58,7 @@ its result at that use.
 
 ## Numeric compatibility and diagnostics
 
-For the planned rules governing arithmetic results, see
+For the rules governing arithmetic results, see
 [numeric inference](numeric-inference.md). The rules below describe
 binding when a destination encoding is already known.
 

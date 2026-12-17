@@ -213,8 +213,7 @@ distinguish these histories.
 The [current Boolean operators](values.md#wire-and-boolean-logic) give a
 valid controlling input priority over X when both appear in the same
 evaluation. They do not track arrival order. The policy for early output
-remains open. One proposed option is to let a user explicitly select an
-early-output operator with a pragma.
+remains open. See the [early output question](../proposals/synchronization.md#early-output).
 
 ## Wire logic and Boolean logic
 
@@ -523,8 +522,8 @@ only then y asserts.
 
 This is the working interpretation. The aim is for wire-level CHP and
 HSE specifications to agree wherever state insertion makes no difference.
-The proposed approach to reasoning about equivalent guard conditions in
-CHP requires quantifier elimination. That capability remains unimplemented.
+See [guard equivalence](../proposals/synchronization.md#guard-equivalence)
+for an open question about CHP observations.
 
 ### Enabling a data transfer
 
@@ -676,29 +675,14 @@ with the second operand's validity. Thus `sync(b, a)` and
 the first operand supplies the payload and, when addressable, the location.
 
 The validity signal follows Muller C-element semantics. Wire inversion
-obeys `~sync(a, b) = sync(~a, ~b)`. The working design assumes no additional
-simulator state per node. The [implementation plan](../TODO) includes
-checking how mixed phases retain their previous output and how a constant
-payload returns to spacer.
+obeys `~sync(a, b) = sync(~a, ~b)`.
 
 ### Folding guards into destinations
 
-A guard wire g preceding an assignment can be carried by the destination.
-
-```text
-[g]; x := y    →    sync(x, g) := y
-```
-
-The destination still identifies x. The dependency on g belongs to the
-decision to fire the write, including when y is constant. For a Boolean
-predicate p, use `isTrue(p)` as the guard wire so a valid false payload
-does not enable the write.
-
-The goal is to carry synchronization through the expression graph wherever
-a guard controls a subsequent assignment. This is planned behavior.
-[Action evaluation](actions.md#what-each-evaluator-does) currently takes
-only the reference from the destination, and guard construction looks at
-the sources. Both paths need to account for destination dependencies.
+The [guard proposal](../proposals/synchronization.md) explores carrying
+a preceding guard on the destination of an assignment. The library
+does not implement `sync` yet. See [TODO](../TODO) sections 1–3 for
+the implementation and trace checks.
 
 ### Mathematical model and optimization goals
 

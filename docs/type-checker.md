@@ -12,7 +12,7 @@ alongside the IDs, member positions and conversions needed for execution.
 ## Entry points
 
 ```cpp
-#include <arithmetic/algorithm.h>
+#include <arithmetic/check.h>
 #include <cassert>
 
 void checkRoots() {
@@ -44,7 +44,7 @@ determines whether that result is acceptable.
 
 ## Looking up an operand signature
 
-[`Operand::getSignature`](../arithmetic/operation.h) looks in a different
+[`Operand::getSignature`](../arithmetic/operand.h) looks in a different
 place for each kind of operand.
 
 | Operand | Source of its signature |
@@ -65,12 +65,15 @@ After a successful check, use `operand.signature()` on the updated graph
 to inspect a data input or root without repeating inference. The checker
 still returns only root signatures. Evaluation does not yet consume the
 cache. [Type-preserving renumbering](expressions.md#transform-an-expression)
-keeps valid caches. Rerun `checkTypes` after other graph edits before
-reading cached signatures.
+keeps valid caches. After a semantic edit, recheck before relying on the
+cache. Rechecking alone cannot restore a type family changed by sorting
+or the template arguments discarded during overload selection. See
+[cleanup limits](rewriting.md) and T11 in [BUGS](../BUGS).
 
 For example, if `a` and `b` are both `uint<8>`, the sum in
-`(a + b) << n` needs nine bits. The shift reads `uint<9>` from its
-left operand even when the runtime sum happens to fit in eight bits.
+`(a + b) * a` needs nine bits. Inspect the first input of the
+multiplication to find `uint<9>`, even when the runtime sum fits
+in eight bits.
 
 - Before checking, variable and expression caches may be empty. On
   every check, use the [authoritative sources](#looking-up-an-operand-signature)
@@ -172,7 +175,7 @@ The [builder](../arithmetic/expression.cpp) stores
 target. Exact matches reduce to the source.
 
 When either type is user-defined, the checker selects the target's
-[constructor](typeset-proposal.md) and verifies one matching output.
+[constructor](call-resolution.md) and verifies one matching output.
 The operation remains `CAST` with operands `[type, term, source]` and
 zero template operands. Rechecking reuses the IDs. Both evaluators pass
 only the source to the caller by term ID. Constant folding also requires

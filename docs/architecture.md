@@ -34,7 +34,7 @@ flowchart LR
     E[Expression] --> C[Check types and fold constants]
     T[Host registry] --> C
     C --> G[Checked graph]
-    G --> M[Optional rewriting] --> G
+    G --> M[Optional rewriting] --> C
     G --> Eval[Evaluate]
     S[Input state] --> Eval
     Eval --> V[Value and optional location]
@@ -123,6 +123,49 @@ sets, use the mapping returned by `appendExpr()` to translate source indices
 into destination indices. `Expression::append()` handles this translation
 and returns the appended root.
 
+## Type definitions and resolution
+
+Templates use expressions wherever a definition depends on a parameter.
+Each template produces a corresponding concrete description.
+
+| Template | Result | Contents |
+| --- | --- | --- |
+| `SignatureTemplate` | `Signature` | Resolved type ID and array bounds |
+| `InstanceTemplate` | `Instance` | Name, signature, and optional default value |
+| `TypeTemplate` | `Type` | Name, parameter instances, and member instances |
+
+For example, an array bound `n + 1` becomes `5` when the template is
+evaluated with `n = 4`. [`SignatureTemplate::evaluate()`](../arithmetic/template.cpp)
+evaluates parameters first, asks `TypeSet` to resolve the name as a type,
+then evaluates the bounds on success. Each bound must
+be a valid nonnegative integer representable by C++ `int`. An invalid
+bound produces a compiler error and an empty signature.
+
+See [Types and templates](types.md) for a working registry example, bound
+validation, and the built-in declarations.
+
+## Expression type inference
+
+After substitution, pass all live roots and the variable signatures to
+[`checkTypes`](type-checker.md). The checker visits dependencies first,
+resolves names and folds constants. For example, in `Buffer<7 + 1>` the
+registry sees the value `8`. A folded root may now be a single operand.
+
+The checker returns one signature per root. The sublanguage decides
+whether each result fits its statement. Inside the graph, different
+uses of a shared result can require [different encodings](contextual-inference.md).
+Evaluation assumes those checks have already happened. For instance,
+the evaluator can convert a number to a Boolean where checking would
+reject the number.
+
+For a typed version of the quick start, a concrete `x` and the literals
+`0` and `2` would mix concrete and unconstrained operands. The checker
+currently needs explicit conversions for that combination. Consult the
+[operator table](type-checker.md#inferring-one-operation) before adapting
+an unchecked example. Once the result is known, the host can use
+[`checkRoot`](type-checker.md#checking-a-root-in-the-sublanguage) to
+convert it for `y`.
+
 ## Evaluation
 
 See [Evaluating expressions](evaluation.md) for runtime and constant evaluation, references, and calls.
@@ -132,7 +175,8 @@ and an input state. A constant or variable root resolves directly. For an
 operation root, the evaluator walks dependencies with `ConstUpIterator` and
 stores intermediate `ValRef` results by operation index.
 
-For the graph above and `x = 3`, the evaluator stores `5` at operation
+For the [shared expression](#expression-graphs) `(x + 2) * (x + 2)`
+with `x = 3`, unchecked evaluation stores `5` at operation
 index 0. Both operands at index 1 read that result, producing `25`.
 Changing the input state to `x = 4` produces `36` from the same graph.
 
@@ -200,41 +244,6 @@ simulation state is a separate step. The [state API](../arithmetic/state.h)
 provides `localAssign` and `remoteAssign`. Likewise, `Choice::evaluate()`
 collects alternatives. It leaves selection to the caller and exposes
 `guard()` separately.
-
-## Type definitions and resolution
-
-Templates use expressions wherever a definition depends on a parameter.
-Each template produces a corresponding concrete description.
-
-| Template | Result | Contents |
-| --- | --- | --- |
-| `SignatureTemplate` | `Signature` | Resolved type ID and array bounds |
-| `InstanceTemplate` | `Instance` | Name, signature, and optional default value |
-| `TypeTemplate` | `Type` | Name, parameter instances, and member instances |
-
-For example, an array bound `n + 1` becomes `5` when the template is
-evaluated with `n = 4`. [`SignatureTemplate::evaluate()`](../arithmetic/template.cpp)
-evaluates parameters first, asks `TypeSet` to resolve the name as a type,
-then evaluates the bounds on success. Each bound must
-be a valid nonnegative integer representable by C++ `int`. An invalid
-bound produces a compiler error and an empty signature.
-
-See [Types and templates](types.md) for a working registry example, bound
-validation, and the built-in declarations.
-
-## Expression type inference
-
-After substitution, pass all live roots and the variable signatures to
-[`checkTypes`](type-checker.md). The checker visits dependencies first,
-resolves names and folds constants. For example, in `Buffer<7 + 1>` the
-registry sees the value `8`. A folded root may now be a single operand.
-
-The checker returns one signature per root. The sublanguage decides
-whether each result fits its statement. Inside the graph, different
-uses of a shared result can require [different encodings](contextual-inference.md).
-Evaluation assumes those checks have already happened. For instance,
-the evaluator can convert a number to a Boolean where checking would
-reject the number.
 
 ## Integration points
 

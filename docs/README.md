@@ -1,46 +1,49 @@
-# Arithmetic guides
+# From an expression to a circuit update
 
-Try the [runnable example](../README.md#quick-start) first. It computes
-`y = (x + 0) * 2` and records the write to `y`. The
-[architecture guide](architecture.md) follows the same example through
-the library and maps each component to its source.
+The [quick start](../README.md#quick-start) computes `y = (x + 0) * 2`.
+With `x = 5`, the answer is 10. In a circuit, we also need to know when
+that answer is valid, which storage it updates and whether a rewrite
+changes when the circuit can proceed. The [architecture guide](architecture.md)
+walks through the example and maps each step to the source.
 
-## Build and run an expression
+## Follow the computation
 
-1. [Expressions](expressions.md) shows how to build a graph, share a
-   computation and substitute parameters.
-2. [Type checking](type-checker.md) explains when to check a graph, which
-   operations work today and why the root can change.
-3. [Evaluation](evaluation.md) shows how to supply inputs and use the
-   returned value or its writable location.
-4. [Rewriting](rewriting.md) covers simplification, custom rules and
-   checking that a rewrite preserves behavior.
-
-## Simulate a circuit
-
-Start with [design concepts](concepts.md) if you're wondering why a valid
-zero differs from a neutral signal or why a guard can resolve uncertainty.
-
-| Task | Guide |
-| --- | --- |
-| Interpret a signal or combine constraints | [Values and signal states](values.md) |
-| Track variables, partial writes and interference | [States and regions](state.md) |
-| Evaluate simultaneous assignments or select an alternative | [Actions](actions.md) |
+1. **Build the graph.** [Expressions](expressions.md) explains how a root
+   points to a literal, a variable or a computation shared by several uses.
+2. **Choose the types.** The quick start evaluates values directly.
+   A compiler substitutes parameters and [checks every live root](type-checker.md)
+   together. The checker can fold a whole computation into one operand.
+3. **Decide whether to simplify.** Removing `+ 0` keeps the dependency on
+   `x`. Replacing `x * 0` with zero can remove it. Read [design concepts](concepts.md)
+   for why that matters and [rewriting](rewriting.md) for the limits of cleanup.
+4. **Read the inputs.** [Evaluation](evaluation.md) returns the computed
+   value and, for a writable expression such as `y`, its location.
+   [Values](values.md) explains how to distinguish a valid zero from a spacer.
+5. **Record the write.** The [actions guide](actions.md) shows how each action reads the current snapshot
+   and collects pending assignments. The simulator chooses an alternative
+   and applies the writes. The [state guide](state.md) explains how
+   partial writes and competing assignments interact.
 
 ## Connect a compiler
 
-- [Integration](integration.md) shows how to supply storage and execute a host function.
-- [Types and templates](types.md) explains signatures, declarations and the registry interface.
-- [Contextual inference](contextual-inference.md) follows one value into two different encodings.
-- [Numeric inference](numeric-inference.md) describes planned arithmetic widths, shifts and assignment conversions.
-- [Call resolution](typeset-proposal.md) explains overload selection, receivers and planned tuple results.
-- [Implementation details](implementation-details.md) shows where to find IDs and how checking changes operands.
+The [integration examples](integration.md) show how a host supplies a graph,
+registry and caller. Follow a specific decision through the compiler below.
+
+| Question | Guide |
+| --- | --- |
+| What does a declaration like `fixed<8>` mean? | [Types and templates](types.md) |
+| Which overload runs for `foo<8>(flag)`? | [Call resolution](call-resolution.md) |
+| How wide is the sum before assignment? | [Numeric inference](numeric-inference.md) |
+| What if two destinations require different encodings? | [Contextual inference](contextual-inference.md) |
+| Where did the checker store IDs, conversions and cached signatures? | [Implementation details](implementation-details.md) |
+
+The [coverage table](type-checker.md#operation-coverage) describes what
+works today. Some agreed rules, including fixed-point inverse, still
+await implementation.
 
 ## Maintain the library
 
-Use the [development guide](development.md) to build, test and debug.
-Check [SEMANTICS](../SEMANTICS) when migrating from `develop`,
-[BUGS](../BUGS) for known discrepancies and [TODO](../TODO) for planned work.
-
-See the [type system refactoring proposal](../proposals/type-system-refactoring.md)
-for proposed ownership boundaries and the review sequence.
+Use [Development](development.md) to build, test and trace an operator.
+For changes since `develop`, read [SEMANTICS](../SEMANTICS). Check
+[BUGS](../BUGS) for observed discrepancies, [TODO](../TODO) for remaining
+work and [proposals](../proposals/README.md) for open design questions.

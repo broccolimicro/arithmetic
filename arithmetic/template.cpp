@@ -172,7 +172,7 @@ Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) 
 
 	// A type value carries the selected specialization's ID, not the ID of "type".
 	if (type.name == "type" or value.type == Value::TYPE) {
-		if (type.name != "type" or not result.type.bounds.empty() or value.type != Value::TYPE) {
+		if (type.name != "type" or not result.type.isScalar() or value.type != Value::TYPE) {
 			error("", "incompatible default for " + name, __FILE__, __LINE__);
 			return result;
 		}

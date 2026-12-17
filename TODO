@@ -111,6 +111,10 @@ Recommended order
 
 [ ] Decide whether unconstrained signatures may carry bounds. Enforce
     the decision consistently at construction and in the helpers.
+[ ] Should Signature::hasEncoding() also require isNumeric() and
+    isConcrete()? Today it checks only width > 0 and radix >= 2. Review
+    callers that use encoding metadata before registry lookup. Test
+    unconstrained numeric and nonnumeric signatures with populated fields.
 
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -241,8 +245,6 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Move scalar, numeric and encoding predicates onto Signature. Distinguish
-    numeric element kind from scalar shape. Keep diagnostics at the use.
 [ ] Move recursive identity, term and concrete parameter checks onto Value.
     Preserve the different rules for anonymous structures in each check.
 [ ] Give Operation accessors for resolved calls, intrinsic casts, constructor

@@ -772,7 +772,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 			return Signature(Signature::UNKNOWN);
 		}
 		for (const Signature &arg : args) {
-			if (not arg.isUnconstrained() or (arg.kind != Signature::INTEGER and arg.kind != Signature::REAL) or not arg.bounds.empty()) {
+			if (not arg.isUnconstrained() or not arg.isNumeric() or not arg.isScalar()) {
 				error("", "constant arithmetic requires numeric scalar constants", __FILE__, __LINE__);
 				return Signature(Signature::UNKNOWN);
 			}
@@ -810,7 +810,7 @@ static Value intrinsicCast(const Value &target, Value source) {
 		if (sig.kind == Signature::WIRE) {
 			return wireOf(source);
 		}
-		if (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL) {
+		if (sig.isNumeric()) {
 			// Keep valid numeric inputs at source precision until quantization.
 			if (not source.isValid() or (source.type != Value::INT and source.type != Value::REAL)) {
 				source = sig.kind == Signature::INTEGER ? intOf(source) : realOf(source);

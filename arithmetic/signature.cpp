@@ -32,6 +32,18 @@ bool Signature::isUnconstrained() const {
 	return isType() and kind != TYPE and id < 0;
 }
 
+bool Signature::isScalar() const {
+	return bounds.empty();
+}
+
+bool Signature::isNumeric() const {
+	return kind == INTEGER or kind == REAL;
+}
+
+bool Signature::hasEncoding() const {
+	return width > 0 and radix >= 2;
+}
+
 static bool comparable(const Signature &a, const Signature &b) {
 	if (a.empty() or b.empty()) {
 		internal("", "comparison involving an empty signature", __FILE__, __LINE__);

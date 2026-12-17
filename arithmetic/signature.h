@@ -35,6 +35,10 @@ struct Signature {
 	bool isType() const;
 	bool isConcrete() const;
 	bool isUnconstrained() const;
+	bool isScalar() const;
+	bool isNumeric() const;
+	// Tests width and radix only, independently of kind and registry ID.
+	bool hasEncoding() const;
 };
 
 // Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.

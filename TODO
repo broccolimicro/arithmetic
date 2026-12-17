@@ -228,6 +228,8 @@ Deferred precision and physical representation
 4.7 Make the type system easier to extend
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+See proposals/type-system-refactoring.md for rationale and API examples.
+
 Use the existing structures to check individual operations (option A).
 Operation interprets its operand layout and resolves one operation on a
 local copy. The graph algorithm owns traversal, replacements, cast insertion
@@ -239,8 +241,6 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Extract Signature construction, classification and comparisons from
-    type.cpp into signature.cpp alongside signature.h.
 [ ] Move scalar, numeric and encoding predicates onto Signature. Distinguish
     numeric element kind from scalar shape. Keep diagnostics at the use.
 [ ] Move recursive identity, term and concrete parameter checks onto Value.

@@ -467,10 +467,8 @@ static void eraseFoldedOperations(OperationSet operations, Mapping<Operand> &rep
 	}
 }
 
-static bool canFoldInvocation(const Operation &op);
-
 static Signature checkInvocation(const Operation &op, TypeSet types, Mapping<Operand> &replacements) {
-	if (types.empty() or not canFoldInvocation(op)) {
+	if (types.empty() or not op.canFoldInvocation()) {
 		internal("", "cannot resolve " + op.to_string() + (types.empty() ?
 			" (missing type registry)" : " (unresolved target or arguments)"), __FILE__, __LINE__);
 		replacements.set(op.op(), Operand::undef());
@@ -1275,20 +1273,6 @@ void substituteConst(OperationSet expr, Expression to) {
 	}
 }
 
-static bool canFoldInvocation(const Operation &op) {
-	if (op.operands.empty() or not op.operands.front().isConst()) {
-		return false;
-	}
-	// The target supplies the lookup name. Only its arguments must already be resolved.
-	const Value &target = op.operands.front().cnst;
-	if (target.type != Value::TYPE and target.type != Value::STRUCT) {
-		return false;
-	}
-	return all_of(next(op.operands.begin()), op.operands.end(), [](const Operand &arg) {
-		return arg.isConst() and arg.cnst.isConcreteParameter();
-	});
-}
-
 static bool failedInvocationInput(const Operation &original, const Operation &mapped) {
 	for (size_t i = 0; i < mapped.operands.size(); ++i) {
 		if (mapped.operands[i].isUndef() and original.operands[i].isExpr()) {
@@ -1379,7 +1363,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		bool unary = not curr.isCall()
 			and curr.func != Operation::INVOKE and curr.func != Operation::TYPED_ARRAY
 			and curr.operands.size() == 1u;
-		if (curr.func == Operation::INVOKE and not types.empty() and canFoldInvocation(curr)) {
+		if (curr.func == Operation::INVOKE and not types.empty() and curr.canFoldInvocation()) {
 			Value resolved = curr.evaluateConstExpr({}, types);
 			step.set(curr.op(), resolved.isUndef() ? Operand::undef() : Operand(resolved));
 		} else if (curr.func == Operation::INVOKE and failedInvocationInput(*currIter, curr)) {

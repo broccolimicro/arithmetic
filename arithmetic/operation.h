@@ -201,6 +201,8 @@ struct Operation {
 	size_t argumentOffset() const;
 	// Selected call or constructor term, or -1 without a diagnostic.
 	int termId() const;
+	// For INVOKE, check operand readiness independently of registry availability.
+	bool canFoldInvocation() const;
 	bool hasUnresolvedIdentity() const;
 	bool isUndef() const;
 

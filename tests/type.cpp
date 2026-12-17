@@ -102,6 +102,25 @@ TEST(Identity, ComparesStructureTypeBeforeMembers) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(Identity, DistinguishesRecursiveIdentityFromParameterReadiness) {
+	Value anonymous = Value::structOf("", {Value::intOf(1)});
+	EXPECT_FALSE(anonymous.isUnresolvedIdentity());
+	EXPECT_TRUE(anonymous.hasUnresolvedIdentity());
+	EXPECT_TRUE(anonymous.isConcreteParameter());
+	EXPECT_FALSE(anonymous.containsTerm());
+
+	Value nested = Value::structOf("Outer", {Value::arrOf({Value::termOf("f")})}, 1);
+	EXPECT_FALSE(nested.isUnresolvedIdentity());
+	EXPECT_TRUE(nested.hasUnresolvedIdentity());
+	EXPECT_FALSE(nested.isConcreteParameter());
+	EXPECT_TRUE(nested.containsTerm());
+
+	nested.arr.front().arr.front() = Value::termOf("f", 2);
+	EXPECT_FALSE(nested.hasUnresolvedIdentity());
+	EXPECT_TRUE(nested.isConcreteParameter());
+	EXPECT_TRUE(nested.containsTerm());
+}
+
 TEST(Identity, AnonymousStructuresShareOnlySortPosition) {
 	Value anonymous = Value::structOf("", {1, 2});
 	Value named = Value::structOf("Point", {1, 2}, 0);

@@ -116,6 +116,10 @@ struct Value {
 	bool isUndef() const;
 	bool isValid() const;
 	bool isUnresolvedIdentity() const;
+	// Recursive duplicate check also excludes anonymous structures.
+	bool hasUnresolvedIdentity() const;
+	bool isConcreteParameter() const;
+	bool containsTerm() const;
 	bool isNeutral() const;
 	bool isUnstable() const;
 	bool isUnknown() const;

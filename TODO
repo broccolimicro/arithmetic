@@ -245,8 +245,6 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Move recursive identity, term and concrete parameter checks onto Value.
-    Preserve the different rules for anonymous structures in each check.
 [ ] Give Operation accessors for resolved calls, intrinsic casts, constructor
     casts, argument offsets and term IDs. Use them in checking, constant
     analysis and evaluation. Share invocation readiness with tidy.

@@ -663,7 +663,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 	} else if (target.type == Value::LABEL) {
 		vector<Value> params;
 		for (size_t i = 1; i < first; ++i) {
-			if (not operands[i].isConst() or not isConcreteParameter(operands[i].cnst)) {
+			if (not operands[i].isConst() or not operands[i].cnst.isConcreteParameter()) {
 				error("", "expected a constant template argument for " + target.sval, __FILE__, __LINE__);
 				return failed;
 			}
@@ -1290,7 +1290,7 @@ static bool canFoldInvocation(const Operation &op) {
 		return false;
 	}
 	return all_of(next(op.operands.begin()), op.operands.end(), [](const Operand &arg) {
-		return arg.isConst() and isConcreteParameter(arg.cnst);
+		return arg.isConst() and arg.cnst.isConcreteParameter();
 	});
 }
 

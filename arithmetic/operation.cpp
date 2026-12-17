@@ -701,6 +701,20 @@ int Operation::termId() const {
 	return target.cnst.signature.id;
 }
 
+bool Operation::canFoldInvocation() const {
+	if (operands.empty() or not operands.front().isConst()) {
+		return false;
+	}
+	// The target supplies the lookup name. Only its arguments must already be resolved.
+	const Value &target = operands.front().cnst;
+	if (target.type != Value::TYPE and target.type != Value::STRUCT) {
+		return false;
+	}
+	return all_of(next(operands.begin()), operands.end(), [](const Operand &arg) {
+		return arg.isConst() and arg.cnst.isConcreteParameter();
+	});
+}
+
 bool Operation::hasUnresolvedIdentity() const {
 	for (const Operand &arg : operands) {
 		if (arg.isConst() and arg.cnst.hasUnresolvedIdentity()) {

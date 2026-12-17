@@ -1,3 +1,5 @@
+#include "numeric.h"
+
 #include "type.h"
 
 #include <common/message.h>

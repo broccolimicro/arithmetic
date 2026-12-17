@@ -45,17 +45,17 @@ flowchart LR
 | --- | --- |
 | [value](../arithmetic/value.h) | Represents data, signal states, and references into variables. |
 | [state](../arithmetic/state.h) | Stores variable values and combines assignments. |
-| [operand](../arithmetic/operand.cpp) | Reads constants and references, remaps indices and caches checked signatures. |
+| [operand](../arithmetic/operand.h) | Reads constants and references, remaps indices and caches checked signatures. |
 | [operation](../arithmetic/operation.cpp) | Defines operator properties, operand layouts, signature dispatch and formatting. |
-| [evaluate](../arithmetic/evaluate.cpp) | Evaluates one operation at runtime or during constant folding. |
+| [evaluate](../arithmetic/evaluate.h) | Evaluates graphs and individual operations at runtime or during constant folding. |
 | [operation_set](../arithmetic/operation_set.h) | Provides indexed access to operations and a default storage implementation. |
 | [expression](../arithmetic/expression.h) | Builds a graph and tracks the operand that represents its result. |
-| [algorithm](../arithmetic/algorithm.h) | Traverses, evaluates, and transforms graphs. |
+| [algorithm](../arithmetic/algorithm.h) | Provides graph iterators and transformations. Includes the checking and evaluation APIs. |
 | [rewrite](../arithmetic/rewrite.h) | Defines patterns and replacements for symbolic transformations. |
 | [action](../arithmetic/action.h) | Composes expressions into assignments and alternatives. |
 | [signature](../arithmetic/signature.h) | Defines the compile-time kind, ID and dimensions stored in a value. |
-| [check](../arithmetic/check.cpp) | Checks the graph, binds uses, folds constants and updates roots through the [algorithm API](../arithmetic/algorithm.h). |
-| [numeric](../arithmetic/numeric.cpp) | Infers arithmetic result encodings, converts values and diagnoses known losses. |
+| [check](../arithmetic/check.h) | Checks the graph, binds uses, folds constants and updates roots. |
+| [numeric](../arithmetic/numeric.h) | Infers arithmetic result encodings, converts values and diagnoses known losses. |
 | [type](../arithmetic/type.h) | Provides signature helpers, the host registry interface, instances and types. |
 | [template](../arithmetic/template.h) | Evaluates expressions embedded in type definitions. |
 
@@ -127,7 +127,7 @@ and returns the appended root.
 
 See [Evaluating expressions](evaluation.md) for runtime and constant evaluation, references, and calls.
 
-[`evaluate()`](../arithmetic/algorithm.cpp) takes an operation set, a root,
+[`evaluate()`](../arithmetic/evaluate.cpp) takes an operation set, a root,
 and an input state. A constant or variable root resolves directly. For an
 operation root, the evaluator walks dependencies with `ConstUpIterator` and
 stores intermediate `ValRef` results by operation index.

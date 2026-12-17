@@ -447,65 +447,6 @@ ostream &operator<<(ostream &os, Match m) {
 	return os;
 }
 
-ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types, Caller caller) {
-	if (not top.isExpr()) {
-		return top.get(values, vector<ValRef>());
-	}
-
-	size_t prev = 0;
-	vector<ValRef> exprs;
-	for (auto i = ConstUpIterator(ops, {top}); not i.done(); ++i) {
-		if (i->exprIndex >= exprs.size()) {
-			exprs.resize(i->exprIndex+1, Value::X());
-		}
-		exprs[i->exprIndex] = i->evaluate(values, exprs, types, caller);
-		if ((i->isCall() or i->func == Operation::CAST)
-			and exprs[i->exprIndex].val.isUndef()) {
-			return Value::undef();
-		}
-		prev = i->exprIndex;
-	}
-
-	if (prev >= exprs.size()) {
-		printf("internal:%s:%d: malformed expression structure\n", __FILE__, __LINE__);
-		return Value::X();
-	}
-	return exprs[prev];
-}
-
-Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types, CallerConstExpr caller) {
-	if (not top.isExpr()) {
-		return top.getConst();
-	}
-
-	size_t prev = 0;
-	vector<Value> exprs;
-	for (auto i = ConstUpIterator(ops, {top}); not i.done(); ++i) {
-		// Identities can wrap names before resolution. Calls checked without
-		// a caller can still be dispatched by ID here.
-		if (i->func != Operation::IDENTITY and not i->isCall() and not i->isConstructor()) {
-			internal("", "expected checkTypes to fold constant expression at operation "
-				+ std::to_string(i->exprIndex), __FILE__, __LINE__);
-			return Value::undef();
-		}
-		if (i->exprIndex >= exprs.size()) {
-			exprs.resize(i->exprIndex+1, Value::X());
-		}
-		exprs[i->exprIndex] = i->evaluateConstExpr(exprs, types, caller);
-		if ((i->isCall() or i->func == Operation::CAST)
-			and exprs[i->exprIndex].isUndef()) {
-			return Value::undef();
-		}
-		prev = i->exprIndex;
-	}
-
-	if (prev >= exprs.size()) {
-		printf("internal:%s:%d: malformed expression structure\n", __FILE__, __LINE__);
-		return Value::X();
-	}
-	return exprs[prev];
-}
-
 size_t lvalueBase(ConstOperationSet ops, Operand top, TypeSet types) {
 	if (top.isVar()) {
 		return top.index;

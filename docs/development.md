@@ -14,6 +14,12 @@ The [Makefile](../Makefile) builds a C++17 static archive. It discovers
 dependency files under `build/`. A new source or test file in the corresponding
 directory joins the build automatically.
 
+Pair each library header with a same-named implementation, such as
+[check.h](../arithmetic/check.h) and [check.cpp](../arithmetic/check.cpp).
+Include the matching header first so the compiler checks its dependencies.
+Tests may share headers such as [type_fixtures.h](../tests/type_fixtures.h)
+and use standalone test files.
+
 ```sh
 make -C ../common
 make

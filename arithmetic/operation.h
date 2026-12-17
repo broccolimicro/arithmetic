@@ -199,6 +199,8 @@ struct Operation {
 	bool isIntrinsicCast() const;
 	// First runtime operand, including a member receiver. Zero for other operations.
 	size_t argumentOffset() const;
+	// Selected call or constructor term, or -1 without a diagnostic.
+	int termId() const;
 	bool hasUnresolvedIdentity() const;
 	bool isUndef() const;
 

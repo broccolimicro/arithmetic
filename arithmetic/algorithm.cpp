@@ -645,7 +645,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 
 	bool casting = call.func == Operation::CAST;
 	Value castType;
-	int id = target.signature.id;
+	int id = call.termId();
 	if (casting and target.type == Value::TYPE) {
 		if (target.signature.empty() or (not call.isIntrinsicCast() and not call.isConstructor())) {
 			internal("", "invalid resolved cast", __FILE__, __LINE__);
@@ -654,12 +654,11 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 		if (call.isIntrinsicCast()) {
 			return target.signature;
 		}
-		if (not operands[1].isConst() or operands[1].cnst.type != Value::TERM or operands[1].cnst.signature.empty()) {
+		if (id < 0) {
 			internal("", "invalid constructor target", __FILE__, __LINE__);
 			return failed;
 		}
 		castType = target;
-		id = operands[1].cnst.signature.id;
 	} else if (target.type == Value::LABEL) {
 		vector<Value> params;
 		for (size_t i = 1; i < first; ++i) {
@@ -726,7 +725,7 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 			error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
 			return failed;
 		}
-	} else if (casting or target.type != Value::TERM or id < 0 or call.numParams != 0) {
+	} else if (id < 0) {
 		internal("", "invalid call target " + call.to_string(), __FILE__, __LINE__);
 		return failed;
 	}
@@ -810,8 +809,8 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 				}
 				args.push_back(arg.cnst);
 			}
-			int id = curr.operands[first - 1].cnst.signature.id;
-			if (not types.isConstExpr(id)) {
+			int id = curr.termId();
+			if (id < 0 or not types.isConstExpr(id)) {
 				return result;
 			}
 			Value value = caller.evaluateCallConstExpr(id, std::move(args));

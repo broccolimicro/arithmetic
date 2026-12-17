@@ -41,3 +41,6 @@ zero differs from a neutral signal or why a guard can resolve uncertainty.
 Use the [development guide](development.md) to build, test and debug.
 Check [SEMANTICS](../SEMANTICS) when migrating from `develop`,
 [BUGS](../BUGS) for known discrepancies and [TODO](../TODO) for planned work.
+
+See the [type system refactoring proposal](../proposals/type-system-refactoring.md)
+for proposed ownership boundaries and the review sequence.

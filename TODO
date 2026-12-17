@@ -245,11 +245,6 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Simplify checkOperation and checkCall by moving local resolution into
-    Operation. Read signatures from original edges and values from remapped
-    operands. Stage casts until validation succeeds. Inserting nodes can
-    invalidate references, so finish reading the original before insertion.
-    Verify shared roots, failed checks and rechecking resolved calls.
 [ ] Share operator behavior in evaluate.cpp where
     constant and runtime semantics agree. Preserve writable references,
     constant eligibility checks and separate caller dispatch.

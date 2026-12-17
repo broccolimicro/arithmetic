@@ -182,112 +182,11 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 	return array(element, elements);
 }
 
-static Signature checkCall(Operation &call, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types) {
+static Signature callOutput(TypeSet types, int id, const string &name, Signature constructor = Signature(Signature::UNKNOWN)) {
 	Signature failed(Signature::UNKNOWN);
-	auto &operands = call.operands;
-	if (types.empty() or call.numParams >= operands.size() or not operands.front().isConst()) {
-		internal("", "missing registry or malformed call " + call.to_string(), __FILE__, __LINE__);
-		return failed;
-	}
-	const Value &target = operands.front().cnst;
-	size_t first = call.argumentOffset();
-	bool member = call.func == Operation::MEMBER_CALL;
-	if (member and first == operands.size()) {
-		error("", "member call requires a receiver", __FILE__, __LINE__);
-		return failed;
-	}
-
-	bool casting = call.func == Operation::CAST;
-	Value castType;
-	int id = call.termId();
-	if (casting and target.type == Value::TYPE) {
-		if (target.signature.empty() or (not call.isIntrinsicCast() and not call.isConstructor())) {
-			internal("", "invalid resolved cast", __FILE__, __LINE__);
-			return failed;
-		}
-		if (call.isIntrinsicCast()) {
-			return target.signature;
-		}
-		if (id < 0) {
-			internal("", "invalid constructor target", __FILE__, __LINE__);
-			return failed;
-		}
-		castType = target;
-	} else if (target.type == Value::LABEL) {
-		vector<Value> params;
-		for (size_t i = 1; i < first; ++i) {
-			if (not operands[i].isConst() or not operands[i].cnst.isConcreteParameter()) {
-				error("", "expected a constant template argument for " + target.sval, __FILE__, __LINE__);
-				return failed;
-			}
-			params.push_back(operands[i].cnst);
-		}
-		if (not checkTemplateParameters(params)) {
-			return failed;
-		}
-		Signature receiver(Signature::UNKNOWN);
-		vector<Signature> args;
-		for (size_t i = first; i < operands.size(); ++i) {
-			const Operand &arg = operands[i];
-			if (arg.isConst() and arg.cnst.type == Value::TYPE) {
-				error("", "expected data, found a type identifier", __FILE__, __LINE__);
-				return failed;
-			}
-			Signature input = arg.getSignature(variables, expressions);
-			if (input.empty()) {
-				return failed;
-			}
-			if (member and i == first) {
-				receiver = input;
-			} else {
-				args.push_back(input);
-			}
-		}
-		if (casting) {
-			if (args.size() != 1 or args.front().kind == Signature::TERM) {
-				error("", "cast requires one data source", __FILE__, __LINE__);
-				return failed;
-			}
-			// The target specialization is the constructor's lookup receiver.
-			// The source remains its only runtime argument.
-			const string &name = target.sval;
-			receiver = types.resolveType(name, params);
-			castType = Value::typeOf(name, receiver);
-			if (not receiver.isConcrete()) {
-				error("", "unable to resolve cast target '" + name + "'", __FILE__, __LINE__);
-				return failed;
-			}
-			Signature source = args.front();
-			if (source == receiver) {
-				call = Operation(operands.back(), call.exprIndex);
-				return receiver;
-			}
-			if (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE) {
-				if (cast(receiver, source, types).empty()) {
-					return failed;
-				}
-				if (not hasCastEncoding(receiver)) {
-					return failed;
-				}
-				operands = {Operand(castType), operands.back()};
-				call.numParams = 0;
-				return receiver;
-			}
-		}
-		id = types.resolveTerm(receiver, target.sval, params, args);
-		if (id < 0) {
-			error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
-			return failed;
-		}
-	} else if (id < 0) {
-		internal("", "invalid call target " + call.to_string(), __FILE__, __LINE__);
-		return failed;
-	}
-
 	vector<Signature> outputs = types.termOutputs(id);
 	if (outputs.empty()) {
-		error("", "term '" + target.sval + "' has no output for an expression", __FILE__, __LINE__);
+		error("", "term '" + name + "' has no output for an expression", __FILE__, __LINE__);
 		return failed;
 	}
 	if (outputs.size() > 1) {
@@ -295,31 +194,263 @@ static Signature checkCall(Operation &call, const vector<Signature> &variables,
 		return failed;
 	}
 	if (outputs.front().empty()) {
-		internal("", "missing output signature for " + target.sval, __FILE__, __LINE__);
+		internal("", "missing output signature for " + name, __FILE__, __LINE__);
 		return failed;
 	}
-	if (casting and outputs.front() != castType.signature) {
-		error("", "constructor must return " + target.sval, __FILE__, __LINE__);
+	if (not constructor.empty() and outputs.front() != constructor) {
+		error("", "constructor must return " + name, __FILE__, __LINE__);
 		return failed;
-	}
-	if (target.type == Value::LABEL) {
-		operands.front() = Operand(Value::termOf(target.sval, id));
-		operands.erase(operands.begin() + 1, operands.begin() + first);
-		if (casting) {
-			operands.insert(operands.begin(), Operand(castType));
-		}
-		call.numParams = 0;
 	}
 	return outputs.front();
 }
 
+Signature Operation::resolveCall(const Operation &original, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types) {
+	Signature failed(Signature::UNKNOWN);
+	if (types.empty() or numParams >= operands.size() or not operands.front().isConst()) {
+		internal("", "missing registry or malformed call " + to_string(), __FILE__, __LINE__);
+		return failed;
+	}
+	const Value &target = operands.front().cnst;
+	size_t first = argumentOffset();
+	bool member = func == Operation::MEMBER_CALL;
+	if (member and first == operands.size()) {
+		error("", "member call requires a receiver", __FILE__, __LINE__);
+		return failed;
+	}
+
+	// A checked call already selected its overload and discarded its parameters.
+	if (target.type != Value::LABEL) {
+		int id = termId();
+		if (func == CAST and target.type == Value::TYPE) {
+			if (target.signature.empty() or (not isIntrinsicCast() and not isConstructor())) {
+				internal("", "invalid resolved cast", __FILE__, __LINE__);
+				return failed;
+			}
+			if (isIntrinsicCast()) {
+				return target.signature;
+			}
+			if (id < 0) {
+				internal("", "invalid constructor target", __FILE__, __LINE__);
+				return failed;
+			}
+			return callOutput(types, id, target.sval, target.signature);
+		}
+		if (id < 0) {
+			internal("", "invalid call target " + to_string(), __FILE__, __LINE__);
+			return failed;
+		}
+		return callOutput(types, id, target.sval);
+	}
+
+	vector<Value> params;
+	for (size_t i = 1; i < first; ++i) {
+		if (not operands[i].isConst() or not operands[i].cnst.isConcreteParameter()) {
+			error("", "expected a constant template argument for " + target.sval, __FILE__, __LINE__);
+			return failed;
+		}
+		params.push_back(operands[i].cnst);
+	}
+	if (not checkTemplateParameters(params)) {
+		return failed;
+	}
+	Signature receiver(Signature::UNKNOWN);
+	vector<Signature> args;
+	for (size_t i = first; i < operands.size(); ++i) {
+		const Operand &arg = operands[i];
+		if (arg.isConst() and arg.cnst.type == Value::TYPE) {
+			error("", "expected data, found a type identifier", __FILE__, __LINE__);
+			return failed;
+		}
+		Signature input = original.operands[i].getSignature(variables, expressions);
+		if (input.empty()) {
+			return failed;
+		}
+		if (member and i == first) {
+			receiver = input;
+		} else {
+			args.push_back(input);
+		}
+	}
+	Value castType;
+	if (func == CAST) {
+		if (args.size() != 1 or args.front().kind == Signature::TERM) {
+			error("", "cast requires one data source", __FILE__, __LINE__);
+			return failed;
+		}
+		// The target specialization is the constructor's lookup receiver.
+		// The source remains its only runtime argument.
+		const string &name = target.sval;
+		receiver = types.resolveType(name, params);
+		castType = Value::typeOf(name, receiver);
+		if (not receiver.isConcrete()) {
+			error("", "unable to resolve cast target '" + name + "'", __FILE__, __LINE__);
+			return failed;
+		}
+		Signature source = args.front();
+		if (source == receiver) {
+			*this = Operation(operands.back(), exprIndex);
+			return receiver;
+		}
+		if (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE) {
+			if (cast(receiver, source, types).empty()) {
+				return failed;
+			}
+			if (not hasCastEncoding(receiver)) {
+				return failed;
+			}
+			operands = {Operand(castType), operands.back()};
+			numParams = 0;
+			return receiver;
+		}
+	}
+	int id = types.resolveTerm(receiver, target.sval, params, args);
+	if (id < 0) {
+		error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
+		return failed;
+	}
+	Signature result = callOutput(types, id, target.sval, castType.signature);
+	if (result.empty()) {
+		return failed;
+	}
+	operands.front() = Operand(Value::termOf(target.sval, id));
+	operands.erase(operands.begin() + 1, operands.begin() + first);
+	if (func == CAST) {
+		operands.insert(operands.begin(), Operand(castType));
+	}
+	numParams = 0;
+	return result;
+}
+
 // Refresh references after remapping. Constant signatures are part of their identity.
-static void cacheInputs(Operation &op, const vector<Signature> &variables, const vector<Signature> &expressions) {
-	for (Operand &arg : op.operands) {
+void Operation::cacheInputs(const vector<Signature> &variables, const vector<Signature> &expressions) {
+	for (Operand &arg : operands) {
 		if (arg.isVar() or arg.isExpr()) {
 			arg.cacheSignature(arg.getSignature(variables, expressions));
 		}
 	}
+}
+
+Signature Operation::checkOperands(const Operation &original, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts) {
+	if (func != original.func or operands.size() != original.operands.size()) {
+		internal("", "expected a remapped copy of the original operation", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (isCall() or func == CAST) {
+		return resolveCall(original, variables, expressions, types);
+	}
+
+	// A type identifier carries its specialization ID, but is not a data instance.
+	size_t firstData = func == Operation::TYPED_ARRAY ? 1 : 0;
+	for (size_t i = firstData; i < operands.size(); ++i) {
+		const Operand &arg = operands[i];
+		if (func != Operation::IDENTITY and arg.isConst() and arg.cnst.type == Value::TYPE) {
+			error("", "expected data, found a type identifier", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+	}
+	Signature failed(Signature::UNKNOWN);
+	if (func == Operation::TYPED_ARRAY) {
+		return checkArray(original, *this, variables, expressions, types, casts);
+	} else if (func == Operation::MEMBER) {
+		if (operands.size() != 2 or not operands[1].isConst()) {
+			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);
+			return failed;
+		}
+		Signature receiver = original.operands[0].getSignature(variables, expressions);
+		Value &label = operands[1].cnst;
+		if (not receiver.empty()) {
+			return resolveMember(receiver, label, types);
+		}
+		if (label.type == Value::LABEL) {
+			label.memberIndex = -1;
+		}
+		return failed;
+	} else if (func == Operation::INDEX) {
+		if (operands.size() != 2 and operands.size() != 3) {
+			internal("", "index expects a receiver, start and optional length", __FILE__, __LINE__);
+			return failed;
+		}
+		Signature receiver = original.operands[0].getSignature(variables, expressions);
+		if (receiver.empty()) {
+			return failed;
+		}
+		for (size_t i = 1; i < operands.size(); ++i) {
+			Signature position = original.operands[i].getSignature(variables, expressions);
+			if (not checkIndexOperand(position, operands[i])) {
+				return failed;
+			}
+		}
+		const Operand &start = operands[1];
+		bool known = start.isConst() and start.cnst.isValid();
+		if (operands.size() == 2) {
+			return known ? index(receiver, start.cnst.ival) : index(receiver);
+		} else {
+			const Operand &length = operands[2];
+			if (not length.isConst() or not length.cnst.isValid()) {
+				error("", "slice length must be a constant integer", __FILE__, __LINE__);
+				return failed;
+			}
+			// For a dynamic start, check that the length fits at offset zero.
+			return slice(receiver, known ? start.cnst.ival : 0, length.cnst.ival);
+		}
+	} else if (func == Operation::EQUAL or func == Operation::NOT_EQUAL or func == Operation::TERNARY) {
+		vector<Signature> args;
+		for (const Operand &arg : original.operands) {
+			args.push_back(arg.getSignature(variables, expressions));
+		}
+		// Only the two branches participate in binding. The condition has its own type.
+		size_t first = func == Operation::TERNARY ? 1 : 0;
+		if (args.size() == first + 2 and not args[first].empty() and not args[first + 1].empty()
+				and args[first].isUnconstrained() != args[first + 1].isUnconstrained()) {
+			size_t open = args[first].isUnconstrained() ? first : first + 1;
+			size_t peer = open == first ? first + 1 : first;
+			args[open] = bindOperand(*this, open, args[open], args[peer], types, casts);
+		}
+		return Operation::getSignature(func, args, types);
+	}
+	return original.getSignature(variables, expressions, types);
+}
+
+static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSet types,
+		CallerConstExpr caller, Mapping<Operand> &replacements) {
+	if (curr.func == Operation::IDENTITY) {
+		replacements.set(curr.op(), curr.operands.front());
+		return result;
+	}
+	if (curr.isIntrinsicCast()) {
+		if (curr.operands.back().isConst()) {
+			Value value = curr.evaluateConstExpr({}, types);
+			value.signature = result;
+			replacements.set(curr.op(), Operand(value));
+		}
+		return result;
+	}
+	if (caller.empty()) {
+		return result;
+	}
+	size_t first = curr.argumentOffset();
+	vector<Value> args;
+	for (size_t i = first; i < curr.operands.size(); ++i) {
+		const Operand &arg = curr.operands[i];
+		if (not arg.isConst() or arg.cnst.isUnstable()) {
+			return result;
+		}
+		args.push_back(arg.cnst);
+	}
+	int id = curr.termId();
+	if (id < 0 or not types.isConstExpr(id)) {
+		return result;
+	}
+	Value value = caller.evaluateCallConstExpr(id, std::move(args));
+	if (value.isUndef()) {
+		replacements.set(curr.op(), Operand::undef());
+		return Signature(Signature::UNKNOWN);
+	}
+	value.signature = result;
+	replacements.set(curr.op(), Operand(value));
+	return result;
 }
 
 static Signature checkOperation(OperationSet operations, const Operation &original,
@@ -327,143 +458,39 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
 	Operation curr = original;
 	curr.apply(replacements);
-	if (curr.func == Operation::INVOKE or curr.func == Operation::CAST or curr.isCall()) {
+	bool call = curr.isCall() or curr.func == Operation::CAST;
+	if (call or curr.func == Operation::INVOKE) {
 		bool failed = any_of(original.operands.begin(), original.operands.end(), [&](const Operand &arg) {
 			return arg.isExpr() and expressions[arg.index].empty();
 		});
-		if (curr.func != Operation::INVOKE) {
-			Signature result = failed ? Signature(Signature::UNKNOWN) : checkCall(curr, variables, expressions, types);
-			if (not result.empty()) {
-				cacheInputs(curr, variables, expressions);
-			}
+		if (curr.func == Operation::INVOKE) {
 			operations.setExpr(curr);
-			if (result.empty()) {
-				return result;
-			}
-			if (curr.func == Operation::IDENTITY) {
-				replacements.set(curr.op(), curr.operands.front());
-				return result;
-			}
-			if (curr.isIntrinsicCast()) {
-				if (curr.operands.back().isConst()) {
-					Value value = curr.evaluateConstExpr({}, types);
-					value.signature = result;
-					replacements.set(curr.op(), Operand(value));
-				}
-				return result;
-			}
-			if (caller.empty()) {
-				return result;
-			}
-			size_t first = curr.argumentOffset();
-			vector<Value> args;
-			for (size_t i = first; i < curr.operands.size(); ++i) {
-				const Operand &arg = curr.operands[i];
-				if (not arg.isConst() or arg.cnst.isUnstable()) {
-					return result;
-				}
-				args.push_back(arg.cnst);
-			}
-			int id = curr.termId();
-			if (id < 0 or not types.isConstExpr(id)) {
-				return result;
-			}
-			Value value = caller.evaluateCallConstExpr(id, std::move(args));
-			if (value.isUndef()) {
+			if (failed) {
 				replacements.set(curr.op(), Operand::undef());
 				return Signature(Signature::UNKNOWN);
 			}
-			value.signature = result;
-			replacements.set(curr.op(), Operand(value));
-			return result;
+			return checkInvocation(curr, types, replacements);
 		}
-		// Redirect folded dependencies before cleanup, even on a failed lookup.
-		// Comparing the operand lists would compare unresolved target names.
-		operations.setExpr(curr);
 		if (failed) {
-			replacements.set(curr.op(), Operand::undef());
+			// Redirect folded dependencies even when lookup cannot proceed.
+			operations.setExpr(curr);
 			return Signature(Signature::UNKNOWN);
 		}
-		// The target is lookup metadata and the arguments must be actual values.
-		return checkInvocation(curr, types, replacements);
 	}
 
-	// A type identifier carries its specialization ID, but is not a data instance.
-	size_t firstData = curr.func == Operation::TYPED_ARRAY ? 1 : 0;
-	for (size_t i = firstData; i < curr.operands.size(); ++i) {
-		const Operand &arg = curr.operands[i];
-		if (curr.func != Operation::IDENTITY and arg.isConst() and arg.cnst.type == Value::TYPE) {
-			error("", "expected data, found a type identifier", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-	}
-	Signature result(Signature::UNKNOWN);
 	vector<pair<size_t, Signature>> casts;
-	if (curr.func == Operation::TYPED_ARRAY) {
-		result = checkArray(original, curr, variables, expressions, types, casts);
-	} else if (curr.func == Operation::MEMBER) {
-		if (curr.operands.size() != 2 or not curr.operands[1].isConst()) {
-			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);
-			return result;
-		}
-		Signature receiver = original.operands[0].getSignature(variables, expressions);
-		Value &label = curr.operands[1].cnst;
-		if (not receiver.empty()) {
-			result = resolveMember(receiver, label, types);
-		} else if (label.type == Value::LABEL) {
-			label.memberIndex = -1;
-		}
-		if (result.empty()) {
-			// Preserve a cleared member index even on failure.
+	Signature result = curr.checkOperands(original, variables, expressions, types, casts);
+	if (result.empty()) {
+		// Retain remapped call inputs and cleared member positions on failure.
+		if (call or (curr.func == Operation::MEMBER and curr.operands.size() == 2 and curr.operands[1].isConst())) {
 			operations.setExpr(curr);
 		}
-	} else if (curr.func == Operation::INDEX) {
-		if (curr.operands.size() != 2 and curr.operands.size() != 3) {
-			internal("", "index expects a receiver, start and optional length", __FILE__, __LINE__);
-			return result;
-		}
-		Signature receiver = original.operands[0].getSignature(variables, expressions);
-		if (receiver.empty()) {
-			return result;
-		}
-		for (size_t i = 1; i < curr.operands.size(); ++i) {
-			Signature position = original.operands[i].getSignature(variables, expressions);
-			if (not checkIndexOperand(position, curr.operands[i])) {
-				return result;
-			}
-		}
-		const Operand &start = curr.operands[1];
-		bool known = start.isConst() and start.cnst.isValid();
-		if (curr.operands.size() == 2) {
-			result = known ? index(receiver, start.cnst.ival) : index(receiver);
-		} else {
-			const Operand &length = curr.operands[2];
-			if (not length.isConst() or not length.cnst.isValid()) {
-				error("", "slice length must be a constant integer", __FILE__, __LINE__);
-				return result;
-			}
-			// For a dynamic start, check that the length fits at offset zero.
-			result = slice(receiver, known ? start.cnst.ival : 0, length.cnst.ival);
-		}
-	} else if (curr.func == Operation::EQUAL or curr.func == Operation::NOT_EQUAL or curr.func == Operation::TERNARY) {
-		vector<Signature> args;
-		for (const Operand &arg : original.operands) {
-			args.push_back(arg.getSignature(variables, expressions));
-		}
-		// Only the two branches participate in binding. The condition has its own type.
-		size_t first = curr.func == Operation::TERNARY ? 1 : 0;
-		if (args.size() == first + 2 and not args[first].empty() and not args[first + 1].empty()
-				and args[first].isUnconstrained() != args[first + 1].isUnconstrained()) {
-			size_t open = args[first].isUnconstrained() ? first : first + 1;
-			size_t peer = open == first ? first + 1 : first;
-			args[open] = bindOperand(curr, open, args[open], args[peer], types, casts);
-		}
-		result = Operation::getSignature(curr.func, args, types);
-	} else {
-		result = original.getSignature(variables, expressions, types);
-	}
-	if (result.empty()) {
 		return result;
+	}
+	if (call) {
+		curr.cacheInputs(variables, expressions);
+		operations.setExpr(curr);
+		return foldCheckedCall(curr, result, types, caller, replacements);
 	}
 	if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
 		Value value = foldCheckedConstant(curr, result, types);
@@ -476,7 +503,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		replacements.set(curr.op(), Operand(value));
 	}
 	// Finish validating the consumer before adding nodes. pushExpr may invalidate original.
-	cacheInputs(curr, variables, expressions);
+	curr.cacheInputs(variables, expressions);
 	for (const auto &[index, target] : casts) {
 		Operand &source = curr.operands[index];
 		source = insertCast(operations, source, target);

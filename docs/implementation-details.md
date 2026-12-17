@@ -36,6 +36,20 @@ provides both a numeric signature and the actual value needed for lookup.
 After traversal, collect signatures in the requested order and remap
 every root. Only erase producers once no surviving consumer needs them.
 
+In [check.cpp](../arithmetic/check.cpp), `checkOperation` handles failed
+dependencies and type invocations. For other operations it calls
+`curr.checkOperands(original, variables, expressions, types, casts)`.
+The copy still has the original operand positions at entry. A call can
+then discard its template operands or a cast can become an identity.
+`Operation::resolveCall` reads template values from the copy and runtime
+argument signatures from the original edges. A previously selected term
+goes directly to output validation.
+
+Local checking can change the copy and record pending casts. Only the
+graph checker folds results, records replacements, inserts nodes and
+writes the copy back. It calls `curr.cacheInputs` after successful local
+resolution and before inserting casts.
+
 Member labels need explicit writeback. Two labels named `data` compare
 equal even when their cached positions differ. Comparing operands alone
 can miss a refreshed or cleared `memberIndex`.

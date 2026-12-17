@@ -137,6 +137,12 @@ struct Operation {
 	static Signature getSignature(int func, vector<Signature> args, TypeSet types=TypeSet());
 	Signature getSignature(const vector<Signature> &variables, const vector<Signature> &expressions, TypeSet types=TypeSet()) const;
 
+	// Check a remapped copy against the original edges. Only commit staged
+	// (operand index, target signature) casts after the whole operation succeeds.
+	Signature checkOperands(const Operation &original, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts);
+	void cacheInputs(const vector<Signature> &variables, const vector<Signature> &expressions);
+
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller());
 	ValRef evaluate(State values, vector<ValRef> expressions, TypeSet types=TypeSet(), Caller caller=Caller()) const;
 	static Value evaluateConstExpr(int func, vector<Value> args, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
@@ -157,6 +163,10 @@ struct Operation {
 
 	string format(const vector<string> &args) const;
 	std::string to_string(bool debug=false, ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
+
+private:
+	Signature resolveCall(const Operation &original, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types);
 };
 
 bool operator==(Operation o0, Operation o1);

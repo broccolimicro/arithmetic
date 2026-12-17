@@ -193,6 +193,12 @@ struct Operation {
 	bool isCommutative() const;
 	bool isReflexive() const;
 	bool isStructured() const;
+	bool isCall() const;
+	// Cast layout only. Resolution validates the target and constructor IDs.
+	bool isConstructor() const;
+	bool isIntrinsicCast() const;
+	// First runtime operand, including a member receiver. Zero for other operations.
+	size_t argumentOffset() const;
 	bool hasUnresolvedIdentity() const;
 	bool isUndef() const;
 

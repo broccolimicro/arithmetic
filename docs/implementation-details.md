@@ -138,6 +138,13 @@ remaining ordinary arguments.
 | `MEMBER_CALL` | `[LABEL, P…, receiver, A…]` | `[TERM, receiver, A…]` |
 | Constructor `CAST` | `[LABEL, P…, source]` | `[TYPE, TERM, source]` |
 
+`Operation::isCall()` covers CALL and MEMBER_CALL. A constructor stays a
+CAST. Use `isConstructor()` and `isIntrinsicCast()` to distinguish cast
+layouts. Resolution still validates the IDs. For calls and casts,
+`argumentOffset()` skips the target and template parameters or constructor
+metadata. It points to the receiver for a member call and equals the
+operand count for a call with no runtime inputs.
+
 An ordinary member call passes its receiver once at runtime. A constructor
 uses its target type only during lookup. In all three cases resolution
 resets `numParams` to zero. Preserve the count during copying, comparison

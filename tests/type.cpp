@@ -868,6 +868,41 @@ TEST_F(CastRegistry, PreservesTemplateBoundaryDuringCleanup) {
 	EXPECT_EQ(op->format({"Buffer", "8", "2", "3"}), "(Buffer<8,2>)3");
 }
 
+TEST(OperationLayout, SeparatesTemplateArgumentsFromRuntimeInputs) {
+	Operand label = Value::labelOf("Buffer");
+	Operand source = Operand::varOf(0);
+	Operand type = Value::typeOf("Buffer", 70);
+	Operand term = Value::termOf("Buffer", 102);
+	for (auto func : {Operation::CALL, Operation::MEMBER_CALL, Operation::CAST}) {
+		Operation op(func, {label, Value::intOf(8), source});
+		op.numParams = 1;
+		EXPECT_EQ(op.isCall(), func != Operation::CAST);
+		EXPECT_FALSE(op.isConstructor());
+		EXPECT_FALSE(op.isIntrinsicCast());
+		EXPECT_EQ(op.argumentOffset(), 2u);
+	}
+
+	Operation call(Operation::CALL, {term});
+	EXPECT_TRUE(call.isCall());
+	EXPECT_EQ(call.argumentOffset(), call.operands.size());
+	Operation member(Operation::MEMBER_CALL, {term, source});
+	EXPECT_TRUE(member.isCall());
+	EXPECT_EQ(member.argumentOffset(), 1u);
+
+	Operation intrinsic(Operation::CAST, {type, source});
+	EXPECT_FALSE(intrinsic.isCall());
+	EXPECT_TRUE(intrinsic.isIntrinsicCast());
+	EXPECT_FALSE(intrinsic.isConstructor());
+	EXPECT_EQ(intrinsic.argumentOffset(), 1u);
+
+	Operation constructor(Operation::CAST, {type, term, source});
+	EXPECT_FALSE(constructor.isCall());
+	EXPECT_FALSE(constructor.isIntrinsicCast());
+	EXPECT_TRUE(constructor.isConstructor());
+	EXPECT_EQ(constructor.argumentOffset(), 2u);
+	EXPECT_EQ(Operation(source).argumentOffset(), 0u);
+}
+
 TEST_F(CastRegistry, ResolvesAndExecutesConstructorById) {
 	ConstructorCaller caller;
 	Expression width = Expression::intOf(4) + Expression::intOf(4);

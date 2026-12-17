@@ -1,0 +1,553 @@
+#include "type_fixtures.h"
+
+namespace arithmetic_test {
+
+TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
+	TypeSet types(*this);
+	vector<Value> width = {Value::intOf(8)};
+	int first = types.resolveTerm(freeCall, "foo", width, {flag});
+	int second = types.resolveTerm(freeCall, "foo", width, {word});
+	EXPECT_EQ(first, 17);
+	EXPECT_EQ(second, 23);
+	EXPECT_EQ(types.resolveTerm(freeCall, "foo", {Value::intOf(16)}, {flag}), 24);
+	EXPECT_EQ(types.resolveTerm(freeCall, "foo", width, {flag}), first);
+	EXPECT_TRUE(types.termOutputs(first) == vector<Signature>({flag}));
+	EXPECT_TRUE(types.termOutputs(second) == vector<Signature>({word, flag}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
+	TypeSet types(*this);
+	vector<Value> width = {Value::intOf(8)};
+	int send = types.resolveTerm(channel, "send", width, {word});
+	EXPECT_EQ(send, 31);
+	EXPECT_TRUE(types.termOutputs(send).empty());
+	EXPECT_EQ(types.resolveTerm(port, "send", width, {word}), 32);
+	EXPECT_LT(types.resolveTerm(freeCall, "send", width, {word}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", width, {channel, word}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", width, {flag}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", width, {{Signature::REAL, Fixed, {1}}}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "send", {}, {word}), 0);
+	EXPECT_LT(types.resolveTerm(channel, "missing", width, {word}), 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, ChecksNestedCallsAndReusesSelectedIds) {
+	Expression width = Expression::intOf(7) + Expression::intOf(1);
+	Expression expr = call("foo", {call("ready", {})}, {width});
+	for (int pass = 0; pass < 2; ++pass) {
+		queries.clear();
+		EXPECT_TRUE(checkTypes(expr, {}, *this) == flag);
+		EXPECT_EQ(selections, 2);
+		EXPECT_EQ(queries, vector<int>({10, 17}));
+		ASSERT_EQ(expr.size(), 2u);
+		const Operation &outer = *expr.getExpr(expr.top.index);
+		ASSERT_EQ(outer.operands.size(), 2u);
+		EXPECT_EQ(outer.numParams, 0u);
+		EXPECT_TRUE(areSame(outer.operands[0].cnst, Value::termOf("foo", 17)));
+		ASSERT_TRUE(outer.operands[1].isExpr());
+		const Operation &inner = *expr.getExpr(outer.operands[1].index);
+		ASSERT_EQ(inner.operands.size(), 1u);
+		EXPECT_TRUE(areSame(inner.operands[0].cnst, Value::termOf("ready", 10)));
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TermRegistry, KeepsFoldedRuntimeArgumentsWithoutExecutingCall) {
+	Expression expr = call("test", {Expression::intOf(1) + Expression::intOf(2)});
+	EXPECT_TRUE(checkTypes(expr, {}, *this) == flag);
+	ASSERT_EQ(expr.size(), 1u);
+	const Operation &op = *expr.getExpr(expr.top.index);
+	ASSERT_EQ(op.operands.size(), 2u);
+	EXPECT_TRUE(areSame(op.operands[0].cnst, Value::termOf("test", 11)));
+	EXPECT_TRUE(op.operands[1] == Operand::intOf(3));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, PreservesMemberReceiverOnceForBothBuilders) {
+	Expression recv = Expression::varOf(0);
+	Expression data = Expression::varOf(1);
+	Expression width = Expression::intOf(8);
+	for (Expression expr : {memberCall(recv, "send", {data}, {width}),
+			memberCall("send", {recv, data}, {width})}) {
+		EXPECT_TRUE(checkTypes(expr, {port, word}, *this) == flag);
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.func, Operation::MEMBER_CALL);
+		EXPECT_EQ(op.numParams, 0u);
+		ASSERT_EQ(op.operands.size(), 3u);
+		EXPECT_TRUE(areSame(op.operands[0].cnst, Value::termOf("send", 32)));
+		EXPECT_TRUE(op.operands[1] == recv.top);
+		EXPECT_TRUE(op.operands[2] == data.top);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TermRegistry, RejectsZeroOutputsAndDefersTupleSupport) {
+	Expression data = Expression::varOf(1);
+	Expression width = Expression::intOf(8);
+	for (Expression expr : {memberCall(Expression::varOf(0), "send", {data}, {width}),
+			call("foo", {data}, {width})}) {
+		EXPECT_TRUE(checkTypes(expr, {channel, word}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.numParams, 1u);
+		EXPECT_EQ(op.operands[0].cnst.type, Value::LABEL);
+	}
+	EXPECT_EQ(queries, vector<int>({31, 23}));
+}
+
+TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnce) {
+	Expression variable = Expression::varOf(0);
+	Expression width = Expression::intOf(8);
+	for (Expression expr : {memberCall("send", {}, {width}), call("foo", {variable}, {variable}),
+			call("foo", {variable}, {Expression(Value::termOf("foo", 17))}),
+			call("foo", {Expression(Value::typeOf("bool", 1))}, {width})}) {
+		EXPECT_TRUE(checkTypes(expr, {flag}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selections, 0);
+	Expression nested = call("foo", {call("missing", {})}, {width});
+	EXPECT_TRUE(checkTypes(nested, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(queries.empty());
+}
+
+struct CastRegistry : BooleanTyping {
+	const Signature small{Signature::TYPE, 70}, large{Signature::TYPE, 71};
+	int outputCount = 1;
+	int selections = 0;
+
+	Signature resolveType(string name, vector<Value> params) {
+		if (params.empty() and name == "int") {
+			return Signature(Signature::INTEGER, 73);
+		}
+		if (params.empty() and (name == "real" or name == "Decimal")) {
+			return Signature(Signature::REAL, 74);
+		}
+		if (name == "Byte" and params.empty()) {
+			return numeric(Signature::INTEGER, 8, 0, 2, false, 72);
+		}
+		if (name == "Buffer" and params.size() == 1) {
+			return params[0].ival == 8 ? small : params[0].ival == 16 ? large : Signature(Signature::UNKNOWN);
+		}
+		return BooleanTyping::resolveType(name, params);
+	}
+
+	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
+		++selections;
+		if (args.size() != 1) {
+			return -1;
+		}
+		if (name == "wire" and receiver.id == wireId and params.empty() and args[0] == small) {
+			return 103;
+		}
+		if (name != "Buffer" or params.size() != 1 or resolveType(name, params).id != receiver.id) {
+			return -1;
+		}
+		if (args[0] == Signature(Signature::INTEGER)) {
+			return receiver == small ? 100 : 101;
+		}
+		if (args[0] == large) {
+			return 102;
+		}
+		if (args[0] == Signature(Signature::BOOL)) {
+			return 104;
+		}
+		return -1;
+	}
+
+	vector<Signature> termOutputs(int id) const {
+		if (id == 103) {
+			return {Signature(Signature::WIRE, wireId)};
+		}
+		return vector<Signature>(outputCount, id == 101 or id == 104 ? large : small);
+	}
+
+	bool isConstExpr(int id) const { return id == 100; }
+};
+
+struct ConstructorCaller {
+	vector<int> calls;
+
+	Value evaluateCallConstExpr(int id, vector<Value> args) {
+		calls.push_back(id);
+		EXPECT_EQ(args.size(), 1u);
+		return Value::structOf("Buffer", args, 70);
+	}
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		calls.push_back(id);
+		EXPECT_EQ(args.size(), 1u);
+		if (id == 103) {
+			return Value::vdd();
+		}
+		return Value::structOf("Buffer", {args.at(0).val}, id == 101 ? 71 : 70);
+	}
+};
+
+TEST_F(CastRegistry, PreservesTemplateBoundaryDuringCleanup) {
+	Expression expr = cast("Buffer", Expression::intOf(3), {Expression::intOf(8), Expression::intOf(2)});
+	expr.tidy();
+	ASSERT_TRUE(expr.top.isExpr());
+	const Operation *op = expr.getExpr(expr.top.index);
+	ASSERT_NE(op, nullptr);
+	EXPECT_EQ(op->numParams, 2u);
+	EXPECT_EQ(op->format({"Buffer", "8", "2", "3"}), "(Buffer<8,2>)3");
+}
+
+TEST(OperationLayout, SeparatesTemplateArgumentsFromRuntimeInputs) {
+	Operand label = Value::labelOf("Buffer");
+	Operand source = Operand::varOf(0);
+	Operand type = Value::typeOf("Buffer", 70);
+	Operand term = Value::termOf("Buffer", 102);
+	for (auto func : {Operation::CALL, Operation::MEMBER_CALL, Operation::CAST}) {
+		Operation op(func, {label, Value::intOf(8), source});
+		op.numParams = 1;
+		EXPECT_EQ(op.isCall(), func != Operation::CAST);
+		EXPECT_FALSE(op.isConstructor());
+		EXPECT_FALSE(op.isIntrinsicCast());
+		EXPECT_EQ(op.argumentOffset(), 2u);
+	}
+
+	Operation call(Operation::CALL, {term});
+	EXPECT_TRUE(call.isCall());
+	EXPECT_EQ(call.argumentOffset(), call.operands.size());
+	Operation member(Operation::MEMBER_CALL, {term, source});
+	EXPECT_TRUE(member.isCall());
+	EXPECT_EQ(member.argumentOffset(), 1u);
+
+	Operation intrinsic(Operation::CAST, {type, source});
+	EXPECT_FALSE(intrinsic.isCall());
+	EXPECT_TRUE(intrinsic.isIntrinsicCast());
+	EXPECT_FALSE(intrinsic.isConstructor());
+	EXPECT_EQ(intrinsic.argumentOffset(), 1u);
+
+	Operation constructor(Operation::CAST, {type, term, source});
+	EXPECT_FALSE(constructor.isCall());
+	EXPECT_FALSE(constructor.isIntrinsicCast());
+	EXPECT_TRUE(constructor.isConstructor());
+	EXPECT_EQ(constructor.argumentOffset(), 2u);
+	EXPECT_EQ(Operation(source).argumentOffset(), 0u);
+}
+
+TEST(OperationLayout, ReadsOnlyResolvedTermIdsWithoutDiagnostics) {
+	Operand source = Operand::varOf(0);
+	Operand type = Value::typeOf("Buffer", 70);
+	Operand term = Value::termOf("Buffer", 102);
+	EXPECT_EQ(Operation(Operation::CALL, {Value::termOf("f", 0)}).termId(), 0);
+	EXPECT_EQ(Operation(Operation::MEMBER_CALL, {term, source}).termId(), 102);
+	EXPECT_EQ(Operation(Operation::CAST, {type, term, source}).termId(), 102);
+
+	Operation pending(Operation::CAST, {Value::labelOf("Buffer"), term, source});
+	pending.numParams = 1;
+	EXPECT_EQ(pending.termId(), -1);
+	EXPECT_EQ(Operation(Operation::CALL, vector<Operand>{}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CALL, {Value::termOf("f")}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::MEMBER_CALL, {Value::labelOf("f"), source}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CAST, {type, source}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CAST, {type, type, source}).termId(), -1);
+	EXPECT_EQ(Operation(term).termId(), -1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, ResolvesAndExecutesConstructorById) {
+	ConstructorCaller caller;
+	Expression width = Expression::intOf(4) + Expression::intOf(4);
+	Expression expr = cast("Buffer", Expression::varOf(0), {width});
+	ASSERT_EQ(expr.getExpr(expr.top.index)->numParams, 1u);
+	ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+	expr.tidy();
+	ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+	EXPECT_EQ(selections, 1);
+	const Operation *op = expr.getExpr(expr.top.index);
+	ASSERT_NE(op, nullptr);
+	EXPECT_EQ(op->func, Operation::CAST);
+	EXPECT_EQ(op->numParams, 0u);
+	ASSERT_EQ(op->operands.size(), 3u);
+	EXPECT_TRUE(op->operands[0].cnst.signature == small);
+	EXPECT_TRUE(op->operands[1].cnst.signature == Signature(Signature::TERM, 102));
+	EXPECT_TRUE(op->operands[2] == Operand::varOf(0));
+	State inputs(0, Value::structOf("Buffer", {}, large.id));
+	Value result = evaluate(expr, expr.top, inputs, TypeSet(), caller).val;
+	ASSERT_EQ(result.arr.size(), 1u);
+	EXPECT_EQ(result.arr[0].signature.id, large.id);
+	EXPECT_EQ(caller.calls, vector<int>({102}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, UsesSpecializationEligibilityAndFoldsOnlyWithCaller) {
+	ConstructorCaller caller;
+	Expression expr = cast("Buffer", Expression::intOf(3), {Expression::intOf(8)});
+	expr.tidy();
+	EXPECT_FALSE(expr.isConstant(*this));
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == small);
+	EXPECT_TRUE(expr.isConstant(*this));
+	EXPECT_EQ(evaluateConstExpr(expr, expr.top, *this, caller).type, Value::STRUCT);
+	ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == small);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(expr.top.cnst.signature == small);
+	ASSERT_EQ(expr.top.cnst.arr.size(), 1u);
+	expectInteger(expr.top.cnst.arr.front(), 3);
+
+	Expression runtime = cast("Buffer", Expression::intOf(3), {Expression::intOf(16)});
+	ASSERT_TRUE(checkTypes(runtime, {}, *this, caller) == large);
+	EXPECT_FALSE(runtime.isConstant(*this));
+	EXPECT_TRUE(runtime.top.isExpr());
+	EXPECT_EQ(evaluate(runtime, runtime.top, State(), TypeSet(), caller).val.type, Value::STRUCT);
+	EXPECT_EQ(caller.calls, vector<int>({100, 100, 101}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, UserDataToWireRequiresConstructorAndIdentityDoesNot) {
+	ConstructorCaller caller;
+	Expression expr = cast("wire", Expression::varOf(0));
+	ASSERT_TRUE(checkTypes(expr, {small}, *this) == Signature(Signature::WIRE, wireId));
+	State inputs(0, Value::structOf("Buffer", {}, small.id));
+	EXPECT_TRUE(sameData(evaluate(expr, expr.top, inputs, TypeSet(), caller).val, Value::vdd()));
+	EXPECT_EQ(caller.calls, vector<int>({103}));
+	Expression same = cast("Buffer", Expression::varOf(0), {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(same, {small}, *this) == small);
+	EXPECT_TRUE(same.top == Operand::varOf(0));
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, ConstructorRequiresOneOutput) {
+	for (int count : {0, 2}) {
+		outputCount = count;
+		Expression expr = cast("Buffer", Expression::intOf(1), {Expression::intOf(8)});
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(CastRegistry, BuiltinCastsDoNotSelectConstructors) {
+	Signature flag(Signature::BOOL, boolId);
+	Expression constant = cast("bool", Expression::intOf(1));
+	ASSERT_TRUE(checkTypes(constant, {}, *this) == flag);
+	ASSERT_TRUE(constant.top.isConst());
+	EXPECT_TRUE(constant.top.cnst.signature == flag);
+	EXPECT_TRUE(sameData(constant.top.cnst, Value::boolOf(true)));
+	Expression runtime = cast("bool", Expression::varOf(0));
+	ASSERT_TRUE(checkTypes(runtime, {Signature(Signature::REAL, Fixed)}, *this) == flag);
+	EXPECT_TRUE(sameData(evaluate(runtime, runtime.top, State(0, Value::intOf(0))).val, Value::boolOf(false)));
+	EXPECT_EQ(selections, 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, ExplicitNumericCastsFoldAndExecuteSilently) {
+	auto check = [&](string name, vector<Expression> params, Value input, Value expected) {
+		Expression constant = cast(name, Expression(input), params);
+		Expression runtime = cast(name, Expression::varOf(0), params);
+		testing::internal::CaptureStdout();
+		Signature folded = checkTypes(constant, {}, *this);
+		Signature target = checkTypes(runtime, {sample(Real)}, *this);
+		string diagnostics = testing::internal::GetCapturedStdout();
+		EXPECT_TRUE(diagnostics.empty()) << diagnostics;
+		ASSERT_TRUE(folded.isConcrete());
+		ASSERT_TRUE(constant.top.isConst());
+		EXPECT_TRUE(constant.top.cnst.signature == folded);
+		EXPECT_TRUE(sameData(constant.top.cnst, expected));
+		ASSERT_TRUE(runtime.top.isExpr());
+		ASSERT_TRUE(target.isConcrete());
+		EXPECT_TRUE(checkTypes(runtime, {sample(Real)}, *this) == target);
+		EXPECT_TRUE(checkTypes(constant, {}) == folded);
+		testing::internal::CaptureStdout();
+		Value result = evaluate(runtime, runtime.top, State(0, input)).val;
+		diagnostics = testing::internal::GetCapturedStdout();
+		EXPECT_TRUE(diagnostics.empty()) << diagnostics;
+		EXPECT_TRUE(sameData(result, expected));
+	};
+	Expression width = Expression::intOf(8);
+	Expression offset = Expression::intOf(-1);
+	check("fixed", {width}, 1.75, 1.0);
+	check("fixed", {width, offset}, -1.75, -2.0);
+	check("fixed", {width}, 128, -128);
+	check("ufixed", {width}, -1, 255);
+	check("fixed", {width, offset, Expression::intOf(10)}, 1.25, 1.2);
+	check("Byte", {}, -1.25, 254);
+	EXPECT_EQ(selections, 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, NumericEncodingRequirementsIgnoreSpelling) {
+	for (string name : {"int", "real", "Decimal"}) {
+		Expression expr = cast(name, Expression::intOf(1));
+		expectFailure(checkTypes(expr, {}, *this), false);
+	}
+	EXPECT_EQ(selections, 0);
+}
+
+TEST_F(CastRegistry, RejectsMissingOverloadWrongResultAndInvalidParameters) {
+	for (Expression expr : {cast("Buffer", Expression::realOf(1.0), {Expression::intOf(8)}),
+			cast("Buffer", Expression::boolOf(true), {Expression::intOf(8)}),
+			cast("Buffer", Expression::intOf(1), {Expression::varOf(0)}),
+			cast("Buffer", Expression::intOf(1), {Expression::intOf(0)})}) {
+		EXPECT_TRUE(checkTypes(expr, {small}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selections, 2);
+}
+
+TEST(ConstantEvaluation, ReadsNamesThroughNestedIdentities) {
+	SimpleOperationSet ops;
+	Operand name = ops.pushExpr(Operation(Operand(Value::typeOf("fixed"))));
+	Operand root = ops.pushExpr(Operation(name));
+	Value value = evaluateConstExpr(ops, root);
+	ASSERT_EQ(value.type, Value::TYPE);
+	EXPECT_EQ(value.sval, "fixed");
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(ConstantEvaluation, RequiresArithmeticToBeFolded) {
+	Expression sum = Expression::intOf(7) + Expression::intOf(1);
+	EXPECT_TRUE(evaluateConstExpr(sum, sum.top).isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+	ASSERT_FALSE(checkTypes(sum, {}).empty());
+	expectInteger(evaluateConstExpr(sum, sum.top), 8);
+}
+
+TEST_F(TermRegistry, EligibilityDependsOnSpecializationAndOnlyLimitsConstantDispatch) {
+	RecordingCaller caller;
+	for (int width : {8, 16}) {
+		Expression expr = call("foo", {call("ready", {})}, {Expression::intOf(width)});
+		ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
+		EXPECT_FALSE(expr.isConstant());
+		EXPECT_EQ(expr.isConstant(*this), width == 8);
+		EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(), TypeSet(), caller).val, Value::boolOf(true)));
+		caller.calls.clear();
+		ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == flag);
+		if (width == 8) {
+			EXPECT_EQ(caller.calls, vector<int>({10, 17}));
+			ASSERT_TRUE(expr.top.isConst());
+			EXPECT_TRUE(expr.top.cnst.signature == flag);
+			EXPECT_EQ(expr.size(), 0u);
+		} else {
+			EXPECT_EQ(caller.calls, vector<int>({10}));
+			ASSERT_TRUE(expr.top.isExpr());
+			EXPECT_EQ(expr.size(), 1u);
+			EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, caller).isUndef());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			EXPECT_EQ(caller.calls, vector<int>({10}));
+		}
+		EXPECT_TRUE(is_clean());
+		caller.calls.clear();
+	}
+	EXPECT_EQ(selections, 4);
+}
+
+TEST_F(TermRegistry, RequiresRegistryForDirectConstantDispatch) {
+	RecordingCaller caller;
+	Expression expr = call("ready", {});
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
+	EXPECT_TRUE(evaluateConstExpr(expr, expr.top, TypeSet(), caller).isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(caller.calls.empty());
+}
+
+TEST_F(TermRegistry, KeepsEligibleCallsWithRuntimeInputs) {
+	RecordingCaller caller;
+	Expression expr = call("foo", {Expression::varOf(0)}, {Expression::intOf(8)});
+	EXPECT_TRUE(checkTypes(expr, {flag}, *this, caller) == flag);
+	EXPECT_TRUE(expr.top.isExpr());
+	EXPECT_FALSE(expr.isConstant(*this));
+	EXPECT_TRUE(caller.calls.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, FoldsSharedMemberCallBeforeEnclosingInvocation) {
+	RecordingCaller caller;
+	SimpleOperationSet ops;
+	Operand three = Operand::intOf(3);
+	Operand four = ops.pushExpr(Operation(Operation::CALL, {Operand::labelOf("increment"), three}));
+	Operand width = ops.pushExpr(Operation(Operation::MEMBER_CALL, {Operand::labelOf("twice"), four}));
+	Operand fixed = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("fixed"), width}));
+	vector<Operand> roots = {fixed, width, width};
+	auto results = checkTypes(ops, roots, {}, *this, caller);
+	EXPECT_EQ(caller.calls, vector<int>({7, 8}));
+	ASSERT_EQ(lookups.size(), 1u);
+	ASSERT_EQ(lookups[0].params.size(), 1u);
+	expectInteger(lookups[0].params[0], 8);
+	EXPECT_TRUE(lookups[0].params[0].signature == word);
+	EXPECT_TRUE(results[0] == Signature(Signature::REAL, 0));
+	EXPECT_TRUE(results[1] == word);
+	EXPECT_TRUE(roots[1] == roots[2]);
+	EXPECT_EQ(ops.size(), 0u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, EvaluatesReceiverBeforeMemberCall) {
+	RecordingCaller caller;
+	Expression expr = memberCall(call("increment", {Expression::intOf(3)}), "twice", {});
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == word);
+	expectInteger(evaluateConstExpr(expr, expr.top, *this, caller), 8);
+	expectInteger(evaluate(expr, expr.top, State(), TypeSet(), caller).val, 8);
+	EXPECT_EQ(caller.calls, vector<int>({7, 8, 7, 8}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RuntimeMemberDispatchPreservesReferences) {
+	RecordingCaller caller;
+	Expression expr = memberCall(Expression::varOf(0), "select", {Expression::varOf(1)}, {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(expr, {port, word}, *this) == word);
+	State inputs(0, Value::intOf(9));
+	inputs.push_back(Value::intOf(4));
+	ValRef result = evaluate(expr, expr.top, inputs, TypeSet(), caller);
+	EXPECT_EQ(result.ref.uid, 1u);
+	expectInteger(result.val, 4);
+	EXPECT_EQ(caller.calls, vector<int>({33}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RejectsUnresolvedCallsBeforeDispatch) {
+	RecordingCaller caller;
+	for (Expression expr : {call("ready", {}), call("foo", {}, {Expression::intOf(8)}),
+			memberCall(Expression::intOf(3), "twice", {}),
+			Expression(Operation::CALL, vector<Operand>{Value::termOf("ready")})}) {
+		EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, caller).isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(evaluate(expr, expr.top, State(), *this, caller).val.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(caller.calls.empty());
+	EXPECT_EQ(selections, 0);
+}
+
+TEST_F(TermRegistry, FailedCallStopsEnclosingLookupAndDispatch) {
+	RecordingCaller caller;
+	Expression bad = call("missing", {});
+	Expression nested(Operation::MEMBER_CALL, vector<Expression>{Expression(Value::termOf("twice", 8)), bad});
+	SignatureTemplate declaration("buffer", {nested});
+	EXPECT_TRUE(declaration.evaluateConst(*this, caller).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(declaration.evaluate(State(), *this, caller).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_TRUE(caller.calls.empty());
+	EXPECT_TRUE(lookups.empty());
+}
+
+}

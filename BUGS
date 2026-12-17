@@ -132,7 +132,7 @@ T02  arithmetic/algorithm.cpp, tidy and unchecked arithmetic
      pass REAL 3.5 to resolveType. Preserve the original
      operands until the checker has validated their kinds.
 
-T04  arithmetic/expression.cpp, construct and arithmetic/operation.cpp, STRUCT
+T04  arithmetic/expression.cpp, construct and arithmetic/evaluate.cpp, STRUCT
      Both evaluators take a LABEL and build a named structure without a
      resolved signature. Constructing Point{1} leaves the signature empty,
      which prevents compile-time identity comparisons. Carry the

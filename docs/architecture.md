@@ -45,13 +45,17 @@ flowchart LR
 | --- | --- |
 | [value](../arithmetic/value.h) | Represents data, signal states, and references into variables. |
 | [state](../arithmetic/state.h) | Stores variable values and combines assignments. |
-| [operation](../arithmetic/operation.h) | Defines operands, operator properties, and how to evaluate one operation. |
+| [operand](../arithmetic/operand.cpp) | Reads constants and references, remaps indices and caches checked signatures. |
+| [operation](../arithmetic/operation.cpp) | Defines operator properties, operand layouts, signature dispatch and formatting. |
+| [evaluate](../arithmetic/evaluate.cpp) | Evaluates one operation at runtime or during constant folding. |
 | [operation_set](../arithmetic/operation_set.h) | Provides indexed access to operations and a default storage implementation. |
 | [expression](../arithmetic/expression.h) | Builds a graph and tracks the operand that represents its result. |
 | [algorithm](../arithmetic/algorithm.h) | Traverses, evaluates, and transforms graphs. |
 | [rewrite](../arithmetic/rewrite.h) | Defines patterns and replacements for symbolic transformations. |
 | [action](../arithmetic/action.h) | Composes expressions into assignments and alternatives. |
 | [signature](../arithmetic/signature.h) | Defines the compile-time kind, ID and dimensions stored in a value. |
+| [check](../arithmetic/check.cpp) | Checks the graph, binds uses, folds constants and updates roots through the [algorithm API](../arithmetic/algorithm.h). |
+| [numeric](../arithmetic/numeric.cpp) | Infers arithmetic result encodings, converts values and diagnoses known losses. |
 | [type](../arithmetic/type.h) | Provides signature helpers, the host registry interface, instances and types. |
 | [template](../arithmetic/template.h) | Evaluates expressions embedded in type definitions. |
 
@@ -132,7 +136,7 @@ For the graph above and `x = 3`, the evaluator stores `5` at operation
 index 0. Both operands at index 1 read that result, producing `25`.
 Changing the input state to `x = 4` produces `36` from the same graph.
 
-[`Operation::evaluate()`](../arithmetic/operation.cpp) implements the behavior
+[`Operation::evaluate()`](../arithmetic/evaluate.cpp) implements the behavior
 of each operation. Indexing and member selection can preserve a reference.
 Arithmetic results such as `x + 2` have no destination to write through.
 This distinction lets assignments use the ordinary evaluator for both sides.

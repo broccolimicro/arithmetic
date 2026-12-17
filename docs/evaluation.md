@@ -82,7 +82,7 @@ temporary vector indexed by operation ID holds each intermediate `ValRef`,
 so several consumers can read a shared result. Each evaluation starts with
 fresh intermediate storage.
 
-At each node, [`Operand::get`](../arithmetic/operation.cpp) resolves inputs
+At each node, [`Operand::get`](../arithmetic/operand.cpp) resolves inputs
 in operand order. The operation then receives the resolved arguments.
 
 | Operand | Value | Reference |

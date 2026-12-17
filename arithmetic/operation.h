@@ -43,6 +43,8 @@ struct Operand {
 	ValRef get(State values=State(), vector<ValRef> expressions=vector<ValRef>()) const;
 	Value getConst(vector<Value> expressions=vector<Value>()) const;
 	Signature signature() const;
+	// Only references cache signatures. Binding a constant changes its identity.
+	void cacheSignature(const Signature &signature);
 	Signature getSignature(const vector<Signature> &variables={}, const vector<Signature> &expressions={}) const;
 	void set(State &values, vector<ValRef> &expressions, ValRef v) const;
 

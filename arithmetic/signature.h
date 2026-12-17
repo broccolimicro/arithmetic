@@ -21,7 +21,7 @@ struct Signature {
 	// Array dimensions, outermost first. Scalars have no bounds.
 	std::vector<int> bounds;
 
-	// Cached numeric encoding of a resolved TYPE. Width zero means unknown.
+	// Numeric encoding for a concrete type or a specialization request. Width zero means unknown.
 	// Identity remains kind, id and bounds.
 	int width = 0;
 	int offset = 0;
@@ -37,8 +37,8 @@ struct Signature {
 	bool isUnconstrained() const;
 	bool isScalar() const;
 	bool isNumeric() const;
-	// Tests width and radix only, independently of kind and registry ID.
-	bool hasEncoding() const;
+	// Numeric kind with usable width and radix, even before registry lookup.
+	bool hasNumericEncoding() const;
 };
 
 // Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.

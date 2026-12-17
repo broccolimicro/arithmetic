@@ -40,8 +40,8 @@ bool Signature::isNumeric() const {
 	return kind == INTEGER or kind == REAL;
 }
 
-bool Signature::hasEncoding() const {
-	return width > 0 and radix >= 2;
+bool Signature::hasNumericEncoding() const {
+	return isNumeric() and width > 0 and radix >= 2;
 }
 
 static bool comparable(const Signature &a, const Signature &b) {

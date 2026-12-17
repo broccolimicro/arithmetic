@@ -181,19 +181,23 @@ TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
 	Signature literal(Signature::INTEGER);
 	EXPECT_TRUE(literal.isScalar());
 	EXPECT_TRUE(literal.isNumeric());
-	EXPECT_FALSE(literal.hasEncoding());
+	EXPECT_FALSE(literal.hasNumericEncoding());
 
 	Signature array(Signature::REAL, 1, {0});
 	EXPECT_FALSE(array.isScalar());
 	EXPECT_TRUE(array.isNumeric());
 	EXPECT_FALSE(numericScalar(array));
 
-	Signature encoding(Signature::BOOL);
-	EXPECT_FALSE(encoding.isNumeric());
-	encoding.width = 1;
-	EXPECT_TRUE(encoding.hasEncoding());
-	encoding.radix = 1;
-	EXPECT_FALSE(encoding.hasEncoding());
+	array.width = 8;
+	EXPECT_TRUE(array.hasNumericEncoding());
+
+	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE, Signature::TYPE, Signature::TERM}) {
+		Signature encoding(kind, 42);
+		encoding.width = 1;
+		EXPECT_EQ(encoding.hasNumericEncoding(), kind == Signature::INTEGER or kind == Signature::REAL);
+		encoding.radix = 1;
+		EXPECT_FALSE(encoding.hasNumericEncoding());
+	}
 }
 
 TEST(SignatureIdentity, PreservesShapeWithUnconstrainedElements) {

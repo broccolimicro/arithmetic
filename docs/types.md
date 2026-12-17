@@ -51,6 +51,13 @@ The array constructor still requires an explicit concrete element type,
 even for an empty array. Contextual binding applies to individual scalar
 elements. Binding an entire unconstrained array is deferred.
 
+`hasNumericEncoding()` requires an `INTEGER` or `REAL` signature with
+positive width and radix at least two. It applies to array elements as
+well as scalars. A request for a nine-bit sum can satisfy this predicate
+before `resolveNumeric` selects a registry ID. Conversion and loss warnings
+also require `isConcrete()`, so preparing a request cannot round or wrap
+the value.
+
 ## Compare signatures
 
 For nonempty signatures, `==` and `!=` compare the kind, registry ID and

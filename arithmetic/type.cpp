@@ -45,7 +45,7 @@ Signature scalarLiteral(const Value &value) {
 
 Signature commonType(Signature lhs, Signature rhs) {
 	if (not lhs.isUnconstrained() or not rhs.isUnconstrained()
-			or not lhs.bounds.empty() or not rhs.bounds.empty()) {
+			or not lhs.isScalar() or not rhs.isScalar()) {
 		internal("", "commonType requires two unconstrained scalar constants", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -61,7 +61,7 @@ static Signature scalarWire(TypeSet types) {
 		internal("", "cannot resolve wire without a type registry", __FILE__, __LINE__);
 	} else {
 		Signature wire = types.resolveType("wire", {});
-		if (wire.isConcrete() and wire.kind == Signature::WIRE and wire.bounds.empty()) {
+		if (wire.isConcrete() and wire.kind == Signature::WIRE and wire.isScalar()) {
 			return wire;
 		}
 		internal("", "cannot resolve the built-in wire type", __FILE__, __LINE__);
@@ -113,7 +113,7 @@ static Signature scalarBool(TypeSet types) {
 		return Signature(Signature::UNKNOWN);
 	}
 	Signature result = types.resolveType("bool", {});
-	if (not result.isConcrete() or result.kind != Signature::BOOL or not result.bounds.empty()) {
+	if (not result.isConcrete() or result.kind != Signature::BOOL or not result.isScalar()) {
 		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -178,8 +178,8 @@ static bool overflows(const Value &value, const Signature &target) {
 }
 
 Value convertNumeric(Value value, const Signature &target) {
-	if (not value.isValid() or target.width <= 0 or target.radix < 2
-			or (target.kind != Signature::INTEGER and target.kind != Signature::REAL)
+	if (not value.isValid() or not target.hasEncoding()
+			or not target.isNumeric()
 			or (value.type != Value::INT and value.type != Value::REAL)) {
 		return value;
 	}
@@ -227,7 +227,7 @@ Value convertNumeric(Value value, const Signature &target) {
 }
 
 static void warnBindingLoss(const Value &value, const Signature &target) {
-	if (not value.isValid() or target.width <= 0 or target.radix < 2
+	if (not value.isValid() or not target.hasEncoding()
 			or (value.type != Value::INT and value.type != Value::REAL)) {
 		return;
 	}
@@ -258,11 +258,11 @@ Signature bindConstant(Signature constant, Signature target, TypeSet types) {
 		internal("", "constant binding requires a constant and a resolved target", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not target.isConcrete() or not target.bounds.empty() or not constant.bounds.empty()) {
+	if (not target.isConcrete() or not target.isScalar() or not constant.isScalar()) {
 		error("", "constant binding requires scalar data", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (constant.kind == Signature::INTEGER or constant.kind == Signature::REAL) {
+	if (constant.isNumeric()) {
 		if (target.kind == Signature::REAL or (target.kind == Signature::INTEGER and constant.kind == Signature::INTEGER)) {
 			return target;
 		}
@@ -305,14 +305,14 @@ Signature cast(Signature target, Signature source, TypeSet) {
 	if (target == source) {
 		return target;
 	}
-	if (target.bounds.empty()) {
+	if (target.isScalar()) {
 		auto to = target.kind;
 		// A wire cast takes validity, including for arrays and structures.
 		if (to == Signature::WIRE) {
 			return target;
 		}
 		auto from = source.kind;
-		if (source.bounds.empty() and to != Signature::TYPE and from != Signature::TYPE) {
+		if (source.isScalar() and to != Signature::TYPE and from != Signature::TYPE) {
 			return target;
 		}
 	}
@@ -364,7 +364,7 @@ Signature booleanXor(std::vector<Signature> args, TypeSet types) {
 }
 
 bool numericScalar(const Signature &sig) {
-	return sig.bounds.empty() and (sig.kind == Signature::INTEGER or sig.kind == Signature::REAL);
+	return sig.isScalar() and sig.isNumeric();
 }
 
 static Signature numericResult(int family, Signature encoding, TypeSet types) {
@@ -379,7 +379,7 @@ static Signature numericResult(int family, Signature encoding, TypeSet types) {
 			+ " at width " + std::to_string(encoding.width), __FILE__, __LINE__);
 		return result;
 	}
-	if (not result.isConcrete() or not result.bounds.empty() or result.kind != encoding.kind
+	if (not result.isConcrete() or not result.isScalar() or result.kind != encoding.kind
 			or result.width != encoding.width or result.offset != encoding.offset
 			or result.radix != encoding.radix or result.isSigned != encoding.isSigned) {
 		internal("", "registry returned an incompatible numeric result", __FILE__, __LINE__);
@@ -400,7 +400,7 @@ Signature negation(Signature receiver, TypeSet types) {
 	if (receiver.isUnconstrained()) {
 		return receiver;
 	}
-	if (receiver.width <= 0 or receiver.radix < 2) {
+	if (not receiver.hasEncoding()) {
 		internal("", "missing numeric encoding for negation of type " + std::to_string(receiver.id), __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -460,7 +460,7 @@ static Signature numericInputs(const std::vector<Signature> &args, const std::st
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.isUnconstrained()) continue;
-		if (arg.width <= 0 or arg.radix < 2) {
+		if (not arg.hasEncoding()) {
 			internal("", "missing numeric encoding for " + name, __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
@@ -674,7 +674,7 @@ Signature index(Signature receiver) {
 		internal("", "cannot index an unresolved signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (receiver.bounds.empty()) {
+	if (receiver.isScalar()) {
 		error("", "array indexing requires an array", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -683,7 +683,7 @@ Signature index(Signature receiver) {
 }
 
 Signature index(Signature receiver, int64_t idx) {
-	if (not receiver.empty() and not receiver.bounds.empty()
+	if (not receiver.empty() and not receiver.isScalar()
 			and (idx < 0 or idx >= receiver.bounds.front())) {
 		error("", "index " + std::to_string(idx) + " out of bounds for array of length "
 			+ std::to_string(receiver.bounds.front()), __FILE__, __LINE__);
@@ -697,7 +697,7 @@ Signature slice(Signature receiver, int64_t start, int64_t length) {
 		internal("", "cannot slice an unresolved signature", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (receiver.bounds.empty()) {
+	if (receiver.isScalar()) {
 		error("", "array slicing requires an array", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -721,8 +721,8 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 	if (receiver.empty() or types.empty()) {
 		internal("", "cannot resolve member '" + label.sval + "' without "
 			+ (receiver.empty() ? "a resolved receiver" : "a type registry"), __FILE__, __LINE__);
-	} else if (receiver.kind != Signature::TYPE or not receiver.bounds.empty()) {
-		string kind = not receiver.bounds.empty() ? "an array" :
+	} else if (receiver.kind != Signature::TYPE or not receiver.isScalar()) {
+		string kind = not receiver.isScalar() ? "an array" :
 			(receiver.kind == Signature::TERM ? "a function" : "a scalar literal");
 		error("", "cannot select member '" + label.sval + "' on " + kind, __FILE__, __LINE__);
 	} else {

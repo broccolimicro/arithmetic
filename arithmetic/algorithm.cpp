@@ -498,7 +498,7 @@ static Value foldCheckedConstant(const Operation &op, const Signature &result, T
 		error("", "non-finite real constant", __FILE__, __LINE__);
 		return Value::undef();
 	}
-	if (valid and value.isUnstable() and (result.kind == Signature::INTEGER or result.kind == Signature::REAL)) {
+	if (valid and value.isUnstable() and result.isNumeric()) {
 		// The arithmetic evaluator already diagnosed overflow or division by zero.
 		return Value::undef();
 	}
@@ -509,7 +509,7 @@ static bool checkIndexOperand(Signature position, const Operand &operand) {
 	if (position.empty()) {
 		return false;
 	}
-	if (position.kind != Signature::INTEGER or not position.bounds.empty()) {
+	if (position.kind != Signature::INTEGER or not position.isScalar()) {
 		error("", "array index must be a scalar integer", __FILE__, __LINE__);
 		return false;
 	}
@@ -521,8 +521,7 @@ static bool checkIndexOperand(Signature position, const Operand &operand) {
 }
 
 static bool hasCastEncoding(const Signature &target) {
-	if ((target.kind == Signature::INTEGER or target.kind == Signature::REAL)
-			and (target.width <= 0 or target.radix < 2)) {
+	if (target.isNumeric() and not target.hasEncoding()) {
 		internal("", "missing numeric encoding for cast to type " + std::to_string(target.id), __FILE__, __LINE__);
 		return false;
 	}

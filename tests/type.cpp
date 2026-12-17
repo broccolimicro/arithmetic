@@ -2309,6 +2309,25 @@ TEST(SignatureIdentity, ClassifiesDataSeparatelyFromTermsAndFailedLookups) {
 	}
 }
 
+TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
+	Signature literal(Signature::INTEGER);
+	EXPECT_TRUE(literal.isScalar());
+	EXPECT_TRUE(literal.isNumeric());
+	EXPECT_FALSE(literal.hasEncoding());
+
+	Signature array(Signature::REAL, 1, {0});
+	EXPECT_FALSE(array.isScalar());
+	EXPECT_TRUE(array.isNumeric());
+	EXPECT_FALSE(numericScalar(array));
+
+	Signature encoding(Signature::BOOL);
+	EXPECT_FALSE(encoding.isNumeric());
+	encoding.width = 1;
+	EXPECT_TRUE(encoding.hasEncoding());
+	encoding.radix = 1;
+	EXPECT_FALSE(encoding.hasEncoding());
+}
+
 TEST(SignatureIdentity, OnlyBuiltinsWithoutIdsAreUnconstrained) {
 	EXPECT_FALSE(Signature(Signature::UNKNOWN).isUnconstrained());
 	EXPECT_FALSE(Signature(Signature::TYPE, 0).isUnconstrained());

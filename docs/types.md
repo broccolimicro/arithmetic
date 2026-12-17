@@ -152,7 +152,9 @@ are independent.
 | `BOOL` | Registered Boolean |
 | `WIRE` | Registered wire |
 
-Different concrete types require an explicit conversion. Two unbound
+When both operands are concrete, equality requires matching types. Arithmetic can infer a
+[wider result](numeric-inference.md) and [assignment](type-checker.md#checking-a-root-in-the-sublanguage)
+can convert between concrete numeric scalars of the same radix. Two unbound
 operands that need a common type must have the same kind. For examples
 of [shared expressions](contextual-inference.md#shared-expressions)
 and [precision warnings](contextual-inference.md#numeric-compatibility-and-diagnostics),
@@ -331,7 +333,7 @@ more bound expressions.
 ## Provide a TypeSet
 
 `TypeSet` is a non-owning interface to a host object. Implement all seven
-methods with the signatures shown above, including the three `const`
+methods with the signatures shown above, including the five `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
 interface for signature evaluation because it calls the lookup methods
@@ -340,12 +342,12 @@ directly.
 | Method | Host responsibility |
 | --- | --- |
 | `resolveType(name, params)` | Return a concrete scalar signature or an empty signature on failure. |
-| `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](typeset-proposal.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
+| `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
-| `resolveMember(type, name)` | Look up a member position in a known type. |
-| `memberType(type, member)` | Return the signature of a member. |
+| `resolveMember(type, name) const` | Look up a member position in a known type. |
+| `memberType(type, member) const` | Return the signature of a member. |
 
 Return the same kind, ID and numeric fields for each specialization
 through type resolution, member queries, term outputs and variable
@@ -375,7 +377,7 @@ select the overload. Query outputs only after a successful lookup.
 An empty output vector means the selected term produces no outputs.
 
 The example only implements type lookup and classification. See the
-[call resolution design](typeset-proposal.md) for examples and
+[call resolution design](call-resolution.md) for examples and
 [graph resolution](type-checker.md#graph-resolution) for single-output calls.
 
 ## Operator reference
@@ -504,7 +506,7 @@ Missing signatures
 produce internal diagnostics. Both failure paths return an empty signature.
 
 The graph checker routes explicit conversions involving user-defined
-types through the [target constructor](typeset-proposal.md) before
+types through the [target constructor](call-resolution.md) before
 considering intrinsic rules. This includes conversions to wire.
 Use `isValid` to read data validity without invoking a constructor.
 See [cast implementation status](type-checker.md#casts-today-and-planned-work).

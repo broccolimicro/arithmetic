@@ -1,8 +1,10 @@
 # Numeric inference
 
-**Design target.** The [checker guide](type-checker.md#operation-coverage)
-lists what works today. Concrete division and checked shifts are
-still planned.
+The checker infers intermediate widths before it knows the destination.
+It implements negation, addition, subtraction and multiplication on
+concrete operands of one radix. It also handles [unconstrained arithmetic](type-checker.md#inferring-one-operation).
+The sections on mixed literal ranges, shifts, concrete division and
+inverse describe agreed rules awaiting implementation.
 
 ## Why the carry matters
 
@@ -23,8 +25,8 @@ which bits can safely be omitted.
 
 ## Inferring a result
 
-A numeric signature carries a registry ID and an encoding. The encoding
-describes what the type can represent. An expression may produce only
+A concrete numeric signature identifies a registered type. Its encoding
+fields describe the grid of representable values when available. An expression may produce only
 a subset of that range. Keep facts about possible values separate from
 type identity. The storage and traversal for range analysis are still open.
 
@@ -118,10 +120,10 @@ failure. The inferred width can exceed the evaluator's storage. Negating
 ### Choosing a type family
 
 Use the ID of the **leftmost concrete numeric operand** to ask the host
-for a specialization supporting the inferred encoding. In `1 + x` and
-`x + 1`, that operand is `x`. The registry can distinguish families with
+for a specialization supporting the inferred encoding. When mixed inputs are supported, both
+`1 + x` and `x + 1` will use the ID of `x`. The registry can distinguish families with
 identical encodings and select a signed counterpart for subtraction.
-See the [numeric specialization](typeset-proposal.md#numeric-specialization).
+See the [numeric specialization](call-resolution.md#numeric-specialization).
 
 When all operands are unconstrained, retain their common unconstrained
 kind. Mixing unconstrained integers and reals requires an explicit cast.
@@ -250,9 +252,5 @@ observable type identities. Swapping operands can change the selected
 family even when addition is mathematically commutative. Preserve the
 chosen identity or decline the rewrite.
 
-Future backward precision analysis should combine the needs of all
-consumers. With wrapping conversion, only the low eight bits of a sum
-matter for an eight-bit assignment. The division example above needs
-the carry too. If both uses share a sum, retain that carry and narrow
-only the first use. Compare optimized implementations against the
-full-width graph.
+The [lowering proposal](../proposals/numeric-lowering.md) explores how
+to narrow a shared result without losing the carry needed by another use.

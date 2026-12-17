@@ -74,7 +74,9 @@ c++ -std=c++17 -I. -I../common example.cpp -L. -L../common -larithmetic -lcommon
 - [Check a typed expression](docs/type-checker.md). The example above
   evaluates integer values directly. In a compiler, substitute parameters
   and run `checkTypes` on all live roots before simplifying. Cleanup can
-  hide type errors.
+  hide type errors. With a concrete `x`, the checker currently requires
+  [explicit casts](docs/type-checker.md#inferring-one-operation) for the
+  arithmetic literals in this example.
 - [Browse the guides](docs/README.md) for simulation, rewriting and host
   integration. [SEMANTICS](SEMANTICS) covers migration from `develop`,
   including the change from an exclusive end to a slice length.
@@ -82,7 +84,7 @@ c++ -std=c++17 -I. -I../common example.cpp -L. -L../common -larithmetic -lcommon
 The simplifier can still drop the dependency in `x * 0`. See the
 [synchronized zero example](docs/concepts.md#representing-a-synchronized-zero-today)
 for a workaround. [BUGS](BUGS) tracks known discrepancies and [TODO](TODO)
-lists remaining work.
+lists remaining work. See [proposals](proposals/README.md) for open design questions.
 
 ## License
 

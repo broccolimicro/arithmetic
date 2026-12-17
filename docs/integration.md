@@ -8,7 +8,7 @@ more responsibilities.
 | Host responsibility | Interface | Where to pass it |
 | --- | --- | --- |
 | Own an operation graph | `ConstOperationSet`, `OperationSet` | Graph algorithms such as `evaluate`, `tidy`, and `minimize` |
-| Resolve parameterized names | `TypeSet` | Template evaluation and `INVOKE` |
+| Resolve types, members and overloads | [`TypeSet`](types.md#provide-a-typeset) | Template evaluation and [graph checking](type-checker.md) |
 | Execute selected terms | `Caller`, `CallerConstExpr` | Runtime and constant evaluation |
 | Supply printable variable names | `ucs::ConstNetlist` | `Expression::to_string` and `Reference::to_string` |
 | Run a custom optimization | `Minimizer` | `minimize` or `minimized` |

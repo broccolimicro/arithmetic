@@ -245,9 +245,9 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Give Operation accessors for resolved calls, intrinsic casts, constructor
-    casts, argument offsets and term IDs. Use them in checking, constant
-    analysis and evaluation. Share invocation readiness with tidy.
+[ ] Add Operation::termId() for checked calls and constructor casts.
+    Use it in checking, constant analysis and evaluation where applicable.
+[ ] Move canFoldInvocation() onto Operation for the checker and tidy.
 [ ] Encapsulate reference signature writes on Operand. Keep a constant's
     bound signature distinct from a variable or expression cache. Consider
     moving Operand definitions to operand.cpp if that improves navigation.

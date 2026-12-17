@@ -250,16 +250,15 @@ bool Expression::isConstant(TypeSet types) const {
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
 		auto expr = getExpr(i->index);
-		bool constructor = expr->func == Operation::CAST and expr->operands.size() == 3;
 		if (expr->func == Operation::CAST and (expr->numParams or expr->operands.size() < 2
 			or expr->operands.front().cnst.type != Value::TYPE)) {
 			return false;
 		}
-		if (expr->func == Operation::CALL or expr->func == Operation::MEMBER_CALL or constructor) {
+		if (expr->isCall() or expr->isConstructor()) {
 			if (types.empty() or expr->numParams != 0 or expr->operands.empty()) {
 				return false;
 			}
-			const Operand &target = expr->operands[constructor ? 1 : 0];
+			const Operand &target = expr->operands[expr->argumentOffset() - 1];
 			if (not target.isConst() or target.cnst.type != Value::TERM or target.cnst.signature.empty()
 				or not types.isConstExpr(target.cnst.signature.id)) {
 				return false;

@@ -668,6 +668,27 @@ bool Operation::isStructured() const {
 	return false;
 }
 
+bool Operation::isCall() const {
+	return func == CALL or func == MEMBER_CALL;
+}
+
+bool Operation::isConstructor() const {
+	return func == CAST and numParams == 0 and operands.size() == 3
+		and operands.front().cnst.type == Value::TYPE;
+}
+
+bool Operation::isIntrinsicCast() const {
+	return func == CAST and numParams == 0 and operands.size() == 2
+		and operands.front().cnst.type == Value::TYPE;
+}
+
+size_t Operation::argumentOffset() const {
+	if (isConstructor()) {
+		return 2;
+	}
+	return isCall() or func == CAST ? 1 + numParams : 0;
+}
+
 bool Operation::hasUnresolvedIdentity() const {
 	for (const Operand &arg : operands) {
 		if (arg.isConst() and arg.cnst.hasUnresolvedIdentity()) {
@@ -1748,7 +1769,7 @@ string Operation::format(const vector<string> &args) const {
 
 	string result = op.prefix;
 	for (size_t i = 0; i < args.size(); i++) {
-		if (func == CAST and numParams == 0 and args.size() == 3 and i == 1) {
+		if (i == 1 and isConstructor()) {
 			continue; // The constructor ID is execution metadata.
 		}
 		result += args[i];

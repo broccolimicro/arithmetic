@@ -245,8 +245,6 @@ Work in the following order, one reviewable change at a time. Run the
 arithmetic suite after each step. Keep behavior and diagnostics stable
 during moves. Check downstream callers before changing public interfaces.
 
-[ ] Add Operation::termId() for checked calls and constructor casts.
-    Use it in checking, constant analysis and evaluation where applicable.
 [ ] Move canFoldInvocation() onto Operation for the checker and tidy.
 [ ] Encapsulate reference signature writes on Operand. Keep a constant's
     bound signature distinct from a variable or expression cache. Consider

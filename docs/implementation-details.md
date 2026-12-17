@@ -145,6 +145,11 @@ layouts. Resolution still validates the IDs. For calls and casts,
 metadata. It points to the receiver for a member call and equals the
 operand count for a call with no runtime inputs.
 
+Use `Operation::termId()` to read the selected term ID from a call or
+constructor cast. Zero is a valid ID. The accessor returns `-1` without
+a diagnostic when no term is resolved. The caller decides whether to
+defer lookup or report an error.
+
 An ordinary member call passes its receiver once at runtime. A constructor
 uses its target type only during lookup. In all three cases resolution
 resets `numParams` to zero. Preserve the count during copying, comparison

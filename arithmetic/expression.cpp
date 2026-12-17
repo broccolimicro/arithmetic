@@ -255,12 +255,8 @@ bool Expression::isConstant(TypeSet types) const {
 			return false;
 		}
 		if (expr->isCall() or expr->isConstructor()) {
-			if (types.empty() or expr->numParams != 0 or expr->operands.empty()) {
-				return false;
-			}
-			const Operand &target = expr->operands[expr->argumentOffset() - 1];
-			if (not target.isConst() or target.cnst.type != Value::TERM or target.cnst.signature.empty()
-				or not types.isConstExpr(target.cnst.signature.id)) {
+			int id = expr->termId();
+			if (id < 0 or types.empty() or not types.isConstExpr(id)) {
 				return false;
 			}
 		}

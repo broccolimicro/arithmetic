@@ -689,6 +689,18 @@ size_t Operation::argumentOffset() const {
 	return isCall() or func == CAST ? 1 + numParams : 0;
 }
 
+int Operation::termId() const {
+	if (numParams != 0 or operands.empty() or (not isCall() and not isConstructor())) {
+		return -1;
+	}
+	const Operand &target = operands[argumentOffset() - 1];
+	if (not target.isConst() or target.cnst.type != Value::TERM
+			or target.cnst.signature.kind != Signature::TERM or target.cnst.signature.empty()) {
+		return -1;
+	}
+	return target.cnst.signature.id;
+}
+
 bool Operation::hasUnresolvedIdentity() const {
 	for (const Operand &arg : operands) {
 		if (arg.isConst() and arg.cnst.hasUnresolvedIdentity()) {

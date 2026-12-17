@@ -903,6 +903,26 @@ TEST(OperationLayout, SeparatesTemplateArgumentsFromRuntimeInputs) {
 	EXPECT_EQ(Operation(source).argumentOffset(), 0u);
 }
 
+TEST(OperationLayout, ReadsOnlyResolvedTermIdsWithoutDiagnostics) {
+	Operand source = Operand::varOf(0);
+	Operand type = Value::typeOf("Buffer", 70);
+	Operand term = Value::termOf("Buffer", 102);
+	EXPECT_EQ(Operation(Operation::CALL, {Value::termOf("f", 0)}).termId(), 0);
+	EXPECT_EQ(Operation(Operation::MEMBER_CALL, {term, source}).termId(), 102);
+	EXPECT_EQ(Operation(Operation::CAST, {type, term, source}).termId(), 102);
+
+	Operation pending(Operation::CAST, {Value::labelOf("Buffer"), term, source});
+	pending.numParams = 1;
+	EXPECT_EQ(pending.termId(), -1);
+	EXPECT_EQ(Operation(Operation::CALL, vector<Operand>{}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CALL, {Value::termOf("f")}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::MEMBER_CALL, {Value::labelOf("f"), source}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CAST, {type, source}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CAST, {type, type, source}).termId(), -1);
+	EXPECT_EQ(Operation(term).termId(), -1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(CastRegistry, ResolvesAndExecutesConstructorById) {
 	ConstructorCaller caller;
 	Expression width = Expression::intOf(4) + Expression::intOf(4);

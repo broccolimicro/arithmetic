@@ -32,6 +32,27 @@ TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(TermRegistry, ResolvesCopyWithFoldedParametersAndOriginalArgumentSignature) {
+	Operation original(Operation::CALL, {Value::labelOf("foo"), Operand::exprOf(0), Operand::exprOf(1)});
+	original.numParams = 1;
+	Operation curr = original;
+	curr.operands[1] = Operand::intOf(8);
+	// The payload alone would infer an unconstrained bool instead of the registered flag.
+	curr.operands[2] = Operand::boolOf(true);
+	vector<pair<size_t, Signature>> casts;
+	Signature result = curr.checkOperands(original, {}, {{Signature::INTEGER}, flag}, *this, casts);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == flag);
+	EXPECT_TRUE(casts.empty());
+	EXPECT_EQ(curr.termId(), 17);
+	ASSERT_EQ(curr.operands.size(), 2u);
+	EXPECT_TRUE(curr.operands[1] == Operand::boolOf(true));
+	EXPECT_EQ(original.numParams, 1u);
+	EXPECT_TRUE(original.operands[1].isExpr());
+	EXPECT_TRUE(original.operands[2].isExpr());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TermRegistry, ChecksNestedCallsAndReusesSelectedIds) {
 	Expression width = Expression::intOf(7) + Expression::intOf(1);
 	Expression expr = call("foo", {call("ready", {})}, {width});

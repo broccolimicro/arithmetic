@@ -2,6 +2,16 @@
 
 namespace arithmetic_test {
 
+TEST(NumericConversion, OnlyQuantizesAfterResolution) {
+	Signature request(Signature::INTEGER);
+	request.width = 8;
+	EXPECT_TRUE(request.hasNumericEncoding());
+	EXPECT_FALSE(request.isConcrete());
+	EXPECT_EQ(convertNumeric(256, request).ival, 256);
+	request.id = 42;
+	EXPECT_EQ(convertNumeric(256, request).ival, 0);
+}
+
 TEST_F(BooleanTyping, OrderingChecksKindsAndConcreteRadices) {
 	Signature integer(Signature::INTEGER), real(Signature::REAL), flag(Signature::BOOL, boolId);
 	Signature byte = numeric(Signature::INTEGER, 8);

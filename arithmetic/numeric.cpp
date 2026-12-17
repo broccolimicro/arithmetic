@@ -67,8 +67,7 @@ static bool overflows(const Value &value, const Signature &target) {
 }
 
 Value convertNumeric(Value value, const Signature &target) {
-	if (not value.isValid() or not target.hasEncoding()
-			or not target.isNumeric()
+	if (not value.isValid() or not target.isConcrete() or not target.hasNumericEncoding()
 			or (value.type != Value::INT and value.type != Value::REAL)) {
 		return value;
 	}
@@ -116,7 +115,7 @@ Value convertNumeric(Value value, const Signature &target) {
 }
 
 static void warnBindingLoss(const Value &value, const Signature &target) {
-	if (not value.isValid() or not target.hasEncoding()
+	if (not value.isValid() or not target.isConcrete() or not target.hasNumericEncoding()
 			or (value.type != Value::INT and value.type != Value::REAL)) {
 		return;
 	}
@@ -179,7 +178,7 @@ Signature negation(Signature receiver, TypeSet types) {
 	if (receiver.isUnconstrained()) {
 		return receiver;
 	}
-	if (not receiver.hasEncoding()) {
+	if (not receiver.hasNumericEncoding()) {
 		internal("", "missing numeric encoding for negation of type " + std::to_string(receiver.id), __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -239,7 +238,7 @@ static Signature numericInputs(const std::vector<Signature> &args, const std::st
 			return Signature(Signature::UNKNOWN);
 		}
 		if (arg.isUnconstrained()) continue;
-		if (not arg.hasEncoding()) {
+		if (not arg.hasNumericEncoding()) {
 			internal("", "missing numeric encoding for " + name, __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}

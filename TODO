@@ -106,14 +106,6 @@ Recommended order
 3. Extend operator and aggregate coverage (4.3). Integrate specialization,
    argument binding and multiple outputs (4.4). Run the checks in 4.6.
 
-4.1 Representation and identity
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-[ ] Should Signature::hasEncoding() also require isNumeric() and
-    isConcrete()? Today it checks only width > 0 and radix >= 2. Review
-    callers that use encoding metadata before registry lookup. Test
-    unconstrained numeric and nonnumeric signatures with populated fields.
-
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

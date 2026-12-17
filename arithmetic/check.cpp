@@ -78,7 +78,7 @@ static bool checkIndexOperand(Signature position, const Operand &operand) {
 }
 
 static bool hasCastEncoding(const Signature &target) {
-	if (target.isNumeric() and not target.hasEncoding()) {
+	if (target.isNumeric() and (not target.isConcrete() or not target.hasNumericEncoding())) {
 		internal("", "missing numeric encoding for cast to type " + std::to_string(target.id), __FILE__, __LINE__);
 		return false;
 	}

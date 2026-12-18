@@ -126,8 +126,9 @@ even when a producer folds away. See [storage and writeback](implementation-deta
 
 When a direct variable changes type ID or an expression input changes
 type during the current traversal, the checker selects the numeric result
-afresh. General invalidation across graph edits remains open. Evaluation
-does not yet consume these input encodings.
+afresh. General invalidation across graph edits remains open. Folding and
+runtime evaluation [copy checked signatures](evaluation.md#input-encodings)
+onto each temporary argument before dispatch.
 
 ## Operation coverage
 
@@ -362,5 +363,6 @@ See [implementation details](implementation-details.md) for the mutation
 order and operand layouts.
 
 A folded concrete value carries its signature into the next check, even
-for an empty slice with bounds `{0, 8}`. Runtime evaluation may leave
-that field stale. Execute using the checked operations.
+for an empty slice with bounds `{0, 8}`. A checked operation also returns
+its signature with its runtime result. Values stored in simulator state
+can still carry stale signatures.

@@ -708,9 +708,9 @@ TEST(ArrayConstruction, ExcludesTypeFromPayloadAndKeepsEmptyDeclaration) {
 	ASSERT_TRUE(empty.top.isExpr());
 	EXPECT_TRUE(areSame(evaluate(empty, empty.top, State()).val, Value::arrOf({})));
 	Expression expr = arithmetic::array(type, {Expression::varOf(0), Expression::intOf(2)});
-	EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(0, Value::intOf(1))).val, Value::arrOf({1, 2})));
+	EXPECT_TRUE(sameData(evaluate(expr, expr.top, State(0, Value::intOf(1))).val, Value::arrOf({1, 2})));
 	Expression parsed = arithmetic::array({type, Expression::intOf(3)});
-	EXPECT_TRUE(areSame(evaluate(parsed, parsed.top, State()).val, Value::arrOf({3})));
+	EXPECT_TRUE(sameData(evaluate(parsed, parsed.top, State()).val, Value::arrOf({3})));
 	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::LEGACY_ARRAY, {1, 2}), Value::arrOf({1, 2})));
 }
 
@@ -900,7 +900,7 @@ TEST_F(ArithmeticType, ChecksSliceWithVariableStartAndFoldedLength) {
 	values.push_back(Value::intOf(2));
 	ValRef selected = evaluate(expr, expr.top, values);
 	ASSERT_FALSE(selected.ref.isUndef());
-	EXPECT_TRUE(areSame(selected.val, Value::arrOf({3, 4, 5})));
+	EXPECT_TRUE(sameData(selected.val, Value::arrOf({3, 4, 5})));
 	values.set(selected.ref, Value::arrOf({6, 7, 8}));
 	EXPECT_TRUE(areSame(values.get(0), Value::arrOf({1, 2, 6, 7, 8})));
 	values.set(1, Value::intOf(3));
@@ -928,7 +928,7 @@ TEST_F(ArithmeticType, ChecksEmptySliceAtVariableStart) {
 	EXPECT_TRUE(result == Signature(Signature::TYPE, 42, {0}));
 	State values(0, Value::arrOf({1, 2, 3, 4}));
 	values.push_back(Value::intOf(4));
-	EXPECT_TRUE(areSame(evaluate(expr, expr.top, values).val, Value::arrOf({})));
+	EXPECT_TRUE(sameData(evaluate(expr, expr.top, values).val, Value::arrOf({})));
 	values.set(1, Value::intOf(5));
 	EXPECT_TRUE(evaluate(expr, expr.top, values).val.isUnstable());
 	EXPECT_TRUE(is_clean());

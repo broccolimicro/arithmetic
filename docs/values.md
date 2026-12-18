@@ -39,8 +39,9 @@ bound literal or folded selection can carry a concrete signature including
 all array dimensions. The value tag still determines how to read the
 payload. An integer literal bound to `fixed<8>` still uses `ival`.
 
-Simulation can copy a signature along with a value, but it may be stale.
-Runtime code must neither validate nor maintain these bindings. Compare
+Simulator state may carry stale signatures. The [evaluator](evaluation.md#input-encodings)
+refreshes each temporary argument from the graph before dispatch.
+The simulator need not maintain signatures in stored values. Compare
 simulator data with `sameData` and use `orderData` for state ordering.
 Both ignore signatures recursively.
 

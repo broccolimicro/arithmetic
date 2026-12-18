@@ -817,8 +817,11 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 			internal("", "cannot resolve " + curr.to_string() + " (" + reason + ")", __FILE__, __LINE__);
 			step.set(curr.op(), Operand::undef());
 		} else if (unary and curr.operands[0].isConst()) {
-			// cout << "found const " << curr.op() << " = " << curr << endl;
-			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}, types).val);
+			Value folded = curr.evaluate(State(), {}, types).val;
+			if (folded.signature.isUnconstrained()) {
+				folded.signature = Signature(Signature::UNKNOWN);
+			}
+			step.set(curr.op(), folded);
 		} else if (unary and curr.isReflexive() and (not rules or not curr.isAssociative())) {
 			// Associative rule patterns can capture a group of inputs.
 			step.set(curr.op(), curr.operands[0]);

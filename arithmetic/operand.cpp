@@ -66,13 +66,15 @@ ValRef Operand::get(State values, vector<ValRef> expressions) const {
 	switch (type)
 	{
 	case CONST:
-		return cnst;
-	case VAR:
-		if (index < values.size()) {
-			return ValRef(values[index], index);
-		} else {
-			return ValRef(Value::undef(), index);
+		return getConst();
+	case VAR: {
+		ValRef result(index < values.size() ? values[index] : Value::undef(), index);
+		// Unchecked template parameters may themselves hold a resolved type.
+		if (not cnst.signature.empty()) {
+			result.val.signature = cnst.signature;
 		}
+		return result;
+	}
 	case EXPR:
 		if (index < expressions.size()) {
 			return expressions[index];
@@ -88,8 +90,11 @@ ValRef Operand::get(State values, vector<ValRef> expressions) const {
 Value Operand::getConst(vector<Value> expressions) const {
 	switch (type)
 	{
-	case CONST:
-		return cnst;
+	case CONST: {
+		Value result = cnst;
+		result.signature = signature();
+		return result;
+	}
 	case VAR:
 		printf("error: variable found in constexpr %d\n", (int)index);
 		return Value::X();

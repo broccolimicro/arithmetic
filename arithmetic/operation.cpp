@@ -713,7 +713,11 @@ void Operation::tidy() {
 	while (i != operands.end() and next(i) != operands.end()) {
 		auto j = next(i);
 		if (i->isConst() and j->isConst() and (i == operands.begin() or isAssociative())) {
-			*i = evaluate(func, {i->get(), j->get()}).val;
+			Value folded = evaluate(func, {i->get(), j->get()}).val;
+			if (folded.signature.isUnconstrained()) {
+				folded.signature = Signature(Signature::UNKNOWN);
+			}
+			*i = folded;
 			operands.erase(j);
 		} else if (i->isConst()
 			and (func == Operation::BOOLEAN_OR

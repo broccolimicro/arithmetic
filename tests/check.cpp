@@ -159,7 +159,7 @@ TEST(RootTyping, KeepsFoldedDependenciesOfUncheckedOperations) {
 	EXPECT_TRUE(ops.getExpr(outside.index)->operands.front() == child);
 	ASSERT_NE(ops.getExpr(child.index), nullptr);
 	EXPECT_TRUE(ops.getExpr(child.index)->operands.front() == Operand::boolOf(true));
-	EXPECT_TRUE(areSame(evaluate(ops, outside, State()).val, Value::boolOf(false)));
+	EXPECT_TRUE(sameData(evaluate(ops, outside, State()).val, Value::boolOf(false)));
 	EXPECT_TRUE(is_clean());
 }
 
@@ -806,7 +806,8 @@ TEST_F(MemberResolution, ChecksNestedWritableMember) {
 	State values(0, Value::structOf("Outer", {0, inner}, 12));
 	ValRef selected = evaluate(field, field.top, values);
 	ASSERT_FALSE(selected.ref.isUndef());
-	EXPECT_TRUE(areSame(selected.val, Value::intOf(3)));
+	EXPECT_TRUE(sameData(selected.val, Value::intOf(3)));
+	EXPECT_TRUE(selected.val.signature == result);
 	values.set(selected.ref, Value::intOf(4));
 	inner.arr[2] = Value::intOf(4);
 	EXPECT_TRUE(areSame(values.get(0), Value::structOf("Outer", {0, inner}, 12)));

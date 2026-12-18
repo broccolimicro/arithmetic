@@ -420,11 +420,15 @@ ValRef Operation::evaluate(State values, vector<ValRef> expressions, TypeSet typ
 	}
 	vector<ValRef> args;
 	args.reserve(operands.size());
-	for (int i = 0; i < (int)operands.size(); i++) {
-		args.push_back(operands[i].get(values, expressions));
+	for (const Operand &operand : operands) {
+		args.push_back(operand.get(values, expressions));
 	}
 
-	return Operation::evaluate(func, args, types, caller);
+	ValRef result = Operation::evaluate(func, std::move(args), types, caller);
+	if (not signature.empty()) {
+		result.val.signature = signature;
+	}
+	return result;
 }
 
 Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, CallerConstExpr caller) {
@@ -789,11 +793,15 @@ Value Operation::evaluateConstExpr(vector<Value> expressions, TypeSet types, Cal
 	}
 	vector<Value> args;
 	args.reserve(operands.size());
-	for (int i = 0; i < (int)operands.size(); i++) {
-		args.push_back(operands[i].getConst(expressions));
+	for (const Operand &operand : operands) {
+		args.push_back(operand.getConst(expressions));
 	}
 
-	return Operation::evaluateConstExpr(func, args, types, caller);
+	Value result = Operation::evaluateConstExpr(func, std::move(args), types, caller);
+	if (not signature.empty()) {
+		result.signature = signature;
+	}
+	return result;
 }
 
 ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types, Caller caller) {

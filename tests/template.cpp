@@ -90,9 +90,7 @@ TEST_F(TermRegistry, EvaluatesCallsInTypeParametersAndMembers) {
 		expectInteger(result.params[0].defaultValue, 10);
 		ASSERT_EQ(result.members.size(), 1u);
 		Value eight = Value::intOf(8);
-		if (constant) {
-			eight.signature = word;
-		}
+		eight.signature = word;
 		expectSignature(result.members[0].type, "buffer", {eight}, {4});
 	}
 	EXPECT_TRUE(is_clean());

@@ -111,9 +111,18 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Guard checked graphs against type-changing tidy steps (T11). Test
-    UID sorting across type families and nested versus flat sums. Compare
-    both IDs and encoding fields before cleanup and after rechecking.
+[ ] Preserve the selected family when sorting checked ADD and MULTIPLY
+    operands (T11). Test reversed UID order with identical encodings
+    from different families. Verify the selected ID after rechecking.
+[ ] Propagate safe narrowing through all consumers and live roots (T11).
+    Follow "Narrowing a checked expression" in docs/numeric-inference.md.
+    Test the eleven-bit nested sum and ten-bit flat sum. Compare cached
+    IDs and encoding fields against fresh inference after cleanup.
+[ ] Restore the original encoding only at uses that need it. Test one
+    shared sum feeding arithmetic, a direct shift and shifts through
+    existing implicit and explicit casts. Verify no stacked casts, no
+    duplicated producer and unchanged results. Cover inverse rounding
+    when available. Decline rewrites when safety cannot be established.
 [ ] Define the recheck boundary for semantic edits through apply,
     substitute, extract and replace. Include changed UIDs, unchanged
     producer indices, shared consumers and roots held by the caller.

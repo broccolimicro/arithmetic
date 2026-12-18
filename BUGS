@@ -149,7 +149,10 @@ T11  arithmetic/algorithm.cpp and arithmetic/operation.cpp, tidy
      with UID 1 for y and 0 for x can switch the leftmost type family.
      ArithmeticRegistry returned ID 102 before sorting and 101 after
      rechecking with input IDs 2 and 1. Rechecking alone cannot preserve
-     the original type. See docs/numeric-inference.md on rewriting.
+     the original family. Ten bits suffice for the sum itself. The
+     defects are stale signatures and the unchecked effect on consumers,
+     as well as the family change. See "Narrowing a checked expression"
+     in docs/numeric-inference.md.
 
 Open questions and incomplete features
 ---------------------------------------

@@ -132,11 +132,8 @@ struct Match {
 	Operand replace;
 	// exprIndex of the top matched operation.
 	size_t expr;
-	// index into operands for expr. Some operations are commutative and
-	// commutative operations are rolled up into a single operation with more
-	// than two operands to help deal with the search space. top is the index
-	// of the operands that were matched. In most cases it will be every
-	// operand, but in the commutative cases, it'll only be specific operands.
+	// Matched operand positions in subject order, independent of permutation.
+	// Associative patterns can cover a subset. An empty list replaces the full operation.
 	vector<size_t> top;
 
 	// map variable index in the replacement rule to Operation in searched expression

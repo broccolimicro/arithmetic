@@ -17,16 +17,16 @@ of positions to groups. Requiring every input still allows permutations.
 | No | Yes | Contiguous groups in original order | Possible future concatenation |
 | Yes | Yes | Arbitrary groups and permutations | Addition |
 
-For ordered exact matches, compare positions directly. For an ordered
-partial match the entire matched span must also be contiguous. Preserve
-the unmatched prefix and suffix. Nested and structured matches still
+Non-associative matching uses `CombinatoricIterator(n, n)` and advances
+with `nextPerm()` only for commutative operators. For associative-only
+operators, consider `Composition` for group lengths and `nextShift()` for
+contiguous partial spans. Preserve the unmatched prefix and suffix.
+Nested and structured matches still
 require full coverage. Keep repeated variable bindings consistent and
 reserve elastic group capture for operators that support grouping.
 
-Check that `x - y` has exactly one binding for `a - b` and that `x + y`
-still admits both orders. Exercise a ternary or call with distinct inputs
-and verify that no positions are skipped or exchanged. Check partial
-addition matches and replacement of the selected group (R05).
+Keep the positional tests in [rewrite.cpp](../tests/rewrite.cpp) passing.
+Check partial addition matches and replacement of the selected group.
 
 ## 2. Preserve evaluation order when folding constants
 

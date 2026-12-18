@@ -163,6 +163,18 @@ a base UID. It does not validate that the chain describes a writable
 location. For example, it can reach a variable through addition. Use the
 evaluated reference to determine whether a location was returned.
 
+### Typed array construction
+
+Both evaluators require a `TYPE` operand with a concrete element signature
+at the start of `TYPED_ARRAY`, even for an empty array. The element type
+can itself have array dimensions. Only the remaining operands enter the
+payload. [Type checking](types.md#construct-a-homogeneous-array) validates
+each element before evaluation.
+
+A missing or unresolved declaration reports an internal failure and
+returns `UNDEF`. Runtime evaluation stops before a consumer reads the
+failed array. `LEGACY_ARRAY` still groups all operands as payload.
+
 ### Structure construction
 
 Run [`checkTypes`](types.md#construct-a-named-structure) before evaluating

@@ -153,7 +153,7 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     endpoints. Cover one-bit signed binary and odd and decimal radices.
     Compare folding and runtime rounding, including negative fractions.
 [ ] Define scalar bit selection separately from array indexing and slicing.
-[ ] Add TypeSet::memberCount(typeId) and check STRUCT arity and field
+[ ] Check STRUCT arity with TypeSet::memberCount(typeId) and field
     signatures using memberType in declaration order. Bind each field
     and retain the type ID through folding and runtime evaluation (T04).
 [ ] Decide how to handle LEGACY_ARRAY at the checker boundary. Migrate

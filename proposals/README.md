@@ -8,7 +8,7 @@ semantics. These proposals explore how to close the remaining gaps.
 | --- | --- |
 | When may cleanup and matching reorder or regroup operands? | [Operator properties](operator-properties.md) |
 | How can folding and simulation share operator behavior? | [Evaluation](evaluation.md) |
-| How can a host supply parameter types, structure layouts and multiple outputs? | [Registry extensions](registry.md) |
+| How can a host supply parameter types and multiple outputs? | [Registry extensions](registry.md) |
 | How do bottom-up narrowing and top-down precision analysis differ? | [Numeric narrowing and lowering](numeric-lowering.md) |
 | How could an expression carry a guard through a rewrite? | [Synchronization and guards](synchronization.md) |
 

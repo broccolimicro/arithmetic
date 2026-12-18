@@ -22,6 +22,7 @@ _INTERFACE_ARG(TypeSet,
 		(receiver, name, params, args)),
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
 	(bool, isConstExpr, (int termId) const, (termId)),
+	(int, memberCount, (int type) const, (type)),
 	(int, resolveMember, (int type, string name) const, (type, name)),
 	(Signature, memberType, (int type, int member) const, (type, member))
 );

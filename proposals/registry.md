@@ -8,21 +8,17 @@ the host and preserve stable IDs across both steps.
 
 ## Queries after resolution
 
-These additions are planned for [TypeSet](../arithmetic/type.h).
+This addition is planned for [TypeSet](../arithmetic/type.h).
 
 ```cpp
 std::vector<Signature> termInputs(int termId) const;
-int memberCount(int typeId) const;
 ```
 
-- `termInputs` gives the parameter signatures in execution order after
-  overload selection. Use them to bind literals or insert casts on
-  runtime arguments without repeating lookup. Include a member receiver
-  once. A constructor's target type is lookup metadata, so its runtime
-  input list contains only the source. Template parameters stay in the ID.
-- `memberCount` gives the number of fields in a concrete structure.
-  Check positional construction against that count, then query
-  `memberType(typeId, i)` in declaration order.
+`termInputs` gives the parameter signatures in execution order after
+overload selection. Use them to bind literals or insert casts on
+runtime arguments without repeating lookup. Include a member receiver
+once. A constructor's target type is lookup metadata, so its runtime
+input list contains only the source. Template parameters stay in the ID.
 
 For example, two calls can pass unconstrained integers `1` and `257`
 to the same unsigned eight-bit parameter. Lookup sees the same signature

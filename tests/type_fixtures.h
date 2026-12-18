@@ -53,6 +53,7 @@ struct ArithmeticType : testing::Test {
 		ADD_FAILURE() << "type resolution must not look up terms";
 		return -1;
 	}
+	int memberCount(int) const { return 0; }
 	int resolveMember(int, string) const { return -1; }
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed, Real };

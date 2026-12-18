@@ -113,10 +113,6 @@ Recommended order
 
 See "Signature ownership" in docs/type-checker.md for the agreed design.
 
-[ ] Add Operation::signature and include it in identity. Test two unchecked
-    operations, checked versus unchecked and distinct checked families.
-    Check Operation equality and areSame(Expression, Expression) separately.
-    Audit ordering and avoid comparing empty signatures.
 [ ] Write checked results on surviving operations and inserted casts.
     Read EXPR signatures through the producer, including remapped roots.
     Remove EXPR cache writes and tidy's signature copying on redirects.

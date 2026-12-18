@@ -110,6 +110,8 @@ struct Operation {
 	OpType func;
 	// CALL, MEMBER_CALL and CAST store template parameters immediately after the target.
 	size_t numParams = 0;
+	// Result type. Empty until checked.
+	Signature signature{Signature::UNKNOWN};
 	vector<Operand> operands;
 
 	// The expression index to map this operation to
@@ -118,6 +120,8 @@ struct Operation {
 	//static pair<Type, double> funcCost(int func, vector<Type> args);
 
 	void set(int func, vector<Operand> args);
+	// Compare operator, arity and result identity before comparing operands.
+	bool sameOperator(const Operation &other) const;
 	bool isCommutative() const;
 	bool isReflexive() const;
 	bool isStructured() const;

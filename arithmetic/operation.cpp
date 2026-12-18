@@ -327,6 +327,7 @@ void Operation::loadOperators() {
 void Operation::set(int func, vector<Operand> args) {
 	this->func = (OpType)func;
 	numParams = 0;
+	signature = Signature(Signature::UNKNOWN);
 	this->operands = args;
 }
 
@@ -721,9 +722,18 @@ std::string Operation::to_string(bool debug, ucs::ConstNetlist nets) const {
 }
 
 
+bool Operation::sameOperator(const Operation &other) const {
+	if (func != other.func or numParams != other.numParams or operands.size() != other.operands.size()) {
+		return false;
+	}
+	if (signature.empty() or other.signature.empty()) {
+		return signature.empty() and other.signature.empty();
+	}
+	return signature == other.signature;
+}
+
 bool operator==(Operation o0, Operation o1) {
-	if (o0.func != o1.func or o0.numParams != o1.numParams or
-		o0.operands.size() != o1.operands.size()) {
+	if (not o0.sameOperator(o1)) {
 		return false;
 	}
 

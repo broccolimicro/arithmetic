@@ -2,6 +2,36 @@
 
 namespace arithmetic_test {
 
+TEST(Identity, OperationResultSignatures) {
+	Operation a(Operand::varOf(0));
+	Operation b = a;
+	auto nested = [](Operation op) {
+		Expression expr;
+		Operand child = expr.pushExpr(op);
+		expr.push(Operation::IDENTITY, {child});
+		return expr;
+	};
+	auto compare = [&](bool expected) {
+		EXPECT_EQ(a == b, expected);
+		EXPECT_EQ(b == a, expected);
+		EXPECT_EQ(areSame(nested(a), nested(b)), expected);
+	};
+
+	ASSERT_TRUE(a.signature.empty());
+	compare(true);
+	a.signature = Signature(Signature::TYPE, 1, {4});
+	compare(false);
+	b.signature = a.signature;
+	compare(true);
+	b.signature.id = 2;
+	compare(false);
+	b.signature = Signature(Signature::TYPE, 1, {5});
+	compare(false);
+	b.set(Operation::IDENTITY, {Operand::varOf(1)});
+	EXPECT_TRUE(b.signature.empty());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(Identity, ComparesResolvedKindAndIndex) {
 	for (auto make : {static_cast<decltype(&Value::termOf)>(Value::typeOf), Value::termOf}) {
 		Value a = make("a", 0, {});

@@ -68,6 +68,23 @@ The free functions `tidy` and `minimize` return a `Mapping<Operand>`.
 Apply it to **all retained roots**, including any kept outside the graph.
 The `Expression` methods take care of their own single root.
 
+### Why sorting and flattening share a flag
+
+Commutativity allows sorting operands. Associativity allows changing
+their grouping. Every operator currently marked `COMMUTATIVE` supports
+both under the intended semantics. These are wire and Boolean AND, OR
+and XOR, plus addition and multiplication in exact arithmetic.
+
+Keep using `isCommutative()` for both decisions. Before marking a new
+operator commutative, check that nested applications can also be flattened.
+Introduce a separate `ASSOCIATIVE` property when an operator needs one
+transformation without the other.
+
+The shared flag alone cannot guarantee that cleanup preserves a checked
+expression. Flattening can change an inferred width (T11), and the current
+evaluator can round differently after regrouping real operands (R04).
+See [BUGS](../BUGS) for examples.
+
 ## Write a directed rule
 
 A [`RuleSet`](../arithmetic/rewrite.h) uses ordinary expression syntax.

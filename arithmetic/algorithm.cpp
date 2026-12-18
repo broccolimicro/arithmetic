@@ -600,11 +600,16 @@ Expression popMember(OperationSet e0, Operand &top) {
 // used to replace variables with their encodings during synthesis or
 // parameters with their values during template resolution
 void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Expression> to) {
-	for (auto operand : expr.exprIndex()) {
-		Operation operation = *expr.getExpr(operand.index);
+	// Visit original producers before their consumers, including disconnected roots.
+	vector<bool> invalidated;
+	for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
+		Operation operation = *it;
 		bool modified = false;
 
 		for (auto &arg : operation.operands) {
+			if (arg.isExpr() and arg.index < invalidated.size() and invalidated[arg.index]) {
+				modified = true;
+			}
 			if (not arg.isVar()) {
 				continue;
 			}
@@ -626,8 +631,12 @@ void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Express
 			modified = true;
 		}
 
-
 		if (modified) {
+			if (operation.exprIndex >= invalidated.size()) {
+				invalidated.resize(operation.exprIndex + 1, false);
+			}
+			invalidated[operation.exprIndex] = true;
+			operation.signature = Signature(Signature::UNKNOWN);
 			expr.setExpr(operation);
 		}
 	}

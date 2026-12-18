@@ -124,7 +124,7 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     duplicated producer and unchanged results. Cover inverse rounding
     when available. Decline rewrites when safety cannot be established.
 [ ] Invalidate affected producers and downstream results for type-changing
-    edits through apply, substitute, extract and replace. Include changed UIDs, unchanged
+    edits through apply, extract and replace. Include changed UIDs, unchanged
     producer indices, shared consumers and roots held by the caller.
     Check resolved calls and casts before assuming rechecking can
     reselect an overload or recover discarded template arguments.

@@ -196,6 +196,66 @@ TEST(OperandCache, TidySharesUncheckedResults) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, SubstitutionInvalidatesSharedConsumersAndReselectsFamily) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, y}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	Operand product = ops.pushExpr(Operation(Operation::MULTIPLY, {sum, sum}));
+	Operand independent = ops.pushExpr(Operation(Operation::ADD, {y, y}));
+	vector<Operand> roots = {sum, negated, product, independent};
+	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
+		numeric(Signature::INTEGER, 8, 0, 2, false, 2)};
+	auto initial = checkTypes(ops, roots, vars, *this);
+	ASSERT_NE(initial[0].id, initial[3].id);
+
+	vars.push_back(vars[1]);
+	Expression replacement(Operation::IDENTITY, vector<Operand>{Operand::varOf(2)});
+	ASSERT_TRUE(checkTypes(replacement, vars, *this) == vars[1]);
+	substitute(ops, {0}, {replacement});
+	Operand imported = ops.getExpr(sum.index)->operands.front();
+	ASSERT_TRUE(imported.isExpr());
+	EXPECT_TRUE(imported.signature(ops) == vars[1]);
+	for (Operand root : {sum, negated, product}) {
+		EXPECT_TRUE(root.signature(ops).empty());
+	}
+	EXPECT_TRUE(independent.signature(ops) == initial[3]);
+
+	requests.clear();
+	auto updated = checkTypes(ops, roots, vars, *this);
+	ASSERT_EQ(requests.size(), 3u);
+	EXPECT_EQ(requests.front().first, vars[1].id);
+	EXPECT_EQ(updated[0].id, initial[3].id);
+	for (size_t i = 0; i < 3; ++i) {
+		EXPECT_NE(updated[i].id, initial[i].id);
+		EXPECT_EQ(updated[i].width, initial[i].width);
+	}
+	EXPECT_TRUE(updated[3] == initial[3]);
+
+	// The imported producer now follows its consumers in storage order.
+	substitute(ops, {2}, {Expression::varOf(0)});
+	EXPECT_TRUE(imported.signature(ops).empty());
+	for (Operand root : {sum, negated, product}) {
+		EXPECT_TRUE(root.signature(ops).empty());
+	}
+	EXPECT_TRUE(independent.signature(ops) == initial[3]);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, SubstitutionInvalidatesEvenWhenRenumberingWouldPreserveTypes) {
+	Expression expr(Operation::NEGATION, vector<Operand>{Operand::varOf(0)});
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	auto initial = checkTypes(expr, {byte, byte}, *this);
+	Mapping<int> renumber(-1);
+	renumber.set(0, 1);
+	expr.applyVars(renumber);
+	EXPECT_TRUE(expr.top.signature(expr) == initial);
+	expr.substitute({1}, {Expression::varOf(0)});
+	EXPECT_TRUE(expr.top.signature(expr).empty());
+	EXPECT_TRUE(checkTypes(expr, {byte, byte}, *this) == initial);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined) {
 	Signature type = numeric(Signature::REAL, 12, -3, 10, true, 7);
 	type.bounds = {2, 4};

@@ -98,9 +98,9 @@ These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
   [accommodates](types.md#check-numeric-representability) that encoding.
   This needs no registry lookup. If a commutative operation needs a new
   specialization, use the retained family even after sorting.
-- When a substitution changes input types, invalidate the affected
-  operation and all dependent results. Infer them afresh, including
-  family selection. A type-preserving renumbering keeps the producer's
+- [Substitution](expressions.md) assumes every match can change input
+  types. It invalidates the affected operation and all dependent results.
+  Rechecking infers them afresh, including family selection. A type-preserving renumbering keeps the producer's
   signature intact. Rechecking cannot recover discarded call parameters.
 - Follow the [narrowing rules](numeric-inference.md#narrowing-a-checked-expression)
   for shared consumers, existing casts and observable outputs.

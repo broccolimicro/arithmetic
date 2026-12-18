@@ -258,8 +258,14 @@ each declaration or producer with its index. Imported operations retain their
 look up the remapped root in the destination graph. An index changed by
 `offsetExpr` requires a matching producer at the new index. A mapping
 to the undefined sentinel removes the reference.
-If a new UID denotes a different type, treat the edit as a substitution
-and recheck the graph before relying on its signatures.
+
+Use `substitute()` when a replacement might change the type. Every match
+clears the result signature of the operation that reads the variable and
+all its downstream consumers, even when the replacement has the same type.
+Unrelated branches and imported producers retain their signatures.
+Run `checkTypes()` with all live roots before using the edited results.
+If a change may affect overload selection, substitute before resolving
+calls because resolution discards the template arguments.
 
 For multiple substitutions, supply one replacement for each UID in the same
 order. The algorithm visits the original operations once. Newly imported

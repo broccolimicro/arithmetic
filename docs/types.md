@@ -58,6 +58,25 @@ before `resolveNumeric` selects a registry ID. Conversion and loss warnings
 also require `isConcrete()`, so preparing a request cannot round or wrap
 the value.
 
+## Check numeric representability
+
+`target.accommodates(source)` asks whether every value in the source
+encoding fits exactly in the target. Both signatures must have known
+scalar numeric encodings of the same radix. A specialization request
+can participate before it has an ID. Callers check nominal compatibility
+and family separately.
+
+The target grid must be at least as fine as the source grid. Each extra
+fractional digit needs one more digit of width to maintain the range.
+A signed target needs another digit for an unsigned source. An unsigned
+target cannot cover a signed source. For example, an eight-bit unsigned
+integer fits a signed binary encoding with offset −2 and width 11.
+Width 10 at that offset loses the upper end of the range.
+
+See [numeric endpoints](contextual-inference.md#numeric-compatibility-and-diagnostics)
+for the range formulas. A particular value may fit even when its full
+source encoding does not.
+
 ## Compare signatures
 
 For nonempty signatures, `==` and `!=` compare the kind, registry ID and

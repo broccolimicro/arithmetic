@@ -120,6 +120,12 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
      before cancellation. Exact arithmetic gives 1 in both groupings.
 
+R05  arithmetic/algorithm.cpp, search()
+     Searching x - y with (a - b) > (a + (-b)) returns both a=x, b=y
+     and a=y, b=x. Applying the second match reverses the subtraction.
+     Preserve operand order for noncommutative operators and test that
+     commutative patterns still admit permutations.
+
 Type inference and evaluation
 -----------------------------
 

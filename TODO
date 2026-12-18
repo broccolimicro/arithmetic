@@ -123,11 +123,6 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     existing implicit and explicit casts. Verify no stacked casts, no
     duplicated producer and unchanged results. Cover inverse rounding
     when available. Decline rewrites when safety cannot be established.
-[ ] Invalidate affected producers and downstream results for type-changing
-    expression replacements in replace. Include unchanged producer indices,
-    shared consumers and roots held by the caller.
-    Check resolved calls and casts before assuming rechecking can
-    reselect an overload or recover discarded template arguments.
 [ ] Pass checked input encodings through folding and runtime dispatch.
     Test identical payloads at different widths with stale runtime
     signatures and no runtime registry. Start with shifts (4.3).

@@ -451,8 +451,7 @@ bool areSame(Expression e0, Expression e1) {
 		const Operation &o0 = i.get();
 		const Operation &o1 = j.get();
 
-		if (o0.func != o1.func or o0.numParams != o1.numParams or
-			o0.operands.size() != o1.operands.size()) {
+		if (not o0.sameOperator(o1)) {
 			return false;
 		}
 

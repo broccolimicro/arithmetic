@@ -61,7 +61,7 @@ repeating the same diagnostic. The checker skips unreachable operations.
 
 ## Signature ownership
 
-**Agreed design, migration pending.** Each checked operation owns its
+**Agreed design, migration in progress.** Each checked operation owns its
 result in `Operation::signature`. An `EXPR` operand stores only the index
 of its producer. Every use, including a root held by the caller, reads
 the signature from that operation through the containing graph.
@@ -99,6 +99,11 @@ References still compare by kind and index.
   for shared consumers, existing casts and observable outputs.
 
 ### Current implementation
+
+`Operation::signature` defaults to empty. Both operation equality and
+`areSame(Expression, Expression)` compare it through `sameOperator`.
+Replacing the operator and inputs with `Operation::set` clears the field.
+The checker does not populate it yet.
 
 Today `operand.signature()` reads a [reference cache](implementation-details.md#operand-cache-storage)
 on both variables and expressions. During checking, temporary vectors

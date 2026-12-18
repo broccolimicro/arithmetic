@@ -55,7 +55,9 @@ returned mapping. Unchecked duplicates can still merge.
 For example, two checked copies of `x + x` for an unsigned eight-bit
 `x` share one operation and retain nine-bit references. This guarantee
 covers duplicate elimination only. Flattening and sorting can still
-change the inferred width or type family (T11 in [BUGS](../BUGS)).
+leave a stale width or switch type families (T11 in [BUGS](../BUGS)).
+See [narrowing a checked expression](numeric-inference.md#narrowing-a-checked-expression)
+for when a smaller intermediate is safe and where to preserve the original encoding.
 
 Within a node, [`Operation::tidy`](../arithmetic/operation.cpp) sorts
 commutative inputs by operand kind, with constants first and variables

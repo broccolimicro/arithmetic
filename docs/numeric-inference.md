@@ -247,10 +247,42 @@ explicit. These rules apply at a destination. They do not relax overload
 matching or turn Boolean and wire values into numeric operands.
 
 Materialize each required runtime conversion as a cast at its use.
-Rewrites must preserve synchronization, values, rounding boundaries and
-observable type identities. Swapping operands can change the selected
-family even when addition is mathematically commutative. Preserve the
-chosen identity or decline the rewrite.
+
+### Narrowing a checked expression
+
+A rewrite may reduce an intermediate's width or precision if every
+reachable value remains exactly representable. No affected computation
+may require more width or precision than it did before the rewrite.
+Preserve [synchronization](concepts.md#what-a-rewrite-must-preserve),
+rounding behavior, resolved overloads and externally visible type identities.
+Keep the original [type family](#choosing-a-type-family) even when two
+families have identical encodings. A narrower specialization within that
+family can have a different registry ID.
+
+For unsigned eight-bit `x`, flattening `(((x + x) + x) + x)` reduces
+the inferred width from eleven bits to ten. The largest sum is 1020,
+which fits in ten bits. But shifting 1020 left by one gives 2040 in
+eleven bits and 1016 in ten. The shift observes the original width.
+
+Propagate the new signature through every affected consumer and live
+root. Consider each use of a shared result independently.
+
+| Original use | Required treatment after narrowing |
+| --- | --- |
+| `sum + y` | Infer the addition again and propagate any safe change. |
+| `sum << 1` | Widen the input losslessly to the original eleven bits before shifting. |
+| `cast<uint<16>>(sum) << 1` | Keep the existing widening cast. The shift still uses sixteen bits. |
+| `cast<uint<8>>(sum) << 1` | Keep the existing narrowing cast. It still discards the same high bits. |
+
+At an existing implicit or explicit cast, verify that the conversion
+remains equivalent and stop propagation there. Never insert a second
+cast before it. If equivalence cannot be established, decline the
+rewrite. Otherwise, where a consumer directly observes the old encoding,
+restore it with a lossless cast on that input alone. For `INVERSE`, this
+preserves the input grid that determines rounding inside the operator.
+
+These are requirements for checked rewrites. Current cleanup can leave
+stale signatures or switch families (T11 in [BUGS](../BUGS)).
 
 The [lowering proposal](../proposals/numeric-lowering.md) explores how
 to narrow a shared result without losing the carry needed by another use.

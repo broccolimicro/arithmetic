@@ -109,10 +109,9 @@ semantic fixes and new operator support.
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Use checked input encodings for fixed-width shifts (4.3).
-2. Test a complete assignment with a real host (4.5). Check cleanup and
+1. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
-3. Extend operator and aggregate coverage (4.3). Integrate specialization,
+2. Extend operator and aggregate coverage (4.3). Integrate specialization,
    argument binding and multiple outputs (4.4). Run the checks in 4.6.
 
 4.2 Expression inference and conversions
@@ -146,16 +145,6 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     resolveNumeric in 1 + x and x + 1.
 [ ] Infer literal ranges before binding. Decide how to represent runtime
     bounds separately from Signature. Test x + 1000 and x + (flag ? 1000 : 2000).
-[ ] Implement fixed-width bitwise shifts. For uint<8> x = 200, verify
-    x << 1 and x << n with n = 1 both yield 144. Widening to nine bits
-    before shifting yields 400. Widening after shifting yields 144.
-    Initially restrict the shifted operand to radix 2. Require an integer
-    count. Right shifts sign-fill signed values. All other shifts zero-fill.
-    Counts at least as large as the width fill the entire result. Reject
-    known negative counts at compile time and return X for negative counts
-    at runtime. Use the left argument signature (docs/evaluation.md).
-    Compare folding with runtime results for identical payloads at different
-    widths with stale runtime signatures and no runtime registry.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
 [ ] Implement division and remainder. Verify runtime zero-divisor behavior.

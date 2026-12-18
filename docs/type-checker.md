@@ -136,6 +136,7 @@ onto each temporary argument before dispatch.
 | --- | --- |
 | Literals, resolved named values and variables | Read a stored signature, infer a scalar kind or look up a UID. |
 | Identity, gates, comparisons and arithmetic | Apply the [operator rules](#inferring-one-operation) below. |
+| [Shifts](numeric-inference.md#shifts) | Preserve the concrete binary input encoding. Require a scalar integer count and reject known negative counts after folding. |
 | [Ternary selection](types.md#infer-a-ternary-result) | Require a scalar Boolean condition and check both branches before folding. |
 | [Member](types.md#resolve-a-member-of-a-known-type) | Resolve the label in the receiver's layout and cache its position. |
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |
@@ -143,7 +144,7 @@ onto each temporary argument before dispatch.
 | [Cast](#casts-today-and-planned-work) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
-**Limits.** Graph checking still lacks concrete division and remainder, shifts, truthiness,
+**Limits.** Graph checking still lacks concrete division and remainder, truthiness,
 inverse, structure construction and tuple results. Unsupported operations
 report internal failures. See [numeric inference](numeric-inference.md) for
 the planned arithmetic rules and [TODO](../TODO) for remaining work.

@@ -2,6 +2,99 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, ShiftsObserveTheEncodingBeforeTheShift) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature wide = numeric(Signature::INTEGER, 9, 0, 2, false, 2);
+	Signature count = numeric(Signature::INTEGER, 16, 0, 2, true, 3);
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), n = Operand::varOf(1);
+	Operand target = Value::typeOf("", wide);
+	Operand widened = ops.pushExpr(Operation(Operation::CAST, {target, x}));
+	Operand shifted = ops.pushExpr(Operation(Operation::SHIFT_LEFT, {x, Operand::intOf(1)}));
+	vector<Operand> roots = {shifted, ops.pushExpr(Operation(Operation::SHIFT_LEFT, {x, n})),
+		ops.pushExpr(Operation(Operation::SHIFT_LEFT, {widened, n})),
+		ops.pushExpr(Operation(Operation::CAST, {target, shifted}))};
+	vector<Signature> expected = {byte, byte, wide, wide};
+	ASSERT_TRUE(checkTypes(ops, roots, {byte, count}, *this) == expected);
+	State state(0, Value::intOf(200));
+	state.values[0].signature = wide;
+	state.push_back(Value::intOf(1));
+	for (size_t i = 0; i < roots.size(); ++i) {
+		Value result = evaluate(ops, roots[i], state).val;
+		EXPECT_TRUE(result.signature == expected[i]);
+		EXPECT_EQ(result.signature.width, expected[i].width);
+		EXPECT_EQ(result.ival, i == 2 ? 400 : 144);
+	}
+	for (Value countValue : {Value::gnd(Value::INT), Value::U(Value::INT), Value::X(Value::INT)}) {
+		state.values[1] = countValue;
+		EXPECT_TRUE(sameData(evaluate(ops, roots[1], state).val, countValue));
+	}
+	state.values[1] = Value::intOf(-1);
+	EXPECT_TRUE(evaluate(ops, roots[1], state).val.isUnstable());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, ShiftsFoldAndEvaluateOnTheSameGrid) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature sign = numeric(Signature::INTEGER, 8, 0, 2, true, 1);
+	Signature fixed = numeric(Signature::REAL, 4, -1, 2, true, 2);
+	auto check = [&](int op, Signature sig, Value input, int count, Value expected) {
+		SimpleOperationSet ops;
+		input.signature = sig;
+		Operand n = Operand::intOf(count);
+		vector<Operand> roots = {ops.pushExpr(Operation(op, {input, n})),
+			ops.pushExpr(Operation(op, {Operand::varOf(0), n}))};
+		ASSERT_TRUE(checkTypes(ops, roots, {sig}, *this) == vector<Signature>({sig, sig}));
+		ASSERT_TRUE(roots[0].isConst());
+		EXPECT_TRUE(roots[0].cnst.signature == sig);
+		EXPECT_TRUE(sameData(roots[0].cnst, expected));
+		input.signature = Signature(Signature::UNKNOWN);
+		Value result = evaluate(ops, roots[1], State(0, input)).val;
+		EXPECT_TRUE(areSame(result, roots[0].cnst));
+		EXPECT_EQ(result.signature.offset, sig.offset);
+		EXPECT_EQ(result.signature.isSigned, sig.isSigned);
+	};
+	Signature wide = numeric(Signature::INTEGER, 64, 0, 2, true, 3);
+	check(Operation::SHIFT_LEFT, wide, 1, 63, std::numeric_limits<int64_t>::min());
+	check(Operation::SHIFT_LEFT, wide, std::numeric_limits<int64_t>::max(), 1, -2);
+	check(Operation::SHIFT_RIGHT, wide, -1, 64, -1);
+	check(Operation::SHIFT_LEFT, byte, 200, 0, 200);
+	check(Operation::SHIFT_LEFT, byte, 200, 1, 144);
+	check(Operation::SHIFT_LEFT, byte, 200, 8, 0);
+	check(Operation::SHIFT_RIGHT, byte, 200, 1, 100);
+	check(Operation::SHIFT_RIGHT, byte, 200, 80, 0);
+	check(Operation::SHIFT_LEFT, sign, 64, 1, -128);
+	check(Operation::SHIFT_LEFT, sign, -128, 1, 0);
+	check(Operation::SHIFT_RIGHT, sign, -3, 1, -2);
+	check(Operation::SHIFT_RIGHT, sign, -3, 8, -1);
+	check(Operation::SHIFT_RIGHT, sign, 127, 8, 0);
+	check(Operation::SHIFT_LEFT, fixed, 2.5, 1, -3.0);
+	check(Operation::SHIFT_RIGHT, fixed, 3, 1, 1.5);
+	check(Operation::SHIFT_RIGHT, fixed, -1.5, 1, -1.0);
+	check(Operation::SHIFT_RIGHT, fixed, -1.5, 99, -0.5);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, ShiftsRejectInvalidOperandsAndFoldedNegativeCounts) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature integer(Signature::INTEGER);
+	Signature array = byte;
+	array.bounds = {2};
+	for (int op : {Operation::SHIFT_LEFT, Operation::SHIFT_RIGHT}) {
+		expectFailure(Operation::getSignature(op, {byte}), false);
+		for (auto bad : {integer, array, Signature(Signature::INTEGER, 1), numeric(Signature::REAL, 8, -1, 10)}) {
+			expectFailure(Operation::getSignature(op, {bad, integer}), true);
+		}
+		for (auto bad : {array, Signature(Signature::REAL), Signature(Signature::BOOL)}) {
+			expectFailure(Operation::getSignature(op, {byte, bad}), true);
+		}
+		SimpleOperationSet ops;
+		Operand count = ops.pushExpr(Operation(Operation::NEGATION, {Operand::intOf(1)}));
+		vector<Operand> roots = {ops.pushExpr(Operation(op, {Operand::varOf(0), count}))};
+		expectFailure(checkTypes(ops, roots, {byte}, *this).front(), true);
+	}
+}
+
 TEST(NumericConversion, OnlyQuantizesAfterResolution) {
 	Signature request(Signature::INTEGER);
 	request.width = 8;

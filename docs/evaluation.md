@@ -52,7 +52,8 @@ When evaluating individual operations, store each member evaluator's
 result in the expression vector at its operation index. The static
 value-only entry points use the signatures supplied by their caller.
 
-The following operators are planned consumers of this information.
+Shifts use the checked left operand in both the constant and runtime
+evaluators. Division and inverse will also need input encodings.
 
 | Operation | What the evaluator needs |
 | --- | --- |

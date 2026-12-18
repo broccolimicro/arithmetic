@@ -950,38 +950,63 @@ Value operator^(Value v0, Value v1) {
 	return Value::X();
 }
 
-Value operator<<(Value v0, Value v1) {
-	if (v0.isUnstable() or v1.isUnstable()) {
-		return Value::X(v0.type);
-	} else if (v0.isNeutral() or v1.isNeutral()) {
-		return Value::gnd(v0.type);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(v0.type);
-	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::INT and v1.type == Value::INT
-			and v1.ival >= 0 and uint64_t(v1.ival) < std::numeric_limits<uint64_t>::digits) {
-			return Value::intOf(uint64_t(v0.ival) << v1.ival);
-		}
+static Value shift(Value value, const Value &count, bool left) {
+	if (value.isUnstable() or count.isUnstable()) {
+		return Value::X(value.type);
+	} else if (value.isNeutral() or count.isNeutral()) {
+		return Value::gnd(value.type);
+	} else if (value.isUnknown() or count.isUnknown()) {
+		return Value::U(value.type);
 	}
-	printf("error: 'operator<<' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X(v0.type);
+	if (not value.isValid() or not count.isValid() or count.type != Value::INT or count.ival < 0
+			or (value.type != Value::INT and value.type != Value::REAL)) {
+		return Value::X(value.type);
+	}
+
+	const Signature &sig = value.signature;
+	if (not sig.isConcrete()) {
+		// Preserve the unchecked integer evaluator for callers without an encoding.
+		if (value.type != Value::INT or count.ival >= std::numeric_limits<uint64_t>::digits) {
+			return Value::X(value.type);
+		}
+		return left ? Value::intOf(uint64_t(value.ival) << count.ival) : Value::intOf(value.ival >> count.ival);
+	}
+	if (not sig.hasNumericEncoding() or sig.radix != 2) {
+		return Value::X(value.type);
+	}
+
+	// Work in units of the low bit so a fixed-point input can have either payload.
+	long double number = value.type == Value::INT ? (long double)value.ival : value.rval;
+	long double spacing = std::ldexp(1.L, sig.offset);
+	long double units = number / spacing;
+	if (count.ival >= sig.width) {
+		units = not left and sig.isSigned and number < 0 ? -1 : 0;
+	} else if (left) {
+		long double span = std::ldexp(1.L, sig.width);
+		units = std::fmod(std::ldexp(units, count.ival), span);
+		if (sig.isSigned and units >= span / 2) {
+			units -= span;
+		} else if (sig.isSigned and units < -span / 2) {
+			units += span;
+		}
+	} else {
+		// Flooring a negative value replicates the sign bit.
+		units = std::floor(std::ldexp(units, -count.ival));
+	}
+	long double result = units * spacing;
+	if (result >= -0x1p63L and result < 0x1p63L and result == std::floor(result)
+			and value.type == Value::INT) {
+		return Value::intOf((int64_t)result);
+	}
+	return Value::realOf((double)result);
+}
+
+Value operator<<(Value v0, Value v1) {
+	return shift(v0, v1, true);
 }
 
 Value operator>>(Value v0, Value v1) {
-	if (v0.isUnstable() or v1.isUnstable()) {
-		return Value::X(v0.type);
-	} else if (v0.isNeutral() or v1.isNeutral()) {
-		return Value::gnd(v0.type);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(v0.type);
-	} else if (v0.isValid() and v1.isValid()) {
-		if (v0.type == Value::INT and v1.type == Value::INT
-			and v1.ival >= 0 and uint64_t(v1.ival) < std::numeric_limits<uint64_t>::digits) {
-			return Value::intOf(v0.ival >> v1.ival);
-		}
-	}
-	printf("error: 'operator>>' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-	return Value::X(v0.type);
+	return shift(v0, v1, false);
 }
 
 static void alignArithmeticOperands(Value &v0, Value &v1) {

@@ -93,9 +93,8 @@ when the source is constant. Keep the guard on the destination.
 See docs/rewriting.md and proposals/operator-properties.md. Review each
 step independently. These changes do not depend on sync.
 
-[ ] Fix BUGS R05. Match by position and exact arity by default. Allow
-    permutations and grouping independently. Test structured inputs,
-    partial matches and elastic patterns.
+[ ] Support contiguous groups in input order before registering an
+    associative-only operator. Test full and partial matches.
 [ ] Fix BUGS R06. Preserve left-to-right constant evaluation when
     regrouping is unsafe. Test mixed and fully constant inputs.
 [ ] Separate single-input cleanup from commutativity. Preserve elastic

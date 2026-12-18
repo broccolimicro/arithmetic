@@ -144,5 +144,76 @@ TEST(Rewrite, Unbundle) {
 	EXPECT_TRUE(areSame(dut, b)) << dut << " != " << b << endl;
 }
 
+TEST(Rewrite, SubtractionMatchesOnlyInOrder) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression x = Expression::varOf(3), y = Expression::varOf(2);
+	RuleSet rules({(a - b) > (a + (-b))});
+	Expression diff = x - y;
+	auto matches = arithmetic::search(diff, {diff.top}, rules);
+	ASSERT_EQ(matches.size(), 1u);
+	const Match &m = matches.front();
+	EXPECT_TRUE(m.top == vector<size_t>({0, 1}));
+	EXPECT_TRUE(m.vars.at(0).operands.front() == x.top);
+	EXPECT_TRUE(m.vars.at(1).operands.front() == y.top);
 
+	Expression longer(Operation::SUBTRACT, vector<Operand>{x.top, y.top, x.top});
+	EXPECT_TRUE(arithmetic::search(longer, {longer.top}, rules).empty());
 
+	RuleSet repeated({(a - a) > Expression::intOf(0)});
+	EXPECT_TRUE(arithmetic::search(diff, {diff.top}, repeated).empty());
+	Expression same = x - x;
+	EXPECT_EQ(arithmetic::search(same, {same.top}, repeated).size(), 1u);
+}
+
+TEST(Rewrite, PositionalMatchesPreserveNestedRoles) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression flag = Expression::varOf(2);
+	Expression pattern(Operation::TERNARY, vector<Expression>{flag, call("f", {a, b}), a});
+	RuleSet rules({pattern > a});
+	auto matches = arithmetic::search(pattern, {pattern.top}, rules);
+	ASSERT_EQ(matches.size(), 1u);
+	EXPECT_TRUE(matches.front().top == vector<size_t>({0, 1, 2}));
+	for (size_t i = 0; i < 3; ++i) {
+		EXPECT_TRUE(matches.front().vars.at(i).operands.front() == Operand::varOf(i));
+	}
+
+	Expression swapped(Operation::TERNARY, vector<Expression>{flag, call("f", {b, a}), a});
+	EXPECT_TRUE(arithmetic::search(swapped, {swapped.top}, rules).empty());
+	Expression extra(Operation::TERNARY, vector<Expression>{flag, call("f", {a, b, flag}), a});
+	EXPECT_TRUE(arithmetic::search(extra, {extra.top}, rules).empty());
+}
+
+TEST(Rewrite, AdditionStillMatchesBothOrders) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression sum = a + b;
+	RuleSet rules({sum > (b + a)});
+	auto matches = arithmetic::search(sum, {sum.top}, rules);
+	ASSERT_EQ(matches.size(), 2u);
+	EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
+}
+
+TEST(Rewrite, CommutativeOnlyMatchesPermuteWithoutGrouping) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression comparison = a == b;
+	Expression extra(Operation::EQUAL, vector<Operand>{a.top, b.top, a.top});
+	RuleSet rules({comparison > a});
+
+	// Exercise the matcher independently of the production equality flags.
+	struct RestoreOperator {
+		Operator &op;
+		Operator saved;
+		~RestoreOperator() { op = saved; }
+	};
+	Operator &equality = Operation::operators[Operation::EQUAL];
+	RestoreOperator restore{equality, equality};
+	equality.commutative = true;
+
+	auto matches = arithmetic::search(comparison, {comparison.top}, rules);
+	ASSERT_EQ(matches.size(), 2u);
+	for (const Match &match : matches) {
+		EXPECT_TRUE(match.top == vector<size_t>({0, 1}));
+		EXPECT_TRUE(match.vars.at(0).operands.front() != match.vars.at(1).operands.front());
+	}
+	EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
+	EXPECT_TRUE(arithmetic::search(extra, {extra.top}, rules).empty());
+}

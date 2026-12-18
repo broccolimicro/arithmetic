@@ -101,8 +101,7 @@ Outside rule mode, cleanup still uses commutativity as a shortcut for
 collapsing single-input patterns. This works for the current set of
 commutative operators. It must be separated before adding comparisons.
 
-The matcher can reverse subtraction operands, and adjacent
-constant folding can regroup subtraction incorrectly. See R05 and R06 in
+Adjacent constant folding can regroup subtraction incorrectly. See R06 in
 [BUGS](../BUGS) and the [implementation plan](../proposals/operator-properties.md).
 
 The properties describe algebraic permissions. A rewrite must also preserve
@@ -227,10 +226,16 @@ refer to positions or indices that have changed.
 - **Constants** match through `areSame`. An unknown constant in the
   pattern can also match a valid constant. Use a variable to capture
   a value you need to reuse in the replacement.
-- **Operations** must have the expected operator and enough inputs.
-  The matcher partitions the inputs among the pattern operands. At the
-  root of a non-structured operation, a match can cover a subset. Nested
-  matches and structured operations require full coverage.
+- **Operations** must match the operator and template parameter count.
+  Non-associative operators require equal input counts. The matcher
+  starts with the original positions and tries other permutations only
+  for commutative operators. Each input binds individually. For
+  example, matching `a - b` against `x - y` binds only `a = x, b = y`.
+  This also preserves argument order inside nested calls.
+- **Associative and commutative operations** allow partitions of the
+  inputs. A non-structured root can match a subset. Nested matches and
+  structured operations require full coverage. Ordered grouping for an
+  associative-only operator remains unimplemented.
 - **Single-input commutative patterns** such as `add(a)` and `wireOr(a)`
   can match a group of inputs. The source calls these elastic patterns.
   Replacement support for expanding combinations of captured groups is

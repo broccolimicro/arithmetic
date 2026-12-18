@@ -1035,6 +1035,14 @@ vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &
 		Matcher curr = stack.back();
 		stack.pop_back();
 
+		if (curr.leaves.empty()) {
+			result.push_back(curr.match);
+			if (count != 0 and result.size() >= count) {
+				return result;
+			}
+			continue;
+		}
+
 		Leaf leaf = curr.leaves.back();
 		curr.leaves.pop_back();
 
@@ -1051,7 +1059,35 @@ vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &
 
 			bool commute = tOp->isCommutative();
 			bool structured = tOp->isStructured();
-			if (commute and tOp->operands.size() == 1u) {
+			if (not tOp->isAssociative()) {
+				size_t n = tOp->operands.size();
+				if (fOp->operands.size() != n) {
+					continue;
+				}
+				// The identity permutation covers the full root in subject order.
+				CombinatoricIterator positions(n, n);
+				if (curr.match.top.empty()) {
+					curr.match.top = positions.get();
+				}
+				do {
+					Matcher next = curr;
+					bool found = true;
+					for (size_t i = 0; i < n; ++i) {
+						const Operand &from = fOp->operands[positions[i]];
+						const Operand &to = tOp->operands[i];
+						if (not next.map(from, to)) {
+							found = false;
+							break;
+						}
+						if (to.isExpr()) {
+							next.leaves.emplace_back(to, from);
+						}
+					}
+					if (found) {
+						stack.push_back(next);
+					}
+				} while (commute and n > 1 and positions.nextPerm());
+			} else if (commute and tOp->operands.size() == 1u) {
 				//cout << "Elastic Commutative" << endl;
 				Matcher next = curr;
 				if (next.map(Operation(Operation::IDENTITY, fOp->operands), tOp->operands[0])) {
@@ -1122,12 +1158,6 @@ vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &
 						//cout << "no" << endl;
 					}
 				}
-			}
-		} else if (curr.leaves.empty()) {
-			//cout << "Found " << curr.match << endl;
-			result.push_back(curr.match);
-			if (count != 0 and result.size() >= count) {
-				return result;
 			}
 		} else {
 			stack.push_back(curr);

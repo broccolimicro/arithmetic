@@ -79,13 +79,27 @@ TEST(Rewrite, FlattenAndSortAssociativeCommutativeOperators) {
 }
 
 TEST(Rewrite, RuleCleanupKeepsSingleInputPatterns) {
-	Expression expr(Operation::ADD, vector<Operand>{Operand::varOf(0)});
-	auto mapping = arithmetic::tidy(expr.sub, {expr.top}, TypeSet(), true);
-	expr.top = mapping.map(expr.top);
-	ASSERT_TRUE(expr.top.isExpr());
-	EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::ADD);
-	expr.tidy();
-	EXPECT_TRUE(expr.top == Operand::varOf(0));
+	Operand x = Operand::varOf(0);
+	for (auto func : {Operation::ADD, Operation::MULTIPLY,
+			Operation::WIRE_AND, Operation::WIRE_OR, Operation::WIRE_XOR,
+			Operation::BOOLEAN_AND, Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR}) {
+		SCOPED_TRACE(func);
+		Expression expr(func, vector<Operand>{x});
+		auto mapping = arithmetic::tidy(expr.sub, {expr.top}, TypeSet(), true);
+		expr.top = mapping.map(expr.top);
+		ASSERT_TRUE(expr.top.isExpr());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.func, func);
+		EXPECT_TRUE(op.isReflexive());
+		expr.tidy();
+		EXPECT_TRUE(expr.top == x);
+	}
+
+	for (bool rules : {false, true}) {
+		Expression identity(Operation::IDENTITY, vector<Operand>{x});
+		auto mapping = arithmetic::tidy(identity.sub, {identity.top}, TypeSet(), rules);
+		EXPECT_TRUE(mapping.map(identity.top) == x);
+	}
 }
 
 TEST(Rewrite, Basic) {
@@ -192,7 +206,7 @@ TEST(Rewrite, AdditionStillMatchesBothOrders) {
 	EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
 }
 
-TEST(Rewrite, CommutativeOnlyMatchesPermuteWithoutGrouping) {
+TEST(Rewrite, CommutativityAlonePermitsOnlyPermutation) {
 	Expression a = Expression::varOf(0), b = Expression::varOf(1);
 	Expression comparison = a == b;
 	Expression extra(Operation::EQUAL, vector<Operand>{a.top, b.top, a.top});
@@ -207,6 +221,10 @@ TEST(Rewrite, CommutativeOnlyMatchesPermuteWithoutGrouping) {
 	Operator &equality = Operation::operators[Operation::EQUAL];
 	RestoreOperator restore{equality, equality};
 	equality.commutative = true;
+
+	Expression unary(Operation::EQUAL, vector<Operand>{a.top});
+	unary.tidy();
+	EXPECT_TRUE(unary.top.isExpr());
 
 	auto matches = arithmetic::search(comparison, {comparison.top}, rules);
 	ASSERT_EQ(matches.size(), 2u);

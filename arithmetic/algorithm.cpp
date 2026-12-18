@@ -742,11 +742,10 @@ static bool failedInvocationInput(const Operation &original, const Operation &ma
 
 // tidy() does a few things:
 // 1. propagate constants
-// 2. remove reflexive operations
-// 3. remove unitary commutative operations (if not rules)
-// 4. remove dangling operations
-// 5. flatten nested associative operations
-// 6. sort operands into a canonical order for commutative operations
+// 2. remove single-input identities, preserving elastic rule patterns
+// 3. remove dangling operations
+// 4. flatten nested associative operations
+// 5. sort operands into a canonical order for commutative operations
 Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, bool rules, bool requireConcrete) {
 	// Start from the top and do depth first search. That zips up the graph for
 	// us. First, we need a mapping of index in operations to exprIndex so we
@@ -820,10 +819,8 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		} else if (unary and curr.operands[0].isConst()) {
 			// cout << "found const " << curr.op() << " = " << curr << endl;
 			step.set(curr.op(), Operation::evaluate(curr.func, {curr.operands[0].get()}, types).val);
-		} else if (unary and (curr.isReflexive()
-			or (not rules and curr.isCommutative()))) {
-			// replace reflexive expressions
-			// cout << "found reflex " << curr.op() << " = " << curr.operands[0] << endl;
+		} else if (unary and curr.isReflexive() and (not rules or not curr.isAssociative())) {
+			// Associative rule patterns can capture a group of inputs.
 			step.set(curr.op(), curr.operands[0]);
 		} else if (comparable) {
 			for (size_t candidate : candidates) {

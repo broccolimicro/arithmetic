@@ -95,8 +95,7 @@ step independently. These changes do not depend on sync.
 
 [ ] Support contiguous groups in input order before registering an
     associative-only operator. Test full and partial matches.
-[ ] Separate single-input cleanup from commutativity. Preserve elastic
-    rule patterns. Enable symmetric sorting and matching for binary equality and
+[ ] Enable symmetric sorting and matching for binary equality and
     inequality. Verify nested comparisons retain their structure.
 
 4. Complete the type system

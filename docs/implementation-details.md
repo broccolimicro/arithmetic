@@ -56,7 +56,8 @@ can miss a refreshed or cleared `memberIndex`.
 
 ## Operand cache storage
 
-The [operand cache](type-checker.md#operand-signature-cache)
+During the transition to [producer-owned signatures](type-checker.md#signature-ownership),
+the current implementation still caches expression signatures. The [operand cache](type-checker.md#signature-ownership)
 stores variable and expression signatures in `Operand::cnst.signature`.
 Read them through `Operand::signature()`. This accessor returns a copy.
 For unbound scalar literals it derives the kind from the payload tag,

@@ -49,8 +49,8 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
   [implementation details](docs/implementation-details.md).
   Check [operation coverage](docs/type-checker.md#operation-coverage)
   against the current dispatch and TODO section 4.
-- For operand signature caching, review the
-  [cache invariants](docs/type-checker.md#operand-signature-cache),
+- For signature ownership, review the
+  [ownership and invalidation](docs/type-checker.md#signature-ownership),
   [storage and writeback](docs/implementation-details.md#operand-cache-storage) and
   [input encodings](docs/evaluation.md#input-encodings).
   Check implementation progress in [TODO](TODO) sections 4.2 and 4.3.

@@ -101,8 +101,8 @@ semantic fixes and new operator support.
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Verify cached signatures after graph edits (4.2), then use
-   the cache for fixed-width shifts (4.3).
+1. Move result signatures to operations and verify graph edits (4.2),
+   then use checked input encodings for fixed-width shifts (4.3).
 2. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
 3. Extend operator and aggregate coverage (4.3). Integrate specialization,
@@ -111,20 +111,31 @@ Recommended order
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+See "Signature ownership" in docs/type-checker.md for the agreed design.
+
+[ ] Add Operation::signature and include it in identity. Test two unchecked
+    operations, checked versus unchecked and distinct checked families.
+    Check Operation equality and areSame(Expression, Expression) separately.
+    Audit ordering and avoid comparing empty signatures.
+[ ] Write checked results on surviving operations and inserted casts.
+    Read EXPR signatures through the producer, including remapped roots.
+    Remove EXPR cache writes and tidy's signature copying on redirects.
+    Cover shared uses, root-only duplicates, folding and checkRoot.
 [ ] Preserve the selected family when sorting checked ADD and MULTIPLY
-    operands (T11). Test reversed UID order with identical encodings
+    operands (T11). Recompute the encoding with the previous result ID as
+    family selector. Test reversed UID order with identical encodings
     from different families. Verify the selected ID after rechecking.
 [ ] Propagate safe narrowing through all consumers and live roots (T11).
     Follow "Narrowing a checked expression" in docs/numeric-inference.md.
-    Test the eleven-bit nested sum and ten-bit flat sum. Compare cached
+    Test the eleven-bit nested sum and ten-bit flat sum. Compare producer
     IDs and encoding fields against fresh inference after cleanup.
 [ ] Restore the original encoding only at uses that need it. Test one
     shared sum feeding arithmetic, a direct shift and shifts through
     existing implicit and explicit casts. Verify no stacked casts, no
     duplicated producer and unchanged results. Cover inverse rounding
     when available. Decline rewrites when safety cannot be established.
-[ ] Define the recheck boundary for semantic edits through apply,
-    substitute, extract and replace. Include changed UIDs, unchanged
+[ ] Invalidate affected producers and downstream results for type-changing
+    edits through apply, substitute, extract and replace. Include changed UIDs, unchanged
     producer indices, shared consumers and roots held by the caller.
     Check resolved calls and casts before assuming rechecking can
     reselect an overload or recover discarded template arguments.

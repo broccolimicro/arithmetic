@@ -6,7 +6,7 @@ A root that used to point to an addition may now hold its sum directly.
 
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker
-caches [input signatures](#operand-signature-cache) on the updated graph
+caches [input signatures](#signature-ownership) on the updated graph
 alongside the IDs, member positions and conversions needed for execution.
 
 ## Entry points
@@ -59,46 +59,53 @@ cycles produce internal diagnostics. Shared dependencies reuse the first
 result, including an empty signature from a failed check. This avoids
 repeating the same diagnostic. The checker skips unreachable operations.
 
-## Operand signature cache
+## Signature ownership
 
-After a successful check, use `operand.signature()` on the updated graph
-to inspect a data input or root without repeating inference. The checker
-still returns only root signatures. Evaluation does not yet consume the
-cache. [Type-preserving renumbering](expressions.md#transform-an-expression)
-keeps valid caches. After a semantic edit, recheck before relying on the
-cache. Rechecking alone cannot restore a type family changed by sorting
-or the template arguments discarded during overload selection. See
-[cleanup limits](rewriting.md) and T11 in [BUGS](../BUGS).
+**Agreed design, migration pending.** Each checked operation owns its
+result in `Operation::signature`. An `EXPR` operand stores only the index
+of its producer. Every use, including a root held by the caller, reads
+the signature from that operation through the containing graph.
+Never cache a second copy on the expression reference.
 
-For example, if `a` and `b` are both `uint<8>`, the sum in
-`(a + b) * a` needs nine bits. Inspect the first input of the
-multiplication to find `uint<9>`, even when the runtime sum fits
-in eight bits.
+For example, in `(a + b) * a` with two unsigned eight-bit inputs,
+the addition owns the nine-bit result. The first input of the
+multiplication points to the addition. If another consumer needs a
+conversion, its `CAST` owns the target signature and points to the
+same addition. A folded constant carries its own signature. A variable
+still gets its type from its declaration and can cache it locally.
 
-- Before checking, variable and expression caches may be empty. On
-  every check, use the [authoritative sources](#looking-up-an-operand-signature)
-  above. Ignore previous variable and expression caches.
-- After a successful check, every reachable data operand and every
-  returned data root carries its inferred signature. Include bare roots,
-  folded literals and unconstrained runtime results. An unconstrained
-  signature still records a kind. Labels are metadata, outside this rule.
-- Each reference to a shared producer carries the producer's signature.
-  When a use requires conversion, the input to the inserted `CAST` keeps
-  that signature and the reference to its output carries the target
-  signature. Apply the same rule when `checkRoot` inserts a cast.
-- Variable and expression identity and ordering depend on operand kind
-  and index. Ignore cached signatures there. Preserve the existing
-  signature-sensitive comparison of constants.
-- Graph edits must preserve valid signatures or invalidate affected
-  operands and downstream results, including roots. Recheck invalidated
-  graphs before any consumer relies on the cache.
-- Planned [encoding-sensitive evaluation](evaluation.md#input-encodings)
-  will use checked operand signatures. Runtime values can carry stale
-  signatures. No dynamic type checking
-  or registry lookup is needed to recover an input encoding.
+### Operation identity
 
-See [cache storage and writeback](implementation-details.md#operand-cache-storage)
-for how this fits the existing graph traversal.
+Include the result signature in operation equality, ordering and duplicate
+elimination. Otherwise sorting `x + y` and `y + x` could merge results
+from different type families. Compare signature presence first. A checked
+operation differs from an unchecked one. Two unchecked operations retain
+structural comparison. Never compare two empty signatures directly.
+For two checked operations use [signature identity](types.md#compare-signatures).
+References still compare by kind and index.
+
+### Rechecking and invalidation
+
+- On first inference select the [numeric family](numeric-inference.md#choosing-a-type-family)
+  before sorting. A type-preserving rewrite retains that selection.
+  Recompute the required encoding from the updated inputs and resolve
+  the specialization in the retained family. This permits full operand
+  sorting for canonical comparison and adjacent constant folding.
+- When a substitution changes input types, invalidate the affected
+  operation and all dependent results. Infer them afresh, including
+  family selection. A type-preserving renumbering keeps the producer's
+  signature intact. Rechecking cannot recover discarded call parameters.
+- Follow the [narrowing rules](numeric-inference.md#narrowing-a-checked-expression)
+  for shared consumers, existing casts and observable outputs.
+
+### Current implementation
+
+Today `operand.signature()` reads a [reference cache](implementation-details.md#operand-cache-storage)
+on both variables and expressions. During checking, temporary vectors
+supply the [current input signatures](#looking-up-an-operand-signature).
+The checker returns only root signatures. Evaluation does not yet consume
+the cache. Cleanup can leave stale signatures or change type families
+(T11 in [BUGS](../BUGS)). See [TODO](../TODO) section 4.2 for migration.
 
 ## Operation coverage
 

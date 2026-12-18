@@ -52,8 +52,8 @@ from the surviving producer. Unchecked duplicates can still merge.
 For example, two checked copies of `x + x` for an unsigned eight-bit
 `x` share one operation with a nine-bit result. Sorting checked sums and
 products preserves their families on recheck, so `x + y` and `y + x`
-remain distinct if their original families differ. Flattening can still
-leave a stale width (T11 in [BUGS](../BUGS)).
+remain distinct if their original families differ. Rechecking a flattened
+sum retains its existing width when it still covers every required value.
 See [narrowing a checked expression](numeric-inference.md#narrowing-a-checked-expression)
 for when a smaller intermediate is safe and where to preserve the original encoding.
 
@@ -81,9 +81,8 @@ Introduce a separate `ASSOCIATIVE` property when an operator needs one
 transformation without the other.
 
 The shared flag alone cannot guarantee that cleanup preserves a checked
-expression. Flattening can change an inferred width (T11), and the current
-evaluator can round differently after regrouping real operands (R04).
-See [BUGS](../BUGS) for examples.
+expression. The current evaluator can round differently after regrouping
+real operands (R04 in [BUGS](../BUGS)).
 
 ## Write a directed rule
 

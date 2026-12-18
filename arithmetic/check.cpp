@@ -513,36 +513,51 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	Mapping<Operand> replacements(Operand::undef(), true);
 	std::vector<Signature> expressions;
 	// A failed operation has an empty signature but has already been checked.
-	std::vector<bool> checked;
+	enum Status { Unchecked, Checked, Changed };
+	std::vector<Status> status;
 	for (UpIterator it(operations, roots); not it.done(); ++it) {
 		size_t index = it.stack.back();
 		if (index >= expressions.size()) {
 			expressions.resize(index + 1, Signature(Signature::UNKNOWN));
-			checked.resize(index + 1, false);
+			status.resize(index + 1, Unchecked);
 		}
-		if (checked[index]) {
+		if (status[index] != Unchecked) {
 			continue;
 		}
 		const Operation *op = operations.getExpr(index);
 		if (op != nullptr) {
 			bool ready = true;
+			bool inputChanged = false;
 			for (const Operand &arg : op->operands) {
-				if (arg.isExpr() and (arg.index >= checked.size() or not checked[arg.index])) {
+				if (not arg.isExpr()) continue;
+				if (arg.index >= status.size() or status[arg.index] == Unchecked) {
 					internal("", "cyclic expression at operation " + std::to_string(index), __FILE__, __LINE__);
 					ready = false;
 					break;
 				}
+				inputChanged |= status[arg.index] == Changed;
 			}
 			Operation curr = *op;
+			Signature previous = op->signature;
 			if (ready) {
-				expressions[index] = checkOperation(operations, curr, *op, variables, expressions, types, caller, replacements);
+				if (inputChanged and previous.isConcrete() and previous.isNumeric()) {
+					// Keep the original edges for lookup but discard the previous family.
+					Operation fresh = curr;
+					fresh.signature = Signature(Signature::UNKNOWN);
+					expressions[index] = checkOperation(operations, curr, fresh, variables, expressions, types, caller, replacements);
+				} else {
+					expressions[index] = checkOperation(operations, curr, *op, variables, expressions, types, caller, replacements);
+				}
+			}
+			if (previous.empty() or expressions[index].empty() or previous != expressions[index]) {
+				status[index] = Changed;
 			}
 			// Write back the copy even on failure to clear a previous result.
 			curr.signature = expressions[index];
 			operations.setExpr(curr);
 		}
 		// UpIterator diagnoses missing operations before yielding their indices.
-		checked[index] = true;
+		if (status[index] == Unchecked) status[index] = Checked;
 	}
 
 	std::vector<Signature> results;

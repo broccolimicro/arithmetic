@@ -91,7 +91,7 @@ when the source is constant. Keep the guard on the destination.
 ---------------------------
 
 See docs/type-checker.md for implemented operations, docs/implementation-details.md
-for checked graph layouts and BUGS T01, T02, T04, T08 and T11 for known discrepancies.
+for checked graph layouts and BUGS T01, T02, T04 and T08 for known discrepancies.
 The section numbers group related work. Synchronization work in sections
 1-3 can proceed independently of the current type checker.
 
@@ -113,11 +113,8 @@ Recommended order
 
 See "Signature ownership" in docs/type-checker.md for the agreed design.
 
-[ ] Settle how ordinary rechecking handles a sufficient wider signature
-    after cleanup (T11). See proposals/numeric-lowering.md. Test cleanup
-    without a numeric registry and rechecking without optimization.
 [ ] Implement optional bottom-up narrowing separately from tidy. Propagate
-    safe narrowing through all consumers and live roots (T11).
+    safe narrowing through all consumers and live roots.
     Follow "Narrowing a checked expression" in docs/numeric-inference.md.
     Test the eleven-bit nested sum and ten-bit flat sum. After narrowing,
     compare producer IDs and encodings with fresh inference in the same family.

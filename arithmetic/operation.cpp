@@ -417,17 +417,19 @@ Signature Operation::resolveNumeric(Signature encoding, const vector<Signature> 
 		return encoding;
 	}
 
-	int family = args.front().id;
-	// Sorting may have moved the operand that originally selected the family.
-	if (isCommutative() and signature.isNumeric() and signature.isConcrete()) {
-		family = signature.id;
-		for (size_t i = 0; i < operands.size(); ++i) {
-			if (operands[i].isVar() and operands[i].cnst.signature.id != args[i].id) {
-				family = args.front().id;
-				break;
-			}
+	bool reuse = signature.isConcrete() and signature.kind == encoding.kind and signature.isScalar();
+	for (size_t i = 0; reuse and i < operands.size(); ++i) {
+		if (operands[i].isVar() and operands[i].cnst.signature.id != args[i].id) {
+			reuse = false;
 		}
 	}
+	// Rechecking verifies the existing encoding. Narrowing is a separate optimization.
+	if (reuse and signature.accommodates(encoding)) {
+		return signature;
+	}
+
+	// Sorting may have moved the operand that originally selected the family.
+	int family = reuse and isCommutative() ? signature.id : args.front().id;
 	if (types.empty()) {
 		internal("", "cannot resolve numeric result without a type registry", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);

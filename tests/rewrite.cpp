@@ -40,6 +40,54 @@ void verifyRewrite(const RuleSet &rules) {
 	}
 }	
 
+TEST(Rewrite, OrderingAndGroupingFlagsAreIndependent) {
+	Operator ordered("", "", "", "", Operator::ASSOCIATIVE);
+	EXPECT_TRUE(ordered.associative);
+	EXPECT_FALSE(ordered.commutative);
+	Operator symmetric("", "", "", "", Operator::COMMUTATIVE);
+	EXPECT_TRUE(symmetric.commutative);
+	EXPECT_FALSE(symmetric.associative);
+
+	Operation::loadOperators();
+	for (auto func : {Operation::SUBTRACT, Operation::EQUAL, Operation::NOT_EQUAL}) {
+		Operation op(func, vector<Operand>{});
+		EXPECT_FALSE(op.isCommutative());
+		EXPECT_FALSE(op.isAssociative());
+	}
+}
+
+TEST(Rewrite, FlattenAndSortAssociativeCommutativeOperators) {
+	Expression x = Expression::varOf(0);
+	Expression y = Expression::varOf(1);
+	Expression z = Expression::varOf(2);
+	for (auto func : {Operation::ADD, Operation::MULTIPLY,
+			Operation::WIRE_AND, Operation::WIRE_OR, Operation::WIRE_XOR,
+			Operation::BOOLEAN_AND, Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR}) {
+		SCOPED_TRACE(func);
+		Expression inner(func, vector<Expression>{z, x});
+		Expression expr(func, vector<Expression>{y, inner});
+		expr.tidy();
+		ASSERT_TRUE(expr.top.isExpr());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_TRUE(op.isAssociative());
+		EXPECT_TRUE(op.isCommutative());
+		ASSERT_EQ(op.operands.size(), 3u);
+		for (size_t i = 0; i < 3; ++i) {
+			EXPECT_TRUE(op.operands[i] == Operand::varOf(i));
+		}
+	}
+}
+
+TEST(Rewrite, RuleCleanupKeepsSingleInputPatterns) {
+	Expression expr(Operation::ADD, vector<Operand>{Operand::varOf(0)});
+	auto mapping = arithmetic::tidy(expr.sub, {expr.top}, TypeSet(), true);
+	expr.top = mapping.map(expr.top);
+	ASSERT_TRUE(expr.top.isExpr());
+	EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::ADD);
+	expr.tidy();
+	EXPECT_TRUE(expr.top == Operand::varOf(0));
+}
+
 TEST(Rewrite, Basic) {
 	verifyRewrite(rewriteSimple());
 }

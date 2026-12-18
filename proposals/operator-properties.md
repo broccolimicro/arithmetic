@@ -4,19 +4,7 @@ The [rewrite guide](../docs/rewriting.md#sorting-and-regrouping) defines
 the properties. This plan covers the changes to cleanup, matching and
 folding. Each step has a separate verification target in [TODO](../TODO).
 
-## 1. Split the flags without changing existing results
-
-Add `Operator::ASSOCIATIVE` and `Operation::isAssociative()` alongside
-the existing commutativity flag and accessor. Start with both flags on
-addition, multiplication and the wire and Boolean AND, OR and XOR gates.
-
-Use associativity for same-operator flattening in graph `tidy()`. Keep
-sorting in `Operation::tidy()` and numeric family retention on
-`isCommutative()`. Audit single-input cleanup separately. Preserve elastic
-patterns in rule mode and avoid introducing a new unary identity when
-adding a flag. Check existing sorting, flattening and type-family tests.
-
-## 2. Match only legal operand groups
+## 1. Match only legal operand groups
 
 In `search()`, choose candidate positions using the pattern operator's
 properties. The current `PartitionIterator` permits arbitrary assignments
@@ -40,7 +28,7 @@ still admits both orders. Exercise a ternary or call with distinct inputs
 and verify that no positions are skipped or exchanged. Check partial
 addition matches and replacement of the selected group (R05).
 
-## 3. Preserve evaluation order when folding constants
+## 2. Preserve evaluation order when folding constants
 
 A single `SUBTRACT(x, 3, 2)` means `(x - 3) - 2`. At `x = 10` the result
 must remain 5 through cleanup (R06). Folding the trailing pair as
@@ -53,7 +41,11 @@ interior run independently. Follow the existing structured-operation
 rules. Compare evaluation before and after cleanup, including a fully
 constant subtraction and an addition with adjacent constants.
 
-## 4. Enable symmetric comparisons
+## 3. Enable symmetric comparisons
+
+First separate single-input cleanup from commutativity. Preserve elastic
+patterns in rule mode and ordinary single-input collapse for the existing
+gates, addition and multiplication. A comparison has no unary identity.
 
 Mark intrinsic `EQUAL` and `NOT_EQUAL` commutative only. Check both
 matching orders, canonical sorting and duplicate elimination. Keep

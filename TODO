@@ -93,14 +93,13 @@ when the source is constant. Keep the guard on the destination.
 See docs/rewriting.md and proposals/operator-properties.md. Review each
 step independently. These changes do not depend on sync.
 
-[ ] Add ASSOCIATIVE and isAssociative(). Separate flattening from sorting.
-    Retain current operator behavior and test the existing flag assignments.
 [ ] Fix BUGS R05. Match by position and exact arity by default. Allow
     permutations and grouping independently. Test structured inputs,
     partial matches and elastic patterns.
 [ ] Fix BUGS R06. Preserve left-to-right constant evaluation when
     regrouping is unsafe. Test mixed and fully constant inputs.
-[ ] Enable symmetric sorting and matching for binary equality and
+[ ] Separate single-input cleanup from commutativity. Preserve elastic
+    rule patterns. Enable symmetric sorting and matching for binary equality and
     inequality. Verify nested comparisons retain their structure.
 
 4. Complete the type system

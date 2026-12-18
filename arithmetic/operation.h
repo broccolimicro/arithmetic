@@ -17,6 +17,7 @@ struct Operator {
 		COMMUTATIVE = 1,
 		REFLEXIVE = 2,
 		STRUCTURED = 4,
+		ASSOCIATIVE = 8,
 	};
 
 	string prefix;
@@ -25,6 +26,7 @@ struct Operator {
 	string postfix;
 
 	bool commutative;
+	bool associative;
 	bool reflexive;
 	bool structured;
 
@@ -123,6 +125,7 @@ struct Operation {
 	// Compare operator, arity and result identity before comparing operands.
 	bool sameOperator(const Operation &other) const;
 	bool isCommutative() const;
+	bool isAssociative() const;
 	bool isReflexive() const;
 	bool isStructured() const;
 	bool isCall() const;

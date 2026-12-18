@@ -745,7 +745,7 @@ static bool failedInvocationInput(const Operation &original, const Operation &ma
 // 2. remove reflexive operations
 // 3. remove unitary commutative operations (if not rules)
 // 4. remove dangling operations
-// 5. merge successive commutative operations
+// 5. flatten nested associative operations
 // 6. sort operands into a canonical order for commutative operations
 Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, bool rules, bool requireConcrete) {
 	// Start from the top and do depth first search. That zips up the graph for
@@ -772,7 +772,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		Mapping<Operand> step(Operand::undef(), true);
 		bool squish = false;
 
-		// flatten/squish unnecessary hierarchy of commutative operations
+		// Flatten nested applications of the same associative operator.
 		for (int i = (int)curr.operands.size()-1; i >= 0; i--) {
 			Operand &op = curr.operands[i];
 			if (op.isExpr()) {
@@ -780,7 +780,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 			}
 			if (op.isExpr()) {
 				auto opExpr = expr.getExpr(op.index);
-				if (curr.isCommutative() and opExpr->func == curr.func) {
+				if (curr.isAssociative() and opExpr->func == curr.func) {
 					curr.operands.erase(curr.operands.begin() + i);
 					curr.operands.insert(curr.operands.begin() + i, opExpr->operands.begin(), opExpr->operands.end());
 					squish = true;

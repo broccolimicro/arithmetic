@@ -40,7 +40,7 @@ operation index must account for that change.
 ## What cleanup does
 
 The [graph cleanup pass](../arithmetic/algorithm.cpp) follows dependencies
-from the supplied roots. It flattens compatible nested commutative operations,
+from the supplied roots. It flattens compatible nested associative operations,
 removes redundant operations, shares identical computations, and discards
 unreachable operations. Keep the graph acyclic and supply every root that
 must survive cleanup.
@@ -92,9 +92,16 @@ order and coverage. Without associativity, match the full arity, permitting
 permutations only for commutative operators. A single-input identity
 requires its own justification. Neither property alone implies it.
 
-**Current implementation.** Cleanup still uses `COMMUTATIVE` for both
-sorting and flattening. Equality and inequality currently have neither
-optimization. The matcher can reverse subtraction operands, and adjacent
+**Current implementation.** Graph cleanup uses `isAssociative()` to flatten
+nested operations. Local cleanup uses `isCommutative()` to sort operands.
+Addition, multiplication and the wire and Boolean AND, OR and XOR gates
+have both properties. Equality and inequality currently have neither.
+
+Outside rule mode, cleanup still uses commutativity as a shortcut for
+collapsing single-input patterns. This works for the current set of
+commutative operators. It must be separated before adding comparisons.
+
+The matcher can reverse subtraction operands, and adjacent
 constant folding can regroup subtraction incorrectly. See R05 and R06 in
 [BUGS](../BUGS) and the [implementation plan](../proposals/operator-properties.md).
 

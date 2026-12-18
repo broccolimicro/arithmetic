@@ -11,6 +11,7 @@ index_vector<Operator> Operation::operators;
 
 Operator::Operator() {
 	commutative = false;
+	associative = false;
 	reflexive = true;
 }
 
@@ -20,6 +21,7 @@ Operator::Operator(string prefix, string trigger, string infix, string postfix, 
 	this->infix = infix;
 	this->postfix = postfix;
 	this->commutative = (flags & COMMUTATIVE) != 0;
+	this->associative = (flags & ASSOCIATIVE) != 0;
 	this->reflexive = (flags & REFLEXIVE) != 0;
 	this->structured = (flags & STRUCTURED) != 0;
 }
@@ -97,15 +99,15 @@ void Operation::loadOperators() {
 
 		set(OpType::VALIDITY, Operator("valid(", "", "", ")"));
 		set(OpType::WIRE_NOT, Operator("~", "", "", ""));
-		set(OpType::WIRE_OR, Operator("", "", "|", "", Operator::COMMUTATIVE));
-		set(OpType::WIRE_AND, Operator("", "", "&", "", Operator::COMMUTATIVE));
-		set(OpType::WIRE_XOR, Operator("", "", "^", "", Operator::COMMUTATIVE));
+		set(OpType::WIRE_OR, Operator("", "", "|", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::WIRE_AND, Operator("", "", "&", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::WIRE_XOR, Operator("", "", "^", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
 
 		set(OpType::TRUTHINESS, Operator("true(", "", "", ")"));
 		set(OpType::BOOLEAN_NOT, Operator("!", "", "", ""));
-		set(OpType::BOOLEAN_OR, Operator("", "", "||", "", Operator::COMMUTATIVE));
-		set(OpType::BOOLEAN_AND, Operator("", "", "&&", "", Operator::COMMUTATIVE));
-		set(OpType::BOOLEAN_XOR, Operator("", "", "^^", "", Operator::COMMUTATIVE));
+		set(OpType::BOOLEAN_OR, Operator("", "", "||", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::BOOLEAN_AND, Operator("", "", "&&", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::BOOLEAN_XOR, Operator("", "", "^^", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
 
 		set(OpType::EQUAL, Operator("", "", "==", ""));
 		set(OpType::NOT_EQUAL, Operator("", "", "!=", ""));
@@ -122,9 +124,9 @@ void Operation::loadOperators() {
 
 		set(OpType::SHIFT_LEFT, Operator("", "", "<<", ""));
 		set(OpType::SHIFT_RIGHT, Operator("", "", ">>", ""));
-		set(OpType::ADD, Operator("", "", "+", "", Operator::COMMUTATIVE));
+		set(OpType::ADD, Operator("", "", "+", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
 		set(OpType::SUBTRACT, Operator("", "", "-", ""));
-		set(OpType::MULTIPLY, Operator("", "", "*", "", Operator::COMMUTATIVE));
+		set(OpType::MULTIPLY, Operator("", "", "*", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
 		set(OpType::INTDIV, Operator("", "", "/", ""));
 		set(OpType::INTMOD, Operator("", "", "%", ""));
 
@@ -334,6 +336,13 @@ void Operation::set(int func, vector<Operand> args) {
 bool Operation::isCommutative() const {
 	if (func >= 0 and func < (int)Operation::operators.size()) {
 		return Operation::operators[func].commutative;
+	}
+	return false;
+}
+
+bool Operation::isAssociative() const {
+	if (func >= 0 and func < (int)Operation::operators.size()) {
+		return Operation::operators[func].associative;
 	}
 	return false;
 }

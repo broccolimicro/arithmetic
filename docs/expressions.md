@@ -254,7 +254,7 @@ Choose the operation according to what should change.
 
 Use `applyVars` and `applyExprs` for type-preserving renumbering. Move
 each declaration or producer with its index. Valid references keep their
-[cached signatures](type-checker.md#operand-signature-cache), including
+[cached signatures](type-checker.md#signature-ownership), including
 when `offsetExpr` shifts indices or `append` imports a graph. A mapping
 to the undefined sentinel clears the affected reference's signature.
 If a new UID denotes a different type, treat the edit as a substitution

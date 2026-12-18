@@ -27,9 +27,12 @@ The `types` and `caller` arguments are optional where shown. Pass a
 
 Today the operation evaluators collect values and pass them to static
 helpers that cannot see the original operands. The checker populates the
-[operand cache](type-checker.md#operand-signature-cache).
+[operand cache](type-checker.md#signature-ownership).
 Passing those encodings to both constant folding and runtime evaluation
-is still planned.
+is still planned. Under the [agreed design](type-checker.md#signature-ownership),
+resolve an expression input through its producer while the graph is
+available. Runtime payload signatures can be stale. Avoid runtime type
+checking or registry lookup to reconstruct an encoding.
 
 | Operation | What the evaluator needs |
 | --- | --- |

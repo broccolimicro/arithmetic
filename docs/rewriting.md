@@ -49,7 +49,7 @@ Duplicate elimination assumes structurally identical operations in a
 correctly checked graph have the same result signature. Conversions
 at individual uses are explicit casts. When `tidy` redirects an input
 or a supplied root to a shared producer, it preserves the reference's
-[cached signature](type-checker.md#operand-signature-cache) in the
+[cached signature](type-checker.md#signature-ownership) in the
 returned mapping. Unchecked duplicates can still merge.
 
 For example, two checked copies of `x + x` for an unsigned eight-bit

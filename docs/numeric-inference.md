@@ -119,11 +119,15 @@ failure. The inferred width can exceed the evaluator's storage. Negating
 
 ### Choosing a type family
 
-Use the ID of the **leftmost concrete numeric operand** to ask the host
+On initial inference, use the ID of the **leftmost concrete numeric operand** to ask the host
 for a specialization supporting the inferred encoding. When mixed inputs are supported, both
 `1 + x` and `x + 1` will use the ID of `x`. The registry can distinguish families with
 identical encodings and select a signed counterpart for subtraction.
-See the [numeric specialization](call-resolution.md#numeric-specialization).
+For a checked operation, the [agreed ownership rules](type-checker.md#signature-ownership)
+retain the family through sorting. Use the previous result ID as the
+family argument to [numeric specialization](call-resolution.md#numeric-specialization)
+when recomputing the encoding. The current checker still selects from
+operand order on every check (T11).
 
 When all operands are unconstrained, retain their common unconstrained
 kind. Mixing unconstrained integers and reals requires an explicit cast.

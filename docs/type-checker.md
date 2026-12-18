@@ -318,7 +318,9 @@ For example, `call("foo", {x}, {width})` with `width = 7 + 1` and a
 Boolean variable `x` can resolve to term 17. After `termOutputs(17)`
 returns one signature, the checker stores `[TERM(17), x]` and clears
 `numParams`. A member receiver stays first among the runtime operands.
-Rechecking queries the outputs by ID without selecting an overload again.
+The checker [binds runtime arguments](call-resolution.md#resolve-a-call-and-query-its-outputs)
+using `termInputs(17)`. Rechecking queries inputs and outputs by ID
+without selecting an overload again.
 
 A zero-input call such as `ready()` can produce a value. Using a term
 with zero outputs in an expression is a compiler error. Tuple results

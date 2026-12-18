@@ -377,7 +377,39 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 		return Signature(Signature::UNKNOWN);
 	}
 	if (isCall() or func == CAST) {
-		return resolveCall(original, variables, expressions, types);
+		Signature result = resolveCall(original, variables, expressions, types);
+		if (result.empty() or func == IDENTITY or isIntrinsicCast()) {
+			return result;
+		}
+
+		// Resolution removes template arguments and adds a term ID to constructors.
+		// Read types from the original edges, but bind at the final execution positions.
+		size_t first = argumentOffset();
+		size_t originalFirst = original.argumentOffset();
+		vector<Signature> inputs = types.termInputs(termId());
+		Signature failed(Signature::UNKNOWN);
+		if (inputs.size() != operands.size() - first) {
+			internal("", "wrong input count for " + to_string(), __FILE__, __LINE__);
+			return failed;
+		}
+		for (size_t i = 0; i < inputs.size(); ++i) {
+			if (inputs[i].empty()) {
+				internal("", "missing input signature for " + to_string(), __FILE__, __LINE__);
+				return failed;
+			}
+			Signature source = original.operands[originalFirst + i].getSignature(variables, expressions);
+			if (source.isUnconstrained() and inputs[i].isConcrete()) {
+				source = bindOperand(*this, first + i, source, inputs[i], types, casts);
+			}
+			if (source.empty()) {
+				return failed;
+			}
+			if (source != inputs[i]) {
+				error("", "type mismatch at input " + std::to_string(i) + " of " + to_string(), __FILE__, __LINE__);
+				return failed;
+			}
+		}
+		return result;
 	}
 
 	// A type identifier carries its specialization ID, but is not a data instance.
@@ -540,9 +572,8 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 	}
 	curr.cacheInputs(variables);
 	if (call) {
-		return foldCheckedCall(curr, result, types, caller, replacements);
-	}
-	if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
+		result = foldCheckedCall(curr, result, types, caller, replacements);
+	} else if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
 		Value value = foldCheckedConstant(curr, result, types);
 		if (value.isUndef()) {
 			curr = original;

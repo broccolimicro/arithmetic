@@ -98,7 +98,8 @@ copy. It finishes validation before calling `pushExpr`, which can move
 operations in storage. It writes the copy back with `setExpr` at the
 same index. Other consumers and roots keep their original edges.
 
-For equality, inequality and typed array elements, `bindOperand` records
+For equality, inequality, ternary branches, typed array elements and
+structure fields, `bindOperand` records
 each runtime conversion while checking the consumer. If a later operand
 fails, no cast has been inserted. On a second pass the checked cast
 already supplies the concrete signature, so the checker leaves it alone.

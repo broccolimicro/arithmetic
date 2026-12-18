@@ -28,7 +28,8 @@ read() ──┬── original root
          └── CAST fixed<16> ── comparison with wide
 ```
 
-This works for equality, inequality, ternary branches and typed array elements. The
+This works for equality, inequality, ternary branches, typed array elements
+and structure fields. The
 [implementation guide](implementation-details.md#inserting-implicit-casts)
 explains how the checker edits the graph. A separate
 [root conversion helper](type-checker.md#checking-a-root-in-the-sublanguage)

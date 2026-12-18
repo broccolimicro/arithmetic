@@ -590,6 +590,23 @@ selection in dependency order. In `a.b.c`, the signature of `b` determines
 which layout supplies `c`. The evaluator uses the saved positions to
 [preserve writable references](evaluation.md#member-selection).
 
+### Construct a named structure
+
+`construct("Point", {x, y})` assigns the first expression to the first
+declared field and the second expression to the second field. This is
+positional construction. It does not call a conversion constructor.
+
+During `checkTypes`, the host resolves `Point` with an empty parameter
+list. The checker requires a named scalar structure and exactly
+`memberCount(id)` fields. An empty structure takes no arguments.
+For each field, `memberType(id, i)` supplies the expected signature.
+Concrete inputs must match exactly, including array bounds. An
+unconstrained input [binds at that use](contextual-inference.md).
+
+Checking replaces the leading label with a resolved type identifier.
+Rechecking uses that ID to validate the fields again without repeating
+name lookup. Constant folding and runtime evaluation both retain the ID.
+
 ### Construct a homogeneous array
 
 Pass the declared element signature first, even for an empty array.

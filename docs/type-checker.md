@@ -139,13 +139,14 @@ onto each temporary argument before dispatch.
 | [Shifts](numeric-inference.md#shifts) | Preserve the concrete binary input encoding. Require a scalar integer count and reject known negative counts after folding. |
 | [Ternary selection](types.md#infer-a-ternary-result) | Require a scalar Boolean condition and check both branches before folding. |
 | [Member](types.md#resolve-a-member-of-a-known-type) | Resolve the label in the receiver's layout and cache its position. |
+| [Named structure](types.md#construct-a-named-structure) | Resolve the type, check arity and bind fields in declaration order. |
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |
 | [Index](types.md#index-an-array-signature) or [slice](types.md#slice-an-array-signature) | Check integer indices and known bounds. A slice requires a constant length. |
 | [Cast](#casts-today-and-planned-work) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
 **Limits.** Graph checking still lacks concrete division and remainder, truthiness,
-inverse, structure construction and tuple results. Unsupported operations
+inverse and tuple results. Unsupported operations
 report internal failures. See [numeric inference](numeric-inference.md) for
 the planned arithmetic rules and [TODO](../TODO) for remaining work.
 
@@ -224,7 +225,8 @@ name. Boolean and wire casts use the [value conversions](../arithmetic/value.cpp
 selected by signature kind. Only unchecked label casts use name dispatch.
 [Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
 [Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
-covers equality, inequality, ternary branches and typed array elements. Use `checkRoot` for a
+covers equality, inequality, ternary branches, typed array elements
+and structure fields. Use `checkRoot` for a
 statement destination.
 
 ## Checking a root in the sublanguage
@@ -339,8 +341,7 @@ also checks eligibility. Runtime dispatch is unaffected.
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry
 lookup. Anonymous structures and named structures without a resolved ID
-still report an internal failure. Checking the `STRUCT` construction
-operation and validating its fields remain separate work.
+still report an internal failure.
 
 ### Inline folding during traversal
 

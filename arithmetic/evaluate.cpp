@@ -31,6 +31,16 @@ static Value intrinsicCast(const Value &target, Value source) {
 	return cast(target.sval, source);
 }
 
+static bool validStructTarget(const Value *target) {
+	if (target == nullptr or target->type != Value::TYPE or target->sval.empty()
+		or target->signature.kind != Signature::TYPE or not target->signature.isConcrete()
+		or not target->signature.isScalar()) {
+		internal("", "expected a resolved structure type before evaluation", __FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
 static bool validCall(const Value *target, bool missingReceiver, bool missingCaller) {
 	if (target == nullptr or target->type != Value::TERM or target->signature.kind != Signature::TERM
 		or target->signature.empty()) {
@@ -371,20 +381,16 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		}
 		printf("internal:%s:%d: index operator expected 2 or 3 operands, found %zu\n", __FILE__, __LINE__, args.size());
 		return Value::X();
-	} else if (func == Operation::STRUCT) { // concat arrays
-		if (args.empty()) {
-			printf("internal:%s:%d: struct ({}) operator expected type name\n", __FILE__, __LINE__);
-			return Value::X();
-		}
-		if (args[0].val.type != Value::LABEL) {
-			printf("internal:%s:%d: struct ({}) operator expected string name, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
-			return Value::X();
+	} else if (func == Operation::STRUCT) {
+		const Value *target = args.empty() ? nullptr : &args.front().val;
+		if (not validStructTarget(target)) {
+			return Value::undef();
 		}
 		vector<Value> arr;
 		for (size_t i = 1; i < args.size(); i++) {
 			arr.push_back(args[i].val);
 		}
-		return Value::structOf(args[0].val.sval, arr);
+		return Value::structOf(target->sval, arr, target->signature.id);
 	} else if (func == Operation::MEMBER) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
@@ -745,20 +751,16 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		}
 		printf("internal:%s:%d: index operator expected 2 or 3 operands, found %zu\n", __FILE__, __LINE__, args.size());
 		return Value::X();
-	} else if (func == Operation::STRUCT) { // concat arrays
-		if (args.empty()) {
-			printf("internal:%s:%d: struct ({}) operator expected type name\n", __FILE__, __LINE__);
-			return Value::X();
-		}
-		if (args[0].type != Value::LABEL) {
-			printf("internal:%s:%d: struct ({}) operator expected type name, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
-			return Value::X();
+	} else if (func == Operation::STRUCT) {
+		const Value *target = args.empty() ? nullptr : &args.front();
+		if (not validStructTarget(target)) {
+			return Value::undef();
 		}
 		vector<Value> arr;
 		for (size_t i = 1; i < args.size(); i++) {
 			arr.push_back(args[i]);
 		}
-		return Value::structOf(args[0].sval, arr);
+		return Value::structOf(target->sval, arr, target->signature.id);
 	} else if (func == Operation::MEMBER) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
@@ -816,7 +818,7 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
 		exprs[i->exprIndex] = i->evaluate(values, exprs, types, caller);
-		if ((i->isCall() or i->func == Operation::CAST)
+		if ((i->isCall() or i->func == Operation::CAST or i->func == Operation::STRUCT)
 			and exprs[i->exprIndex].val.isUndef()) {
 			return Value::undef();
 		}

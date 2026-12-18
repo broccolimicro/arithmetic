@@ -16,6 +16,19 @@ TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(TermRegistry, ReturnsInputsInExecutionOrder) {
+	TypeSet types(*this);
+	vector<Value> width = {Value::intOf(8)};
+	int ready = types.resolveTerm(freeCall, "ready", {}, {});
+	int foo = types.resolveTerm(freeCall, "foo", width, {word});
+	int send = types.resolveTerm(channel, "send", width, {word});
+	EXPECT_TRUE(types.termInputs(ready).empty());
+	EXPECT_TRUE(types.termInputs(foo) == vector<Signature>({word}));
+	EXPECT_TRUE(types.termInputs(send) == vector<Signature>({channel, word}));
+	EXPECT_EQ(selections, 3);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
 	TypeSet types(*this);
 	vector<Value> width = {Value::intOf(8)};
@@ -184,6 +197,19 @@ struct CastRegistry : BooleanTyping {
 		return -1;
 	}
 
+	vector<Signature> termInputs(int id) const {
+		switch (id) {
+		case 100:
+		case 101: return {{Signature::INTEGER}};
+		case 102: return {large};
+		case 103: return {small};
+		case 104: return {{Signature::BOOL}};
+		default:
+			ADD_FAILURE() << "unknown constructor ID " << id;
+			return {};
+		}
+	}
+
 	vector<Signature> termOutputs(int id) const {
 		if (id == 103) {
 			return {Signature(Signature::WIRE, wireId)};
@@ -193,6 +219,15 @@ struct CastRegistry : BooleanTyping {
 
 	bool isConstExpr(int id) const { return id == 100; }
 };
+
+TEST_F(CastRegistry, ConstructorInputsIncludeOnlySource) {
+	TypeSet types(*this);
+	int id = types.resolveTerm(small, "Buffer", {Value::intOf(8)}, {large});
+	ASSERT_EQ(id, 102);
+	EXPECT_TRUE(types.termInputs(id) == vector<Signature>({large}));
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(is_clean());
+}
 
 struct ConstructorCaller {
 	vector<int> calls;

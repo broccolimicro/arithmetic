@@ -172,7 +172,7 @@ See proposals/registry.md for the remaining host interface extensions.
 [ ] Exercise TypeSet with a production host. Verify aliases, overload
     rejection, defaults, receiver handling and stable IDs through both
     evaluators. Audit declaration consumers before removing legacy APIs.
-[ ] Add TypeSet::termInputs(termId) in execution order. Bind arguments
+[ ] Use TypeSet::termInputs(termId) to bind arguments in execution order
     after overload selection without repeating lookup. Test a runtime
     unconstrained argument, a member receiver and a constructor source.
 [ ] Represent multiple outputs as an ordered anonymous tuple. Check

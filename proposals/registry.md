@@ -1,24 +1,9 @@
-# Extending the host registry
+# Binding arguments and handling multiple outputs
 
-Today [call resolution](../docs/call-resolution.md) selects an overload
-and asks the host for its outputs. Two problems remain at that boundary.
-The checker needs the selected input encodings to convert arguments, and
-it needs a way to represent more than one output. Keep declarations in
-the host and preserve stable IDs across both steps.
+## Bind arguments after overload selection
 
-## Queries after resolution
-
-This addition is planned for [TypeSet](../arithmetic/type.h).
-
-```cpp
-std::vector<Signature> termInputs(int termId) const;
-```
-
-`termInputs` gives the parameter signatures in execution order after
-overload selection. Use them to bind literals or insert casts on
-runtime arguments without repeating lookup. Include a member receiver
-once. A constructor's target type is lookup metadata, so its runtime
-input list contains only the source. Template parameters stay in the ID.
+Use [`termInputs(id)`](../docs/call-resolution.md#resolve-a-call-and-query-its-outputs)
+to bind literals or insert casts on runtime arguments without repeating lookup.
 
 For example, two calls can pass unconstrained integers `1` and `257`
 to the same unsigned eight-bit parameter. Lookup sees the same signature

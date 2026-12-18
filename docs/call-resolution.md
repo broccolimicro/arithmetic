@@ -49,8 +49,18 @@ excludes it from `args`. A negative ID ends lookup. On success
 The IDs are illustrative. The same specialization and overload always
 return the same ID. Match concrete signatures exactly, including ordered
 bounds. The host validates unconstrained arguments against the selected
-parameters. Report missing or ambiguous matches once. Today the checker receives only the selected
-ID and queries its outputs separately.
+parameters. Report missing or ambiguous matches once.
+
+After a successful lookup, `termInputs(id)` returns the selected parameter
+signatures in the order the caller receives values. For the examples above,
+term 17 returns `[bool]`, term 23 returns `[fixed<8>]`, and term 31 returns
+`[Channel, fixed<8>]`. Include a method receiver exactly once, first.
+A constructor takes only its source value because the target type is lookup
+metadata. A free call with no arguments returns an empty list. Template
+parameters are already captured by the ID.
+
+The checker currently queries outputs only. Binding arguments using
+`termInputs` is still planned.
 
 **Diagnostic boundary.** A signature alone cannot distinguish `1` from
 `257` when both are unconstrained integers. For a call accepting

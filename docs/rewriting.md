@@ -234,6 +234,32 @@ Grouping three inputs first gives a ten-bit intermediate and an eleven-bit
 outer sum. A rewrite that requires this extra bit is ineligible even though
 `extract` can build the graph.
 
+### Verify a replacement during development
+
+Start with a checked graph. To check one rule application, pass every live
+root, the variable signatures and the registry to the longer overload.
+
+```cpp
+replace(ops, rules, match, roots, variables, types);
+```
+
+This overload records the matched result and all its downstream results,
+applies the rule and reruns `checkTypes`. Use the updated roots afterward.
+Folding can remove an intermediate operation, but its inferred signature
+still participates in verification. Pass the constant caller as the last
+argument when needed.
+
+Each changed concrete scalar numeric result must fit the previous
+[encoding](types.md#check-numeric-representability) and stay in the same
+family. The registry must return the original ID when asked for the old
+encoding in the new family. Other results require exact signature equality.
+An incompatible result produces an internal diagnostic at that operation.
+The rewritten graph stays in place for inspection.
+
+This check covers result types. The rule author still needs to verify
+payload and synchronization behavior. The three-argument `replace` and
+the default minimization loop skip this verification.
+
 ## Built-in rules and the minimization loop
 
 The [built-in collections](../arithmetic/rewrite.cpp) serve different purposes.

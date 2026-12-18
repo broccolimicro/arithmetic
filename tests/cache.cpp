@@ -248,6 +248,84 @@ TEST_F(ArithmeticRegistry, PartialConstantReplacementPreservesUnmatchedInput) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, CheckedReplacementAcceptsNarrowingAndRemapsFoldedRoots) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Operand x = Operand::varOf(0), zero = Operand::intOf(0);
+	zero.cnst.signature = byte;
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, zero}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	vector<Operand> roots = {negated, sum};
+	checkTypes(ops, roots, {byte}, *this);
+	replace(ops, RuleSet(), Match{x, sum.index, {}, {{0, Operation(Operation::IDENTITY, {x})}}},
+		roots, {byte}, *this);
+	ASSERT_EQ(roots.size(), 2u);
+	EXPECT_EQ(roots[0].signature(ops).width, 9);
+	EXPECT_TRUE(roots[1].signature(ops) == byte);
+	EXPECT_TRUE(is_clean());
+
+	replace(ops, RuleSet(), Match{zero, sum.index, {}, {}}, roots, {byte}, *this);
+	ASSERT_EQ(roots.size(), 2u);
+	EXPECT_TRUE(roots[0].isConst());
+	EXPECT_TRUE(roots[1].isConst());
+	EXPECT_TRUE(roots[1].signature() == byte);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, CheckedReplacementReportsWideningAtEveryAffectedOperation) {
+	SimpleOperationSet ops;
+	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
+		resolveNumeric(1, numeric(Signature::INTEGER, 12))};
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	Operand product = ops.pushExpr(Operation(Operation::MULTIPLY, {sum, sum}));
+	vector<Operand> roots = {negated, product};
+	checkTypes(ops, roots, vars, *this);
+	replace(ops, RuleSet(), Match{x, sum.index, {}, {{0, Operation(Operation::IDENTITY, {y})}}},
+		roots, vars, *this);
+	EXPECT_FALSE(is_clean());
+	flag_internal(-3);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(sum.signature(ops) == vars[1]);
+	EXPECT_EQ(negated.signature(ops).width, 13);
+	EXPECT_EQ(product.signature(ops).width, 24);
+}
+
+TEST_F(ArithmeticRegistry, CheckedReplacementRejectsFinerGridWithinFamily) {
+	SimpleOperationSet ops;
+	Signature a = resolveNumeric(1, numeric(Signature::REAL, 8, -2, 2, true));
+	Signature b = resolveNumeric(1, numeric(Signature::REAL, 8, -3, 2, true));
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand input = ops.pushExpr(Operation(Operation::IDENTITY, {x}));
+	vector<Operand> roots = {input};
+	checkTypes(ops, roots, {a, b}, *this);
+	replace(ops, RuleSet(), Match{x, input.index, {}, {{0, Operation(Operation::IDENTITY, {y})}}},
+		roots, {a, b}, *this);
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(input.signature(ops) == b);
+}
+
+TEST_F(ArithmeticRegistry, CheckedReplacementRejectsDifferentFamilyAndNominalType) {
+	for (bool numericType : {true, false}) {
+		SimpleOperationSet ops;
+		Signature a = numericType ? resolveNumeric(1, numeric(Signature::INTEGER, 8)) : Signature(Signature::BOOL, 1);
+		Signature b = numericType ? resolveNumeric(2, numeric(Signature::INTEGER, 8)) : Signature(Signature::BOOL, 2);
+		Operand x = Operand::varOf(0), y = Operand::varOf(1);
+		Operand input = ops.pushExpr(Operation(Operation::IDENTITY, {x}));
+		vector<Operand> roots = {input};
+		checkTypes(ops, roots, {a, b}, *this);
+		replace(ops, RuleSet(), Match{x, input.index, {}, {{0, Operation(Operation::IDENTITY, {y})}}},
+			roots, {a, b}, *this);
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		EXPECT_TRUE(is_clean());
+		EXPECT_TRUE(input.signature(ops) == b);
+	}
+}
+
 TEST_F(ArithmeticRegistry, LocalExtractionLeavesBothOperationsUnchecked) {
 	Operand x = Operand::varOf(0);
 	Operation sum(Operation::ADD, {x, x, x});

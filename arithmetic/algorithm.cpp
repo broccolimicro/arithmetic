@@ -1305,6 +1305,67 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 	// cout << "after erase: " << *this << endl;
 }
 
+void replace(OperationSet expr, const RuleSet &rules, Match match, vector<Operand> &roots,
+		const vector<Signature> &variables, TypeSet types, CallerConstExpr caller) {
+	// Include intermediate results as temporary roots so their inferred types
+	// survive folding even when the operations themselves are erased.
+	map<size_t, Signature> previous;
+	for (UpIterator it(expr, roots); not it.done(); ++it) {
+		bool affected = it->exprIndex == match.expr;
+		for (const Operand &arg : it->operands) {
+			if (arg.isExpr() and previous.count(arg.index)) {
+				affected = true;
+				break;
+			}
+		}
+		if (affected) {
+			previous.emplace(it->exprIndex, it->signature);
+		}
+	}
+	if (not previous.count(match.expr)) {
+		internal("", "replacement target is unreachable from the supplied roots", __FILE__, __LINE__);
+		return;
+	}
+
+	replace(expr, rules, match);
+	size_t live = roots.size();
+	for (const auto &entry : previous) {
+		Operation op = *expr.getExpr(entry.first);
+		if (not op.signature.empty()) {
+			op.signature = Signature(Signature::UNKNOWN);
+			expr.setExpr(op);
+		}
+		roots.push_back(op.op());
+	}
+	auto inferred = checkTypes(expr, roots, variables, types, caller);
+	roots.resize(live);
+
+	size_t i = live;
+	for (const auto &[index, before] : previous) {
+		const Signature &after = inferred[i++];
+		if (before.empty() or after.empty()) {
+			internal("", "cannot verify replacement at unchecked operation " + std::to_string(index), __FILE__, __LINE__);
+			continue;
+		}
+		if (before == after) {
+			continue;
+		}
+		if (before.isConcrete() and after.isConcrete() and before.accommodates(after) and not types.empty()) {
+			// Ask for the original specialization in the new result's family.
+			Signature encoding = before;
+			encoding.id = -1;
+			Signature original = types.resolveNumeric(after.id, encoding);
+			if (not original.empty() and original == before) {
+				continue;
+			}
+		}
+		internal("", "replacement changed operation " + std::to_string(index)
+			+ " from type " + std::to_string(before.id) + " (width " + std::to_string(before.width)
+			+ ") to incompatible type " + std::to_string(after.id) + " (width "
+			+ std::to_string(after.width) + ")", __FILE__, __LINE__);
+	}
+}
+
 Mapping<Operand> minimize(OperationSet expr, vector<Operand> top, RuleSet rules, Minimizer minimizer) {
 	static const RuleSet defaultRules = rewriteCanonical() + rewriteSimple();
 	if (rules.empty()) {

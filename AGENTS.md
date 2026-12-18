@@ -10,6 +10,18 @@ Keep library headers and implementations paired by basename in
 `arithmetic/`. Include the matching header first in each implementation.
 The `tests/` directory is exempt and may use shared headers.
 
+## Readability and reuse
+
+Keep each algorithm's control flow easy to follow. A little duplication
+is worthwhile when a shared helper would force readers to trace callbacks
+or switch between functions to understand the order of edits. For example,
+keep the dependency walks in `extract` and `substituteInputs` local so
+readers can see when each operation changes and how invalidation propagates.
+
+Before extracting common code, identify the responsibility the helper
+would own. Prefer a helper when its name and contract let readers
+understand each caller without opening the implementation.
+
 ## Start with the relevant contract
 
 - [Design concepts](docs/concepts.md) records the intended semantics and

@@ -76,8 +76,8 @@ RuleSet &RuleSet::operator+=(const RuleSet &r1) {
 	Mapping<size_t> m = sub.appendExpr(r1.sub);
 	for (int i = 0; i < (int)r1.rules.size(); i++) {
 		Rule r = r1.rules[i];
-		r.left.applyExprs(m);
-		r.right.applyExprs(m);
+		r.left.renumberExprs(m);
+		r.right.renumberExprs(m);
 		rules.push_back(r);
 	}
 	return *this;

@@ -456,7 +456,7 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 static Signature checkOperation(OperationSet operations, Operation &curr, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
-	curr.apply(replacements);
+	curr.remapOperands(replacements);
 	bool call = curr.isCall() or curr.func == Operation::CAST;
 	if (call or curr.func == Operation::INVOKE) {
 		bool failed = any_of(original.operands.begin(), original.operands.end(), [&](const Operand &arg) {

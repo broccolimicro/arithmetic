@@ -36,7 +36,7 @@ int main() {
 
 The arithmetic operators take expressions by value. Building `bytes` leaves
 `count` available for other computations. Methods such as `substitute()`,
-`applyVars()`, and `minimize()` change the receiver, so copy it first if
+`renumberVars()`, and `minimize()` change the receiver, so copy it first if
 you need both versions.
 
 ## Read the graph
@@ -246,20 +246,21 @@ Choose the operation according to what should change.
 
 | Goal | Method | Effect |
 | --- | --- | --- |
-| Move an expression to a different variable layout | `applyVars(mapping)` | Translates UIDs, including a lone variable root. |
+| Move an expression to a different variable layout | `renumberVars(mapping)` | Translates UIDs, including a lone variable root. |
 | Replace a parameter with a computation | `substitute({0}, {a + b})` | Replaces reads of UID 0 with the supplied expression. |
+| Redirect existing references | `substitute(mapping)` | Maps the root and variable or expression inputs using a `Mapping<Operand>`. |
 | Transform literals | `substituteConst(pattern)` | Uses unknown placeholders in the pattern for each original constant. |
 | Clean up the graph | `tidy()` or `tidy(types)` | Propagates constants, merges duplicates, and removes unreachable operations. |
 | Apply rewrite rules | `minimize()` or `minimized()` | Simplifies in place or returns a simplified copy, respectively. |
 
-Use `applyVars` and `applyExprs` for type-preserving renumbering. Move
+Use `renumberVars` and `renumberExprs` for type-preserving renumbering. Move
 each declaration or producer with its index. Imported operations retain their
 [result signatures](type-checker.md#signature-ownership). After `append`,
 look up the remapped root in the destination graph. An index changed by
 `offsetExpr` requires a matching producer at the new index. A mapping
 to the undefined sentinel removes the reference.
 
-Use `substitute()` when a replacement might change the type. Every match
+Use `substitute(from, to)` when a replacement might change the type. Every match
 clears the result signature of the operation that reads the variable and
 all its downstream consumers, even when the replacement has the same type.
 Unrelated branches and imported producers retain their signatures.
@@ -270,6 +271,11 @@ calls because resolution discards the template arguments.
 For multiple substitutions, supply one replacement for each UID in the same
 order. The algorithm visits the original operations once. Newly imported
 replacements are not recursively substituted in that pass.
+
+`substitute(mapping)` works with operands already available in the graph.
+It currently leaves result signatures untouched, so apply type-changing
+mappings before checking. At the operation level, `remapOperands(mapping)`
+updates only the inputs of a single operation. Its caller manages signatures.
 
 During partial specialization, an invocation may still depend on a
 parameter. The [resolution contract](types.md#partial-and-final-resolution)

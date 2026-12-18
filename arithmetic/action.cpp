@@ -37,14 +37,14 @@ bool Action::isPassive() const {
 	return lvalue.isConstant();
 }
 
-void Action::applyVars(const Mapping<size_t> &m) {
-	lvalue.applyVars(m);
-	rvalue.applyVars(m);
+void Action::renumberVars(const Mapping<size_t> &m) {
+	lvalue.renumberVars(m);
+	rvalue.renumberVars(m);
 }
 
-void Action::applyVars(const Mapping<int> &m) {
-	lvalue.applyVars(m);
-	rvalue.applyVars(m);
+void Action::renumberVars(const Mapping<int> &m) {
+	lvalue.renumberVars(m);
+	rvalue.renumberVars(m);
 }
 
 void Action::evaluate(State &next, const State &curr, TypeSet types) const {
@@ -196,15 +196,15 @@ Expression Parallel::guard() const {
 	return result;
 }
 
-void Parallel::applyVars(const Mapping<size_t> &m) {
+void Parallel::renumberVars(const Mapping<size_t> &m) {
 	for (int i = 0; i < (int)actions.size(); i++) {
-		actions[i].applyVars(m);
+		actions[i].renumberVars(m);
 	}
 }
 
-void Parallel::applyVars(const Mapping<int> &m) {
+void Parallel::renumberVars(const Mapping<int> &m) {
 	for (int i = 0; i < (int)actions.size(); i++) {
-		actions[i].applyVars(m);
+		actions[i].renumberVars(m);
 	}
 }
 
@@ -368,15 +368,15 @@ Expression Choice::guard() const {
 	return result;
 }
 
-void Choice::applyVars(const Mapping<size_t> &m) {
+void Choice::renumberVars(const Mapping<size_t> &m) {
 	for (int i = 0; i < (int)terms.size(); i++) {
-		terms[i].applyVars(m);
+		terms[i].renumberVars(m);
 	}
 }
 
-void Choice::applyVars(const Mapping<int> &m) {
+void Choice::renumberVars(const Mapping<int> &m) {
 	for (int i = 0; i < (int)terms.size(); i++) {
-		terms[i].applyVars(m);
+		terms[i].renumberVars(m);
 	}
 }
 

@@ -248,7 +248,7 @@ TEST_F(ArithmeticRegistry, SubstitutionInvalidatesEvenWhenRenumberingWouldPreser
 	auto initial = checkTypes(expr, {byte, byte}, *this);
 	Mapping<int> renumber(-1);
 	renumber.set(0, 1);
-	expr.applyVars(renumber);
+	expr.renumberVars(renumber);
 	EXPECT_TRUE(expr.top.signature(expr) == initial);
 	expr.substitute({1}, {Expression::varOf(0)});
 	EXPECT_TRUE(expr.top.signature(expr).empty());
@@ -274,7 +274,7 @@ TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined)
 		mapping.set(0, 5);
 		mapping.set(5, mapping.undef);
 		for (Operand edge : roots) {
-			edge.applyVars(mapping).applyExprs(mapping);
+			edge.renumberVars(mapping).renumberExprs(mapping);
 			EXPECT_EQ(edge.index, 5u);
 			Signature cached = edge.signature(moved);
 			ASSERT_FALSE(cached.empty());
@@ -283,7 +283,7 @@ TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined)
 			EXPECT_EQ(cached.offset, -3);
 			EXPECT_EQ(cached.radix, 10);
 			EXPECT_TRUE(cached.isSigned);
-			edge.applyVars(mapping).applyExprs(mapping);
+			edge.renumberVars(mapping).renumberExprs(mapping);
 			EXPECT_TRUE(edge.isUndef());
 			EXPECT_TRUE(edge.signature(moved).empty());
 		}

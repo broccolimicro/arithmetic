@@ -620,35 +620,35 @@ void Operation::propagate(State &result, const State &global, vector<ValRef> &ex
 	}
 }
 
-Operation &Operation::applyVars(const Mapping<size_t> &m) {
+Operation &Operation::renumberVars(const Mapping<size_t> &m) {
 	for (int i = 0; i < (int)operands.size(); i++) {
-		operands[i].applyVars(m);
+		operands[i].renumberVars(m);
 	}
 	return *this;
 }
 
-Operation &Operation::applyExprs(const Mapping<size_t> &m) {
+Operation &Operation::renumberExprs(const Mapping<size_t> &m) {
 	for (int i = 0; i < (int)operands.size(); i++) {
-		operands[i].applyExprs(m);
+		operands[i].renumberExprs(m);
 	}
 	return *this;
 }
 
-Operation &Operation::applyVars(const Mapping<int> &m) {
+Operation &Operation::renumberVars(const Mapping<int> &m) {
 	for (int i = 0; i < (int)operands.size(); i++) {
-		operands[i].applyVars(m);
+		operands[i].renumberVars(m);
 	}
 	return *this;
 }
 
-Operation &Operation::applyExprs(const Mapping<int> &m) {
+Operation &Operation::renumberExprs(const Mapping<int> &m) {
 	for (int i = 0; i < (int)operands.size(); i++) {
-		operands[i].applyExprs(m);
+		operands[i].renumberExprs(m);
 	}
 	return *this;
 }
 
-Operation &Operation::apply(const Mapping<Operand> &m) {
+Operation &Operation::remapOperands(const Mapping<Operand> &m) {
 	for (int i = 0; i < (int)operands.size(); i++) {
 		if (operands[i].isVar() or operands[i].isExpr()) {
 			operands[i] = m.map(operands[i]);

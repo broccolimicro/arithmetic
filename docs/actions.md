@@ -208,7 +208,7 @@ no result to select, even though its guard is also `vdd()`.
 - `Parallel(state)` creates assignments for every defined slot, including
   unknown values. `Choice(state)` wraps one such group. `Choice(region)`
   creates a group for each state and preserves their order.
-- `applyVars` remaps the expressions in place. Keep their UIDs aligned
+- `renumberVars` remaps the expressions in place. Keep their UIDs aligned
   with the [state layout](state.md#uid-mapping-and-remote-groups).
 - `areSame` compares stored actions and terms in order. Swapping two
   independent actions can preserve their writes while changing the result

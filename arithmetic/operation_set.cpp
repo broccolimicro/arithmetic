@@ -48,7 +48,7 @@ Mapping<size_t> SimpleOperationSet::appendExpr(ConstOperationSet expr) {
 	}
 
 	for (const auto &[key, value] : m.fwd) {
-		elems[value].applyExprs(m);
+		elems[value].renumberExprs(m);
 	}
 	return m;
 }

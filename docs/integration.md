@@ -44,7 +44,7 @@ A host often needs three independent numbering systems.
 
 | Identifier | Scope | How to translate it |
 | --- | --- | --- |
-| Variable UID | State slots, references, and variable operands | `applyVars` on expressions and actions, `apply` on states and regions |
+| Variable UID | State slots, references, and variable operands | `renumberVars` on expressions and actions, `apply` on states and regions |
 | Operation index | One operation set | `appendExpr` returns an index mapping. `tidy` and `minimize` return operand mappings. |
 | Type or term ID | A registry and signature kind | Use `resolveType` for types. Use `resolveTerm` to select calls by receiver, template values and argument signatures. |
 
@@ -78,7 +78,7 @@ int main() {
     auto import = [&](const Expression &source) {
         auto indices = graph.appendExpr(source);
         Operand root = source.top;
-        root.applyExprs(indices);
+        root.renumberExprs(indices);
         outputs.push_back(root);
     };
 

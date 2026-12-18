@@ -69,10 +69,10 @@ struct Operand {
 	Operand &offsetExpr(int off);
 
 	static Operand varOf(size_t index);
-	Operand &applyVars(const Mapping<size_t> &m);
-	Operand &applyVars(const Mapping<int> &m);
-	Operand &applyExprs(const Mapping<size_t> &m);
-	Operand &applyExprs(const Mapping<int> &m);
+	Operand &renumberVars(const Mapping<size_t> &m);
+	Operand &renumberVars(const Mapping<int> &m);
+	Operand &renumberExprs(const Mapping<size_t> &m);
+	Operand &renumberExprs(const Mapping<int> &m);
 
 	std::string to_string(bool debug=false, ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
 };

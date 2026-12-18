@@ -153,11 +153,11 @@ struct Operation {
 	Value evaluateConstExpr(vector<Value> expressions, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr()) const;
 
 	void propagate(State &result, const State &global, vector<ValRef> &expressions, const vector<ValRef> gexpressions, Value v) const;
-	Operation &applyVars(const Mapping<size_t> &m);
-	Operation &applyVars(const Mapping<int> &m);
-	Operation &applyExprs(const Mapping<size_t> &m);
-	Operation &applyExprs(const Mapping<int> &m);
-	Operation &apply(const Mapping<Operand> &m);
+	Operation &renumberVars(const Mapping<size_t> &m);
+	Operation &renumberVars(const Mapping<int> &m);
+	Operation &renumberExprs(const Mapping<size_t> &m);
+	Operation &renumberExprs(const Mapping<int> &m);
+	Operation &remapOperands(const Mapping<Operand> &m);
 	Operation extract(vector<size_t> idx, size_t exprIndex=0);
 	Operation &offsetExpr(int off);
 

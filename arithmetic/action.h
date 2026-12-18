@@ -21,8 +21,8 @@ struct Action {
 	bool isVacuous() const;
 	bool isPassive() const;
 
-	void applyVars(const Mapping<size_t> &m);
-	void applyVars(const Mapping<int> &m);
+	void renumberVars(const Mapping<size_t> &m);
+	void renumberVars(const Mapping<int> &m);
 	
 	void evaluate(State &next, const State &curr, TypeSet types=TypeSet()) const;
 
@@ -58,8 +58,8 @@ struct Parallel {
 	State evaluate(const State &curr, TypeSet types=TypeSet()) const;
 	Expression guard() const;
 
-	void applyVars(const Mapping<size_t> &m);
-	void applyVars(const Mapping<int> &m);
+	void renumberVars(const Mapping<size_t> &m);
+	void renumberVars(const Mapping<int> &m);
 
 	Parallel &operator&=(const Action &c0);
 	Parallel &operator&=(const Parallel &c0);
@@ -96,8 +96,8 @@ struct Choice {
 	Region evaluate(const State &curr, TypeSet types=TypeSet()) const;
 	Expression guard() const;
 
-	void applyVars(const Mapping<size_t> &m);
-	void applyVars(const Mapping<int> &m);
+	void renumberVars(const Mapping<size_t> &m);
+	void renumberVars(const Mapping<int> &m);
 
 	Choice &operator&=(const Action &c0);
 	Choice &operator&=(const Parallel &c0);

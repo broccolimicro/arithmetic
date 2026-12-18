@@ -66,9 +66,8 @@ struct Expression {
 	bool isMember() const;
 	Expression popMember();
 
-	Expression &applyVars(const Mapping<size_t> &m);
-	Expression &applyVars(const Mapping<int> &m);
-	Expression &apply(const Mapping<Operand> &m);
+	Expression &renumberVars(const Mapping<size_t> &m);
+	Expression &renumberVars(const Mapping<int> &m);
 
 	string to_string(bool debug=false, ucs::ConstNetlist symbols=ucs::ConstNetlist()) const;
 
@@ -79,6 +78,7 @@ struct Expression {
 	Expression operator()(Operand start, Expression length) const;
 	Expression operator()(Expression start, Operand length) const;
 
+	Expression &substitute(const Mapping<Operand> &m);
 	Expression &substitute(std::vector<size_t> from, std::vector<Expression> to);
 	Expression &substituteConst(Expression to);
 };

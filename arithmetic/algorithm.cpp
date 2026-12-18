@@ -1182,7 +1182,26 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 				match.replace);
 		}
 
+		slot.signature = Signature(Signature::UNKNOWN);
 		expr.setExpr(slot);
+
+		// The matched index stays the same, so follow dependencies from every live root.
+		vector<bool> invalidated(match.expr + 1, false);
+		invalidated[match.expr] = true;
+		for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
+			for (const auto &arg : it->operands) {
+				if (arg.isExpr() and arg.index < invalidated.size() and invalidated[arg.index]) {
+					Operation consumer = *it;
+					if (consumer.exprIndex >= invalidated.size()) {
+						invalidated.resize(consumer.exprIndex + 1, false);
+					}
+					invalidated[consumer.exprIndex] = true;
+					consumer.signature = Signature(Signature::UNKNOWN);
+					expr.setExpr(consumer);
+					break;
+				}
+			}
+		}
 	} else {
 		//cout << "top=e" << match.expr << endl;
 		if (match.replace.isExpr()

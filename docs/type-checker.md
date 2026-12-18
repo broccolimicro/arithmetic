@@ -107,6 +107,9 @@ These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
 - [Extraction](rewriting.md) clears both the edited and extracted result
   signatures. Use graph-level `extract` to invalidate downstream consumers
   as well. `Operation::extract` only has access to the two local operations.
+- [Rule replacement](rewriting.md) invalidates the matched operation and
+  dependent results for variable and literal replacements, including
+  partial matches. Expression replacements remain open.
 - Follow the [narrowing rules](numeric-inference.md#narrowing-a-checked-expression)
   for shared consumers, existing casts and observable outputs.
 

@@ -216,6 +216,12 @@ the matched inputs into a separate node. A replacement with a variable
 or literal can temporarily leave an identity operation. Cleanup removes
 that extra level and updates the root.
 
+When a rule replaces a full or partial match with a variable or literal,
+`replace` clears the matched operation's result signature and those of
+all downstream consumers. The matched index stays the same. Recheck all
+live roots before reading the new types. Replacement by an expression
+still lacks general signature invalidation.
+
 `extract(ops, index, positions)` groups selected inputs under a new
 operation and returns a reference to that group. The original operation
 keeps its index. Both operations and every downstream consumer lose

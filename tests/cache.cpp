@@ -196,6 +196,58 @@ TEST(OperandCache, TidySharesUncheckedResults) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, VariableReplacementInvalidatesSharedConsumers) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Operand x = Operand::varOf(0), zero = Operand::intOf(0);
+	zero.cnst.signature = byte;
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, zero}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	Operand product = ops.pushExpr(Operation(Operation::MULTIPLY, {sum, sum}));
+	Operand other = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	vector<Operand> roots = {sum, negated, product, other};
+	auto initial = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_EQ(initial[0].width, 9);
+	ASSERT_EQ(initial[1].width, 10);
+
+	Match match{Operand::varOf(0), sum.index, {0, 1}, {{0, Operation(Operation::IDENTITY, {x})}}};
+	replace(ops, RuleSet(), match);
+	EXPECT_EQ(ops.getExpr(sum.index)->func, Operation::IDENTITY);
+	for (Operand edge : {sum, negated, product}) {
+		EXPECT_TRUE(edge.signature(ops).empty());
+	}
+	EXPECT_TRUE(other.signature(ops) == initial[3]);
+
+	auto updated = checkTypes(ops, roots, {byte}, *this);
+	EXPECT_TRUE(updated[0] == byte);
+	EXPECT_EQ(updated[1].width, 9);
+	EXPECT_EQ(updated[2].width, 16);
+	EXPECT_TRUE(updated[3] == initial[3]);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, PartialConstantReplacementPreservesUnmatchedInput) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Operand x = Operand::varOf(0), zero = Operand::intOf(0);
+	zero.cnst.signature = byte;
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, zero, zero}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	vector<Operand> roots = {negated};
+	auto initial = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_EQ(initial.front().width, 11);
+
+	replace(ops, RuleSet(), Match{zero, sum.index, {1, 2}, {}});
+	EXPECT_EQ(ops.getExpr(sum.index)->func, Operation::ADD);
+	EXPECT_EQ(ops.getExpr(sum.index)->operands, (vector<Operand>{x, zero}));
+	EXPECT_TRUE(sum.signature(ops).empty());
+	EXPECT_TRUE(negated.signature(ops).empty());
+	auto updated = checkTypes(ops, roots, {byte}, *this);
+	EXPECT_EQ(sum.signature(ops).width, 9);
+	EXPECT_EQ(updated.front().width, 10);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, LocalExtractionLeavesBothOperationsUnchecked) {
 	Operand x = Operand::varOf(0);
 	Operation sum(Operation::ADD, {x, x, x});

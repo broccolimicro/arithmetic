@@ -216,11 +216,11 @@ the matched inputs into a separate node. A replacement with a variable
 or literal can temporarily leave an identity operation. Cleanup removes
 that extra level and updates the root.
 
-When a rule replaces a full or partial match with a variable or literal,
-`replace` clears the matched operation's result signature and those of
-all downstream consumers. The matched index stays the same. Recheck all
-live roots before reading the new types. Replacement by an expression
-still lacks general signature invalidation.
+For every replacement, `replace` clears the matched operation's result
+signature and those of all downstream consumers. New operations start
+unchecked. Existing producers reused as inputs retain their signatures.
+An empty `Match::top` selects the entire operation. The matched index stays
+the same. Recheck all live roots before reading the new types.
 
 `extract(ops, index, positions)` groups selected inputs under a new
 operation and returns a reference to that group. The original operation
@@ -255,6 +255,12 @@ family. The registry must return the original ID when asked for the old
 encoding in the new family. Other results require exact signature equality.
 An incompatible result produces an internal diagnostic at that operation.
 The rewritten graph stays in place for inspection.
+
+For example, subtracting two unsigned eight-bit operands needs nine
+signed bits. Rewriting `a - b` as `a + (-b)` gives the negation a
+nine-bit signed encoding. Addition uses that encoding's full range and
+requests ten bits. Verification flags the increase even though the two
+expressions compute the same mathematical value.
 
 This check covers result types. The rule author still needs to verify
 payload and synchronization behavior. The three-argument `replace` and

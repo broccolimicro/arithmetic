@@ -326,6 +326,102 @@ TEST_F(ArithmeticRegistry, CheckedReplacementRejectsDifferentFamilyAndNominalTyp
 	}
 }
 
+TEST_F(ArithmeticRegistry, ExpressionReplacementInvalidatesSharedConsumers) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	RuleSet rules({(a - b) > (a + (-b))});
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand input = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	Operand diff = ops.pushExpr(Operation(Operation::SUBTRACT, {input, y}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {diff}));
+	Operand product = ops.pushExpr(Operation(Operation::MULTIPLY, {diff, diff}));
+	Operand other = ops.pushExpr(Operation(Operation::ADD, {y, y}));
+	vector<Operand> roots = {diff, negated, product, other};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	auto initial = checkTypes(ops, roots, {byte, byte}, *this);
+	Signature captured = input.signature(ops);
+	auto matches = arithmetic::search(ops, roots, rules, 1);
+	ASSERT_EQ(matches.size(), 1u);
+	ASSERT_TRUE(matches.front().vars.at(0).operands.front() == input);
+	replace(ops, rules, matches.front());
+	ASSERT_EQ(ops.getExpr(diff.index)->func, Operation::ADD);
+	for (Operand edge : {diff, negated, product}) {
+		EXPECT_TRUE(edge.signature(ops).empty());
+	}
+	for (Operand edge : ops.getExpr(diff.index)->operands) {
+		if (edge != input) {
+			ASSERT_TRUE(edge.isExpr());
+			EXPECT_TRUE(edge.signature(ops).empty());
+		}
+	}
+	State state;
+	for (int step = 0; step < 5; ++step) {
+		state.set(0, step >= 1 and step <= 2 ? Value::intOf(5) : Value::gnd(Value::INT), true);
+		state.set(1, step >= 2 and step <= 3 ? Value::intOf(3) : Value::gnd(Value::INT), true);
+		Value result = evaluate(ops, diff, state).val;
+		if (step == 2) {
+			expectInteger(result, 7);
+		} else {
+			EXPECT_TRUE(result.isNeutral());
+		}
+	}
+	EXPECT_TRUE(input.signature(ops) == captured);
+	EXPECT_TRUE(other.signature(ops) == initial[3]);
+	auto updated = checkTypes(ops, roots, {byte, byte}, *this);
+	EXPECT_EQ(updated[0].width, 11);
+	EXPECT_EQ(updated[1].width, 12);
+	EXPECT_EQ(updated[2].width, 22);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, PartialExpressionReplacementExtractsOnlyMatchedInputs) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	RuleSet rules({(a + (-b)) > (a - b)});
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand negative = ops.pushExpr(Operation(Operation::NEGATION, {y}));
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, negative, y}));
+	Operand consumer = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	vector<Operand> roots = {consumer};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	checkTypes(ops, roots, {byte, byte}, *this);
+	auto matches = arithmetic::search(ops, roots, rules);
+	auto partial = find_if(matches.begin(), matches.end(), [](const Match &m) {
+		return m.top == vector<size_t>{0, 1};
+	});
+	ASSERT_TRUE(partial != matches.end());
+	replace(ops, rules, *partial);
+	const auto &args = ops.getExpr(sum.index)->operands;
+	ASSERT_EQ(args.size(), 2u);
+	ASSERT_TRUE(args[0].isExpr());
+	EXPECT_EQ(ops.getExpr(args[0].index)->func, Operation::SUBTRACT);
+	EXPECT_TRUE(args[1] == y);
+	for (Operand edge : {args[0], sum, consumer}) {
+		EXPECT_TRUE(edge.signature(ops).empty());
+	}
+	EXPECT_EQ(checkTypes(ops, roots, {byte, byte}, *this).front().width, 11);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, CheckedExpressionReplacementReportsWiderSum) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	RuleSet rules({(a - b) > (a + (-b))});
+	Expression expr = a - b;
+	vector<Operand> roots = {expr.top};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	ASSERT_EQ(checkTypes(expr, roots, {byte, byte}, *this).front().width, 9);
+	auto matches = arithmetic::search(expr, roots, rules, 1);
+	ASSERT_EQ(matches.size(), 1u);
+	ASSERT_TRUE(matches.front().vars.at(0).operands.front() == a.top);
+	// An empty position list denotes a full replacement at the same index.
+	matches.front().top.clear();
+	replace(expr, rules, matches.front(), roots, {byte, byte}, *this);
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(roots.front().signature(expr).width, 10);
+}
+
 TEST_F(ArithmeticRegistry, LocalExtractionLeavesBothOperationsUnchecked) {
 	Operand x = Operand::varOf(0);
 	Operation sum(Operation::ADD, {x, x, x});

@@ -1184,29 +1184,10 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 
 		slot.signature = Signature(Signature::UNKNOWN);
 		expr.setExpr(slot);
-
-		// The matched index stays the same, so follow dependencies from every live root.
-		vector<bool> invalidated(match.expr + 1, false);
-		invalidated[match.expr] = true;
-		for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
-			for (const auto &arg : it->operands) {
-				if (arg.isExpr() and arg.index < invalidated.size() and invalidated[arg.index]) {
-					Operation consumer = *it;
-					if (consumer.exprIndex >= invalidated.size()) {
-						invalidated.resize(consumer.exprIndex + 1, false);
-					}
-					invalidated[consumer.exprIndex] = true;
-					consumer.signature = Signature(Signature::UNKNOWN);
-					expr.setExpr(consumer);
-					break;
-				}
-			}
-		}
 	} else {
-		//cout << "top=e" << match.expr << endl;
-		if (match.replace.isExpr()
-			and rules.sub.getExpr(match.replace.index)->func != expr.getExpr(match.expr)->func
-			and match.top.size() < expr.getExpr(match.expr)->operands.size()) {
+		bool partial = not match.top.empty() and match.top.size() < expr.getExpr(match.expr)->operands.size();
+		bool extracted = partial and rules.sub.getExpr(match.replace.index)->func != expr.getExpr(match.expr)->func;
+		if (extracted) {
 			// We matched to a commutative operation and we need to collapse the
 			// matched operands to the output of our expression.
 			match.expr = extract(expr, match.expr, match.top).index;
@@ -1233,7 +1214,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 			// Along the way, compute the exprIndex mapping
 			auto pos = exprMap.insert({curr->exprIndex, 0});
 			if (pos.second) {
-				if (match.top.empty()) {
+				if (curr->exprIndex != match.replace.index) {
 					pos.first->second = expr.pushExpr(Operation()).index;
 				} else {
 					pos.first->second = match.expr;
@@ -1246,6 +1227,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 			}
 			Operation slot = *slotPtr;
 
+			slot.signature = Signature(Signature::UNKNOWN);
 			slot.func = curr->func;
 			slot.numParams = curr->numParams;
 			size_t ins = 0;
@@ -1297,12 +1279,29 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 			match.top.clear();
 			expr.setExpr(slot);
 		}
+		// Extraction already invalidated the outer operation and its consumers.
+		if (extracted) {
+			return;
+		}
 	}
-	//cout << "after mapping: " << expr.cast<Expression>().to_string(true) << endl;
 
-	// Let tidy handle the cleanup. There may be other references to these in the DAG
-
-	// cout << "after erase: " << *this << endl;
+	// The matched index stays the same, so follow dependencies from every live root.
+	vector<bool> invalidated(match.expr + 1, false);
+	invalidated[match.expr] = true;
+	for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
+		for (const auto &arg : it->operands) {
+			if (arg.isExpr() and arg.index < invalidated.size() and invalidated[arg.index]) {
+				Operation consumer = *it;
+				if (consumer.exprIndex >= invalidated.size()) {
+					invalidated.resize(consumer.exprIndex + 1, false);
+				}
+				invalidated[consumer.exprIndex] = true;
+				consumer.signature = Signature(Signature::UNKNOWN);
+				expr.setExpr(consumer);
+				break;
+			}
+		}
+	}
 }
 
 void replace(OperationSet expr, const RuleSet &rules, Match match, vector<Operand> &roots,
@@ -1330,12 +1329,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match, vector<Operan
 	replace(expr, rules, match);
 	size_t live = roots.size();
 	for (const auto &entry : previous) {
-		Operation op = *expr.getExpr(entry.first);
-		if (not op.signature.empty()) {
-			op.signature = Signature(Signature::UNKNOWN);
-			expr.setExpr(op);
-		}
-		roots.push_back(op.op());
+		roots.push_back(Operand::exprOf(entry.first));
 	}
 	auto inferred = checkTypes(expr, roots, variables, types, caller);
 	roots.resize(live);

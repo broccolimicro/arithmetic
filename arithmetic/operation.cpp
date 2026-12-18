@@ -538,6 +538,19 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const
 		return resolveNumeric(arithmetic::subtract(args), args, types);
 	case MULTIPLY:
 		return resolveNumeric(arithmetic::multiply(args), args, types);
+	case SHIFT_LEFT:
+	case SHIFT_RIGHT:
+		if (args.size() != 2) {
+			internal("", "shift expects two operands", __FILE__, __LINE__);
+		} else if (not args[0].isConcrete() or not args[0].isScalar()
+				or not args[0].hasNumericEncoding() or args[0].radix != 2) {
+			error("", "shift requires a scalar with a concrete binary encoding", __FILE__, __LINE__);
+		} else if (args[1].kind != Signature::INTEGER or not args[1].isScalar()) {
+			error("", "shift count must be a scalar integer", __FILE__, __LINE__);
+		} else {
+			return args[0];
+		}
+		return Signature(Signature::UNKNOWN);
 	case INTDIV:
 	case INTMOD: {
 		if (args.size() != 2) {

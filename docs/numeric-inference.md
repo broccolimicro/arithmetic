@@ -3,7 +3,7 @@
 The checker infers intermediate widths before it knows the destination.
 It implements negation, addition, subtraction and multiplication on
 concrete operands of one radix. It also handles [unconstrained arithmetic](type-checker.md#inferring-one-operation).
-The sections on mixed literal ranges, shifts, concrete division and
+The sections on mixed literal ranges, concrete division and
 inverse describe agreed rules awaiting implementation.
 
 ## Why the carry matters
@@ -163,11 +163,17 @@ Keep a shared runtime computation intact across uses.
 
 ## Shifts
 
-A bitwise shift preserves the left operand's encoding. The initial design
-supports binary encodings and integer counts. A signed right shift fills
+A bitwise shift preserves the left operand's encoding. That operand must
+be a concrete binary integer or fixed-point scalar. Cast a literal first
+to specify its width. The count can be a literal or a runtime integer
+scalar. A signed right shift fills
 with the sign bit. Other shifts fill with zeros. A count at least as large
 as the width fills the entire result. Reject a known negative count at
 compile time. A negative count encountered at runtime produces X.
+
+The least significant bit has value `2^offset`. For example, shifting
+`−1.5` right once on a signed grid with half steps gives `−1.0`. Shifting
+out every bit of that negative value leaves `−0.5`, the all-ones pattern.
 
 Constant and variable counts must agree. For `uint<8> x = 200` and `n = 1`:
 

@@ -406,7 +406,19 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 		}
 		return Operation::getSignature(func, args, types);
 	}
-	return original.getSignature(variables, expressions, types);
+	Signature result = original.getSignature(variables, expressions, types);
+	if (not result.empty() and (func == SHIFT_LEFT or func == SHIFT_RIGHT) and operands[1].isConst()) {
+		const Value &count = operands[1].cnst;
+		if (count.isValid() and count.type != Value::INT) {
+			internal("", "expected an integer value for shift count", __FILE__, __LINE__);
+			return failed;
+		}
+		if (count.isValid() and count.ival < 0) {
+			error("", "shift count cannot be negative", __FILE__, __LINE__);
+			return failed;
+		}
+	}
+	return result;
 }
 
 static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSet types,

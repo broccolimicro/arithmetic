@@ -315,6 +315,27 @@ TEST(RootTyping, RejectsMixedNumericConstantsBeforeFolding) {
 	}
 }
 
+TEST(RootTyping, TidyPreservesMixedNumericPairsExceptForWireValidity) {
+	for (auto op : {Operation::ADD, Operation::SUBTRACT, Operation::MULTIPLY, Operation::INTDIV,
+			Operation::INTMOD, Operation::EQUAL, Operation::NOT_EQUAL, Operation::LESS,
+			Operation::LESS_EQUAL, Operation::GREATER, Operation::GREATER_EQUAL}) {
+		for (bool reverse : {false, true}) {
+			SCOPED_TRACE(testing::Message() << "operation " << op << ", reverse " << reverse);
+			vector<Operand> args = {Operand::intOf(1), Operand::realOf(2.5)};
+			if (reverse) std::swap(args[0], args[1]);
+			Expression expr(op, args);
+			expr.tidy();
+			ASSERT_TRUE(is_clean());
+			ASSERT_TRUE(expr.top.isExpr());
+			EXPECT_TRUE(expr.getExpr(expr.top.index)->operands == args);
+		}
+	}
+	Expression wire(Operation::WIRE_AND, vector<Operand>{Operand::intOf(1), Operand::realOf(2.5)});
+	wire.tidy();
+	EXPECT_TRUE(wire.top == Operand::vdd());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
 	Signature x = fixedSignature(8).evaluateConst(*this);
 	Signature y = fixedSignature(16).evaluateConst(*this);

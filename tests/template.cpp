@@ -238,6 +238,33 @@ TEST_F(ArithmeticType, RejectsInvalidArithmeticBeforeTemplateLookup) {
 	EXPECT_TRUE(lookups.empty());
 }
 
+TEST_F(ArithmeticType, TidyPreservesMixedNumericArgumentsForChecking) {
+	Expression one = Expression::intOf(1);
+	Expression real = Expression::realOf(2.5);
+	for (Expression width : {one + real, real + one}) {
+		Expression expr = invoke(Expression(Value::typeOf("T")), {width});
+		expr.tidy(*this);
+		ASSERT_TRUE(is_clean());
+		ASSERT_TRUE(lookups.empty());
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(lookups.empty());
+	}
+}
+
+TEST_F(ArithmeticType, TidyFoldsSameKindNumericArguments) {
+	Expression expr = invoke(Expression(Value::typeOf("T")), {
+		Expression::intOf(1) + Expression::intOf(2),
+		Expression::realOf(1.0) + Expression::realOf(2.5)});
+	expr.tidy(*this);
+	ASSERT_TRUE(expr.top.isConst());
+	expectSignature(expr.top.cnst.signature, "T", {Value::intOf(3), Value::realOf(3.5)});
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticType, DistinguishesResolvedTypeValuesFromData) {
 	Expression expr = isValid(fixedInvocation());
 	EXPECT_TRUE(arithmetic::checkTypes(expr, {}, *this).empty());

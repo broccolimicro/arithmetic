@@ -213,8 +213,8 @@ works on a copy. Both follow the same sequence.
 4. Replace the match and repeat from step 1.
 
 An empty rule set selects `rewriteCanonical() + rewriteSimple()`.
-Use `tidy()` after checking for cleanup without the rewrite loop. It also
-evaluates constants and can change unchecked template arguments (T02).
+Use `tidy()` after checking for cleanup without the rewrite loop. It can
+fold compatible constants and resolve template invocations.
 Choose custom rules carefully. If replacements repeatedly recreate an earlier
 form, the loop can continue indefinitely. See the [rewrite tests](../tests/rewrite.cpp)
 for examples of directed and undirected matching.

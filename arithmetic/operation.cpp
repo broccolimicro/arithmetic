@@ -731,22 +731,28 @@ void Operation::tidy() {
 		return;
 	}
 
+	const bool wireGate = func == WIRE_OR or func == WIRE_AND or func == WIRE_XOR;
 	// Folding past the leading constant prefix regroups a left fold.
 	auto i = operands.begin();
 	while (i != operands.end() and next(i) != operands.end()) {
 		auto j = next(i);
 		if ((i == operands.begin() or isAssociative()) and canFoldConstant(*i) and canFoldConstant(*j)) {
-			Value folded = evaluate(func, {i->get(), j->get()}).val;
+			vector<ValRef> args = {i->get(), j->get()};
+			const Signature &lhs = args[0].val.signature;
+			const Signature &rhs = args[1].val.signature;
+			// Wire gates consume validity. Otherwise leave mixed literals for checkTypes.
+			if (not wireGate and lhs.isUnconstrained() and rhs.isUnconstrained()
+					and lhs.isNumeric() and rhs.isNumeric() and lhs.kind != rhs.kind) {
+				++i;
+				continue;
+			}
+			Value folded = evaluate(func, std::move(args)).val;
 			if (folded.signature.isUnconstrained()) {
 				folded.signature = Signature(Signature::UNKNOWN);
 			}
 			*i = folded;
 			operands.erase(j);
-		} else if (i->isConst()
-			and (func == Operation::WIRE_OR
-			or func == Operation::WIRE_AND
-			or func == Operation::WIRE_XOR)
-			and i->cnst.type != Value::WIRE) {
+		} else if (i->isConst() and wireGate and i->cnst.type != Value::WIRE) {
 			i->cnst = cast(Value::WIRE, i->cnst);
 			i++;
 		} else {

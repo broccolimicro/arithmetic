@@ -220,9 +220,14 @@ the matcher rejects a candidate when one of its inputs is pinned. Pins
 protect shared results. They do not restrict the initial scan to a subgraph.
 
 The matcher explores candidates depth first. A positive `count` limits the
-number of returned matches. Zero requests all matches. The current search
-implementation ignores the `fwd` and `bwd` arguments and tries both
-directions for undirected rules. Use directed rules to constrain direction.
+number of returned matches. Zero requests all matches.
+
+Both direction flags default to true. `fwd` enables the stored left-to-right
+direction for every rule. `bwd` enables the reverse direction only for
+undirected rules. With both flags false, the search returns no matches.
+For example, `search(ops, pins, rules, 1, false, true)` requests one
+reverse match and skips all directed rules. A rule written as `a < b`
+is stored as `b > a`, so its forward direction matches `b` and produces `a`.
 
 | `Match` field | Meaning |
 | --- | --- |

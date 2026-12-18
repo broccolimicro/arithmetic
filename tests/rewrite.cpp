@@ -267,6 +267,28 @@ TEST(Rewrite, ComparisonPatternsKeepRuleDirection) {
 	}
 }
 
+TEST(Rewrite, SearchRespectsRuleDirections) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression left = a < b, right = b > a;
+	RuleSet directed({left > right});
+	RuleSet reversible({left == right});
+
+	for (bool fwd : {false, true}) {
+		for (bool bwd : {false, true}) {
+			SCOPED_TRACE(testing::Message() << "fwd=" << fwd << " bwd=" << bwd);
+			EXPECT_EQ(arithmetic::search(left, {left.top}, directed, 0, fwd, bwd).size(), fwd ? 1u : 0u);
+			EXPECT_TRUE(arithmetic::search(right, {right.top}, directed, 0, fwd, bwd).empty());
+			EXPECT_EQ(arithmetic::search(left, {left.top}, reversible, 0, fwd, bwd).size(), fwd ? 1u : 0u);
+			EXPECT_EQ(arithmetic::search(right, {right.top}, reversible, 0, fwd, bwd).size(), bwd ? 1u : 0u);
+		}
+	}
+
+	EXPECT_EQ(arithmetic::search(left, {left.top}, directed).size(), 1u);
+	EXPECT_TRUE(arithmetic::search(right, {right.top}, directed).empty());
+	EXPECT_EQ(arithmetic::search(left, {left.top}, reversible).size(), 1u);
+	EXPECT_EQ(arithmetic::search(right, {right.top}, reversible).size(), 1u);
+}
+
 TEST(Rewrite, TidyPreservesSubtractionOrder) {
 	Operand x = Operand::varOf(0);
 	Operand three = Operand::intOf(3), two = Operand::intOf(2);

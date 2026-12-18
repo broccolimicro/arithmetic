@@ -151,12 +151,12 @@ then valid. These overloaded C++ operators evaluate both arguments.
 
 ## Arithmetic and comparison
 
-For numeric `+`, `-`, `*`, and `/`, the left operand determines the numeric
-kind. The right operand is converted before the computation. For example,
-`Value::intOf(2) + Value::realOf(1.75)` produces integer 3. Reversing the
-operands produces real 3.75. Cast both inputs explicitly when precision matters.
-These low-level operations assume checked input. The checker rejects mixed
-unconstrained integer and real operands before folding. See [BUGS](../BUGS) T02.
+At the payload level, `+`, `-` and `*` use real arithmetic when one input
+is an integer and the other is real. For example, adding 2 and 1.75 gives
+3.75 in either order. Division converts the right operand to the left
+operand’s kind. These operations assume checked inputs. Two values bound
+to the same fixed-point type can have different payload tags.
+Unconstrained integer and real literals require an explicit cast to mix.
 
 Numeric addition and division check unstable first, then neutral, then
 unknown. Thus a neutral integer plus an unknown integer is neutral.

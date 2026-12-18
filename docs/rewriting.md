@@ -63,6 +63,11 @@ ordered by UID. Structured operations skip constant folding in this pass.
 For other operators, cleanup folds a leading run of constants from left
 to right. Folding a later pair independently requires associativity.
 
+Cleanup leaves mixed unconstrained integer and real operands for the
+checker. For example, `1 + 2.5` stays intact in a template argument,
+while `1.0 + 2.5` folds to `3.5`. The decision uses signatures because
+a concrete fixed-point type can hold either payload kind.
+
 Boolean cleanup leaves incompatible constants in place without reporting
 a type error. For example, `true && false` folds to `false`, while
 `true && 1`, `flag && 1` and `!1` keep the integer for `checkTypes` to

@@ -279,9 +279,9 @@ Checked folding passes the converted copies to the evaluator. Two
 operands bound to the same fixed-point type may still have different
 payload tags. Equality compares those values exactly.
 
-Check before cleanup. For `T<1 + 2.5>`, checking the original graph
-reports a compiler error and skips the registry lookup. Running `tidy`
-first can pass integer `3` to the registry and erase the error (T02).
+For both `T<1 + 2.5>` and `T<2.5 + 1>`, ordinary `tidy()` leaves the
+mixed pair in place. The checker reports the error before registry lookup,
+whether or not cleanup has run.
 
 **Temporary precision limit.** Checked folding uses the existing
 `int64_t` and `double` payloads. Integer overflow, division by zero and
@@ -352,9 +352,7 @@ Consider `Channel<Buffer<W + 1>>` after substituting `W = 7`.
 3. The registry receives `Channel` and the resolved buffer type. The
    caller gets the updated root and its signature.
 
-One dependency walk handles all three steps. Running `tidy` between
-steps can hide type errors. For example, unchecked folding of
-`1 + 2.5` can lose the fractional part before checking sees it.
+One dependency walk handles all three steps. No separate cleanup pass is needed.
 
 Internally, `UpIterator` visits dependencies first. A temporary vector
 holds signatures by original operation index. A separate mapping tells

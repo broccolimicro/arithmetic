@@ -117,13 +117,6 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
 Type inference and evaluation
 -----------------------------
 
-T02  arithmetic/algorithm.cpp, tidy and unchecked arithmetic
-     checkTypes rejects T<1 + 2.5> and T<2.5 + 1> before registry lookup.
-     Unchecked cleanup can still hide the error. Standalone addition
-     preserves the fraction in either order, so running tidy first can
-     pass REAL 3.5 to resolveType. Preserve the original
-     operands until the checker has validated their kinds.
-
 T04  arithmetic/expression.cpp, construct and arithmetic/evaluate.cpp, STRUCT
      Both evaluators take a LABEL and build a named structure without a
      resolved signature. Constructing Point{1} leaves the signature empty,

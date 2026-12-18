@@ -225,7 +225,8 @@ See proposals/numeric-lowering.md for conversion and precision analysis.
 [ ] Implement unlimited-precision numerics from literal input through
     intermediate operations and registry arguments. Current int64_t and
     double folding can overflow or round. Test (2^100 + 1) - 2^100 = 1
-    in mathematical notation and explicitly cast operands. No multiprecision
+    in mathematical notation and explicitly cast operands. Verify that
+    regrouping the real sum in BUGS R04 preserves its value. No multiprecision
     dependency has been selected.
 [ ] Propagate required precision backward during lowering. Combine all
     uses and compare against the full-width graph. Preserve the carry

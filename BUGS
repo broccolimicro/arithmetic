@@ -113,6 +113,13 @@ R03  arithmetic/algorithm.cpp, search()
      separately. The minimization loop also has no cycle limit, so use
      bounded search when investigating reversible rules.
 
+R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
+     Evaluate x + (y + z) with variable UIDs 0, 1, 2 and real values
+     1, 1e16, -1e16 respectively. The original graph returns 1. After
+     tidy and root remapping, the flat sum returns 0. Operand order is
+     unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
+     before cancellation. Exact arithmetic gives 1 in both groupings.
+
 Type inference and evaluation
 -----------------------------
 

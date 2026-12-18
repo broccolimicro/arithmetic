@@ -2,6 +2,52 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, EvaluationInputsReadCheckedEdgesWithoutRuntimeTypes) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {y, y}));
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Value stale = Value::intOf(200);
+	stale.signature = numeric(Signature::INTEGER, 16, 0, 2, false, 2);
+	State state(0, stale);
+	state.set(1, Value::intOf(100), true);
+	Operand direct = ops.pushExpr(Operation(Operation::IDENTITY, {x}));
+	Operand computed = ops.pushExpr(Operation(Operation::IDENTITY, {sum}));
+	vector<Operand> roots = {direct, computed, x};
+	checkTypes(ops, roots, {byte, byte}, *this);
+	ValRef bare = roots[2].get(state);
+	EXPECT_EQ(bare.val.signature.width, 8);
+	EXPECT_EQ(bare.ref.uid, 0u);
+	EXPECT_EQ(evaluate(ops, roots[2], state).val.signature.width, 8);
+	ValRef variable = evaluate(ops, direct, state);
+	ValRef result = evaluate(ops, computed, state);
+	expectInteger(variable.val, 200);
+	expectInteger(result.val, 200);
+	EXPECT_EQ(variable.val.signature.width, 8);
+	EXPECT_EQ(result.val.signature.width, 9);
+	EXPECT_EQ(variable.ref.uid, 0u);
+	EXPECT_EQ(state.values[0].signature.width, 16);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, ConstantInputsNeedNoProducerGraph) {
+	Value value = Value::intOf(200);
+	value.signature = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Operation bound(Operation::IDENTITY, {value});
+	Operation literal(Operation::IDENTITY, vector<Operand>{1});
+	EXPECT_EQ(bound.operands[0].getConst().signature.width, 8);
+	EXPECT_EQ(bound.evaluateConstExpr({}).signature.width, 8);
+	EXPECT_TRUE(literal.operands[0].get().val.signature.isUnconstrained());
+	EXPECT_TRUE(literal.operands[0].getConst().signature.isUnconstrained());
+	EXPECT_TRUE(literal.evaluateConstExpr({}).signature.isUnconstrained());
+	EXPECT_TRUE(literal.operands[0].cnst.signature.empty());
+
+	SimpleOperationSet ops;
+	Operand root = ops.pushExpr(literal);
+	EXPECT_TRUE(tidy(ops, {root}).map(root) == Operand::intOf(1));
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, RecheckingSortedOperandsPreservesNumericFamilies) {
 	Operand x = Operand::varOf(0), y = Operand::varOf(1);
 	vector<Signature> variables = {numeric(Signature::REAL, 8, -2, 2, true, 1),

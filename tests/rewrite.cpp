@@ -27,7 +27,7 @@ void verifyRule(const RuleSet &rules, int idx) {
 		Value left = evaluate(rules.sub, rule.left, s).val;
 		Value right = evaluate(rules.sub, rule.right, s).val;
 
-		EXPECT_TRUE(areSame(left, right)) << "rule " << idx << ": " << left.typeName() << ":" << left << " != " << right.typeName() << ":" << right << endl << subExpr(rules.sub, rule.left) << "vs" << endl << subExpr(rules.sub, rule.right);
+		EXPECT_TRUE(sameData(left, right)) << "rule " << idx << ": " << left.typeName() << ":" << left << " != " << right.typeName() << ":" << right << endl << subExpr(rules.sub, rule.left) << "vs" << endl << subExpr(rules.sub, rule.right);
 	} catch (const std::exception& e) {
 		FAIL() << e.what() << " rule " << idx << ": " << subExpr(rules.sub, rule.left) << "vs" << endl << subExpr(rules.sub, rule.right);
 	}

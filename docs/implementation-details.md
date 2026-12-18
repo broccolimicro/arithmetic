@@ -26,7 +26,9 @@ encoding details are unavailable. Binding and checked cast targets
 retain the signature. Equality and ordering use only kind, ID and bounds.
 An integer and a fixed-point type can have identical grids. Their kinds
 remain `INTEGER` and `REAL` respectively. Read the checked target during
-conversion. Runtime input signatures may be stale.
+conversion. Stored simulator values may carry stale signatures.
+[Operand reads](evaluation.md#input-encodings) use the cached declaration
+for checked variables and the producer result for expression inputs.
 
 ## Numeric inference and registry lookup
 

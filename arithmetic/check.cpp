@@ -43,14 +43,10 @@ static Signature checkInvocation(const Operation &op, TypeSet types, Mapping<Ope
 }
 
 static Value foldCheckedConstant(const Operation &op, const Signature &result, TypeSet types) {
-	vector<Value> args;
-	args.reserve(op.operands.size());
-	bool valid = true;
-	for (const Operand &arg : op.operands) {
-		args.push_back(arg.cnst);
-		valid = valid and arg.cnst.isValid();
-	}
-	Value value = Operation::evaluateConstExpr(op.func, std::move(args), types);
+	bool valid = all_of(op.operands.begin(), op.operands.end(), [](const Operand &arg) {
+		return arg.cnst.isValid();
+	});
+	Value value = op.evaluateConstExpr({}, types);
 	if (value.type == Value::REAL and value.isValid() and not std::isfinite(value.rval)) {
 		error("", "non-finite real constant", __FILE__, __LINE__);
 		return Value::undef();
@@ -437,7 +433,7 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 		if (not arg.isConst() or arg.cnst.isUnstable()) {
 			return result;
 		}
-		args.push_back(arg.cnst);
+		args.push_back(arg.getConst());
 	}
 	int id = curr.termId();
 	if (id < 0 or not types.isConstExpr(id)) {
@@ -495,9 +491,8 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 			curr = original;
 			return Signature(Signature::UNKNOWN);
 		}
-		if (not result.isUnconstrained()) {
-			value.signature = result;
-		}
+		// A forwarded argument can still carry its temporary literal kind.
+		value.signature = result.isUnconstrained() ? Signature(Signature::UNKNOWN) : result;
 		replacements.set(curr.op(), Operand(value));
 	}
 	// Finish validating the consumer before adding nodes. pushExpr may invalidate original.

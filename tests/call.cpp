@@ -448,7 +448,9 @@ TEST_F(TermRegistry, EligibilityDependsOnSpecializationAndOnlyLimitsConstantDisp
 		ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
 		EXPECT_FALSE(expr.isConstant());
 		EXPECT_EQ(expr.isConstant(*this), width == 8);
-		EXPECT_TRUE(areSame(evaluate(expr, expr.top, State(), TypeSet(), caller).val, Value::boolOf(true)));
+		Value output = evaluate(expr, expr.top, State(), TypeSet(), caller).val;
+		EXPECT_TRUE(sameData(output, Value::boolOf(true)));
+		EXPECT_TRUE(output.signature == flag);
 		caller.calls.clear();
 		ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == flag);
 		if (width == 8) {

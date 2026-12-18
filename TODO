@@ -109,8 +109,7 @@ semantic fixes and new operator support.
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Move result signatures to operations and verify graph edits (4.2),
-   then use checked input encodings for fixed-width shifts (4.3).
+1. Use checked input encodings for fixed-width shifts (4.3).
 2. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
 3. Extend operator and aggregate coverage (4.3). Integrate specialization,
@@ -131,9 +130,6 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     existing implicit and explicit casts. Verify no stacked casts, no
     duplicated producer and unchanged results. Cover inverse rounding
     when available. Decline rewrites when safety cannot be established.
-[ ] Pass checked input encodings through folding and runtime dispatch.
-    Test identical payloads at different widths with stale runtime
-    signatures and no runtime registry. Start with shifts (4.3).
 [ ] Future Encoder interface for numeric conversion by resolved type ID.
     Share conversion behavior across binding, folding and simulation.
     Physical wire encoding and decoding belong to sublanguage lowering.
@@ -157,7 +153,9 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     count. Right shifts sign-fill signed values. All other shifts zero-fill.
     Counts at least as large as the width fill the entire result. Reject
     known negative counts at compile time and return X for negative counts
-    at runtime. Read the checked left operand encoding (4.2).
+    at runtime. Use the left argument signature (docs/evaluation.md).
+    Compare folding with runtime results for identical payloads at different
+    widths with stale runtime signatures and no runtime registry.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
 [ ] Implement division and remainder. Verify runtime zero-divisor behavior.

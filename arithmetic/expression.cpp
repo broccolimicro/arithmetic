@@ -624,6 +624,7 @@ int passesGuard(const State &encoding, const State &global, const Expression &gu
 			or (g.val.isValid() and l.val.isNeutral())
 			or (g.val.isValid() and l.val.isValid() and not sameData(g.val, l.val))) {
 			l = Value::X();
+			l.val.signature = i->signature;
 		}
 
 		if (i->exprIndex >= expressions.size()) {

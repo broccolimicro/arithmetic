@@ -25,12 +25,34 @@ The `types` and `caller` arguments are optional where shown. Pass a
 
 ## Input encodings
 
-Today the operation evaluators collect values and pass them to static
-helpers that cannot see the original operands. Passing checked encodings to
-both folding and runtime evaluation is still planned. Resolve an expression
-input through [its producer](type-checker.md#signature-ownership) while the graph is
-available. Runtime payload signatures can be stale. Avoid runtime type
-checking or registry lookup to reconstruct an encoding.
+`Operand::get` and `getConst` supply signatures with the values they
+return. Runtime operators read `args[i].val.signature` and constant
+operators read `args[i].signature`. Two inputs with the same payload can
+therefore have different widths.
+
+- A variable read copies the cached declaration onto the temporary value,
+  replacing any stale signature from the state. Its writable reference is
+  preserved. An unchecked variable without a cached declaration keeps the
+  supplied signature, including the identity of a type parameter.
+- A constant read copies its binding or derives the implicit literal kind.
+  The stored literal stays unchanged.
+- An expression read returns the entry at the producer's index in the
+  evaluation vector. The member evaluator puts the
+  [producer's checked signature](type-checker.md#signature-ownership) on
+  the result before returning it. Shared consumers reuse it without a graph or registry lookup.
+
+For example, an identity operation receiving the literal `1` sees an
+unconstrained `INTEGER`. When folding stores that result as a literal,
+the kind becomes implicit again so it compares equal to the original
+`1`. Type invocation likewise passes unbound scalar parameters to the
+registry in the same form as a direct template declaration. Concrete
+bindings survive both steps.
+
+When evaluating individual operations, store each member evaluator's
+result in the expression vector at its operation index. The static
+value-only entry points use the signatures supplied by their caller.
+
+The following operators are planned consumers of this information.
 
 | Operation | What the evaluator needs |
 | --- | --- |

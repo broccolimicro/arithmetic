@@ -1,7 +1,5 @@
 #include "numeric.h"
 
-#include "type.h"
-
 #include <common/message.h>
 #include <cmath>
 #include <limits>
@@ -145,28 +143,7 @@ bool numericScalar(const Signature &sig) {
 	return sig.isScalar() and sig.isNumeric();
 }
 
-static Signature numericResult(int family, Signature encoding, TypeSet types) {
-	if (types.empty()) {
-		internal("", "cannot resolve numeric result without a type registry", __FILE__, __LINE__);
-		return Signature(Signature::UNKNOWN);
-	}
-	encoding.id = -1;
-	Signature result = types.resolveNumeric(family, encoding);
-	if (result.empty()) {
-		error("", "no numeric specialization for type " + std::to_string(family)
-			+ " at width " + std::to_string(encoding.width), __FILE__, __LINE__);
-		return result;
-	}
-	if (not result.isConcrete() or not result.isScalar() or result.kind != encoding.kind
-			or result.width != encoding.width or result.offset != encoding.offset
-			or result.radix != encoding.radix or result.isSigned != encoding.isSigned) {
-		internal("", "registry returned an incompatible numeric result", __FILE__, __LINE__);
-		return Signature(Signature::UNKNOWN);
-	}
-	return result;
-}
-
-Signature negation(Signature receiver, TypeSet types) {
+Signature negation(Signature receiver) {
 	if (receiver.empty()) {
 		internal("", "unresolved negation operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -192,7 +169,8 @@ Signature negation(Signature receiver, TypeSet types) {
 	}
 	receiver.width++;
 	receiver.isSigned = true;
-	return numericResult(receiver.id, receiver, types);
+	receiver.id = -1;
+	return receiver;
 }
 
 // Count the digits of a nonnegative sum of powers without constructing
@@ -252,7 +230,7 @@ static Signature numericInputs(const std::vector<Signature> &args, const std::st
 	return result;
 }
 
-static Signature sumType(const std::vector<Signature> &args, TypeSet types, bool subtract) {
+static Signature sumType(const std::vector<Signature> &args, bool subtract) {
 	const std::string name = subtract ? "subtraction" : "addition";
 	Signature result = numericInputs(args, name);
 	if (result.empty() or result.isUnconstrained() or args.size() == 1) return result;
@@ -296,18 +274,19 @@ static Signature sumType(const std::vector<Signature> &args, TypeSet types, bool
 		return Signature(Signature::UNKNOWN);
 	}
 	result.width = int(width);
-	return numericResult(args.front().id, result, types);
+	result.id = -1;
+	return result;
 }
 
-Signature add(const std::vector<Signature> &args, TypeSet types) {
-	return sumType(args, types, false);
+Signature add(const std::vector<Signature> &args) {
+	return sumType(args, false);
 }
 
-Signature subtract(const std::vector<Signature> &args, TypeSet types) {
-	return sumType(args, types, true);
+Signature subtract(const std::vector<Signature> &args) {
+	return sumType(args, true);
 }
 
-Signature multiply(const std::vector<Signature> &args, TypeSet types) {
+Signature multiply(const std::vector<Signature> &args) {
 	Signature result = numericInputs(args, "multiplication");
 	if (result.empty() or result.isUnconstrained() or args.size() == 1) return result;
 
@@ -328,7 +307,8 @@ Signature multiply(const std::vector<Signature> &args, TypeSet types) {
 	}
 	result.width = width;
 	result.offset = int(offset);
-	return numericResult(args.front().id, result, types);
+	result.id = -1;
+	return result;
 }
 
 }

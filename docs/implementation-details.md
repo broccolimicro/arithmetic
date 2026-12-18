@@ -28,6 +28,20 @@ An integer and a fixed-point type can have identical grids. Their kinds
 remain `INTEGER` and `REAL` respectively. Read the checked target during
 conversion. Runtime input signatures may be stale.
 
+## Numeric inference and registry lookup
+
+Both forms of `Operation::getSignature` share the same inference code. The
+static form starts with an unchecked operation. The member form can reuse
+the [family selected before sorting](numeric-inference.md#choosing-a-type-family).
+
+The helpers in [numeric.cpp](../arithmetic/numeric.cpp) compute an encoding
+without consulting the registry. For example, adding two unsigned eight-bit
+inputs produces a nine-bit request with ID `-1`. `Operation::resolveNumeric`
+chooses the family, calls the host registry once and checks the returned
+encoding. An unchanged concrete type, an unconstrained calculation or a
+failed inference needs no lookup. The checker only stores the final result
+on the operation.
+
 ## Updating a graph during checking
 
 Keep the original edges for signature lookup. Apply replacements to a

@@ -113,10 +113,6 @@ Recommended order
 
 See "Signature ownership" in docs/type-checker.md for the agreed design.
 
-[ ] Preserve the selected family when sorting checked ADD and MULTIPLY
-    operands (T11). Recompute the encoding with the previous result ID as
-    family selector. Test reversed UID order with identical encodings
-    from different families. Verify the selected ID after rechecking.
 [ ] Propagate safe narrowing through all consumers and live roots (T11).
     Follow "Narrowing a checked expression" in docs/numeric-inference.md.
     Test the eleven-bit nested sum and ten-bit flat sum. Compare producer

@@ -2,6 +2,41 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, RecheckingSortedOperandsPreservesNumericFamilies) {
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	vector<Signature> variables = {numeric(Signature::REAL, 8, -2, 2, true, 1),
+		numeric(Signature::REAL, 8, -2, 2, true, 2)};
+	for (int func : {Operation::ADD, Operation::MULTIPLY}) {
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(func, {y, x})),
+			ops.pushExpr(Operation(func, {x, y}))};
+		requests.clear();
+		auto initial = checkTypes(ops, roots, variables, *this);
+		ASSERT_EQ(requests.size(), 2u);
+		EXPECT_EQ(initial[0].id, resolveNumeric(2, initial[0]).id);
+		EXPECT_EQ(initial[1].id, resolveNumeric(1, initial[1]).id);
+		ASSERT_NE(initial[0].id, initial[1].id);
+		for (int pass = 0; pass < 2; ++pass) {
+			roots = tidy(ops, roots).map(roots);
+			ASSERT_EQ(ops.size(), 2u);
+			ASSERT_FALSE(roots[0] == roots[1]);
+			requests.clear();
+			auto results = checkTypes(ops, roots, variables, *this);
+			ASSERT_EQ(requests.size(), 2u);
+			for (size_t i = 0; i < roots.size(); ++i) {
+				EXPECT_EQ(ops.getExpr(roots[i].index)->operands, (vector<Operand>{x, y}));
+				EXPECT_TRUE(requests[0].first == initial[i].id or requests[1].first == initial[i].id);
+				EXPECT_EQ(results[i].id, initial[i].id);
+				EXPECT_EQ(results[i].width, func == Operation::ADD ? 9 : 16);
+				EXPECT_EQ(results[i].offset, func == Operation::ADD ? -2 : -4);
+				EXPECT_EQ(results[i].radix, 2);
+				EXPECT_TRUE(results[i].isSigned);
+			}
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, TidyPreservesSharedRootAndNestedSignatures) {
 	for (bool retainSums : {false, true}) {
 		SimpleOperationSet ops;
@@ -174,7 +209,10 @@ TEST_F(ArithmeticRegistry, RefreshesOperandSignaturesWithoutChangingReferenceIde
 			numeric(Signature::REAL, 12, -3, 10, true, 2)}) {
 		Signature matrix = input;
 		matrix.bounds = {input.width, 3};
+		requests.clear();
 		auto results = checkTypes(ops, roots, {input, matrix}, *this);
+		ASSERT_FALSE(requests.empty());
+		EXPECT_EQ(requests.front().first, input.id);
 		ASSERT_EQ(results.size(), roots.size());
 		auto check = [&](const Operand &edge, const Operand &original, Signature expected) {
 			if (edge.isExpr()) {

@@ -187,10 +187,23 @@ struct BooleanTyping : ArithmeticType {
 
 struct ArithmeticRegistry : BooleanTyping {
 	mutable vector<pair<int, Signature>> requests;
+	mutable vector<pair<int, Signature>> specializations;
 
 	Signature resolveNumeric(int family, Signature encoding) const {
 		requests.emplace_back(family, encoding);
-		encoding.id = 100 + family;
+		constexpr int first = 101;
+		if (family >= first) {
+			family = specializations.at(family - first).first;
+		}
+		for (const auto &[owner, result] : specializations) {
+			if (owner == family and result.kind == encoding.kind and result.width == encoding.width
+					and result.offset == encoding.offset and result.radix == encoding.radix
+					and result.isSigned == encoding.isSigned) {
+				return result;
+			}
+		}
+		encoding.id = first + specializations.size();
+		specializations.emplace_back(family, encoding);
 		return encoding;
 	}
 };

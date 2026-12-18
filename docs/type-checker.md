@@ -113,8 +113,10 @@ on failure. Inserted casts carry their target signature immediately.
 During traversal, temporary vectors supply the [current input signatures](#looking-up-an-operand-signature)
 even when a producer folds away. See [storage and writeback](implementation-details.md#operand-cache-storage).
 
-Evaluation does not yet consume these input encodings. Cleanup can leave
-stale signatures or change type families (T11 in [BUGS](../BUGS)).
+Evaluation does not yet consume these input encodings. Rechecking a sorted
+commutative numeric operation retains its family. Changing a direct variable input’s type ID
+restarts family selection. General invalidation across graph edits remains open.
+Flattening can leave stale signatures (T11 in [BUGS](../BUGS)).
 
 ## Operation coverage
 

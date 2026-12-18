@@ -760,8 +760,39 @@ TEST(ArrayConstruction, RequiresExplicitType) {
 	flag_errors(-1);
 	ASSERT_TRUE(is_clean());
 	Expression expr = arithmetic::array({Expression::intOf(1), Expression::intOf(2)});
-	EXPECT_TRUE(evaluate(expr, expr.top, State()).val.isUndef());
+	EXPECT_TRUE(arithmetic::checkTypes(expr, {}).empty());
+	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(ArrayConstruction, EvaluationRequiresConcreteElementType) {
+	for (vector<Operand> args : vector<vector<Operand>>{
+			{}, {Value::intOf(1)}, {Value::typeOf("fixed")},
+			{Value::typeOf("fixed", Signature(Signature::REAL))}}) {
+		Operation op(Operation::TYPED_ARRAY, args);
+		EXPECT_TRUE(op.evaluateConstExpr({}).isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(op.evaluate(State(), {}).val.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+
+	Expression pending = arithmetic::array(Expression(Value::typeOf("fixed")), {});
+	Expression consumer = isValid(pending);
+	EXPECT_TRUE(evaluate(consumer, consumer.top, State()).val.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(ArrayConstruction, EvaluatesEmptyArrayOfRows) {
+	Operation rows(Operation::TYPED_ARRAY, {Value::typeOf("fixed", 42, {4})});
+	EXPECT_TRUE(areSame(rows.evaluateConstExpr({}), Value::arrOf({})));
+	EXPECT_TRUE(areSame(rows.evaluate(State(), {}).val, Value::arrOf({})));
 	EXPECT_TRUE(is_clean());
 }
 

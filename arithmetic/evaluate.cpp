@@ -728,8 +728,8 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		}
 		return intrinsicCast(target->signature, args[1]);
 	} else if (func == Operation::TYPED_ARRAY) {
-		if (args.empty() or args.front().type != Value::TYPE) {
-			error("", "array construction requires an element type", __FILE__, __LINE__);
+		if (args.empty() or args.front().type != Value::TYPE or not args.front().signature.isConcrete()) {
+			internal("", "expected a resolved element type before array evaluation", __FILE__, __LINE__);
 			return Value::undef();
 		}
 		return Value::arrOf(vector<Value>(args.begin() + 1, args.end()));
@@ -810,7 +810,8 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
 		exprs[i->exprIndex] = i->evaluate(values, exprs, types, caller);
-		if ((i->isCall() or i->func == Operation::CAST or i->func == Operation::STRUCT)
+		if ((i->isCall() or i->func == Operation::CAST or i->func == Operation::STRUCT
+				or i->func == Operation::TYPED_ARRAY)
 			and exprs[i->exprIndex].val.isUndef()) {
 			return Value::undef();
 		}

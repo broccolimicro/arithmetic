@@ -222,8 +222,9 @@ loss. Runtime evaluation needs no registry. A concrete numeric
 conversion requires positive width and radix of at least two. Missing
 encoding details indicate an internal error regardless of the target
 name. Boolean and wire casts use the [value conversions](../arithmetic/value.cpp)
-selected by signature kind. Only unchecked label casts use name dispatch.
-[Boolean rewrites](../arithmetic/rewrite.cpp) still use labels.
+selected by signature kind. [Boolean rewrites](../arithmetic/rewrite.cpp)
+still use labels for matching. Run `checkTypes` after a rewrite introduces
+a label cast and before evaluating it.
 [Implicit cast insertion](contextual-inference.md#explicit-conversions-at-each-use)
 covers equality, inequality, ternary branches, typed array elements
 and structure fields. Use `checkRoot` for a

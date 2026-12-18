@@ -706,6 +706,16 @@ Operand Operation::op() const {
 	return Operand::exprOf(exprIndex);
 }
 
+bool Operation::canFoldConstant(const Operand &arg) const {
+	if (not arg.isConst()) {
+		return false;
+	}
+	if (func == BOOLEAN_NOT or func == BOOLEAN_AND or func == BOOLEAN_OR or func == BOOLEAN_XOR) {
+		return arg.cnst.type == Value::BOOL and isBooleanOperand(arg.signature(), signature);
+	}
+	return true;
+}
+
 void Operation::tidy() {
 	if (isCommutative()) {
 		// Move constants to the left hand side for evaluation
@@ -725,20 +735,13 @@ void Operation::tidy() {
 	auto i = operands.begin();
 	while (i != operands.end() and next(i) != operands.end()) {
 		auto j = next(i);
-		if (i->isConst() and j->isConst() and (i == operands.begin() or isAssociative())) {
+		if ((i == operands.begin() or isAssociative()) and canFoldConstant(*i) and canFoldConstant(*j)) {
 			Value folded = evaluate(func, {i->get(), j->get()}).val;
 			if (folded.signature.isUnconstrained()) {
 				folded.signature = Signature(Signature::UNKNOWN);
 			}
 			*i = folded;
 			operands.erase(j);
-		} else if (i->isConst()
-			and (func == Operation::BOOLEAN_OR
-			or func == Operation::BOOLEAN_AND
-			or func == Operation::BOOLEAN_XOR)
-			and i->cnst.type != Value::BOOL) {
-			i->cnst = cast(Value::BOOL, i->cnst);
-			i++;
 		} else if (i->isConst()
 			and (func == Operation::WIRE_OR
 			or func == Operation::WIRE_AND

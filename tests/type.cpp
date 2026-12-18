@@ -166,6 +166,46 @@ TEST_F(BooleanTyping, BooleanDispatchChecksArityAndConstantKinds) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, TidyLeavesInvalidBooleanConstantsForChecking) {
+	Signature flag(Signature::BOOL, boolId);
+	auto reject = [&](int func, vector<Operand> args) {
+		Expression original(func, args);
+		Expression cleaned = original;
+		cleaned.tidy();
+		ASSERT_TRUE(is_clean());
+		ASSERT_TRUE(cleaned.top.isExpr());
+		expectFailure(checkTypes(original, {flag}, *this), true);
+		expectFailure(checkTypes(cleaned, {flag}, *this), true);
+	};
+	Operand one = Operand::intOf(1);
+	reject(Operation::BOOLEAN_NOT, {one});
+	reject(Operation::BOOLEAN_NOT, {Operand::vdd()});
+	Value other = Value::boolOf(true);
+	other.signature = Signature(Signature::BOOL, boolId + 1);
+	for (int func : {Operation::BOOLEAN_AND, Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR}) {
+		reject(func, {one});
+		reject(func, {Operand::boolOf(true), one});
+		reject(func, {one, Operand::boolOf(false)});
+		reject(func, {Operand::varOf(0), one});
+		reject(func, {other, Operand::boolOf(true)});
+	}
+}
+
+TEST_F(BooleanTyping, TidyStillFoldsBooleanLiteralsAndWireValidity) {
+	for (int func : {Operation::BOOLEAN_AND, Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR}) {
+		Expression expr(func, vector<Operand>{Operand::boolOf(true), Operand::boolOf(false)});
+		expr.tidy();
+		EXPECT_TRUE(expr.top == Operand::boolOf(func != Operation::BOOLEAN_AND));
+	}
+	Expression inverted = !Expression::boolOf(true);
+	inverted.tidy();
+	EXPECT_TRUE(inverted.top == Operand::boolOf(false));
+	Expression wire(Operation::WIRE_AND, vector<Operand>{Operand::intOf(1), Operand::vdd()});
+	wire.tidy();
+	EXPECT_TRUE(wire.top == Operand::vdd());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, TraversesBooleanGatesWithMixedAndConstantInputs) {
 	SimpleOperationSet ops;
 	Operand literal = Operand::boolOf(true);

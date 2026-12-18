@@ -117,15 +117,6 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
 Type inference and evaluation
 -----------------------------
 
-T01  arithmetic/operation.cpp, Operation::tidy and arithmetic/algorithm.cpp, tidy
-     Cleanup evaluates adjacent constants and can cast a non-Boolean
-     constant to BOOL in a Boolean gate. The evaluator accepts true && 1
-     as true. Strict Boolean inference rejects the integer operand. Once
-     folded, the original type error is invisible to a later checker.
-     checkTypes rejects the original expression before folding it.
-     Test diagnostics before and after cleanup, including a constant
-     paired with a variable. Preserve necessary template evaluation.
-
 T02  arithmetic/algorithm.cpp, tidy and unchecked arithmetic
      checkTypes rejects T<1 + 2.5> and T<2.5 + 1> before registry lookup.
      Unchecked cleanup can still hide the error. Standalone addition

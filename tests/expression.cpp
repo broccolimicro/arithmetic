@@ -800,11 +800,14 @@ TEST(Expression, ConstantFolding) {
 
 	Expression x = Expression::varOf(0);
 
-	Expression a = One || x;
+	EXPECT_TRUE(areSame((One || x).minimized(), One || x));
+	EXPECT_TRUE(areSame((Zero && x).minimized(), Zero && x));
+
+	Expression a = True || x;
 	a.minimize();
 	EXPECT_TRUE(areSame(a, True)) << a << " != " << True << endl;
 
-	Expression b = Zero && x;
+	Expression b = False && x;
 	b.minimize();
 	EXPECT_TRUE(areSame(b, False)) << b << " != " << False << endl;
 }

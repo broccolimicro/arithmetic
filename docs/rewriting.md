@@ -63,6 +63,13 @@ ordered by UID. Structured operations skip constant folding in this pass.
 For other operators, cleanup folds a leading run of constants from left
 to right. Folding a later pair independently requires associativity.
 
+Boolean cleanup leaves incompatible constants in place without reporting
+a type error. For example, `true && false` folds to `false`, while
+`true && 1`, `flag && 1` and `!1` keep the integer for `checkTypes` to
+diagnose. An unchecked gate can fold Boolean literals. A constant with
+a concrete Boolean signature needs a matching checked gate signature.
+Wire gates still operate on the validity of data.
+
 For example, `10 - 3 - x` becomes `7 - x`. A single `SUBTRACT(x, 3, 2)`
 keeps all three inputs because it computes `(x - 3) - 2`. An explicitly
 nested `x - (3 - 2)` becomes `x - 1`. The two integer constants in
@@ -111,7 +118,8 @@ for a single nonconstant input. Addition, multiplication, the six gates
 above and `IDENTITY` have this property. Rule cleanup keeps associative
 patterns such as `add(x)` so that `x` can capture a group. It removes
 `identity(x)` in either mode. A single constant goes through evaluation
-first, including when it is the result of folding a binary comparison.
+only when eligible for folding. If cleanup defers it, the operator stays
+in the graph so the checker can validate the operand.
 
 The [implementation plan](../proposals/operator-properties.md) covers
 ordered grouping for future associative-only operators.

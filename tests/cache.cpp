@@ -22,10 +22,9 @@ TEST_F(ArithmeticRegistry, RecheckingSortedOperandsPreservesNumericFamilies) {
 			ASSERT_FALSE(roots[0] == roots[1]);
 			requests.clear();
 			auto results = checkTypes(ops, roots, variables, *this);
-			ASSERT_EQ(requests.size(), 2u);
+			EXPECT_TRUE(requests.empty());
 			for (size_t i = 0; i < roots.size(); ++i) {
 				EXPECT_EQ(ops.getExpr(roots[i].index)->operands, (vector<Operand>{x, y}));
-				EXPECT_TRUE(requests[0].first == initial[i].id or requests[1].first == initial[i].id);
 				EXPECT_EQ(results[i].id, initial[i].id);
 				EXPECT_EQ(results[i].width, func == Operation::ADD ? 9 : 16);
 				EXPECT_EQ(results[i].offset, func == Operation::ADD ? -2 : -4);
@@ -34,6 +33,74 @@ TEST_F(ArithmeticRegistry, RecheckingSortedOperandsPreservesNumericFamilies) {
 			}
 		}
 	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RecheckingFlattenedSumPreservesSufficientWidthWithoutLookup) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operand sum = x;
+	for (int i = 0; i < 3; ++i) {
+		sum = ops.pushExpr(Operation(Operation::ADD, {sum, x}));
+	}
+	vector<Operand> roots = {sum};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature initial = checkTypes(ops, roots, {byte}, *this).front();
+	ASSERT_EQ(initial.width, 11);
+	roots = tidy(ops, roots).map(roots);
+	ASSERT_EQ(ops.size(), 1u);
+	ASSERT_EQ(roots.front().signature(ops).width, 11);
+	const auto args = ops.getExpr(roots.front().index)->operands;
+	ASSERT_EQ(args.size(), 4u);
+	auto retained = checkTypes(ops, roots, {byte}).front();
+	EXPECT_EQ(retained.id, initial.id);
+	EXPECT_EQ(retained.width, 11);
+	EXPECT_EQ(roots.front().signature(ops).width, 11);
+
+	Operation fresh(Operation::ADD, args);
+	EXPECT_EQ(fresh.getSignature({byte}, {}, *this).width, 10);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RecheckingInsufficientEncodingResolvesInRetainedFamily) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
+		numeric(Signature::INTEGER, 8, 0, 2, false, 2)};
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::ADD, {y, x}))};
+	auto initial = checkTypes(ops, roots, vars, *this).front();
+	roots = tidy(ops, roots).map(roots);
+	Operation sum = *ops.getExpr(roots.front().index);
+	sum.operands.push_back(sum.operands.front());
+	ops.setExpr(sum);
+	requests.clear();
+	auto widened = checkTypes(ops, roots, vars, *this).front();
+	ASSERT_EQ(requests.size(), 1u);
+	EXPECT_EQ(requests.front().first, initial.id);
+	EXPECT_NE(widened.id, initial.id);
+	EXPECT_EQ(widened.width, 10);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RecheckingChangedFamilyRefreshesSharedConsumers) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::NEGATION, {sum})),
+		ops.pushExpr(Operation(Operation::MULTIPLY, {sum, sum})), sum};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	auto initial = checkTypes(ops, roots, {byte}, *this);
+	byte.id = 2;
+	requests.clear();
+	auto updated = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_EQ(requests.size(), 3u);
+	EXPECT_EQ(requests.front().first, byte.id);
+	for (size_t i = 0; i < roots.size(); ++i) {
+		EXPECT_NE(updated[i].id, initial[i].id);
+		EXPECT_EQ(updated[i].width, initial[i].width);
+		EXPECT_EQ(roots[i].signature(ops).id, updated[i].id);
+	}
+	EXPECT_TRUE(checkTypes(ops, roots, {byte}) == updated);
 	EXPECT_TRUE(is_clean());
 }
 

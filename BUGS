@@ -150,14 +150,6 @@ T08  arithmetic/template.cpp, unchecked state-dependent declarations
      State-dependent evaluation bypasses checking for parameters, bounds
      and defaults. Constant declarations check all three on copies.
 
-T11  arithmetic/algorithm.cpp and arithmetic/operation.cpp, tidy
-     With uint<8> x, (((x + x) + x) + x) checks at width 11. Flattening
-     leaves 11 on the producer but rechecking yields 10.
-     Ten bits suffice for the sum itself. The remaining defects are
-     stale signatures and the unchecked effect on consumers.
-     See "Narrowing a checked expression"
-     in docs/numeric-inference.md.
-
 Open questions and incomplete features
 ---------------------------------------
 

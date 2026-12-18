@@ -124,9 +124,9 @@ for a specialization supporting the inferred encoding. When mixed inputs are sup
 `1 + x` and `x + 1` will use the ID of `x`. The registry can distinguish families with
 identical encodings and select a signed counterpart for subtraction.
 For a checked operation, the [agreed ownership rules](type-checker.md#signature-ownership)
-retain the family through sorting. Use the previous result ID as the
-family argument to [numeric specialization](call-resolution.md#numeric-specialization)
-when recomputing a checked commutative numeric result. Both sorting and
+retain the family through sorting. If a checked commutative operation
+needs a new encoding, use the previous result ID as the family argument
+to [numeric specialization](call-resolution.md#numeric-specialization). Both sorting and
 family preservation use `Operation::isCommutative()`. For example,
 sorting `y + x` into `x + y` keeps the family of `y` on recheck.
 
@@ -264,8 +264,9 @@ Keep the original [type family](#choosing-a-type-family) even when two
 families have identical encodings. A narrower specialization within that
 family can have a different registry ID.
 
-For unsigned eight-bit `x`, flattening `(((x + x) + x) + x)` reduces
-the inferred width from eleven bits to ten. The largest sum is 1020,
+For unsigned eight-bit `x`, `(((x + x) + x) + x)` initially needs eleven
+bits under nested inference. Cleanup and rechecking retain those eleven
+bits. Fresh inference on the flat sum requires only ten. The largest sum is 1020,
 which fits in ten bits. But shifting 1020 left by one gives 2040 in
 eleven bits and 1016 in ten. The shift observes the original width.
 
@@ -286,8 +287,8 @@ rewrite. Otherwise, where a consumer directly observes the old encoding,
 restore it with a lossless cast on that input alone. For `INVERSE`, this
 preserves the input grid that determines rounding inside the operator.
 
-These are requirements for checked rewrites. Current cleanup can leave
-stale signatures after flattening (T11 in [BUGS](../BUGS)).
+These rules apply when an optimization deliberately narrows a result.
+Ordinary rechecking retains a sufficient encoding.
 
 The [numeric narrowing proposal](../proposals/numeric-lowering.md) separates
 lossless bottom-up narrowing from top-down analysis of which digits

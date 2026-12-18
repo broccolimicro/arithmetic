@@ -93,9 +93,11 @@ These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
 
 - On first inference select the [numeric family](numeric-inference.md#choosing-a-type-family)
   before sorting. A type-preserving rewrite retains that selection.
-  Recompute the required encoding from the updated inputs and resolve
-  the specialization in the retained family. This permits full operand
-  sorting for canonical comparison and adjacent constant folding.
+  Recompute the required encoding from the updated inputs. Keep the
+  previous concrete result of the same numeric kind when it
+  [accommodates](types.md#check-numeric-representability) that encoding.
+  This needs no registry lookup. If a commutative operation needs a new
+  specialization, use the retained family even after sorting.
 - When a substitution changes input types, invalidate the affected
   operation and all dependent results. Infer them afresh, including
   family selection. A type-preserving renumbering keeps the producer's
@@ -113,10 +115,10 @@ on failure. Inserted casts carry their target signature immediately.
 During traversal, temporary vectors supply the [current input signatures](#looking-up-an-operand-signature)
 even when a producer folds away. See [storage and writeback](implementation-details.md#operand-cache-storage).
 
-Evaluation does not yet consume these input encodings. Rechecking a sorted
-commutative numeric operation retains its family. Changing a direct variable input’s type ID
-restarts family selection. General invalidation across graph edits remains open.
-Flattening can leave stale signatures (T11 in [BUGS](../BUGS)).
+When a direct variable changes type ID or an expression input changes
+type during the current traversal, the checker selects the numeric result
+afresh. General invalidation across graph edits remains open. Evaluation
+does not yet consume these input encodings.
 
 ## Operation coverage
 

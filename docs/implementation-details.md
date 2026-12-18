@@ -38,7 +38,8 @@ The helpers in [numeric.cpp](../arithmetic/numeric.cpp) compute an encoding
 without consulting the registry. For example, adding two unsigned eight-bit
 inputs produces a nine-bit request with ID `-1`. `Operation::resolveNumeric`
 chooses the family, calls the host registry once and checks the returned
-encoding. An unchanged concrete type, an unconstrained calculation or a
+encoding when a new specialization is needed. An unchanged concrete
+type, an unconstrained calculation, a sufficient checked result or a
 failed inference needs no lookup. The checker only stores the final result
 on the operation.
 

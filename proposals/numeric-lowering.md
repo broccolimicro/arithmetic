@@ -44,11 +44,9 @@ bits is safe and lets a following shift keep its original behavior.
 A wider signature alone does not prove regrouping safe under finite
 precision (R04 in [BUGS](../BUGS)).
 
-**Open decision.** Ordinary rechecking currently recomputes the width,
-so this example returns to ten bits (T11). We propose retaining a verified
-sufficient signature on type-preserving rechecks and leaving optional
-narrowing to `narrowTypes()`. Type-changing edits still require
-[invalidation and fresh inference](../docs/type-checker.md#rechecking-and-invalidation).
+[Ordinary rechecking](../docs/type-checker.md#rechecking-and-invalidation)
+retains a sufficient encoding. Only the proposed bottom-up optimization
+would deliberately narrow the eleven-bit result to ten bits.
 
 ## Bottom-up function — `narrowTypes()`
 

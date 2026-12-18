@@ -59,8 +59,12 @@ A constructor takes only its source value because the target type is lookup
 metadata. A free call with no arguments returns an empty list. Template
 parameters are already captured by the ID.
 
-The checker currently queries outputs only. Binding arguments using
-`termInputs` is still planned.
+After validating the output, the checker uses `termInputs` to bind each
+argument before folding or executing the call. Exact matches pass through.
+For an unconstrained argument and a compatible concrete parameter, the
+checker converts a literal copy or inserts a [cast at that use](contextual-inference.md#explicit-conversions-at-each-use).
+Rechecking uses the selected ID and checks the inputs again. A missing
+signature or incorrect input count indicates a registry or graph error.
 
 **Diagnostic boundary.** A signature alone cannot distinguish `1` from
 `257` when both are unconstrained integers. For a call accepting
@@ -124,5 +128,4 @@ involving a user-defined type use a constructor on the target. The host
 must interpret aliases and defaults consistently for both type and
 constructor lookup. See the [worked cast example](implementation-details.md#casts-before-and-after-checking).
 
-See [registry extensions](../proposals/registry.md) for argument binding
-after lookup, tuple results and custom operators.
+See [registry extensions](../proposals/registry.md) for tuple results and custom operators.

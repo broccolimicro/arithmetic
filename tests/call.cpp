@@ -153,6 +153,110 @@ TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnc
 	EXPECT_TRUE(queries.empty());
 }
 
+struct CallBinding : ArithmeticType {
+	const Signature port{Signature::TYPE, 41};
+	const Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 42);
+	const Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 43);
+	int selections = 0;
+	int executions = 0;
+
+	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
+		++selections;
+		if (name == "store" and not receiver.empty() and receiver == port and params.size() == 1 and args.size() == 2) {
+			return 51;
+		}
+		return name == "take" and receiver.empty() and args.size() == 1 ? 52 : -1;
+	}
+
+	vector<Signature> termInputs(int id) const {
+		if (id == 50) return {};
+		if (id == 51) return {port, byte, word};
+		return {byte};
+	}
+
+	vector<Signature> termOutputs(int id) const {
+		if (id == 50) return {{Signature::INTEGER}};
+		return {byte};
+	}
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		if (id == 50) {
+			++executions;
+			return Value::intOf(257);
+		}
+		EXPECT_EQ(id, 51);
+		EXPECT_EQ(args.size(), 3u);
+		EXPECT_TRUE(args.at(0).val.signature == port);
+		EXPECT_TRUE(args.at(1).val.signature == byte);
+		EXPECT_TRUE(args.at(2).val.signature == word);
+		expectInteger(args.at(2).val, 257);
+		return args.at(1);
+	}
+};
+
+TEST_F(CallBinding, BindsFoldedLiteralAndWarnsOnlyOnce) {
+	Expression expr = call("take", {Expression::intOf(256) + Expression::intOf(1)});
+	testing::internal::CaptureStdout();
+	Signature result = checkTypes(expr, {}, *this);
+	string output = testing::internal::GetCapturedStdout();
+	EXPECT_NE(output.find("overflows"), string::npos);
+	flag_warnings(-1);
+	ASSERT_TRUE(result == byte);
+	const Value &arg = expr.getExpr(expr.top.index)->operands.at(1).cnst;
+	EXPECT_TRUE(arg.signature == byte);
+	expectInteger(arg, 1);
+	EXPECT_TRUE(checkTypes(expr, {}, *this) == byte);
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CallBinding, BindsSharedMemberArgumentsAfterRemovingTemplateParameters) {
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 50)}));
+	Operation store(Operation::MEMBER_CALL, {Value::labelOf("store"), Operand::intOf(8),
+		Operand::varOf(0), source, source});
+	store.numParams = 1;
+	vector<Operand> roots = {ops.pushExpr(store), source};
+	vector<Signature> expected = {byte, Signature(Signature::INTEGER)};
+	for (int pass = 0; pass < 2; ++pass) {
+		ASSERT_TRUE(checkTypes(ops, roots, {port}, *this) == expected);
+		ASSERT_EQ(ops.size(), 4u);
+		const Operation &op = *ops.getExpr(roots[0].index);
+		ASSERT_EQ(op.operands.size(), 4u);
+		EXPECT_TRUE(op.operands[1] == Operand::varOf(0));
+		for (int i : {2, 3}) {
+			ASSERT_TRUE(op.operands[i].isExpr());
+			const Operation &conversion = *ops.getExpr(op.operands[i].index);
+			EXPECT_TRUE(conversion.isIntrinsicCast());
+			EXPECT_TRUE(conversion.signature == (i == 2 ? byte : word));
+			EXPECT_EQ(conversion.signature.width, i == 2 ? 8 : 16);
+			EXPECT_EQ(conversion.signature.offset, 0);
+			EXPECT_EQ(conversion.signature.radix, 2);
+			EXPECT_FALSE(conversion.signature.isSigned);
+			EXPECT_TRUE(conversion.operands.back() == source);
+		}
+	}
+	EXPECT_EQ(selections, 1);
+	State state(0, Value::structOf("Port", {}, port.id));
+	expectInteger(evaluate(ops, roots[0], state, TypeSet(), *this).val, 1);
+	EXPECT_EQ(executions, 1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CallBinding, RejectsMismatchedResolvedInputsBeforeInsertingCasts) {
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 50)}));
+	Operand store = ops.pushExpr(Operation(Operation::MEMBER_CALL,
+		{Value::termOf("store", 51), Operand::varOf(0), source, Operand::varOf(1)}));
+	vector<Operand> roots = {store};
+	EXPECT_TRUE(checkTypes(ops, roots, {port, byte}, *this).front().empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_EQ(ops.size(), 2u);
+	EXPECT_EQ(selections, 0);
+	EXPECT_TRUE(is_clean());
+}
+
 struct CastRegistry : BooleanTyping {
 	const Signature small{Signature::TYPE, 70}, large{Signature::TYPE, 71};
 	int outputCount = 1;
@@ -200,7 +304,7 @@ struct CastRegistry : BooleanTyping {
 	vector<Signature> termInputs(int id) const {
 		switch (id) {
 		case 100:
-		case 101: return {{Signature::INTEGER}};
+		case 101: return {numeric(Signature::INTEGER, 8, 0, 2, false, 72)};
 		case 102: return {large};
 		case 103: return {small};
 		case 104: return {{Signature::BOOL}};
@@ -372,6 +476,7 @@ TEST_F(CastRegistry, UsesSpecializationEligibilityAndFoldsOnlyWithCaller) {
 	EXPECT_TRUE(expr.top.cnst.signature == small);
 	ASSERT_EQ(expr.top.cnst.arr.size(), 1u);
 	expectInteger(expr.top.cnst.arr.front(), 3);
+	EXPECT_TRUE(expr.top.cnst.arr.front().signature == resolveType("Byte", {}));
 
 	Expression runtime = cast("Buffer", Expression::intOf(3), {Expression::intOf(16)});
 	ASSERT_TRUE(checkTypes(runtime, {}, *this, caller) == large);

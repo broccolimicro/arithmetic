@@ -1,15 +1,4 @@
-# Binding arguments and handling multiple outputs
-
-## Bind arguments after overload selection
-
-Use [`termInputs(id)`](../docs/call-resolution.md#resolve-a-call-and-query-its-outputs)
-to bind literals or insert casts on runtime arguments without repeating lookup.
-
-For example, two calls can pass unconstrained integers `1` and `257`
-to the same unsigned eight-bit parameter. Lookup sees the same signature
-in both cases. Once the checker has the parameter signature it can warn
-about the second value and bind a copy at that use. For a runtime value,
-insert the conversion on the edge without duplicating its producer.
+# Multiple outputs and custom operators
 
 ## Represent multiple outputs
 

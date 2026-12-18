@@ -111,8 +111,8 @@ Recommended order
 
 1. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
-2. Extend operator and aggregate coverage (4.3). Integrate specialization,
-   argument binding and multiple outputs (4.4). Run the checks in 4.6.
+2. Extend operator and aggregate coverage (4.3). Integrate specialization
+   and multiple outputs (4.4). Run the checks in 4.6.
 
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -172,9 +172,6 @@ See proposals/registry.md for the remaining host interface extensions.
 [ ] Exercise TypeSet with a production host. Verify aliases, overload
     rejection, defaults, receiver handling and stable IDs through both
     evaluators. Audit declaration consumers before removing legacy APIs.
-[ ] Use TypeSet::termInputs(termId) to bind arguments in execution order
-    after overload selection without repeating lookup. Test a runtime
-    unconstrained argument, a member receiver and a constructor source.
 [ ] Represent multiple outputs as an ordered anonymous tuple. Check
     unpacking arity and destination signatures and execute the call once.
     Defer term template arguments until signatures include input types.

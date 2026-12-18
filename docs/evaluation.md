@@ -268,8 +268,13 @@ receiver or a missing caller causes an internal failure and returns
 can use its result.
 
 `INVOKE` uses [`TypeSet`](../arithmetic/type.h) to resolve a parameterized
-type or named structure. Intrinsic `CAST` uses a named
-[value conversion](values.md#conversions). A [constructor cast](type-checker.md#casts-today-and-planned-work)
+type or named structure.
+
+Both forms of `CAST` require a concrete `TYPE` target. An unresolved
+label or missing type ID reports an internal failure and returns `UNDEF`
+before conversion or dispatch. Generated casts can omit the type name.
+Intrinsic casts select the [value conversion](values.md#conversions)
+from the target signature. A [constructor cast](type-checker.md#casts-today-and-planned-work)
 dispatches the selected term by ID with just the source value. Constant
 dispatch requires the same eligibility check as a function call.
 

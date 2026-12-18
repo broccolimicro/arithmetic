@@ -278,6 +278,27 @@ TEST(OperationLayout, ReadsOnlyResolvedTermIdsWithoutDiagnostics) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(CastRegistry, RejectsUnresolvedCastsBeforeConversionOrDispatch) {
+	ConstructorCaller caller;
+	Value source = Value::intOf(1);
+	for (Operation op : {
+			Operation(Operation::CAST, {Value::labelOf("bool"), source}),
+			Operation(Operation::CAST, {Value::typeOf("bool", Signature(Signature::BOOL)), source}),
+			Operation(Operation::CAST, {Value::typeOf("Buffer"), Value::termOf("Buffer", 100), source}),
+			Operation(Operation::CAST, {Value::typeOf("Buffer", small), Value::termOf("Buffer"), source}),
+			Operation(Operation::CAST, vector<Operand>{})}) {
+		EXPECT_TRUE(op.evaluateConstExpr({}, *this, caller).isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		EXPECT_TRUE(is_clean());
+		EXPECT_TRUE(op.evaluate(State(), {}, *this, caller).val.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		EXPECT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(caller.calls.empty());
+}
+
 TEST_F(CastRegistry, ResolvesAndExecutesConstructorById) {
 	ConstructorCaller caller;
 	Expression width = Expression::intOf(4) + Expression::intOf(4);

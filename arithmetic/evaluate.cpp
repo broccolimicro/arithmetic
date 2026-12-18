@@ -8,27 +8,31 @@
 
 namespace arithmetic {
 
-static Value intrinsicCast(const Value &target, Value source) {
-	if (target.type == Value::TYPE) {
-		const Signature &sig = target.signature;
-		if (sig.kind == Signature::BOOL) {
-			return boolOf(source);
-		}
-		if (sig.kind == Signature::WIRE) {
-			return wireOf(source);
-		}
-		if (sig.isNumeric()) {
-			// Keep valid numeric inputs at source precision until quantization.
-			if (not source.isValid() or (source.type != Value::INT and source.type != Value::REAL)) {
-				source = sig.kind == Signature::INTEGER ? intOf(source) : realOf(source);
-			}
-			return convertNumeric(source, sig);
-		}
-		internal("", "expected a built-in signature for intrinsic cast", __FILE__, __LINE__);
-		return Value::undef();
+static bool validCastTarget(const Value *target, size_t count) {
+	if ((count != 2 and count != 3) or target == nullptr or target->type != Value::TYPE
+		or not target->signature.isConcrete()) {
+		internal("", "expected a resolved cast target and one source", __FILE__, __LINE__);
+		return false;
 	}
-	// Only legacy, unchecked LABEL operands carry no signature.
-	return cast(target.sval, source);
+	return true;
+}
+
+static Value intrinsicCast(const Signature &sig, Value source) {
+	if (sig.kind == Signature::BOOL) {
+		return boolOf(source);
+	}
+	if (sig.kind == Signature::WIRE) {
+		return wireOf(source);
+	}
+	if (sig.isNumeric()) {
+		// Keep valid numeric inputs at source precision until quantization.
+		if (not source.isValid() or (source.type != Value::INT and source.type != Value::REAL)) {
+			source = sig.kind == Signature::INTEGER ? intOf(source) : realOf(source);
+		}
+		return convertNumeric(source, sig);
+	}
+	internal("", "expected a built-in signature for intrinsic cast", __FILE__, __LINE__);
+	return Value::undef();
 }
 
 static bool validStructTarget(const Value *target) {
@@ -352,20 +356,14 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		args.erase(args.begin());
 		return caller.evaluateCall(termId, std::move(args));
 	} else if (func == Operation::CAST) {
-		if (args.size() == 3 and args[0].val.type == Value::TYPE) {
+		const Value *target = args.empty() ? nullptr : &args.front().val;
+		if (not validCastTarget(target, args.size())) {
+			return Value::undef();
+		}
+		if (args.size() == 3) {
 			return Operation::evaluate(CALL, {args[1], args[2]}, types, caller);
 		}
-		if (args.size() != 2u) {
-			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
-			return Value::X();
-		}
-
-		if (args[0].val.type == Value::LABEL or args[0].val.type == Value::TYPE) {
-			return intrinsicCast(args[0].val, args[1].val);
-		} else {
-			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0].val).c_str());
-			return Value::X();
-		}
+		return intrinsicCast(target->signature, args[1].val);
 	} else if (func == Operation::LEGACY_ARRAY or func == Operation::TYPED_ARRAY) {
 		vector<Value> values;
 		values.reserve(args.size());
@@ -721,20 +719,14 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		args.erase(args.begin());
 		return caller.evaluateCallConstExpr(termId, std::move(args));
 	} else if (func == Operation::CAST) {
-		if (args.size() == 3 and args[0].type == Value::TYPE) {
+		const Value *target = args.empty() ? nullptr : &args.front();
+		if (not validCastTarget(target, args.size())) {
+			return Value::undef();
+		}
+		if (args.size() == 3) {
 			return Operation::evaluateConstExpr(CALL, {args[1], args[2]}, types, caller);
 		}
-		if (args.size() != 2u) {
-			printf("internal:%s:%d: cast ((type)val) operator expected two operands, found %zu\n", __FILE__, __LINE__, args.size());
-			return Value::X();
-		}
-
-		if (args[0].type == Value::LABEL or args[0].type == Value::TYPE) {
-			return intrinsicCast(args[0], args[1]);
-		} else {
-			printf("internal:%s:%d: cast ((type)val) operator expected type, found %s\n", __FILE__, __LINE__, ::to_string(args[0]).c_str());
-			return Value::X();
-		}
+		return intrinsicCast(target->signature, args[1]);
 	} else if (func == Operation::TYPED_ARRAY) {
 		if (args.empty() or args.front().type != Value::TYPE) {
 			error("", "array construction requires an element type", __FILE__, __LINE__);

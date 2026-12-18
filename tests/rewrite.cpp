@@ -34,7 +34,18 @@ void verifyRule(const RuleSet &rules, int idx) {
 	cout << endl;
 }
 
-void verifyRewrite(const RuleSet &rules) {
+void verifyRewrite(RuleSet rules) {
+	// Patterns have no variable declarations. Resolve their Boolean casts
+	// on this sample graph only, leaving labels intact for rule matching.
+	for (Operand ref : rules.sub.exprIndex()) {
+		Operation op = *rules.sub.getExpr(ref.index);
+		if (op.func == Operation::CAST and op.operands.front().cnst.type == Value::LABEL) {
+			ASSERT_EQ(op.operands.front().cnst.sval, "bool");
+			op.signature = Signature(Signature::BOOL, 0);
+			op.operands.front() = Value::typeOf("bool", op.signature);
+			rules.sub.setExpr(op);
+		}
+	}
 	for (int i = 0; i < (int)rules.rules.size(); i++) {
 		verifyRule(rules, i);
 	}

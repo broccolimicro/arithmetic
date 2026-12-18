@@ -230,6 +230,52 @@ TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
 	}
 }
 
+TEST(SignatureEncoding, ChecksRangeAndSpacingIndependentlyOfIdentity) {
+	for (int radix : {2, 3, 10}) {
+		Signature source = numeric(Signature::INTEGER, 8, 0, radix, false, 42);
+		Signature target = numeric(Signature::REAL, 8, 0, radix, false, -1);
+		EXPECT_TRUE(target.accommodates(source));
+		EXPECT_TRUE(source.accommodates(target));
+
+		target.offset = -2;
+		EXPECT_FALSE(target.accommodates(source));
+		target.width = 10;
+		EXPECT_TRUE(target.accommodates(source));
+		EXPECT_FALSE(source.accommodates(target));
+
+		target.isSigned = true;
+		EXPECT_FALSE(target.accommodates(source));
+		target.width = 11;
+		EXPECT_TRUE(target.accommodates(source));
+		source.isSigned = true;
+		target.width = 10;
+		EXPECT_TRUE(target.accommodates(source));
+		target.isSigned = false;
+		EXPECT_FALSE(target.accommodates(source));
+	}
+}
+
+TEST(SignatureEncoding, RequiresKnownScalarEncodingsOfOneRadix) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature array = byte;
+	array.bounds = {2};
+	EXPECT_FALSE(array.accommodates(array));
+	for (const Signature &other : {array, Signature(Signature::UNKNOWN), Signature(Signature::INTEGER),
+			numeric(Signature::BOOL, 8), numeric(Signature::REAL, 8, 0, 10)}) {
+		EXPECT_FALSE(byte.accommodates(other));
+		EXPECT_FALSE(other.accommodates(byte));
+	}
+}
+
+TEST(SignatureEncoding, AlignsExtremeOffsetsWithoutOverflow) {
+	const int high = std::numeric_limits<int>::max();
+	const int low = std::numeric_limits<int>::min();
+	Signature wide = numeric(Signature::REAL, high, low);
+	EXPECT_TRUE(wide.accommodates(numeric(Signature::REAL, 1, -2)));
+	EXPECT_FALSE(wide.accommodates(numeric(Signature::REAL, 1, -1)));
+	EXPECT_FALSE(wide.accommodates(numeric(Signature::REAL, high, high)));
+}
+
 TEST(SignatureIdentity, PreservesShapeWithUnconstrainedElements) {
 	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE}) {
 		Signature matrix(kind, -1, {2, 3});

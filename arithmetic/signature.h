@@ -39,6 +39,9 @@ struct Signature {
 	bool isNumeric() const;
 	// Numeric kind with usable width and radix, even before registry lookup.
 	bool hasNumericEncoding() const;
+	// Can this same-radix scalar encoding represent every value of other?
+	// Registry identity and nominal compatibility are checked separately.
+	bool accommodates(const Signature &other) const;
 };
 
 // Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.

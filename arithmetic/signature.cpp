@@ -1,6 +1,7 @@
 #include "signature.h"
 
 #include <common/message.h>
+#include <cstdint>
 #include <tuple>
 
 namespace arithmetic {
@@ -42,6 +43,24 @@ bool Signature::isNumeric() const {
 
 bool Signature::hasNumericEncoding() const {
 	return isNumeric() and width > 0 and radix >= 2;
+}
+
+bool Signature::accommodates(const Signature &other) const {
+	if (not isScalar() or not other.isScalar() or not hasNumericEncoding()
+			or not other.hasNumericEncoding() or radix != other.radix) {
+		return false;
+	}
+	if (offset > other.offset or (other.isSigned and not isSigned)) {
+		return false;
+	}
+
+	// Align the source digits to this grid. A signed destination needs
+	// one more digit to cover the entire unsigned range in any radix.
+	int64_t required = int64_t(other.width) + other.offset - offset;
+	if (isSigned and not other.isSigned) {
+		++required;
+	}
+	return width >= required;
 }
 
 static bool comparable(const Signature &a, const Signature &b) {

@@ -1,8 +1,8 @@
 # Separate operand ordering from grouping
 
 The [rewrite guide](../docs/rewriting.md#sorting-and-regrouping) defines
-the properties. This plan covers the changes to cleanup, matching and
-folding. Each step has a separate verification target in [TODO](../TODO).
+the properties. This plan covers the changes to cleanup and matching.
+Each step has a separate verification target in [TODO](../TODO).
 
 ## 1. Match only legal operand groups
 
@@ -28,20 +28,7 @@ reserve elastic group capture for operators that support grouping.
 Keep the positional tests in [rewrite.cpp](../tests/rewrite.cpp) passing.
 Check partial addition matches and replacement of the selected group.
 
-## 2. Preserve evaluation order when folding constants
-
-A single `SUBTRACT(x, 3, 2)` means `(x - 3) - 2`. At `x = 10` the result
-must remain 5 through cleanup (R06). Folding the trailing pair as
-`3 - 2` silently changes the result to 9.
-
-Keep complete constant evaluation available for binary comparisons and
-other nonassociative operators. For left folds, a leading constant prefix
-can be evaluated in order. Require associativity before combining an
-interior run independently. Follow the existing structured-operation
-rules. Compare evaluation before and after cleanup, including a fully
-constant subtraction and an addition with adjacent constants.
-
-## 3. Enable symmetric comparisons
+## 2. Enable symmetric comparisons
 
 First separate single-input cleanup from commutativity. Preserve elastic
 patterns in rule mode and ordinary single-input collapse for the existing

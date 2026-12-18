@@ -669,14 +669,14 @@ TEST(Expression, Apply) {
 
 	Expression expected = f+e+d;
 	Expression reality = a+b+c;
-	reality.applyVars(m2);
+	reality.renumberVars(m2);
 	EXPECT_TRUE(areSame(reality, expected));
 	cout << reality << "... vs ..." << endl << expected << endl;
 
 	// Edge case: a lone .top var w/ an empty .sub body should still map
 	expected = f;
 	reality = a;
-	reality.applyVars(m2);
+	reality.renumberVars(m2);
 	EXPECT_TRUE(areSame(reality, expected));
 	cout << reality << "... vs ..." << endl << expected << endl;
 }

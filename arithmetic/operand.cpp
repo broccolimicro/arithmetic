@@ -255,7 +255,7 @@ Operand Operand::varOf(size_t index) {
 	return result;
 }
 
-Operand &Operand::applyVars(const Mapping<size_t> &m) {
+Operand &Operand::renumberVars(const Mapping<size_t> &m) {
 	if (isVar()) {
 		index = m.map(index);
 		if (index == m.undef) {
@@ -266,7 +266,7 @@ Operand &Operand::applyVars(const Mapping<size_t> &m) {
 	return *this;
 }
 
-Operand &Operand::applyExprs(const Mapping<size_t> &m) {
+Operand &Operand::renumberExprs(const Mapping<size_t> &m) {
 	if (isExpr()) {
 		index = m.map(index);
 		if (index == m.undef) {
@@ -277,7 +277,7 @@ Operand &Operand::applyExprs(const Mapping<size_t> &m) {
 	return *this;
 }
 
-Operand &Operand::applyVars(const Mapping<int> &m) {
+Operand &Operand::renumberVars(const Mapping<int> &m) {
 	if (isVar()) {
 		index = m.map(index);
 		if ((int)index == m.undef) {
@@ -288,7 +288,7 @@ Operand &Operand::applyVars(const Mapping<int> &m) {
 	return *this;
 }
 
-Operand &Operand::applyExprs(const Mapping<int> &m) {
+Operand &Operand::renumberExprs(const Mapping<int> &m) {
 	if (isExpr()) {
 		index = m.map(index);
 		if ((int)index == m.undef) {

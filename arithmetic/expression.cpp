@@ -188,7 +188,7 @@ size_t Expression::size() const {
 }
 
 Operand Expression::append(Expression arg) {
-	return arg.top.applyExprs(sub.appendExpr(arg.sub));
+	return arg.top.renumberExprs(sub.appendExpr(arg.sub));
 }
 
 vector<Operand> Expression::append(vector<Expression> arg) {
@@ -346,32 +346,32 @@ Expression Expression::popMember() {
 	return arithmetic::popMember(sub, top);
 }
 
-Expression &Expression::applyVars(const Mapping<size_t> &m) {
-	top.applyVars(m);
+Expression &Expression::renumberVars(const Mapping<size_t> &m) {
+	top.renumberVars(m);
 
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
-		setExpr(Operation(*getExpr(i->index)).applyVars(m));
+		setExpr(Operation(*getExpr(i->index)).renumberVars(m));
 	}
 	return *this;
 }
 
-Expression &Expression::applyVars(const Mapping<int> &m) {
-	top.applyVars(m);
+Expression &Expression::renumberVars(const Mapping<int> &m) {
+	top.renumberVars(m);
 
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
-		setExpr(Operation(*getExpr(i->index)).applyVars(m));
+		setExpr(Operation(*getExpr(i->index)).renumberVars(m));
 	}
 	return *this;
 }
 
-Expression &Expression::apply(const Mapping<Operand> &m) {
+Expression &Expression::substitute(const Mapping<Operand> &m) {
 	top = m.map(top);
 
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
-		setExpr(Operation(*getExpr(i->index)).apply(m));
+		setExpr(Operation(*getExpr(i->index)).remapOperands(m));
 	}
 	return *this;
 }

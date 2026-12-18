@@ -529,9 +529,9 @@ Expression subExpr(ConstOperationSet e0, Operand top) {
 	if (top.isExpr()) {
 		Mapping<size_t> m(std::numeric_limits<size_t>::max(), false);
 		for (ConstUpIterator i(e0, {top}); not i.done(); ++i) {
-			m.set(i->op().index, result.pushExpr(Operation(*i).applyExprs(m)).index);
+			m.set(i->op().index, result.pushExpr(Operation(*i).renumberExprs(m)).index);
 		}
-		result.top.applyExprs(m);
+		result.top.renumberExprs(m);
 	}
 	return result;
 }

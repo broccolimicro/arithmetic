@@ -169,6 +169,8 @@ struct Operation {
 	std::string to_string(bool debug=false, ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
 
 private:
+	Signature inferSignature(vector<Signature> args, TypeSet types) const;
+	Signature resolveNumeric(Signature encoding, const vector<Signature> &args, TypeSet types) const;
 	Signature resolveCall(const Operation &original, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types);
 };

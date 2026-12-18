@@ -145,13 +145,10 @@ T08  arithmetic/template.cpp, unchecked state-dependent declarations
 
 T11  arithmetic/algorithm.cpp and arithmetic/operation.cpp, tidy
      With uint<8> x, (((x + x) + x) + x) checks at width 11. Flattening
-     leaves 11 on the producer but rechecking yields 10. Sorting y + x by UID
-     with UID 1 for y and 0 for x can switch the leftmost type family.
-     ArithmeticRegistry returned ID 102 before sorting and 101 after
-     rechecking with input IDs 2 and 1. Rechecking alone cannot preserve
-     the original family. Ten bits suffice for the sum itself. The
-     defects are stale signatures and the unchecked effect on consumers,
-     as well as the family change. See "Narrowing a checked expression"
+     leaves 11 on the producer but rechecking yields 10.
+     Ten bits suffice for the sum itself. The remaining defects are
+     stale signatures and the unchecked effect on consumers.
+     See "Narrowing a checked expression"
      in docs/numeric-inference.md.
 
 Open questions and incomplete features

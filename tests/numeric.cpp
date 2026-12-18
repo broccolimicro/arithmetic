@@ -391,6 +391,24 @@ TEST_F(ArithmeticRegistry, RejectsImplicitRadixAndNonScalarConversions) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(NumericInference, ComputesEncodingsWithoutARegistry) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature fraction = numeric(Signature::REAL, 8, -2, 2, true, 1);
+	auto check = [](Signature result, int width, int offset) {
+		EXPECT_EQ(result.id, -1);
+		EXPECT_EQ(result.kind, Signature::REAL);
+		EXPECT_EQ(result.width, width);
+		EXPECT_EQ(result.offset, offset);
+		EXPECT_EQ(result.radix, 2);
+		EXPECT_TRUE(result.isSigned);
+	};
+	check(arithmetic::add({byte, fraction}), 12, -2);
+	check(arithmetic::subtract({byte, fraction}), 12, -2);
+	check(arithmetic::multiply({byte, fraction}), 16, -2);
+	check(arithmetic::negation(fraction), 9, -2);
+	EXPECT_EQ(arithmetic::add({byte}).id, byte.id);
+}
+
 TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);
@@ -654,11 +672,11 @@ TEST_F(NumericRegistry, NegationDiagnosesInvalidInputsAndLookupFailures) {
 			Signature(Signature::TERM, 2), Signature(Signature::INTEGER, 3, {2})}) {
 		expectFailure(Operation::getSignature(Operation::NEGATION, {bad}, *this), true);
 	}
-	expectFailure(arithmetic::negation(Signature(Signature::INTEGER, 30), *this), false);
-	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 8), TypeSet()), false);
-	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 8, 0, 2, true, 99), *this), true);
-	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, 7, 0, 2, true, 30), *this), false);
-	expectFailure(arithmetic::negation(numeric(Signature::INTEGER, std::numeric_limits<int>::max()), *this), true);
+	expectFailure(Operation::getSignature(Operation::NEGATION, {Signature(Signature::INTEGER, 30)}, *this), false);
+	expectFailure(Operation::getSignature(Operation::NEGATION, {numeric(Signature::INTEGER, 8)}, TypeSet()), false);
+	expectFailure(Operation::getSignature(Operation::NEGATION, {numeric(Signature::INTEGER, 8, 0, 2, true, 99)}, *this), true);
+	expectFailure(Operation::getSignature(Operation::NEGATION, {numeric(Signature::INTEGER, 7, 0, 2, true, 30)}, *this), false);
+	expectFailure(Operation::getSignature(Operation::NEGATION, {numeric(Signature::INTEGER, std::numeric_limits<int>::max())}, *this), true);
 }
 
 TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {

@@ -412,7 +412,46 @@ bool Operation::isUndef() const {
 	return func == Operation::UNDEF;
 }
 
+Signature Operation::resolveNumeric(Signature encoding, const vector<Signature> &args, TypeSet types) const {
+	if (encoding.empty() or encoding.isConcrete() or args.front().isUnconstrained()) {
+		return encoding;
+	}
+
+	int family = args.front().id;
+	// Sorting may have moved the operand that originally selected the family.
+	if (isCommutative() and signature.isNumeric() and signature.isConcrete()) {
+		family = signature.id;
+		for (size_t i = 0; i < operands.size(); ++i) {
+			if (operands[i].isVar() and operands[i].cnst.signature.id != args[i].id) {
+				family = args.front().id;
+				break;
+			}
+		}
+	}
+	if (types.empty()) {
+		internal("", "cannot resolve numeric result without a type registry", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result = types.resolveNumeric(family, encoding);
+	if (result.empty()) {
+		error("", "no numeric specialization for type " + std::to_string(family)
+			+ " at width " + std::to_string(encoding.width), __FILE__, __LINE__);
+		return result;
+	}
+	if (not result.isConcrete() or not result.isScalar() or result.kind != encoding.kind
+			or result.width != encoding.width or result.offset != encoding.offset
+			or result.radix != encoding.radix or result.isSigned != encoding.isSigned) {
+		internal("", "registry returned an incompatible numeric result", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return result;
+}
+
 Signature Operation::getSignature(int func, vector<Signature> args, TypeSet types) {
+	return Operation(func, vector<Operand>{}).inferSignature(std::move(args), types);
+}
+
+Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const {
 	string name;
 	switch (func) {
 	case IDENTITY: name = "identity"; break;
@@ -421,6 +460,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 	case BOOLEAN_NOT: name = "Boolean NOT"; break;
 	case NEGATIVE: name = "sign test"; break;
 	case NEGATION: name = "negation"; break;
+	default: break;
 	}
 	if (not name.empty() and args.size() != 1u) {
 		internal("", name + " expects one operand, found " + std::to_string(args.size()), __FILE__, __LINE__);
@@ -478,13 +518,13 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		}
 		return func == EQUAL ? arithmetic::equal(args[0], args[1], types) : notEqual(args[0], args[1], types);
 	case NEGATION:
-		return negation(args.front(), types);
+		return resolveNumeric(arithmetic::negation(args.front()), args, types);
 	case ADD:
-		return arithmetic::add(args, types);
+		return resolveNumeric(arithmetic::add(args), args, types);
 	case SUBTRACT:
-		return arithmetic::subtract(args, types);
+		return resolveNumeric(arithmetic::subtract(args), args, types);
 	case MULTIPLY:
-		return arithmetic::multiply(args, types);
+		return resolveNumeric(arithmetic::multiply(args), args, types);
 	case INTDIV:
 	case INTMOD: {
 		if (args.size() != 2) {
@@ -507,6 +547,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 		}
 		return args.front();
 	}
+	default: break;
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);
 	return Signature(Signature::UNKNOWN);
@@ -518,7 +559,7 @@ Signature Operation::getSignature(const vector<Signature> &variables, const vect
 	for (const Operand &operand : operands) {
 		args.push_back(operand.getSignature(variables, expressions));
 	}
-	return Operation::getSignature(func, std::move(args), types);
+	return inferSignature(std::move(args), types);
 }
 
 // only used in arithemtic::Expression::passesGuard at the moment for CHP sim

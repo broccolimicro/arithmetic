@@ -126,8 +126,9 @@ identical encodings and select a signed counterpart for subtraction.
 For a checked operation, the [agreed ownership rules](type-checker.md#signature-ownership)
 retain the family through sorting. Use the previous result ID as the
 family argument to [numeric specialization](call-resolution.md#numeric-specialization)
-when recomputing the encoding. The current checker still selects from
-operand order on every check (T11).
+when recomputing a checked commutative numeric result. Both sorting and
+family preservation use `Operation::isCommutative()`. For example,
+sorting `y + x` into `x + y` keeps the family of `y` on recheck.
 
 When all operands are unconstrained, retain their common unconstrained
 kind. Mixing unconstrained integers and reals requires an explicit cast.
@@ -286,7 +287,7 @@ restore it with a lossless cast on that input alone. For `INVERSE`, this
 preserves the input grid that determines rounding inside the operator.
 
 These are requirements for checked rewrites. Current cleanup can leave
-stale signatures or switch families (T11 in [BUGS](../BUGS)).
+stale signatures after flattening (T11 in [BUGS](../BUGS)).
 
 The [lowering proposal](../proposals/numeric-lowering.md) explores how
 to narrow a shared result without losing the carry needed by another use.

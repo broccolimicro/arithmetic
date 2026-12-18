@@ -50,9 +50,10 @@ an input or a root, apply the mapping and [read the signature](type-checker.md#s
 from the surviving producer. Unchecked duplicates can still merge.
 
 For example, two checked copies of `x + x` for an unsigned eight-bit
-`x` share one operation with a nine-bit result. This guarantee
-covers duplicate elimination only. Flattening and sorting can still
-leave a stale width or switch type families (T11 in [BUGS](../BUGS)).
+`x` share one operation with a nine-bit result. Sorting checked sums and
+products preserves their families on recheck, so `x + y` and `y + x`
+remain distinct if their original families differ. Flattening can still
+leave a stale width (T11 in [BUGS](../BUGS)).
 See [narrowing a checked expression](numeric-inference.md#narrowing-a-checked-expression)
 for when a smaller intermediate is safe and where to preserve the original encoding.
 

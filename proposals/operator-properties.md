@@ -30,10 +30,6 @@ Check partial addition matches and replacement of the selected group.
 
 ## 2. Enable symmetric comparisons
 
-First separate single-input cleanup from commutativity. Preserve elastic
-patterns in rule mode and ordinary single-input collapse for the existing
-gates, addition and multiplication. A comparison has no unary identity.
-
 Mark intrinsic `EQUAL` and `NOT_EQUAL` commutative only. Check both
 matching orders, canonical sorting and duplicate elimination. Keep
 nested comparisons binary. Verify literal binding and the direction of

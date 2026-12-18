@@ -102,9 +102,12 @@ nested operations. Local cleanup uses `isCommutative()` to sort operands.
 Addition, multiplication and the wire and Boolean AND, OR and XOR gates
 have both properties. Equality and inequality currently have neither.
 
-Outside rule mode, cleanup still uses commutativity as a shortcut for
-collapsing single-input patterns. This works for the current set of
-commutative operators. It must be separated before adding comparisons.
+`REFLEXIVE` means that ordinary cleanup can replace `f(x)` with `x`
+for a single nonconstant input. Addition, multiplication, the six gates
+above and `IDENTITY` have this property. Rule cleanup keeps associative
+patterns such as `add(x)` so that `x` can capture a group. It removes
+`identity(x)` in either mode. A single constant goes through evaluation
+first, including when it is the result of folding a binary comparison.
 
 The [implementation plan](../proposals/operator-properties.md) covers
 the remaining matching and cleanup changes.
@@ -167,7 +170,7 @@ result is empty, which triggers the defaults in `minimize`.
 Both sides share a `SimpleOperationSet` called `sub`. Each `Rule` stores
 two root operands and a direction flag. Construction tidies the shared
 graph in rule mode and remaps both roots. Rule mode preserves single-input
-commutative patterns that ordinary cleanup can collapse.
+associative patterns that ordinary cleanup can collapse.
 
 Format checking does not establish equivalence or verify that every
 replacement variable has a binding. Use only variables introduced by the
@@ -241,7 +244,7 @@ refer to positions or indices that have changed.
   inputs. A non-structured root can match a subset. Nested matches and
   structured operations require full coverage. Ordered grouping for an
   associative-only operator remains unimplemented.
-- **Single-input commutative patterns** such as `add(a)` and `wireOr(a)`
+- **Single-input associative and commutative patterns** such as `add(a)` and `wireOr(a)`
   can match a group of inputs. The source calls these elastic patterns.
   Replacement support for expanding combinations of captured groups is
   incomplete. Check the resulting graph for the arities you use.

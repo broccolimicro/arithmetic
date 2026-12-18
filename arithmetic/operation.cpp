@@ -97,17 +97,19 @@ void Operation::loadOperators() {
 	if (Operation::operators.count() == 0) {
 		//printf("loading operators\n");
 
+		const uint8_t reductionFlags = Operator::COMMUTATIVE | Operator::ASSOCIATIVE | Operator::REFLEXIVE;
+
 		set(OpType::VALIDITY, Operator("valid(", "", "", ")"));
 		set(OpType::WIRE_NOT, Operator("~", "", "", ""));
-		set(OpType::WIRE_OR, Operator("", "", "|", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
-		set(OpType::WIRE_AND, Operator("", "", "&", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
-		set(OpType::WIRE_XOR, Operator("", "", "^", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::WIRE_OR, Operator("", "", "|", "", reductionFlags));
+		set(OpType::WIRE_AND, Operator("", "", "&", "", reductionFlags));
+		set(OpType::WIRE_XOR, Operator("", "", "^", "", reductionFlags));
 
 		set(OpType::TRUTHINESS, Operator("true(", "", "", ")"));
 		set(OpType::BOOLEAN_NOT, Operator("!", "", "", ""));
-		set(OpType::BOOLEAN_OR, Operator("", "", "||", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
-		set(OpType::BOOLEAN_AND, Operator("", "", "&&", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
-		set(OpType::BOOLEAN_XOR, Operator("", "", "^^", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::BOOLEAN_OR, Operator("", "", "||", "", reductionFlags));
+		set(OpType::BOOLEAN_AND, Operator("", "", "&&", "", reductionFlags));
+		set(OpType::BOOLEAN_XOR, Operator("", "", "^^", "", reductionFlags));
 
 		set(OpType::EQUAL, Operator("", "", "==", ""));
 		set(OpType::NOT_EQUAL, Operator("", "", "!=", ""));
@@ -124,9 +126,9 @@ void Operation::loadOperators() {
 
 		set(OpType::SHIFT_LEFT, Operator("", "", "<<", ""));
 		set(OpType::SHIFT_RIGHT, Operator("", "", ">>", ""));
-		set(OpType::ADD, Operator("", "", "+", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::ADD, Operator("", "", "+", "", reductionFlags));
 		set(OpType::SUBTRACT, Operator("", "", "-", ""));
-		set(OpType::MULTIPLY, Operator("", "", "*", "", Operator::COMMUTATIVE | Operator::ASSOCIATIVE));
+		set(OpType::MULTIPLY, Operator("", "", "*", "", reductionFlags));
 		set(OpType::INTDIV, Operator("", "", "/", ""));
 		set(OpType::INTMOD, Operator("", "", "%", ""));
 

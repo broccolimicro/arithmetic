@@ -683,6 +683,15 @@ TEST_F(TernaryTyping, SharesRuntimeSelectionAcrossRootEncodings) {
 }
 
 struct MemberResolution : ArithmeticType {
+	int memberCount(int type) const {
+		switch (type) {
+		case 10: return 1;
+		case 11: return 3;
+		case 12: return 2;
+		default: return 0;
+		}
+	}
+
 	int resolveMember(int type, string name) const {
 		if (type == 12 and name == "inner") {
 			return 1;
@@ -706,6 +715,15 @@ struct MemberResolution : ArithmeticType {
 		return Signature(Signature::UNKNOWN);
 	}
 };
+
+TEST_F(MemberResolution, CountsMembersByResolvedType) {
+	const TypeSet types(*this);
+	EXPECT_EQ(types.memberCount(13), 0);
+	EXPECT_EQ(types.memberCount(10), 1);
+	EXPECT_EQ(types.memberCount(11), 3);
+	EXPECT_EQ(types.memberCount(12), 2);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(ArithmeticType, ChecksFoldedArrayIndicesWithoutRegistry) {
 	Expression row = Expression::varOf(0)(Expression::intOf(1) + Expression::intOf(2));

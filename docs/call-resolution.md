@@ -4,7 +4,7 @@ For `foo<8>(flag)`, the checker knows the name, the value `8` and the
 signature of `flag`. The host knows which overload implements that call.
 Once selected, its ID is enough to execute it.
 
-See the [registry interface](types.md#provide-a-typeset) for the seven
+See the [registry interface](types.md#provide-a-typeset) for the required
 methods and [integration example](integration.md#execute-a-host-function)
 for a working caller.
 

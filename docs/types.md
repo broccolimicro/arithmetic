@@ -311,6 +311,7 @@ struct Registry {
                     std::vector<Signature>) { return -1; }
     std::vector<Signature> termOutputs(int) const { return {}; }
     bool isConstExpr(int) const { return false; }
+    int memberCount(int) const { return 0; }
     int resolveMember(int, std::string) const { return -1; }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 };
@@ -351,8 +352,8 @@ more bound expressions.
 
 ## Provide a TypeSet
 
-`TypeSet` is a non-owning interface to a host object. Implement all seven
-methods with the signatures shown above, including the five `const`
+`TypeSet` is a non-owning interface to a host object. Implement all
+methods with the signatures shown above, including the `const`
 qualifiers. Keep the object alive while any interface refers to it.
 A default-constructed `TypeSet()` has no backing object. Supply a populated
 interface for signature evaluation because it calls the lookup methods
@@ -365,8 +366,9 @@ directly.
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
+| `memberCount(type) const` | Return the number of fields in a resolved structure, including zero for an empty structure. |
 | `resolveMember(type, name) const` | Look up a member position in a known type. |
-| `memberType(type, member) const` | Return the signature of a member. |
+| `memberType(type, member) const` | Return the field signature at a zero-based position in declaration order. |
 
 Return the same kind, ID and numeric fields for each specialization
 through type resolution, member queries, term outputs and variable

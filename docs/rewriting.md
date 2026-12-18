@@ -216,6 +216,18 @@ the matched inputs into a separate node. A replacement with a variable
 or literal can temporarily leave an identity operation. Cleanup removes
 that extra level and updates the root.
 
+`extract(ops, index, positions)` groups selected inputs under a new
+operation and returns a reference to that group. The original operation
+keeps its index. Both operations and every downstream consumer lose
+their result signatures. Recheck all live roots before using their types.
+
+Extraction edits the graph. The rewrite engine must separately enforce
+the [numeric rewrite rules](numeric-inference.md#narrowing-a-checked-expression).
+For example, a flat sum of four unsigned eight-bit inputs needs ten bits.
+Grouping three inputs first gives a ten-bit intermediate and an eleven-bit
+outer sum. A rewrite that requires this extra bit is ineligible even though
+`extract` can build the graph.
+
 ## Built-in rules and the minimization loop
 
 The [built-in collections](../arithmetic/rewrite.cpp) serve different purposes.

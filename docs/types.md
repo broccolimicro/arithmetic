@@ -309,6 +309,7 @@ struct Registry {
 
     int resolveTerm(Signature, std::string, std::vector<Value>,
                     std::vector<Signature>) { return -1; }
+    std::vector<Signature> termInputs(int) const { return {}; }
     std::vector<Signature> termOutputs(int) const { return {}; }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
@@ -364,6 +365,7 @@ directly.
 | `resolveType(name, params)` | Return a concrete scalar signature or an empty signature on failure. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
+| `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
 | `memberCount(type) const` | Return the number of fields in a resolved structure, including zero for an empty structure. |

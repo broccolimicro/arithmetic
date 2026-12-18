@@ -142,6 +142,11 @@ struct Functions {
         return -1;
     }
 
+    std::vector<Signature> termInputs(int id) const {
+        assert(id == 17);
+        return {{Signature::TYPE, 1}};
+    }
+
     std::vector<Signature> termOutputs(int id) const {
         assert(id == 17);
         return {{Signature::TYPE, 1}};
@@ -167,7 +172,9 @@ int main() {
     assert(output == Signature(Signature::TYPE, 1));
     State inputs(0, Value::intOf(6));
     ValRef result = evaluate(expr, expr.top, inputs, TypeSet(), functions);
-    assert(areSame(result.val, Value::intOf(12)));
+    Value expected = Value::intOf(12);
+    expected.signature = output;
+    assert(areSame(result.val, expected));
     assert(result.ref.isUndef());
 }
 ```

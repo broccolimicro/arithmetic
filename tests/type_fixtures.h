@@ -68,6 +68,10 @@ struct ArithmeticType : testing::Test {
 		}
 	}
 	bool isConstExpr(int) const { return false; }
+	vector<Signature> termInputs(int) const {
+		ADD_FAILURE() << "unexpected term input query";
+		return {};
+	}
 	vector<Signature> termOutputs(int) const {
 		ADD_FAILURE() << "unexpected term output query";
 		return {};
@@ -146,6 +150,20 @@ struct TermRegistry : ArithmeticType {
 
 	bool isConstExpr(int id) const {
 		return id == 7 or id == 8 or id == 10 or id == 17;
+	}
+
+	vector<Signature> termInputs(int id) const {
+		for (const Entry &entry : entries) {
+			if (entry.id == id) {
+				vector<Signature> inputs = entry.args;
+				if (not entry.receiver.empty()) {
+					inputs.insert(inputs.begin(), entry.receiver);
+				}
+				return inputs;
+			}
+		}
+		ADD_FAILURE() << "unknown term ID " << id;
+		return {};
 	}
 
 	vector<Signature> termOutputs(int id) const {

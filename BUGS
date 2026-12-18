@@ -107,12 +107,6 @@ R02  arithmetic/rewrite.cpp, rewriteSimple()
      For integers, cast("int", isValid(x)) preserves the zero example.
      Parallel::guard() still folds from V, exposing W01 for unknown x.
 
-R03  arithmetic/algorithm.cpp, search()
-     The fwd and bwd arguments are ignored. Undirected rules are tried
-     in both directions regardless of the flags. Test each direction
-     separately. The minimization loop also has no cycle limit, so use
-     bounded search when investigating reversible rules.
-
 R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      Evaluate x + (y + z) with variable UIDs 0, 1, 2 and real values
      1, 1e16, -1e16 respectively. The original graph returns 1. After

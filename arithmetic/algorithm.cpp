@@ -1010,14 +1010,19 @@ void tryInitialMapping(vector<Matcher> &stack, ConstOperationSet ops, const Rule
 // pin - these expression IDs cannot be contained in a match except at the very
 // top of the match. These must be preserved through a replace.
 vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &rules, size_t count, bool fwd, bool bwd) {
+	if (not fwd and not bwd) {
+		return {};
+	}
 	vector<Matcher> stack;
 
 	// search through the rules and add all of the matching starts
 	for (const Operand &op : ops.exprIndex()) {
 		for (const Rule &rule : rules.rules) {
-			tryInitialMapping(stack, ops, rules, op, rule.left, rule.right); // map left to right
-			if (not rule.directed) {
-				tryInitialMapping(stack, ops, rules, op, rule.right, rule.left); // map right to left
+			if (fwd) {
+				tryInitialMapping(stack, ops, rules, op, rule.left, rule.right);
+			}
+			if (bwd and not rule.directed) {
+				tryInitialMapping(stack, ops, rules, op, rule.right, rule.left);
 			}
 		}
 	}

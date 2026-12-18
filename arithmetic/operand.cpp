@@ -1,6 +1,6 @@
 #include "operand.h"
 
-#include "operation.h"
+#include "operation_set.h"
 
 #include <common/message.h>
 #include <common/text.h>
@@ -106,6 +106,18 @@ Value Operand::getConst(vector<Value> expressions) const {
 }
 
 Signature Operand::signature() const {
+	return signature(ConstOperationSet());
+}
+
+Signature Operand::signature(ConstOperationSet operations) const {
+	if (isExpr()) {
+		const Operation *producer = operations.empty() ? nullptr : operations.getExpr(index);
+		if (producer == nullptr) {
+			internal("", "missing producer for expression " + std::to_string(index), __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return producer->signature;
+	}
 	// Unbound literals keep their implicit kind so checking preserves constant identity.
 	if (isConst() and cnst.signature.empty() and (cnst.type == Value::INT or cnst.type == Value::REAL
 			or cnst.type == Value::BOOL or cnst.type == Value::WIRE)) {
@@ -115,7 +127,7 @@ Signature Operand::signature() const {
 }
 
 void Operand::cacheSignature(const Signature &signature) {
-	if (isVar() or isExpr()) {
+	if (isVar()) {
 		cnst.signature = signature;
 	}
 }

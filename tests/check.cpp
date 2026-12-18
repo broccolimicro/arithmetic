@@ -435,9 +435,11 @@ TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 			ASSERT_EQ(conversion->func, Operation::CAST);
 			ASSERT_EQ(conversion->operands.size(), 2u);
 			EXPECT_TRUE(conversion->operands.front().cnst.signature == target);
-			EXPECT_TRUE(edge.signature() == target);
-			EXPECT_EQ(conversion->operands.back().signature().kind, Signature::INTEGER);
-			EXPECT_TRUE(conversion->operands.back().signature().isUnconstrained());
+			EXPECT_TRUE(edge.cnst.signature.empty());
+			EXPECT_TRUE(conversion->signature == target);
+			EXPECT_TRUE(edge.signature(ops) == target);
+			EXPECT_EQ(conversion->operands.back().signature(ops).kind, Signature::INTEGER);
+			EXPECT_TRUE(conversion->operands.back().signature(ops).isUnconstrained());
 			EXPECT_TRUE(conversion->operands.back() == source);
 		};
 		checkCast(a, 0, narrow);

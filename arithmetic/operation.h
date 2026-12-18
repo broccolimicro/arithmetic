@@ -145,7 +145,7 @@ struct Operation {
 	// (operand index, target signature) casts after the whole operation succeeds.
 	Signature checkOperands(const Operation &original, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts);
-	void cacheInputs(const vector<Signature> &variables, const vector<Signature> &expressions);
+	void cacheInputs(const vector<Signature> &variables);
 
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller());
 	ValRef evaluate(State values, vector<ValRef> expressions, TypeSet types=TypeSet(), Caller caller=Caller()) const;

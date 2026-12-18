@@ -367,12 +367,11 @@ Expression &Expression::renumberVars(const Mapping<int> &m) {
 }
 
 Expression &Expression::substitute(const Mapping<Operand> &m) {
-	top = m.map(top);
-
-	vector<Operand> idx = exprIndex();
-	for (auto i = idx.begin(); i != idx.end(); i++) {
-		setExpr(Operation(*getExpr(i->index)).remapOperands(m));
+	Operand replacement = m.map(top);
+	if (not top.isVar() or replacement != top) {
+		top = replacement;
 	}
+	arithmetic::substitute(*this, m);
 	return *this;
 }
 

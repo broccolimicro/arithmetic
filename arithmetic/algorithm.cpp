@@ -599,7 +599,8 @@ Expression popMember(OperationSet e0, Operand &top) {
 
 // used to replace variables with their encodings during synthesis or
 // parameters with their values during template resolution
-void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Expression> to) {
+template <typename Replace>
+static void substituteInputs(OperationSet expr, Replace replace) {
 	// Visit original producers before their consumers, including disconnected roots.
 	vector<bool> invalidated;
 	for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
@@ -610,25 +611,9 @@ void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Express
 			if (arg.isExpr() and arg.index < invalidated.size() and invalidated[arg.index]) {
 				modified = true;
 			}
-			if (not arg.isVar()) {
-				continue;
-			}
-
-			auto pos = find(from.begin(), from.end(), arg.index);
-			if (pos == from.end()) {
-				continue;
-			}
-
-			size_t index = pos - from.begin();
-			if (not to[index].top.isExpr()) {
-				arg = to[index].top;
+			if (replace(arg)) {
 				modified = true;
-				continue;
 			}
-
-			Mapping<size_t> result = expr.appendExpr(to[index]);
-			arg = Operand::exprOf(result.map(to[index].top.index));
-			modified = true;
 		}
 
 		if (modified) {
@@ -640,6 +625,41 @@ void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Express
 			expr.setExpr(operation);
 		}
 	}
+}
+
+void substitute(OperationSet expr, const Mapping<Operand> &mapping) {
+	substituteInputs(expr, [&](Operand &arg) {
+		if (not arg.isVar() and not arg.isExpr()) {
+			return false;
+		}
+		Operand replacement = mapping.map(arg);
+		if (replacement == arg) {
+			return false;
+		}
+		arg = replacement;
+		return true;
+	});
+}
+
+void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Expression> to) {
+	substituteInputs(expr, [&](Operand &arg) {
+		if (not arg.isVar()) {
+			return false;
+		}
+		auto pos = find(from.begin(), from.end(), arg.index);
+		if (pos == from.end()) {
+			return false;
+		}
+
+		const Expression &replacement = to[pos - from.begin()];
+		if (replacement.top.isExpr()) {
+			Mapping<size_t> result = expr.appendExpr(replacement);
+			arg = Operand::exprOf(result.map(replacement.top.index));
+		} else {
+			arg = replacement.top;
+		}
+		return true;
+	});
 }
 
 // Find all "U" constants and replace them with the replaced constant

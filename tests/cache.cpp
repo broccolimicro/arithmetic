@@ -256,6 +256,72 @@ TEST_F(ArithmeticRegistry, SubstitutionInvalidatesEvenWhenRenumberingWouldPreser
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, MappingSubstitutionInvalidatesSharedConsumers) {
+	Expression expr;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand sum = expr.pushExpr(Operation(Operation::ADD, {x, x}));
+	Operand negated = expr.pushExpr(Operation(Operation::NEGATION, {sum}));
+	Operand product = expr.pushExpr(Operation(Operation::MULTIPLY, {sum, sum}));
+	Operand other = expr.pushExpr(Operation(Operation::ADD, {y, y}));
+	expr.top = product;
+	vector<Operand> roots = {sum, negated, product, other};
+	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
+		numeric(Signature::INTEGER, 5, 0, 2, false, 2)};
+	auto initial = checkTypes(expr, roots, vars, *this);
+
+	Mapping<Operand> mapping;
+	mapping.set(x, x);
+	Expression bare(x);
+	checkTypes(bare, vars, *this);
+	bare.substitute(mapping);
+	EXPECT_TRUE(bare.top.signature() == vars[0]);
+	expr.substitute(mapping);
+	EXPECT_TRUE(expr.getExpr(sum.index)->operands.front().signature() == vars[0]);
+	for (size_t i = 0; i < roots.size(); ++i) {
+		EXPECT_TRUE(roots[i].signature(expr) == initial[i]);
+	}
+
+	mapping.set(x, y);
+	bare.substitute(mapping);
+	EXPECT_TRUE(bare.top == y);
+	EXPECT_TRUE(checkTypes(bare, vars, *this) == vars[1]);
+	expr.substitute(mapping);
+	for (Operand root : {sum, negated, product}) {
+		EXPECT_TRUE(root.signature(expr).empty());
+	}
+	EXPECT_TRUE(other.signature(expr) == initial[3]);
+	auto updated = checkTypes(expr, roots, vars, *this);
+	EXPECT_TRUE(updated[0] == initial[3]);
+	EXPECT_EQ(updated[1].width, 7);
+	EXPECT_EQ(updated[2].width, 12);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MappingSubstitutionRedirectsEdgesAndRootWithoutRetypingProducers) {
+	Expression expr;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand before = expr.pushExpr(Operation(Operation::ADD, {x, x}));
+	Operand consumer = expr.pushExpr(Operation(Operation::NEGATION, {before}));
+	Operand after = expr.pushExpr(Operation(Operation::ADD, {y, y}));
+	expr.top = before;
+	vector<Operand> roots = {before, consumer, after};
+	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
+		numeric(Signature::INTEGER, 8, 0, 2, false, 2)};
+	auto initial = checkTypes(expr, roots, vars, *this);
+	Mapping<Operand> mapping;
+	mapping.set(before, after);
+	expr.substitute(mapping);
+	EXPECT_TRUE(expr.top == after);
+	EXPECT_TRUE(expr.getExpr(consumer.index)->operands.front() == after);
+	EXPECT_TRUE(before.signature(expr) == initial[0]);
+	EXPECT_TRUE(after.signature(expr) == initial[2]);
+	EXPECT_TRUE(consumer.signature(expr).empty());
+	auto updated = checkTypes(expr, roots, vars, *this);
+	EXPECT_NE(updated[1].id, initial[1].id);
+	EXPECT_EQ(updated[1].width, initial[1].width);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined) {
 	Signature type = numeric(Signature::REAL, 12, -3, 10, true, 7);
 	type.bounds = {2, 4};

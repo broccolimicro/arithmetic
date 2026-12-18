@@ -272,10 +272,16 @@ For multiple substitutions, supply one replacement for each UID in the same
 order. The algorithm visits the original operations once. Newly imported
 replacements are not recursively substituted in that pass.
 
-`substitute(mapping)` works with operands already available in the graph.
-It currently leaves result signatures untouched, so apply type-changing
-mappings before checking. At the operation level, `remapOperands(mapping)`
-updates only the inputs of a single operation. Its caller manages signatures.
+`substitute(mapping)` redirects references to operands already available in
+the graph. Changing an input clears the result signature of its consumer
+and every downstream operation. Mapping a reference to itself preserves
+its cached information. Redirecting the root alone leaves both producers
+intact. Recheck all live roots after editing.
+
+`Expression::substitute(mapping)` also maps `top`. With the operation-set
+overload, map externally held roots yourself. At the operation level,
+`remapOperands(mapping)` updates only the inputs of a single operation.
+Its caller manages signatures.
 
 During partial specialization, an invocation may still depend on a
 parameter. The [resolution contract](types.md#partial-and-final-resolution)

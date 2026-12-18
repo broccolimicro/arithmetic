@@ -49,7 +49,7 @@ TEST(Rewrite, OrderingAndGroupingFlagsAreIndependent) {
 	EXPECT_FALSE(symmetric.associative);
 
 	Operation::loadOperators();
-	for (auto func : {Operation::SUBTRACT, Operation::EQUAL, Operation::NOT_EQUAL}) {
+	for (auto func : {Operation::SUBTRACT, Operation::LESS, Operation::GREATER}) {
 		Operation op(func, vector<Operand>{});
 		EXPECT_FALSE(op.isCommutative());
 		EXPECT_FALSE(op.isAssociative());
@@ -206,34 +206,65 @@ TEST(Rewrite, AdditionStillMatchesBothOrders) {
 	EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
 }
 
-TEST(Rewrite, CommutativityAlonePermitsOnlyPermutation) {
+TEST(Rewrite, ComparisonsPermuteWithoutGrouping) {
 	Expression a = Expression::varOf(0), b = Expression::varOf(1);
-	Expression comparison = a == b;
-	Expression extra(Operation::EQUAL, vector<Operand>{a.top, b.top, a.top});
-	RuleSet rules({comparison > a});
+	for (auto func : {Operation::EQUAL, Operation::NOT_EQUAL}) {
+		SCOPED_TRACE(func);
+		Expression comparison(func, vector<Operand>{a.top, b.top});
+		Expression extra(func, vector<Operand>{a.top, b.top, a.top});
+		RuleSet rules({comparison > a});
+		auto matches = arithmetic::search(comparison, {comparison.top}, rules);
+		ASSERT_EQ(matches.size(), 2u);
+		for (const Match &match : matches) {
+			EXPECT_TRUE(match.top == vector<size_t>({0, 1}));
+			EXPECT_TRUE(match.vars.at(0).operands.front() != match.vars.at(1).operands.front());
+		}
+		EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
+		EXPECT_TRUE(arithmetic::search(extra, {extra.top}, rules).empty());
 
-	// Exercise the matcher independently of the production equality flags.
-	struct RestoreOperator {
-		Operator &op;
-		Operator saved;
-		~RestoreOperator() { op = saved; }
-	};
-	Operator &equality = Operation::operators[Operation::EQUAL];
-	RestoreOperator restore{equality, equality};
-	equality.commutative = true;
-
-	Expression unary(Operation::EQUAL, vector<Operand>{a.top});
-	unary.tidy();
-	EXPECT_TRUE(unary.top.isExpr());
-
-	auto matches = arithmetic::search(comparison, {comparison.top}, rules);
-	ASSERT_EQ(matches.size(), 2u);
-	for (const Match &match : matches) {
-		EXPECT_TRUE(match.top == vector<size_t>({0, 1}));
-		EXPECT_TRUE(match.vars.at(0).operands.front() != match.vars.at(1).operands.front());
+		Expression unary(func, vector<Operand>{a.top});
+		unary.tidy();
+		EXPECT_TRUE(unary.top.isExpr());
 	}
-	EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
-	EXPECT_TRUE(arithmetic::search(extra, {extra.top}, rules).empty());
+}
+
+TEST(Rewrite, ComparisonsShareReversedInputsAndStayBinary) {
+	Operand x = Operand::varOf(0), y = Operand::varOf(1), flag = Operand::varOf(2);
+	for (auto func : {Operation::EQUAL, Operation::NOT_EQUAL}) {
+		SCOPED_TRACE(func);
+		SimpleOperationSet ops;
+		Operand a = ops.pushExpr(Operation(func, {y, x}));
+		Operand b = ops.pushExpr(Operation(func, {x, y}));
+		Expression reversed(func, vector<Operand>{y, x});
+		Operand nested = ops.pushExpr(Operation(func, {a, flag}));
+		vector<Operand> roots = {a, b, nested};
+		roots = tidy(ops, roots).map(roots);
+		ASSERT_TRUE(roots[0] == roots[1]);
+		ASSERT_EQ(ops.size(), 2u);
+		EXPECT_EQ(ops.getExpr(roots[0].index)->operands, (vector<Operand>{x, y}));
+		EXPECT_EQ(ops.getExpr(roots[2].index)->operands, (vector<Operand>{flag, roots[0]}));
+
+		for (Value input : {Value::gnd(Value::INT), Value::U(Value::INT), Value::intOf(3),
+				Value::intOf(4), Value::U(Value::INT), Value::gnd(Value::INT), Value::X(Value::INT)}) {
+			State state(0, input);
+			state.push_back(Value::intOf(3));
+			EXPECT_TRUE(areSame(evaluate(reversed, reversed.top, state).val,
+				evaluate(ops, roots[0], state).val));
+		}
+	}
+}
+
+TEST(Rewrite, ComparisonPatternsKeepRuleDirection) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression eq = b == a, ne = b != a;
+	RuleSet rules({eq > ne, ne < eq, eq == ne});
+	ASSERT_EQ(rules.rules.size(), 3u);
+	for (size_t i = 0; i < rules.rules.size(); ++i) {
+		const Rule &rule = rules.rules[i];
+		EXPECT_EQ(rule.directed, i != 2);
+		EXPECT_EQ(rules.sub.getExpr(rule.left.index)->func, Operation::EQUAL);
+		EXPECT_EQ(rules.sub.getExpr(rule.right.index)->func, Operation::NOT_EQUAL);
+	}
 }
 
 TEST(Rewrite, TidyPreservesSubtractionOrder) {

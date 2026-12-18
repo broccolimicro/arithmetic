@@ -111,8 +111,8 @@ void Operation::loadOperators() {
 		set(OpType::BOOLEAN_AND, Operator("", "", "&&", "", reductionFlags));
 		set(OpType::BOOLEAN_XOR, Operator("", "", "^^", "", reductionFlags));
 
-		set(OpType::EQUAL, Operator("", "", "==", ""));
-		set(OpType::NOT_EQUAL, Operator("", "", "!=", ""));
+		set(OpType::EQUAL, Operator("", "", "==", "", Operator::COMMUTATIVE));
+		set(OpType::NOT_EQUAL, Operator("", "", "!=", "", Operator::COMMUTATIVE));
 		set(OpType::LESS, Operator("", "", "<", ""));
 		set(OpType::GREATER, Operator("", "", ">", ""));
 		set(OpType::LESS_EQUAL, Operator("", "", "<=", ""));

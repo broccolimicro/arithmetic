@@ -90,13 +90,10 @@ when the source is constant. Keep the guard on the destination.
 3.1 Separate operand ordering and grouping
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See docs/rewriting.md and proposals/operator-properties.md. Review each
-step independently. These changes do not depend on sync.
+See docs/rewriting.md and proposals/operator-properties.md.
 
 [ ] Support contiguous groups in input order before registering an
     associative-only operator. Test full and partial matches.
-[ ] Enable symmetric sorting and matching for binary equality and
-    inequality. Verify nested comparisons retain their structure.
 
 4. Complete the type system
 ---------------------------

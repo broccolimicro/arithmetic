@@ -100,7 +100,11 @@ requires its own justification. Neither property alone implies it.
 **Current implementation.** Graph cleanup uses `isAssociative()` to flatten
 nested operations. Local cleanup uses `isCommutative()` to sort operands.
 Addition, multiplication and the wire and Boolean AND, OR and XOR gates
-have both properties. Equality and inequality currently have neither.
+have both properties. Intrinsic `==` and `!=` are commutative only.
+Cleanup can share `x == y` and `y == x` for variables with the same
+checked result signature. Matching tries both input orders and requires
+exact arity. Nested comparisons stay binary. A literal can move to the
+first position without losing the encoding bound at that use.
 
 `REFLEXIVE` means that ordinary cleanup can replace `f(x)` with `x`
 for a single nonconstant input. Addition, multiplication, the six gates
@@ -110,7 +114,7 @@ patterns such as `add(x)` so that `x` can capture a group. It removes
 first, including when it is the result of folding a binary comparison.
 
 The [implementation plan](../proposals/operator-properties.md) covers
-the remaining matching and cleanup changes.
+ordered grouping for future associative-only operators.
 
 The properties describe algebraic permissions. A rewrite must also preserve
 [synchronization](concepts.md#what-a-rewrite-must-preserve) and respect
@@ -161,6 +165,10 @@ The rule author supplies the layout. This transformation does not implement
 [runtime member name resolution](evaluation.md#member-selection).
 
 ### How rules are stored
+
+The rule constructor extracts the two sides and direction before cleaning
+up either side. Sorting a comparison within a pattern preserves the
+direction of the enclosing rule.
 
 The [initializer](../arithmetic/rewrite.cpp) checks that each rule has a
 binary comparison at its root using one of the three supported operators.

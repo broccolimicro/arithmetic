@@ -1,14 +1,10 @@
-# Separate operand ordering from grouping
+# Ordered grouping for associative-only operators
 
 The [rewrite guide](../docs/rewriting.md#sorting-and-regrouping) defines
-the properties. This plan covers the changes to cleanup and matching.
-Each step has a separate verification target in [TODO](../TODO).
-
-## 1. Match only legal operand groups
-
-In `search()`, choose candidate positions using the pattern operator's
-properties. The current `PartitionIterator` permits arbitrary assignments
-of positions to groups. Requiring every input still allows permutations.
+the properties. No current operator is associative without also being
+commutative. Before introducing one, extend `search()` to preserve order
+when grouping inputs. The current `PartitionIterator` permits arbitrary
+assignments of positions to groups even when every input is required.
 
 | Commutative | Associative | Candidate bindings | Example |
 | --- | --- | --- | --- |
@@ -27,13 +23,6 @@ reserve elastic group capture for operators that support grouping.
 
 Keep the positional tests in [rewrite.cpp](../tests/rewrite.cpp) passing.
 Check partial addition matches and replacement of the selected group.
-
-## 2. Enable symmetric comparisons
-
-Mark intrinsic `EQUAL` and `NOT_EQUAL` commutative only. Check both
-matching orders, canonical sorting and duplicate elimination. Keep
-nested comparisons binary. Verify literal binding and the direction of
-rules constructed with comparison syntax.
 
 ## Deferred cases
 

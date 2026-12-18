@@ -98,9 +98,11 @@ These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
   [accommodates](types.md#check-numeric-representability) that encoding.
   This needs no registry lookup. If a commutative operation needs a new
   specialization, use the retained family even after sorting.
-- [`substitute(from, to)`](expressions.md) assumes every match can change input
-  types. It invalidates the affected operation and all dependent results.
-  Rechecking infers them afresh, including family selection. A type-preserving renumbering keeps the producer's
+- [Substitution](expressions.md#transform-an-expression) invalidates the
+  affected operation and all dependent results. `substitute(from, to)`
+  treats every match as a change. `substitute(mapping)` invalidates only
+  when a reference changes. Rechecking infers results afresh, including
+  family selection. A type-preserving renumbering keeps the producer's
   signature intact. Rechecking cannot recover discarded call parameters.
 - Follow the [narrowing rules](numeric-inference.md#narrowing-a-checked-expression)
   for shared consumers, existing casts and observable outputs.

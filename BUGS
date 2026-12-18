@@ -126,6 +126,13 @@ R05  arithmetic/algorithm.cpp, search()
      Preserve operand order for noncommutative operators and test that
      commutative patterns still admit permutations.
 
+R06  arithmetic/operation.cpp, Operation::tidy()
+     Construct one SUBTRACT with operands [x, 3, 2] and set x to 10.
+     Evaluation starts at 5. Expression::tidy() combines the trailing
+     constants as 3 - 2, leaving x - 1, which evaluates to 9. Preserve
+     the left fold. Test a single multi-input node separately from
+     nested binary operations.
+
 Type inference and evaluation
 -----------------------------
 

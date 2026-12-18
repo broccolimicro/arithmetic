@@ -15,7 +15,7 @@ TEST_F(ArithmeticRegistry, TidyPreservesSharedRootAndNestedSignatures) {
 		}
 		Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 		checkTypes(ops, roots, {byte}, *this);
-		Signature sum = ops.getExpr(difference.index)->operands.front().signature();
+		Signature sum = ops.getExpr(difference.index)->operands.front().signature(ops);
 		ASSERT_EQ(sum.width, 9);
 		roots = tidy(ops, roots).map(roots);
 		ASSERT_EQ(ops.size(), 2u);
@@ -25,13 +25,13 @@ TEST_F(ArithmeticRegistry, TidyPreservesSharedRootAndNestedSignatures) {
 		ASSERT_EQ(consumer->operands.size(), 2u);
 		for (const Operand &edge : consumer->operands) {
 			EXPECT_TRUE(edge == consumer->operands.front());
-			EXPECT_EQ(edge.signature().width, 9);
-			EXPECT_EQ(edge.signature().id, sum.id);
+			EXPECT_EQ(edge.signature(ops).width, 9);
+			EXPECT_EQ(edge.signature(ops).id, sum.id);
 		}
 		for (size_t i = 1; i < roots.size(); ++i) {
 			EXPECT_TRUE(roots[i] == consumer->operands.front());
-			EXPECT_EQ(roots[i].signature().width, 9);
-			EXPECT_EQ(roots[i].signature().id, sum.id);
+			EXPECT_EQ(roots[i].signature(ops).width, 9);
+			EXPECT_EQ(roots[i].signature(ops).id, sum.id);
 		}
 	}
 	EXPECT_TRUE(is_clean());
@@ -47,7 +47,7 @@ TEST_F(ArithmeticRegistry, TidyPreservesSignaturesOnRootOnlyDuplicates) {
 	auto mapping = tidy(ops, roots);
 	ASSERT_EQ(ops.size(), 1u);
 	for (const Operand &root : roots) {
-		Signature result = mapping.map(root).signature();
+		Signature result = mapping.map(root).signature(ops);
 		ASSERT_FALSE(result.empty());
 		EXPECT_TRUE(result == inferred.front());
 		EXPECT_EQ(result.width, 9);
@@ -56,6 +56,28 @@ TEST_F(ArithmeticRegistry, TidyPreservesSignaturesOnRootOnlyDuplicates) {
 		EXPECT_TRUE(result.isSigned);
 	}
 	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, FailedRecheckClearsProducerSignatures) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	Operand copy = ops.pushExpr(Operation(sum));
+	vector<Operand> roots = {copy};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	ASSERT_EQ(checkTypes(ops, roots, {byte}, *this).front().width, 9);
+	EXPECT_EQ(copy.signature(ops).width, 9);
+	expectFailure(checkTypes(ops, roots, {Signature(Signature::BOOL, boolId)}, *this).front(), true);
+	EXPECT_TRUE(sum.signature(ops).empty());
+	EXPECT_TRUE(copy.signature(ops).empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, ExpressionSignatureRequiresItsProducer) {
+	SimpleOperationSet ops;
+	Operand edge = Operand::exprOf(0);
+	expectFailure(edge.signature(), false);
+	expectFailure(edge.signature(ops), false);
 }
 
 TEST(OperandCache, TidySharesUncheckedResults) {
@@ -67,8 +89,8 @@ TEST(OperandCache, TidySharesUncheckedResults) {
 	ASSERT_EQ(roots.size(), 2u);
 	EXPECT_EQ(ops.size(), 1u);
 	EXPECT_TRUE(roots[0] == roots[1]);
-	EXPECT_TRUE(roots[0].signature().empty());
-	EXPECT_TRUE(roots[1].signature().empty());
+	EXPECT_TRUE(roots[0].signature(ops).empty());
+	EXPECT_TRUE(roots[1].signature(ops).empty());
 	EXPECT_TRUE(is_clean());
 }
 
@@ -80,13 +102,19 @@ TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined)
 	vector<Operand> roots = {Operand::varOf(0), identity};
 	checkTypes(ops, roots, {type});
 
+	// Move the producer along with its references.
+	SimpleOperationSet moved;
+	for (size_t i = 0; i < 5; ++i) {
+		moved.pushExpr(Operation(Operand::intOf(0)));
+	}
+	ASSERT_EQ(moved.pushExpr(*ops.getExpr(identity.index)).index, 5u);
 	auto check = [&](auto mapping) {
 		mapping.set(0, 5);
 		mapping.set(5, mapping.undef);
 		for (Operand edge : roots) {
 			edge.applyVars(mapping).applyExprs(mapping);
 			EXPECT_EQ(edge.index, 5u);
-			Signature cached = edge.signature();
+			Signature cached = edge.signature(moved);
 			ASSERT_FALSE(cached.empty());
 			EXPECT_TRUE(cached == type);
 			EXPECT_EQ(cached.width, 12);
@@ -95,7 +123,7 @@ TEST(OperandCache, RenumberingPreservesSignaturesUntilReferencesBecomeUndefined)
 			EXPECT_TRUE(cached.isSigned);
 			edge.applyVars(mapping).applyExprs(mapping);
 			EXPECT_TRUE(edge.isUndef());
-			EXPECT_TRUE(edge.signature().empty());
+			EXPECT_TRUE(edge.signature(moved).empty());
 		}
 	};
 	check(Mapping<int>(-1));
@@ -112,23 +140,27 @@ TEST(OperandCache, OffsetAndAppendPreserveCheckedReferences) {
 	Operand shifted = source.top;
 	shifted.offsetExpr(3);
 	EXPECT_EQ(shifted.index, source.top.index + 3);
-	EXPECT_TRUE(shifted.signature() == type);
+	EXPECT_TRUE(shifted.cnst.signature.empty());
 
 	Expression destination;
-	destination.pushExpr(Operation(Operation::IDENTITY, {Operand::intOf(1)}));
+	for (int i = 0; i < 3; ++i) {
+		destination.pushExpr(Operation(Operand::intOf(i)));
+	}
 	Operand imported = destination.append(source);
+	ASSERT_TRUE(shifted == imported);
+	EXPECT_TRUE(shifted.signature(destination) == type);
 	ASSERT_NE(imported.index, source.top.index);
-	EXPECT_TRUE(imported.signature() == type);
+	EXPECT_TRUE(imported.signature(destination) == type);
 	const Operation *outer = destination.getExpr(imported.index);
 	ASSERT_NE(outer, nullptr);
 	const Operand &edge = outer->operands.front();
 	ASSERT_TRUE(edge.isExpr());
 	EXPECT_NE(edge.index, inner.index);
-	EXPECT_TRUE(edge.signature() == type);
+	EXPECT_TRUE(edge.signature(destination) == type);
 	const Operation *copied = destination.getExpr(edge.index);
 	ASSERT_NE(copied, nullptr);
 	EXPECT_TRUE(copied->operands.front() == Operand::varOf(0));
-	EXPECT_TRUE(copied->operands.front().signature() == type);
+	EXPECT_TRUE(copied->operands.front().signature(destination) == type);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -144,8 +176,12 @@ TEST_F(ArithmeticRegistry, RefreshesOperandSignaturesWithoutChangingReferenceIde
 		matrix.bounds = {input.width, 3};
 		auto results = checkTypes(ops, roots, {input, matrix}, *this);
 		ASSERT_EQ(results.size(), roots.size());
-		auto check = [](const Operand &edge, const Operand &original, Signature expected) {
-			Signature actual = edge.signature();
+		auto check = [&](const Operand &edge, const Operand &original, Signature expected) {
+			if (edge.isExpr()) {
+				EXPECT_TRUE(edge.cnst.signature.empty());
+				EXPECT_TRUE(original.signature(ops) == expected);
+			}
+			Signature actual = edge.signature(ops);
 			ASSERT_FALSE(actual.empty());
 			EXPECT_TRUE(actual == expected);
 			EXPECT_EQ(actual.bounds, expected.bounds);

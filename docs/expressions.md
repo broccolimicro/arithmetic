@@ -253,10 +253,11 @@ Choose the operation according to what should change.
 | Apply rewrite rules | `minimize()` or `minimized()` | Simplifies in place or returns a simplified copy, respectively. |
 
 Use `applyVars` and `applyExprs` for type-preserving renumbering. Move
-each declaration or producer with its index. Valid references keep their
-[cached signatures](type-checker.md#signature-ownership), including
-when `offsetExpr` shifts indices or `append` imports a graph. A mapping
-to the undefined sentinel clears the affected reference's signature.
+each declaration or producer with its index. Imported operations retain their
+[result signatures](type-checker.md#signature-ownership). After `append`,
+look up the remapped root in the destination graph. An index changed by
+`offsetExpr` requires a matching producer at the new index. A mapping
+to the undefined sentinel removes the reference.
 If a new UID denotes a different type, treat the edit as a substitution
 and recheck the graph before relying on its signatures.
 

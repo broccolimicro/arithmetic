@@ -6,7 +6,7 @@ A root that used to point to an addition may now hold its sum directly.
 
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker
-caches [input signatures](#signature-ownership) on the updated graph
+records [result signatures](#signature-ownership) on the updated graph
 alongside the IDs, member positions and conversions needed for execution.
 
 ## Entry points
@@ -61,11 +61,14 @@ repeating the same diagnostic. The checker skips unreachable operations.
 
 ## Signature ownership
 
-**Agreed design, migration in progress.** Each checked operation owns its
+Each checked operation owns its
 result in `Operation::signature`. An `EXPR` operand stores only the index
 of its producer. Every use, including a root held by the caller, reads
 the signature from that operation through the containing graph.
-Never cache a second copy on the expression reference.
+Use `operand.signature(operations)` for any data operand after checking.
+The graph must contain the referenced producer. Calling `signature()`
+without a graph works for variables and constants. An expression without
+a graph or with a missing producer reports an internal failure.
 
 For example, in `(a + b) * a` with two unsigned eight-bit inputs,
 the addition owns the nine-bit result. The first input of the
@@ -86,6 +89,8 @@ References still compare by kind and index.
 
 ### Rechecking and invalidation
 
+These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
+
 - On first inference select the [numeric family](numeric-inference.md#choosing-a-type-family)
   before sorting. A type-preserving rewrite retains that selection.
   Recompute the required encoding from the updated inputs and resolve
@@ -103,14 +108,13 @@ References still compare by kind and index.
 `Operation::signature` defaults to empty. Both operation equality and
 `areSame(Expression, Expression)` compare it through `sameOperator`.
 Replacing the operator and inputs with `Operation::set` clears the field.
-The checker does not populate it yet.
+The checker records the result on each visited operation and clears it
+on failure. Inserted casts carry their target signature immediately.
+During traversal, temporary vectors supply the [current input signatures](#looking-up-an-operand-signature)
+even when a producer folds away. See [storage and writeback](implementation-details.md#operand-cache-storage).
 
-Today `operand.signature()` reads a [reference cache](implementation-details.md#operand-cache-storage)
-on both variables and expressions. During checking, temporary vectors
-supply the [current input signatures](#looking-up-an-operand-signature).
-The checker returns only root signatures. Evaluation does not yet consume
-the cache. Cleanup can leave stale signatures or change type families
-(T11 in [BUGS](../BUGS)). See [TODO](../TODO) section 4.2 for migration.
+Evaluation does not yet consume these input encodings. Cleanup can leave
+stale signatures or change type families (T11 in [BUGS](../BUGS)).
 
 ## Operation coverage
 

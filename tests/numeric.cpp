@@ -335,9 +335,9 @@ TEST_F(ArithmeticRegistry, NarrowsOnlyTheAssignedUseOfASharedSum) {
 	const Operation *conversion = ops.getExpr(roots[0].index);
 	EXPECT_EQ(conversion->func, Operation::CAST);
 	EXPECT_TRUE(conversion->operands.back() == roots[1]);
-	EXPECT_EQ(conversion->operands.back().signature().width, 9);
-	EXPECT_EQ(roots[0].signature().width, 8);
-	EXPECT_EQ(roots[1].signature().width, 9);
+	EXPECT_EQ(conversion->operands.back().signature(ops).width, 9);
+	EXPECT_EQ(roots[0].signature(ops).width, 8);
+	EXPECT_EQ(roots[1].signature(ops).width, 9);
 	vector<Signature> expected = {byte, inferred[1]};
 	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == expected);
 	State state(0, Value::intOf(200));

@@ -45,15 +45,12 @@ removes redundant operations, shares identical computations, and discards
 unreachable operations. Keep the graph acyclic and supply every root that
 must survive cleanup.
 
-Duplicate elimination assumes structurally identical operations in a
-correctly checked graph have the same result signature. Conversions
-at individual uses are explicit casts. When `tidy` redirects an input
-or a supplied root to a shared producer, it preserves the reference's
-[cached signature](type-checker.md#signature-ownership) in the
-returned mapping. Unchecked duplicates can still merge.
+Duplicate elimination compares operation signatures. When `tidy` redirects
+an input or a root, apply the mapping and [read the signature](type-checker.md#signature-ownership)
+from the surviving producer. Unchecked duplicates can still merge.
 
 For example, two checked copies of `x + x` for an unsigned eight-bit
-`x` share one operation and retain nine-bit references. This guarantee
+`x` share one operation with a nine-bit result. This guarantee
 covers duplicate elimination only. Flattening and sorting can still
 leave a stale width or switch type families (T11 in [BUGS](../BUGS)).
 See [narrowing a checked expression](numeric-inference.md#narrowing-a-checked-expression)

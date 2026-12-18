@@ -108,9 +108,9 @@ static Signature bindOperand(Operation &curr, size_t index, Signature source, Si
 }
 
 static Operand insertCast(OperationSet operations, Operand source, Signature target) {
-	Operand result = operations.pushExpr(Operation(Operation::CAST, {Value::typeOf("", target), source}));
-	result.cacheSignature(target);
-	return result;
+	Operation cast(Operation::CAST, {Value::typeOf("", target), source});
+	cast.signature = target;
+	return operations.pushExpr(cast);
 }
 
 Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, Signature target, TypeSet types) {
@@ -322,11 +322,11 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 	return result;
 }
 
-// Refresh references after remapping. Constant signatures are part of their identity.
-void Operation::cacheInputs(const vector<Signature> &variables, const vector<Signature> &expressions) {
+// Expression inputs read their producer. Only variables need a local copy.
+void Operation::cacheInputs(const vector<Signature> &variables) {
 	for (Operand &arg : operands) {
-		if (arg.isVar() or arg.isExpr()) {
-			arg.cacheSignature(arg.getSignature(variables, expressions));
+		if (arg.isVar()) {
+			arg.cacheSignature(arg.getSignature(variables));
 		}
 	}
 }
@@ -453,10 +453,9 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 	return result;
 }
 
-static Signature checkOperation(OperationSet operations, const Operation &original,
+static Signature checkOperation(OperationSet operations, Operation &curr, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
-	Operation curr = original;
 	curr.apply(replacements);
 	bool call = curr.isCall() or curr.func == Operation::CAST;
 	if (call or curr.func == Operation::INVOKE) {
@@ -464,7 +463,6 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 			return arg.isExpr() and expressions[arg.index].empty();
 		});
 		if (curr.func == Operation::INVOKE) {
-			operations.setExpr(curr);
 			if (failed) {
 				replacements.set(curr.op(), Operand::undef());
 				return Signature(Signature::UNKNOWN);
@@ -472,8 +470,7 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 			return checkInvocation(curr, types, replacements);
 		}
 		if (failed) {
-			// Redirect folded dependencies even when lookup cannot proceed.
-			operations.setExpr(curr);
+			// Keep remapped dependencies even when lookup cannot proceed.
 			return Signature(Signature::UNKNOWN);
 		}
 	}
@@ -482,19 +479,20 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 	Signature result = curr.checkOperands(original, variables, expressions, types, casts);
 	if (result.empty()) {
 		// Retain remapped call inputs and cleared member positions on failure.
-		if (call or (curr.func == Operation::MEMBER and curr.operands.size() == 2 and curr.operands[1].isConst())) {
-			operations.setExpr(curr);
+		bool member = curr.func == Operation::MEMBER and curr.operands.size() == 2 and curr.operands[1].isConst();
+		if (not call and not member) {
+			curr = original;
 		}
 		return result;
 	}
+	curr.cacheInputs(variables);
 	if (call) {
-		curr.cacheInputs(variables, expressions);
-		operations.setExpr(curr);
 		return foldCheckedCall(curr, result, types, caller, replacements);
 	}
 	if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
 		Value value = foldCheckedConstant(curr, result, types);
 		if (value.isUndef()) {
+			curr = original;
 			return Signature(Signature::UNKNOWN);
 		}
 		if (not result.isUnconstrained()) {
@@ -503,13 +501,10 @@ static Signature checkOperation(OperationSet operations, const Operation &origin
 		replacements.set(curr.op(), Operand(value));
 	}
 	// Finish validating the consumer before adding nodes. pushExpr may invalidate original.
-	curr.cacheInputs(variables, expressions);
 	for (const auto &[index, target] : casts) {
 		Operand &source = curr.operands[index];
 		source = insertCast(operations, source, target);
 	}
-	// Reference equality ignores refreshed signatures and member positions.
-	operations.setExpr(curr);
 	return result;
 }
 
@@ -538,9 +533,13 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 					break;
 				}
 			}
+			Operation curr = *op;
 			if (ready) {
-				expressions[index] = checkOperation(operations, *op, variables, expressions, types, caller, replacements);
+				expressions[index] = checkOperation(operations, curr, *op, variables, expressions, types, caller, replacements);
 			}
+			// Write back the copy even on failure to clear a previous result.
+			curr.signature = expressions[index];
+			operations.setExpr(curr);
 		}
 		// UpIterator diagnoses missing operations before yielding their indices.
 		checked[index] = true;

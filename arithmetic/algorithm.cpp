@@ -710,22 +710,6 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 	vector<size_t> candidates;
 	vector<size_t> refcount;
 
-	// Identical checked operations have the same result type. Preserve it on
-	// the redirect itself so callers remapping roots also get the signature.
-	auto redirect = [&](Operand &use) {
-		if (not use.isExpr()) {
-			return;
-		}
-		auto pos = result.fwd.find(use);
-		if (pos != result.fwd.end()) {
-			Operand &target = pos->second;
-			if (target.isExpr() and target.signature().empty()) {
-				target.cacheSignature(use.signature());
-			}
-			use = target;
-		}
-	};
-
 	// cout << ::to_string(exprMap) << " " << exprMapIsDirty << endl;
 	// cout << *this << endl;
 	auto currIter = UpIterator(expr, top);
@@ -738,8 +722,10 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 
 		// flatten/squish unnecessary hierarchy of commutative operations
 		for (int i = (int)curr.operands.size()-1; i >= 0; i--) {
-			redirect(curr.operands[i]);
-			Operand op = curr.operands[i];
+			Operand &op = curr.operands[i];
+			if (op.isExpr()) {
+				op = result.map(op);
+			}
 			if (op.isExpr()) {
 				auto opExpr = expr.getExpr(op.index);
 				if (curr.isCommutative() and opExpr->func == curr.func) {
@@ -806,7 +792,9 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 	}
 
 	for (auto i = top.begin(); i != top.end(); i++) {
-		redirect(*i);
+		if (i->isExpr()) {
+			*i = result.map(*i);
+		}
 		if (i->isExpr()) {
 			if (i->index >= refcount.size()) {
 				refcount.resize(i->index+1, 0u);

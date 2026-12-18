@@ -45,7 +45,7 @@ flowchart LR
 | --- | --- |
 | [value](../arithmetic/value.h) | Represents data, signal states, and references into variables. |
 | [state](../arithmetic/state.h) | Stores variable values and combines assignments. |
-| [operand](../arithmetic/operand.h) | Reads constants and references, remaps indices and caches checked signatures. |
+| [operand](../arithmetic/operand.h) | Reads constants and references, remaps indices and caches variable signatures. |
 | [operation](../arithmetic/operation.cpp) | Defines operator properties, operand layouts, signature dispatch and formatting. |
 | [evaluate](../arithmetic/evaluate.h) | Evaluates graphs and individual operations at runtime or during constant folding. |
 | [operation_set](../arithmetic/operation_set.h) | Provides indexed access to operations and a default storage implementation. |

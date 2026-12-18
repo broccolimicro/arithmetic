@@ -136,7 +136,7 @@ the [numeric tests](../tests/numeric.cpp).
 | Declaration defaults, bounds and invocation | [template.cpp](../tests/template.cpp) |
 | Calls, constructors and constant dispatch | [call.cpp](../tests/call.cpp) |
 | Graph traversal, root binding and members | [check.cpp](../tests/check.cpp) |
-| Cached signatures and graph transformations | [cache.cpp](../tests/cache.cpp) |
+| Producer signatures and graph transformations | [cache.cpp](../tests/cache.cpp) |
 
 Keep fixtures shared across files in [type_fixtures.h](../tests/type_fixtures.h)
 inside `arithmetic_test`. Google Test needs the same fixture type in every

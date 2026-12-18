@@ -56,24 +56,22 @@ can miss a refreshed or cleared `memberIndex`.
 
 ## Operand cache storage
 
-During the transition to [producer-owned signatures](type-checker.md#signature-ownership),
-the current implementation still caches expression signatures. The [operand cache](type-checker.md#signature-ownership)
-stores variable and expression signatures in `Operand::cnst.signature`.
-Read them through `Operand::signature()`. This accessor returns a copy.
-For unbound scalar literals it derives the kind from the payload tag,
-leaving the stored signature empty so comparison with an unchecked
-literal still works. Use `getSignature(variables, expressions)` for
-inference. Only `CONST` uses the rest of the value as a payload.
-`VAR` and `EXPR` still use `index` to locate their values. This keeps
-`sizeof(Operand)` unchanged, although each use copies the signature
-and may allocate storage for array bounds.
+After checking, `operand.signature(operations)` reads the result from
+the [owner](type-checker.md#signature-ownership). For an expression it
+follows `index` to `operations.getExpr(index)->signature`. Only a variable
+caches its declaration in `Operand::cnst.signature`. A constant owns its
+bound signature or derives its literal kind from its payload tag.
 
-Use `Operand::cacheSignature()` on the final remapped operands and roots.
-It only writes VAR and EXPR references. Bind constants separately because
-their signatures participate in identity. As with member
-positions, a cache update alone can leave `curr.operands != original.operands`
-false. Write back refreshed metadata explicitly. Check numeric fields
-individually in tests because signature equality ignores encoding details.
+During checking, `Operand::getSignature(variables, expressions)` reads
+the original edges. The traversal records the result in its temporary
+vector and on the remapped operation copy before writing it back. A failed
+check writes an empty result so a previous type cannot survive the failure.
+The vector lets a parent use the original child's inferred type even when
+the remapped input has become a constant. Inserted casts already know
+their target and receive it before `pushExpr`.
+
+Check encoding fields individually in tests because signature equality
+ignores them.
 
 ## Inserting implicit casts
 

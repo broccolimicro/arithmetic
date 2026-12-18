@@ -7,6 +7,8 @@
 
 namespace arithmetic {
 
+class ConstOperationSet;
+
 struct Operand {
 	// Used by "type"
 	enum Type {
@@ -26,7 +28,7 @@ struct Operand {
 
 	Type type;
 
-	// Constant payload. VAR and EXPR cache only the checked signature here.
+	// Constant payload. Only VAR caches the checked signature here.
 	Value cnst;
 
 	// used for VAR and EXPR
@@ -39,8 +41,10 @@ struct Operand {
 
 	ValRef get(State values=State(), vector<ValRef> expressions=vector<ValRef>()) const;
 	Value getConst(vector<Value> expressions=vector<Value>()) const;
+	// EXPR requires the containing graph. Constants and variables can be read directly.
+	Signature signature(ConstOperationSet operations) const;
 	Signature signature() const;
-	// Only references cache signatures. Binding a constant changes its identity.
+	// Only variables cache signatures. Binding a constant changes its identity.
 	void cacheSignature(const Signature &signature);
 	Signature getSignature(const vector<Signature> &variables={}, const vector<Signature> &expressions={}) const;
 	void set(State &values, vector<ValRef> &expressions, ValRef v) const;

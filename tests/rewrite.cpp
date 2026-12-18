@@ -217,3 +217,58 @@ TEST(Rewrite, CommutativeOnlyMatchesPermuteWithoutGrouping) {
 	EXPECT_TRUE(matches[0].vars.at(0).operands.front() != matches[1].vars.at(0).operands.front());
 	EXPECT_TRUE(arithmetic::search(extra, {extra.top}, rules).empty());
 }
+
+TEST(Rewrite, TidyPreservesSubtractionOrder) {
+	Operand x = Operand::varOf(0);
+	Operand three = Operand::intOf(3), two = Operand::intOf(2);
+	Expression original(Operation::SUBTRACT, vector<Operand>{x, three, two});
+	Expression cleaned = original;
+	cleaned.tidy();
+
+	State state(0, Value::intOf(10));
+	EXPECT_EQ(evaluate(original, original.top, state).val.ival, 5);
+	EXPECT_EQ(evaluate(cleaned, cleaned.top, state).val.ival, 5);
+	ASSERT_TRUE(cleaned.top.isExpr());
+	EXPECT_EQ(cleaned.getExpr(cleaned.top.index)->operands.size(), 3u);
+
+	for (Value input : {Value::gnd(Value::INT), Value::U(Value::INT), Value::intOf(10),
+			Value::U(Value::INT), Value::gnd(Value::INT), Value::X(Value::INT)}) {
+		State values(0, input);
+		EXPECT_TRUE(areSame(evaluate(original, original.top, values).val,
+			evaluate(cleaned, cleaned.top, values).val));
+	}
+
+	Expression nested = Expression(x) - (Expression(three) - Expression(two));
+	nested.tidy();
+	EXPECT_EQ(evaluate(nested, nested.top, state).val.ival, 9);
+}
+
+TEST(Rewrite, TidyFoldsConstantPrefixesAndAssociativeInputs) {
+	Operand x = Operand::varOf(0), ten = Operand::intOf(10);
+	Operand three = Operand::intOf(3), two = Operand::intOf(2);
+	State state(0, Value::intOf(10));
+	Expression prefix(Operation::SUBTRACT, vector<Operand>{ten, three, x});
+	EXPECT_EQ(evaluate(prefix, prefix.top, state).val.ival, -3);
+	prefix.tidy();
+	ASSERT_TRUE(prefix.top.isExpr());
+	const auto &args = prefix.getExpr(prefix.top.index)->operands;
+	ASSERT_EQ(args.size(), 2u);
+	EXPECT_TRUE(args[0] == Operand::intOf(7));
+	EXPECT_TRUE(args[1] == x);
+	EXPECT_EQ(evaluate(prefix, prefix.top, state).val.ival, -3);
+
+	Expression constants(Operation::SUBTRACT, vector<Operand>{ten, three, two});
+	EXPECT_EQ(evaluate(constants, constants.top, state).val.ival, 5);
+	constants.tidy();
+	EXPECT_TRUE(constants.top == Operand::intOf(5));
+
+	Expression sum(Operation::ADD, vector<Operand>{x, three, two});
+	EXPECT_EQ(evaluate(sum, sum.top, state).val.ival, 15);
+	sum.tidy();
+	ASSERT_TRUE(sum.top.isExpr());
+	const auto &terms = sum.getExpr(sum.top.index)->operands;
+	ASSERT_EQ(terms.size(), 2u);
+	EXPECT_TRUE(terms[0] == Operand::intOf(5));
+	EXPECT_TRUE(terms[1] == x);
+	EXPECT_EQ(evaluate(sum, sum.top, state).val.ival, 15);
+}

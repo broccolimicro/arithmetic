@@ -95,8 +95,6 @@ step independently. These changes do not depend on sync.
 
 [ ] Support contiguous groups in input order before registering an
     associative-only operator. Test full and partial matches.
-[ ] Fix BUGS R06. Preserve left-to-right constant evaluation when
-    regrouping is unsafe. Test mixed and fully constant inputs.
 [ ] Separate single-input cleanup from commutativity. Preserve elastic
     rule patterns. Enable symmetric sorting and matching for binary equality and
     inequality. Verify nested comparisons retain their structure.

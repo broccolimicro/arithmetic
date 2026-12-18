@@ -706,11 +706,11 @@ void Operation::tidy() {
 		return;
 	}
 
-	// merge adjacent constants from left to right as a result of operator precedence
+	// Folding past the leading constant prefix regroups a left fold.
 	auto i = operands.begin();
 	while (i != operands.end() and next(i) != operands.end()) {
 		auto j = next(i);
-		if (i->isConst() and j->isConst()) {
+		if (i->isConst() and j->isConst() and (i == operands.begin() or isAssociative())) {
 			*i = evaluate(func, {i->get(), j->get()}).val;
 			operands.erase(j);
 		} else if (i->isConst()

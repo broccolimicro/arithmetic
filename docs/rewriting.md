@@ -59,8 +59,13 @@ for when a smaller intermediate is safe and where to preserve the original encod
 
 Within a node, [`Operation::tidy`](../arithmetic/operation.cpp) sorts
 commutative inputs by operand kind, with constants first and variables
-ordered by UID. It folds adjacent constants from left to right for
-non-structured operations. For example, the two integer constants in
+ordered by UID. Structured operations skip constant folding in this pass.
+For other operators, cleanup folds a leading run of constants from left
+to right. Folding a later pair independently requires associativity.
+
+For example, `10 - 3 - x` becomes `7 - x`. A single `SUBTRACT(x, 3, 2)`
+keeps all three inputs because it computes `(x - 3) - 2`. An explicitly
+nested `x - (3 - 2)` becomes `x - 1`. The two integer constants in
 `(x + 2) + 3` can combine into 5. Removing the zero in `x + 0` is a
 separate rule in `rewriteSimple()`.
 
@@ -101,8 +106,8 @@ Outside rule mode, cleanup still uses commutativity as a shortcut for
 collapsing single-input patterns. This works for the current set of
 commutative operators. It must be separated before adding comparisons.
 
-Adjacent constant folding can regroup subtraction incorrectly. See R06 in
-[BUGS](../BUGS) and the [implementation plan](../proposals/operator-properties.md).
+The [implementation plan](../proposals/operator-properties.md) covers
+the remaining matching and cleanup changes.
 
 The properties describe algebraic permissions. A rewrite must also preserve
 [synchronization](concepts.md#what-a-rewrite-must-preserve) and respect

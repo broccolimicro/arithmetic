@@ -68,21 +68,40 @@ The free functions `tidy` and `minimize` return a `Mapping<Operand>`.
 Apply it to **all retained roots**, including any kept outside the graph.
 The `Expression` methods take care of their own single root.
 
-### Why sorting and flattening share a flag
+### Sorting and regrouping
 
-Commutativity allows sorting operands. Associativity allows changing
-their grouping. Every operator currently marked `COMMUTATIVE` supports
-both under the intended semantics. These are wire and Boolean AND, OR
-and XOR, plus addition and multiplication in exact arithmetic.
+**Commutativity** permits changing operand order. **Associativity**
+permits changing the grouping while retaining that order. For example,
+`x == y` and `y == x` test the same condition. Flattening
+`(x == y) == flag` into a three-input equality would discard the
+intermediate Boolean result and violate the binary operator's arity.
 
-Keep using `isCommutative()` for both decisions. Before marking a new
-operator commutative, check that nested applications can also be flattened.
-Introduce a separate `ASSOCIATIVE` property when an operator needs one
-transformation without the other.
+The design treats these permissions independently. Structured operations
+also require full coverage of their operand roles. A call pattern cannot
+skip an argument or move it across the template parameter boundary.
 
-The shared flag alone cannot guarantee that cleanup preserves a checked
-expression. The current evaluator can round differently after regrouping
-real operands (R04 in [BUGS](../BUGS)).
+| Transformation | Required property |
+| --- | --- |
+| Sort inputs or permute a match | Commutative |
+| Flatten nested applications of the same operator | Associative |
+| Group a contiguous run of inputs | Associative |
+| Group an arbitrary subset | Associative and commutative |
+
+Partial matches require an associative operator and must respect operand
+order and coverage. Without associativity, match the full arity, permitting
+permutations only for commutative operators. A single-input identity
+requires its own justification. Neither property alone implies it.
+
+**Current implementation.** Cleanup still uses `COMMUTATIVE` for both
+sorting and flattening. Equality and inequality currently have neither
+optimization. The matcher can reverse subtraction operands, and adjacent
+constant folding can regroup subtraction incorrectly. See R05 and R06 in
+[BUGS](../BUGS) and the [implementation plan](../proposals/operator-properties.md).
+
+The properties describe algebraic permissions. A rewrite must also preserve
+[synchronization](concepts.md#what-a-rewrite-must-preserve) and respect
+[checked encodings](numeric-inference.md#narrowing-a-checked-expression).
+Finite precision can make even addition sensitive to regrouping (R04).
 
 ## Write a directed rule
 

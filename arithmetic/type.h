@@ -56,6 +56,8 @@ Signature wireOr(std::vector<Signature> args, TypeSet types);
 Signature wireXor(std::vector<Signature> args, TypeSet types);
 
 // Boolean operators require scalar bool operands and produce a scalar bool.
+// Without a resolved result, only Boolean literals are known to match.
+bool isBooleanOperand(const Signature &arg, const Signature &result);
 Signature booleanNot(Signature receiver, TypeSet types);
 Signature booleanAnd(std::vector<Signature> args, TypeSet types);
 Signature booleanOr(std::vector<Signature> args, TypeSet types);

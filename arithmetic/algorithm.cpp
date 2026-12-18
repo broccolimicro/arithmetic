@@ -816,13 +816,14 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 			string reason = types.empty() ? "missing type registry" : "unresolved target or arguments";
 			internal("", "cannot resolve " + curr.to_string() + " (" + reason + ")", __FILE__, __LINE__);
 			step.set(curr.op(), Operand::undef());
-		} else if (unary and curr.operands[0].isConst()) {
+		} else if (unary and curr.canFoldConstant(curr.operands[0])) {
 			Value folded = curr.evaluate(State(), {}, types).val;
 			if (folded.signature.isUnconstrained()) {
 				folded.signature = Signature(Signature::UNKNOWN);
 			}
 			step.set(curr.op(), folded);
-		} else if (unary and curr.isReflexive() and (not rules or not curr.isAssociative())) {
+		} else if (unary and not curr.operands[0].isConst() and curr.isReflexive()
+				and (not rules or not curr.isAssociative())) {
 			// Associative rule patterns can capture a group of inputs.
 			step.set(curr.op(), curr.operands[0]);
 		} else if (comparable) {

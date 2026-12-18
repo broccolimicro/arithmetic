@@ -138,6 +138,8 @@ struct Operation {
 	int termId() const;
 	// For INVOKE, check operand readiness independently of registry availability.
 	bool canFoldInvocation() const;
+	// Local cleanup defers incompatible constants to the checker.
+	bool canFoldConstant(const Operand &arg) const;
 	bool hasUnresolvedIdentity() const;
 	bool isUndef() const;
 

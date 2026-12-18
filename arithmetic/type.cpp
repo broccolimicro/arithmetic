@@ -184,6 +184,11 @@ Signature cast(Signature target, Signature source, TypeSet) {
 	return Signature(Signature::UNKNOWN);
 }
 
+bool isBooleanOperand(const Signature &arg, const Signature &result) {
+	return arg.kind == Signature::BOOL and arg.isScalar()
+		and (arg.isUnconstrained() or (not result.empty() and arg == result));
+}
+
 static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) {
 	if (args.empty()) {
 		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);
@@ -203,7 +208,7 @@ static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) 
 		return result;
 	}
 	for (size_t i = 0; i < args.size(); ++i) {
-		if (args[i] != result and args[i] != literal) {
+		if (not isBooleanOperand(args[i], result)) {
 			error("", "Boolean operator requires scalar bool at operand " + std::to_string(i + 1), __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}

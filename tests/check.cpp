@@ -500,6 +500,26 @@ TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, SortedComparisonsRetainLiteralBindings) {
+	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature flag(Signature::BOOL, boolId);
+	Operand x = Operand::varOf(0), zero = Operand::intOf(0);
+	for (auto func : {Operation::EQUAL, Operation::NOT_EQUAL}) {
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(func, {x, zero})),
+			ops.pushExpr(Operation(func, {zero, x}))};
+		auto results = checkTypes(ops, roots, {word}, *this);
+		ASSERT_TRUE(results == vector<Signature>({flag, flag}));
+		roots = tidy(ops, roots).map(roots);
+		ASSERT_TRUE(roots[0] == roots[1]);
+		const auto &args = ops.getExpr(roots[0].index)->operands;
+		ASSERT_TRUE(args.front().isConst());
+		EXPECT_TRUE(args.front().cnst.signature == word);
+		EXPECT_TRUE(args.back() == x);
+		EXPECT_TRUE(checkTypes(ops, roots, {word}, *this) == results);
+	}
+}
+
 TEST_F(BooleanTyping, ChecksEqualityAgainstConcreteData) {
 	Signature word = fixedSignature(8).evaluateConst(*this);
 	Signature flag(Signature::BOOL, boolId);

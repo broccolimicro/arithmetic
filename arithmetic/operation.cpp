@@ -666,6 +666,7 @@ Operation Operation::extract(vector<size_t> idx, size_t exprIndex) {
 		}
 	}
 	operands[idx[0]] = Operand::exprOf(exprIndex);
+	signature = Signature(Signature::UNKNOWN);
 	return result;
 }
 

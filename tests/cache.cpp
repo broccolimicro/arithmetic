@@ -196,6 +196,48 @@ TEST(OperandCache, TidySharesUncheckedResults) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, LocalExtractionLeavesBothOperationsUnchecked) {
+	Operand x = Operand::varOf(0);
+	Operation sum(Operation::ADD, {x, x, x});
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	sum.signature = sum.getSignature({byte}, {}, *this);
+	ASSERT_FALSE(sum.signature.empty());
+	Operation group = sum.extract({0, 1}, 7);
+	EXPECT_TRUE(sum.signature.empty());
+	EXPECT_TRUE(group.signature.empty());
+	EXPECT_TRUE(sum.operands.front() == group.op());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, ExtractionInvalidatesOnlyTheEditedSumAndItsConsumers) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x, x, x}));
+	Operand negated = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	Operand product = ops.pushExpr(Operation(Operation::MULTIPLY, {sum, sum}));
+	Operand unrelated = ops.pushExpr(Operation(Operation::ADD, {x, x}));
+	vector<Operand> roots = {sum, negated, product, unrelated};
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	auto initial = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_EQ(initial[0].width, 10);
+
+	Operand group = extract(ops, sum.index, {0, 1, 2});
+	EXPECT_EQ(ops.getExpr(sum.index)->operands, (vector<Operand>{group, x}));
+	EXPECT_EQ(ops.getExpr(group.index)->operands, (vector<Operand>{x, x, x}));
+	for (Operand edge : {group, sum, negated, product}) {
+		EXPECT_TRUE(edge.signature(ops).empty());
+	}
+	EXPECT_TRUE(unrelated.signature(ops) == initial[3]);
+
+	auto updated = checkTypes(ops, roots, {byte}, *this);
+	EXPECT_EQ(group.signature(ops).width, 10);
+	EXPECT_EQ(updated[0].width, 11);
+	EXPECT_EQ(updated[1].width, 12);
+	EXPECT_EQ(updated[2].width, 22);
+	EXPECT_TRUE(updated[3] == initial[3]);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, SubstitutionInvalidatesSharedConsumersAndReselectsFamily) {
 	SimpleOperationSet ops;
 	Operand x = Operand::varOf(0), y = Operand::varOf(1);

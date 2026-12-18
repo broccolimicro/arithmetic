@@ -517,10 +517,33 @@ size_t lvalueBase(ConstOperationSet ops, Operand top, TypeSet types) {
 }*/
 
 Operand extract(OperationSet expr, size_t from, vector<size_t> operands) {
-	Operation o0 = *expr.getExpr(from);
-	Operand result = expr.pushExpr(Operation());
-	expr.setExpr(o0.extract(operands, result.index));
-	expr.setExpr(o0);
+	Operand result = Operand::undef();
+	vector<bool> invalidated;
+	for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
+		bool modified = it->exprIndex == from;
+		for (const auto &arg : it->operands) {
+			if (arg.isExpr() and arg.index < invalidated.size() and invalidated[arg.index]) {
+				modified = true;
+				break;
+			}
+		}
+		if (not modified) {
+			continue;
+		}
+
+		Operation operation = *it;
+		if (operation.exprIndex == from) {
+			result = expr.pushExpr(Operation());
+			expr.setExpr(operation.extract(operands, result.index));
+		} else {
+			operation.signature = Signature(Signature::UNKNOWN);
+		}
+		if (operation.exprIndex >= invalidated.size()) {
+			invalidated.resize(operation.exprIndex + 1, false);
+		}
+		invalidated[operation.exprIndex] = true;
+		expr.setExpr(operation);
+	}
 	return result;
 }
 

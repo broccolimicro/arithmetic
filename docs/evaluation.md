@@ -163,6 +163,15 @@ a base UID. It does not validate that the chain describes a writable
 location. For example, it can reach a variable through addition. Use the
 evaluated reference to determine whether a location was returned.
 
+### Structure construction
+
+Run [`checkTypes`](types.md#construct-a-named-structure) before evaluating
+a structure. Both evaluators require `STRUCT [TYPE, fields…]` and copy the
+resolved type ID into the value without querying the registry. A missing
+target, an unresolved label or an invalid structure type reports an internal
+failure and returns `UNDEF`. Runtime evaluation stops before a consuming
+operation can use that result.
+
 ### Member selection
 
 The [member index](types.md#structures-and-member-labels) belongs to the

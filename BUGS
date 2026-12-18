@@ -117,13 +117,6 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
 Type inference and evaluation
 -----------------------------
 
-T04  arithmetic/expression.cpp, construct and arithmetic/evaluate.cpp, STRUCT
-     Both evaluators take a LABEL and build a named structure without a
-     resolved signature. Constructing Point{1} leaves the signature empty,
-     which prevents compile-time identity comparisons. Carry the
-     resolved structure type ID through construction. A label's cached
-     member position cannot establish type identity.
-
 T08  arithmetic/template.cpp, unchecked state-dependent declarations
      State-dependent evaluation bypasses checking for parameters, bounds
      and defaults. Constant declarations check all three on copies.

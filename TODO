@@ -99,7 +99,7 @@ See docs/rewriting.md and proposals/operator-properties.md.
 ---------------------------
 
 See docs/type-checker.md for implemented operations, docs/implementation-details.md
-for checked graph layouts and BUGS T04 and T08 for known discrepancies.
+for checked graph layouts and BUGS T08 for unchecked declarations.
 The section numbers group related work. Synchronization work in sections
 1-3 can proceed independently of the current type checker.
 
@@ -153,9 +153,6 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     endpoints. Cover one-bit signed binary and odd and decimal radices.
     Compare folding and runtime rounding, including negative fractions.
 [ ] Define scalar bit selection separately from array indexing and slicing.
-[ ] Check STRUCT arity with TypeSet::memberCount(typeId) and field
-    signatures using memberType in declaration order. Bind each field
-    and retain the type ID through folding and runtime evaluation (T04).
 [ ] Decide how to handle LEGACY_ARRAY at the checker boundary. Migrate
     raw Flow groupings where the element type is known.
 

@@ -115,4 +115,4 @@ must interpret aliases and defaults consistently for both type and
 constructor lookup. See the [worked cast example](implementation-details.md#casts-before-and-after-checking).
 
 See [registry extensions](../proposals/registry.md) for argument binding
-after lookup, structure construction, tuple results and custom operators.
+after lookup, tuple results and custom operators.

@@ -178,6 +178,49 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 	return array(element, elements);
 }
 
+static Signature checkStruct(const Operation &original, Operation &curr, const vector<Signature> &variables,
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts) {
+	Signature failed(Signature::UNKNOWN);
+	if (curr.operands.empty() or not curr.operands.front().isConst()) {
+		error("", "structure construction requires a type", __FILE__, __LINE__);
+		return failed;
+	}
+	Value &target = curr.operands.front().cnst;
+	if (target.type == Value::LABEL) {
+		target = Value::typeOf(target.sval, types.resolveType(target.sval, {}));
+	}
+	const Signature &result = target.signature;
+	if (target.type != Value::TYPE or target.sval.empty() or result.kind != Signature::TYPE or not result.isConcrete() or not result.isScalar()) {
+		error("", "expected a structure type for '" + target.sval + "'", __FILE__, __LINE__);
+		return failed;
+	}
+	int count = types.memberCount(result.id);
+	if (count != (int)curr.operands.size() - 1) {
+		error("", target.sval + " expects " + std::to_string(count) + " fields, found " +
+			std::to_string(curr.operands.size() - 1), __FILE__, __LINE__);
+		return failed;
+	}
+	for (int i = 0; i < count; ++i) {
+		Signature field = types.memberType(result.id, i);
+		if (not field.isConcrete()) {
+			internal("", "missing field signature for " + target.sval, __FILE__, __LINE__);
+			return failed;
+		}
+		Signature item = original.operands[i + 1].getSignature(variables, expressions);
+		if (item.isUnconstrained()) {
+			item = bindOperand(curr, i + 1, item, field, types, casts);
+		}
+		if (item.empty()) {
+			return failed;
+		}
+		if (item != field) {
+			error("", "type mismatch at field " + std::to_string(i) + " of " + target.sval, __FILE__, __LINE__);
+			return failed;
+		}
+	}
+	return result;
+}
+
 static Signature callOutput(TypeSet types, int id, const string &name, Signature constructor = Signature(Signature::UNKNOWN)) {
 	Signature failed(Signature::UNKNOWN);
 	vector<Signature> outputs = types.termOutputs(id);
@@ -338,7 +381,7 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	}
 
 	// A type identifier carries its specialization ID, but is not a data instance.
-	size_t firstData = func == Operation::TYPED_ARRAY ? 1 : 0;
+	size_t firstData = (func == Operation::TYPED_ARRAY or func == Operation::STRUCT) ? 1 : 0;
 	for (size_t i = firstData; i < operands.size(); ++i) {
 		const Operand &arg = operands[i];
 		if (func != Operation::IDENTITY and arg.isConst() and arg.cnst.type == Value::TYPE) {
@@ -349,6 +392,8 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	Signature failed(Signature::UNKNOWN);
 	if (func == Operation::TYPED_ARRAY) {
 		return checkArray(original, *this, variables, expressions, types, casts);
+	} else if (func == Operation::STRUCT) {
+		return checkStruct(original, *this, variables, expressions, types, casts);
 	} else if (func == Operation::MEMBER) {
 		if (operands.size() != 2 or not operands[1].isConst()) {
 			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);

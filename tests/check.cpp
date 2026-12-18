@@ -682,6 +682,112 @@ TEST_F(TernaryTyping, SharesRuntimeSelectionAcrossRootEncodings) {
 	EXPECT_TRUE(is_clean());
 }
 
+struct StructTyping : TernaryTyping {
+	Signature resolveType(string name, vector<Value> params) {
+		if (name == "Pair" or name == "Empty") {
+			lookups.push_back({name, params});
+			return Signature(Signature::TYPE, name == "Pair" ? 50 : 51);
+		}
+		return name == "Missing" ? Signature(Signature::UNKNOWN) : TernaryTyping::resolveType(name, params);
+	}
+
+	int memberCount(int type) const { return type == 50 ? 2 : 0; }
+
+	Signature memberType(int type, int index) const {
+		EXPECT_EQ(type, 50);
+		return sample(index == 0 ? SignedInteger : UnsignedInteger);
+	}
+};
+
+TEST_F(StructTyping, EvaluationRequiresResolvedStructureType) {
+	Value type = Value::typeOf("Empty", 51);
+	Value folded = Operation::evaluateConstExpr(Operation::STRUCT, {type});
+	Value runtime = Operation::evaluate(Operation::STRUCT, {type}).val;
+	for (const Value &value : {folded, runtime}) {
+		EXPECT_EQ(value.type, Value::STRUCT);
+		EXPECT_EQ(value.sval, "Empty");
+		EXPECT_EQ(value.signature.id, 51);
+	}
+	EXPECT_TRUE(is_clean());
+
+	for (Value target : {Value::labelOf("Empty", 7), Value::typeOf("Empty"), Value::typeOf("", 51),
+			Value::typeOf("Empty", 51, {2}), Value::typeOf("Number", sample(SignedInteger))}) {
+		EXPECT_TRUE(Operation::evaluateConstExpr(Operation::STRUCT, {target}).isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		EXPECT_TRUE(is_clean());
+		EXPECT_TRUE(Operation::evaluate(Operation::STRUCT, {target}).val.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(StructTyping, StopsBeforeConsumingAnUncheckedStructure) {
+	Expression expr = isValid(construct("Empty", {}));
+	EXPECT_TRUE(evaluate(expr, expr.top, State()).val.isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(StructTyping, FoldsFieldsInDeclarationOrder) {
+	Expression pair = construct("Pair", {Expression::intOf(1), Expression::intOf(2)});
+	Signature expected(Signature::TYPE, 50);
+	ASSERT_TRUE(arithmetic::checkTypes(pair, {}, *this) == expected);
+	ASSERT_TRUE(pair.top.isConst());
+	const Value &value = pair.top.cnst;
+	ASSERT_EQ(value.type, Value::STRUCT);
+	EXPECT_EQ(value.sval, "Pair");
+	EXPECT_TRUE(value.signature == expected);
+	ASSERT_EQ(value.arr.size(), 2u);
+	EXPECT_TRUE(value.arr[0].signature == sample(SignedInteger));
+	EXPECT_TRUE(value.arr[1].signature == sample(UnsignedInteger));
+	EXPECT_TRUE(arithmetic::checkTypes(pair, {}) == expected);
+
+	Expression empty = construct("Empty", {});
+	EXPECT_TRUE(arithmetic::checkTypes(empty, {}, *this) == Signature(Signature::TYPE, 51));
+	ASSERT_TRUE(empty.top.isConst());
+	EXPECT_TRUE(empty.top.cnst.arr.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(StructTyping, RechecksResolvedTargetAndSharesRuntimeInput) {
+	SimpleOperationSet ops;
+	Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 81)}));
+	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(70000), Operand::intOf(1)}));
+	Operand pair = ops.pushExpr(Operation(Operation::STRUCT, {Value::labelOf("Pair"), choice, choice}));
+	vector<Operand> roots = {pair, choice};
+	vector<Signature> expected = {{Signature::TYPE, 50}, Signature(Signature::INTEGER)};
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	const Operand &target = ops.getExpr(roots[0].index)->operands[0];
+	ASSERT_EQ(target.cnst.type, Value::TYPE);
+	EXPECT_TRUE(target.cnst.signature == expected[0]);
+	roots = tidy(ops, roots).map(roots);
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	EXPECT_EQ(lookups.size(), 1u);
+	EXPECT_EQ(ops.size(), 5u);
+	Value result = evaluate(ops, roots[0], State(), TypeSet(), *this).val;
+	EXPECT_EQ(executions, 1);
+	EXPECT_TRUE(result.signature == expected[0]);
+	ASSERT_EQ(result.arr.size(), 2u);
+	expectInteger(result.arr[0], 70000);
+	expectInteger(result.arr[1], 4464);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(StructTyping, RejectsUnknownTypeArityAndFieldMismatches) {
+	Expression one = Expression::intOf(1);
+	for (Expression expr : {construct("Missing", {}), construct("Pair", {one}),
+			construct("Pair", {one, one, one}), construct("Pair", {one, Expression::realOf(1.5)}),
+			construct("Pair", {one, Expression::varOf(0)})}) {
+		EXPECT_TRUE(arithmetic::checkTypes(expr, {sample(SignedInteger)}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
 struct MemberResolution : ArithmeticType {
 	int memberCount(int type) const {
 		switch (type) {

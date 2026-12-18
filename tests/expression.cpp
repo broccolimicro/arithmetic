@@ -188,9 +188,15 @@ TEST(Expression, MissingCallTargetReportsInternalFailure) {
 	ASSERT_TRUE(is_clean());
 }
 
+TEST(Expression, MissingStructureTargetReportsInternalFailure) {
+	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::STRUCT, {}).isUndef());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+}
+
 TEST(Expression, EmptyOperatorsReturnUnstable) {
 	EXPECT_TRUE(Operation::evaluate(Operation::ADD, {}).val.isUnstable());
-	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::STRUCT, {}).isUnstable());
 	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::TERNARY, {}).isUnstable());
 	EXPECT_EQ(Operation::evaluate(Operation::LEGACY_ARRAY, {}).val.type, Value::ARRAY);
 	Expression emptyArray(Operation::LEGACY_ARRAY, vector<Operand>());

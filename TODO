@@ -113,10 +113,14 @@ Recommended order
 
 See "Signature ownership" in docs/type-checker.md for the agreed design.
 
-[ ] Propagate safe narrowing through all consumers and live roots (T11).
+[ ] Settle how ordinary rechecking handles a sufficient wider signature
+    after cleanup (T11). See proposals/numeric-lowering.md. Test cleanup
+    without a numeric registry and rechecking without optimization.
+[ ] Implement optional bottom-up narrowing separately from tidy. Propagate
+    safe narrowing through all consumers and live roots (T11).
     Follow "Narrowing a checked expression" in docs/numeric-inference.md.
-    Test the eleven-bit nested sum and ten-bit flat sum. Compare producer
-    IDs and encoding fields against fresh inference after cleanup.
+    Test the eleven-bit nested sum and ten-bit flat sum. After narrowing,
+    compare producer IDs and encodings with fresh inference in the same family.
 [ ] Restore the original encoding only at uses that need it. Test one
     shared sum feeding arithmetic, a direct shift and shifts through
     existing implicit and explicit casts. Verify no stacked casts, no
@@ -228,7 +232,8 @@ See proposals/numeric-lowering.md for conversion and precision analysis.
     in mathematical notation and explicitly cast operands. Verify that
     regrouping the real sum in BUGS R04 preserves its value. No multiprecision
     dependency has been selected.
-[ ] Propagate required precision backward during lowering. Combine all
+[ ] Implement top-down precision analysis as a separate function for
+    lowering. Test with and without bottom-up narrowing (4.2). Combine all
     uses and compare against the full-width graph. Preserve the carry
     for (a + b) / 2 even when another use needs only the low bits.
 [ ] Lower empty payloads to synchronization wires. Decide synchronization

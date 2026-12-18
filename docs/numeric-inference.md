@@ -289,5 +289,6 @@ preserves the input grid that determines rounding inside the operator.
 These are requirements for checked rewrites. Current cleanup can leave
 stale signatures after flattening (T11 in [BUGS](../BUGS)).
 
-The [lowering proposal](../proposals/numeric-lowering.md) explores how
-to narrow a shared result without losing the carry needed by another use.
+The [numeric narrowing proposal](../proposals/numeric-lowering.md) separates
+lossless bottom-up narrowing from top-down analysis of which digits
+consumers observe during lowering.

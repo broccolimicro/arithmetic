@@ -8,7 +8,7 @@ semantics. These proposals explore how to close the remaining gaps.
 | --- | --- |
 | How can folding and simulation share operator behavior? | [Evaluation](evaluation.md) |
 | How can a host supply parameter types, structure layouts and multiple outputs? | [Registry extensions](registry.md) |
-| How could an optimizer narrow intermediate results safely? | [Numeric conversion and lowering](numeric-lowering.md) |
+| How do bottom-up narrowing and top-down precision analysis differ? | [Numeric narrowing and lowering](numeric-lowering.md) |
 | How could an expression carry a guard through a rewrite? | [Synchronization and guards](synchronization.md) |
 
 When a proposal lands, update the owning guide and retire the completed

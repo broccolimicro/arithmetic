@@ -237,7 +237,10 @@ invocations in one walk. No intervening `tidy` is needed. See the
 Resolve an invocation only when all
 relevant template parameters are concrete. For `chan<fixed<W + 1>>`,
 binding `W` to 7 allows the compiler to fold the width to 8, resolve
-`fixed<8>`, then resolve the enclosing channel.
+`fixed<8>`, then resolve the enclosing channel. With a concrete integer
+binding, give `1` an explicit integer encoding too. See the
+[nested specialization test](../tests/template.cpp) for an example that
+checks fresh copies of the same graph with widths 7, 15 and 7.
 
 `expr.tidy(types)` defaults to partial resolution (`requireConcrete=false`).
 Use `expr.tidy(types, true)` to require every reachable invocation to

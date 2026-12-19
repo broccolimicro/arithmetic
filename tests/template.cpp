@@ -181,6 +181,62 @@ Expression fixedInvocation() {
 	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
 }
 
+struct NestedBindings : ArithmeticRegistry {
+	Signature resolveType(string name, vector<Value> params) {
+		// Keep the lookup trace, but give repeated specializations stable IDs.
+		Signature result = ArithmeticType::resolveType(name, params);
+		if (name == "fixed") {
+			result.id = 200 + result.width;
+		} else if (name == "chan") {
+			result.id = 300 + params.at(0).signature.id;
+		}
+		return result;
+	}
+};
+
+TEST_F(NestedBindings, SpecializesNestedInvocationsFromIndependentBindings) {
+	Value one = Value::intOf(1);
+	one.signature = numeric(Signature::INTEGER, 8);
+	Expression width = Expression::varOf(0) + Expression(one);
+	Expression fixed = invoke(Expression(Value::typeOf("fixed")), {width});
+	const Expression source = invoke(Expression(Value::typeOf("chan")), {fixed});
+	for (int w : {7, 15, 7}) {
+		lookups.clear();
+		Value parameter = Value::intOf(w);
+		parameter.signature = one.signature;
+		Expression expr = source;
+		Signature result = checkTypes(expr, {}, *this, {}, State(0, parameter));
+		ASSERT_TRUE(result.isConcrete());
+		ASSERT_EQ(lookups.size(), 2u);
+		EXPECT_EQ(lookups[0].name, "fixed");
+		ASSERT_EQ(lookups[0].params.size(), 1u);
+		const Value &size = lookups[0].params.front();
+		expectInteger(size, w + 1);
+		EXPECT_EQ(size.signature.kind, Signature::INTEGER);
+		EXPECT_EQ(size.signature.width, 9);
+		EXPECT_EQ(lookups[1].name, "chan");
+		ASSERT_EQ(lookups[1].params.size(), 1u);
+		const Value &element = lookups[1].params.front();
+		EXPECT_EQ(element.type, Value::TYPE);
+		EXPECT_EQ(element.signature.kind, Signature::REAL);
+		EXPECT_EQ(element.signature.width, w + 1);
+		EXPECT_EQ(element.signature.id, 200 + w + 1);
+		ASSERT_TRUE(expr.top.isConst());
+		EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("chan", 500 + w + 1)));
+		EXPECT_TRUE(result == expr.top.cnst.signature);
+		EXPECT_EQ(expr.size(), 0u);
+	}
+	ASSERT_EQ(source.size(), 3u);
+	const Operation &outer = *source.getExpr(source.top.index);
+	const Operation &inner = *source.getExpr(outer.operands.at(1).index);
+	const Operation &sum = *source.getExpr(inner.operands.at(1).index);
+	EXPECT_TRUE(outer.signature.empty());
+	EXPECT_TRUE(inner.signature.empty());
+	EXPECT_TRUE(sum.signature.empty());
+	EXPECT_TRUE(sum.operands.at(0) == Operand::varOf(0));
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticType, ChecksNestedInvocationsAfterSubstitutionWithoutTidy) {
 	Expression width = Expression::varOf(0) + Expression::intOf(1);
 	Expression data = invoke(Expression(Value::typeOf("fixed")), {width});

@@ -2,6 +2,52 @@
 
 namespace arithmetic_test {
 
+TEST_F(TermRegistry, SelectsSpecializationsFromBoundTemplateValues) {
+	Value eight = Value::intOf(8), sixteen = Value::intOf(16);
+	eight.signature = sixteen.signature = sample(UnsignedInteger);
+	entries.push_back({41, freeCall, "foo", {eight}, {flag}, {flag}});
+	entries.push_back({42, freeCall, "foo", {sixteen}, {flag}, {flag}});
+	const Expression source = call("foo", {Expression::varOf(0)}, {Expression::varOf(1)});
+	for (int id : {41, 42, 41}) {
+		Expression expr = source;
+		State parameters(1, id == 41 ? eight : sixteen);
+		ASSERT_TRUE(checkTypes(expr, {flag}, *this, {}, parameters) == flag);
+		ASSERT_TRUE(expr.top.isExpr());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.termId(), id);
+		EXPECT_EQ(op.numParams, 0u);
+		ASSERT_EQ(op.operands.size(), 2u);
+		EXPECT_TRUE(op.operands[1] == Operand::varOf(0));
+	}
+	EXPECT_EQ(selections, 3);
+	const Operation &original = *source.getExpr(source.top.index);
+	EXPECT_EQ(original.numParams, 1u);
+	EXPECT_TRUE(original.operands.at(1) == Operand::varOf(1));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, SelectsOverloadsFromBoundArgumentSignatures) {
+	const Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 51);
+	const Signature wide = sample(UnsignedInteger);
+	entries.push_back({43, freeCall, "foo", {}, {byte}, {byte}});
+	entries.push_back({44, freeCall, "foo", {}, {wide}, {wide}});
+	const Expression source = call("foo", {Expression::varOf(0)});
+	for (int id : {43, 44}) {
+		Value value = Value::intOf(8);
+		value.signature = id == 43 ? byte : wide;
+		Expression expr = source;
+		ASSERT_TRUE(checkTypes(expr, {}, *this, {}, State(0, value)) == value.signature);
+		ASSERT_TRUE(expr.top.isExpr());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		EXPECT_EQ(op.termId(), id);
+		ASSERT_EQ(op.operands.size(), 2u);
+		ASSERT_TRUE(op.operands[1].isConst());
+		EXPECT_TRUE(areSame(op.operands[1].cnst, value));
+	}
+	EXPECT_EQ(selections, 2);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
 	TypeSet types(*this);
 	vector<Value> width = {Value::intOf(8)};

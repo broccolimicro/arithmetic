@@ -110,17 +110,10 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 See docs/decisions.md and proposals/registry.md. Each batch is a separate
-review. Start with A2. The host track can proceed independently.
+review. Start with A3. The host track can proceed independently.
 
 Arithmetic batches
 ------------------
-
-[ ] A2. Verify specialization through the arithmetic registry fixture.
-    Extend HierarchicalRegistry in tests/template.cpp, which already covers
-    Buffer<W, D = W * 2> and explicit depth overrides. Compare graph INVOKE
-    and declaration lookup for fixed<8>, fixed<8, 0> and fixed<8, 0, 2>.
-    Require one stable ID. Check exact 8.0 and one warning for lossy 8.5
-    with unit spacing. Keep default normalization in the test host.
 
 [ ] A3. Agree on how TypeSet supplies and identifies anonymous layouts
     before changing the interface. Test positional memberCount/memberType,
@@ -149,7 +142,8 @@ Production host batches (separate from arithmetic changes)
 [ ] H1. Bind supplied arguments to declaration-local UIDs in order.
     Check arity, types and precision. Evaluate dependent defaults only
     when omitted. Reject missing or circular bindings without caching a
-    partial result. Repeat A2 against the production registry.
+    partial result. Repeat the fixed-point specialization and warning
+    checks from HierarchicalRegistry against the production registry.
 
 [ ] H2. Verify aliases, overload rejection, defaults, receivers and stable
     IDs through constant and runtime callers. Audit declaration consumers

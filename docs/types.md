@@ -794,6 +794,13 @@ scope and `D` in the inner scope. Resolving `Device<8>` gives the buffer
 `Buffer<8, 16>` reuses that buffer's ID. `Buffer<8, 17>` gets a different
 ID and a length of 17, while its declared default remains 16.
 
+The same test registry normalizes `fixed<8>`, `fixed<8, 0>` and
+`fixed<8, 0, 2>` to one ID for both graph invocation and declaration
+evaluation. Changing the offset or radix selects a different ID.
+The fixture binds literal widths to a fixed-point parameter with unit
+spacing. Binding `8.0` is exact. Binding `8.5` yields 8 and emits one
+precision warning per binding, even when the specialization already exists.
+
 Arguments, bounds and defaults must produce concrete compile-time values.
 Ordinary expressions can retain runtime inputs. For example, `W + x` is
 legal arithmetic for compatible inputs, but cannot supply an array bound

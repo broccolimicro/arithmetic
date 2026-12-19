@@ -109,29 +109,56 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See proposals/registry.md for production binding and registry extensions.
-HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
+See docs/decisions.md and proposals/registry.md. Each batch is a separate
+review. Start with A2. The host track can proceed independently.
 
-[ ] Implement host parameter binding. Check arity and types, bind UIDs,
-    evaluate dependent defaults in order and diagnose missing or circular
-    bindings. Test Buffer<W, D = W * 2> and one cached specialization for
-    fixed<8>, fixed<8, 0> and fixed<8, 0, 2>. Apply the same fixed-point
-    warnings to template arguments, including exact 8.0 and lossy 8.5
-    for a parameter with unit spacing.
-[ ] Exercise TypeSet with a production host. Verify aliases, overload
-    rejection, defaults, receiver handling and stable IDs through both
-    evaluators. Audit declaration consumers before removing legacy APIs.
-[ ] Use registry-owned anonymous layouts for multiple outputs. Preserve
-    positional signatures, bounds and anonymous equality semantics.
-[ ] Add multi-root evaluation with shared intermediates. Test reordered
-    and repeated roots, bare operands and a shared call executing once.
-[ ] Extend Reference recursively for anonymous structure destinations.
-    Preserve writable children of mixed aggregates. Exclude named
-    constructors and array construction. Test direct and nested selection.
-[ ] Validate all destinations before writing. Cover arity, types, dynamic
-    indices, overlapping writes and rejected writes with no partial effects.
-    See proposals/registry.md for State and Action integration.
-[ ] Defer term template arguments until signatures include input types.
+Arithmetic batches
+------------------
+
+[ ] A2. Verify specialization through the arithmetic registry fixture.
+    Extend HierarchicalRegistry in tests/template.cpp, which already covers
+    Buffer<W, D = W * 2> and explicit depth overrides. Compare graph INVOKE
+    and declaration lookup for fixed<8>, fixed<8, 0> and fixed<8, 0, 2>.
+    Require one stable ID. Check exact 8.0 and one warning for lossy 8.5
+    with unit spacing. Keep default normalization in the test host.
+
+[ ] A3. Agree on how TypeSet supplies and identifies anonymous layouts
+    before changing the interface. Test positional memberCount/memberType,
+    ordered bounds and stable layout access across rechecking. Sharing a
+    layout ID must not make anonymous values equal. Test that cleanup
+    keeps distinct anonymous constants separate.
+
+[ ] A4. Use A3 for multiple term outputs. Check every output is concrete.
+    Test free and member calls, constant folding and runtime dispatch.
+    Project two read-only results with multi-root evaluate and verify one call. Keep zero
+    outputs invalid in expressions and single outputs unchanged.
+
+[ ] A5. Support anonymous destination construction and recursive Reference
+    slots. Test nested selection and partially writable aggregates.
+    Named and array constructors remain values. A call supplies no
+    locations even when its result uses the same layout.
+
+[ ] A6. Integrate unpacking with State and Action. Capture dynamic indices
+    from one snapshot. Check arity, types and all destinations before any
+    writes. Verify rejected writes leave state unchanged and repeated or
+    overlapping writes use the existing intersection semantics.
+
+Production host batches (separate from arithmetic changes)
+----------------------------------------------------------
+
+[ ] H1. Bind supplied arguments to declaration-local UIDs in order.
+    Check arity, types and precision. Evaluate dependent defaults only
+    when omitted. Reject missing or circular bindings without caching a
+    partial result. Repeat A2 against the production registry.
+
+[ ] H2. Verify aliases, overload rejection, defaults, receivers and stable
+    IDs through constant and runtime callers. Audit declaration consumers
+    before removing legacy APIs.
+
+Deferred
+--------
+
+[ ] Defer term-valued template arguments until signatures include input types.
 
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

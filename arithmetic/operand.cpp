@@ -62,7 +62,7 @@ bool Operand::isVar() const {
 	return type == VAR;
 }
 
-ValRef Operand::get(State values, vector<ValRef> expressions) const {
+ValRef Operand::get(const State &values, const vector<ValRef> &expressions) const {
 	switch (type)
 	{
 	case CONST:

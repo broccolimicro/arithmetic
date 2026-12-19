@@ -158,7 +158,7 @@ struct Operation {
 	void cacheInputs(const vector<Signature> &variables);
 
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller(), const Signature &output=Signature(Signature::UNKNOWN));
-	ValRef evaluate(State values, vector<ValRef> expressions, TypeSet types=TypeSet(), Caller caller=Caller()) const;
+	ValRef evaluate(const State &values, const vector<ValRef> &expressions, TypeSet types=TypeSet(), Caller caller=Caller()) const;
 	static Value evaluateConstExpr(int func, vector<Value> args, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr(), const Signature &output=Signature(Signature::UNKNOWN));
 	Value evaluateConstExpr(vector<Value> expressions, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr()) const;
 

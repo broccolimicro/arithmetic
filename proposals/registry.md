@@ -42,11 +42,8 @@ how the host supplies the ID and distinguishes anonymous layouts from
 named types. Current structure checking requires a name, and simply
 assigning a concrete ID would affect typed equality and deduplication.
 
-**Agreed execution.** Add a multi-root `evaluate` overload. Traverse the
-union of reachable operations once with a shared vector of intermediate
-`ValRef` results. Collect roots in request order, including repeated
-roots, bare variables and constants. Check that a shared call executes
-once per invocation even when several outputs are selected.
+Use [multi-root evaluation](../docs/evaluation.md#evaluate-several-roots-together)
+to project the outputs from a single call.
 
 ### References during unpacking
 

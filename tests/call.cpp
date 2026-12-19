@@ -784,6 +784,76 @@ TEST_F(TermRegistry, FoldsSharedMemberCallBeforeEnclosingInvocation) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(TermRegistry, EvaluatesSharedRootsOnceInRequestOrder) {
+	SimpleOperationSet ops;
+	Operand shared = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("increment", 7), Operand::varOf(0)}));
+	Operand twice = ops.pushExpr(Operation(Operation::ADD, {shared, shared}));
+	Operand next = ops.pushExpr(Operation(Operation::ADD, {shared, Operand::intOf(1)}));
+	ops.pushExpr(Operation(Operation::CALL, {Value::termOf("unused", 10)}));
+
+	RecordingCaller caller;
+	State inputs(0, Value::intOf(3));
+	EXPECT_TRUE(evaluate(ops, vector<Operand>{}, inputs, *this, caller).empty());
+	EXPECT_TRUE(caller.calls.empty());
+	vector<Operand> roots = {next, shared, twice, shared};
+	for (int pass = 0; pass < 2; ++pass) {
+		caller.calls.clear();
+		vector<ValRef> results = evaluate(ops, roots, inputs, *this, caller);
+		ASSERT_EQ(results.size(), roots.size());
+		EXPECT_EQ(caller.calls, vector<int>({7}));
+		for (size_t i = 0; i < roots.size(); ++i) {
+			RecordingCaller separate;
+			ValRef expected = evaluate(ops, roots[i], inputs, *this, separate);
+			EXPECT_TRUE(areSame(results[i].val, expected.val));
+			EXPECT_TRUE(results[i].ref.isUndef());
+		}
+		expectInteger(results[1].val, 4 + pass);
+		inputs.set(0, Value::intOf(4));
+		swap(roots[0], roots[2]);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, FailedRootReturnsNoPartialResults) {
+	Expression unresolved = call("ready", {});
+	vector<Operand> roots = {Operand::varOf(0), unresolved.top};
+	vector<ValRef> results = evaluate(unresolved, roots, State(0, Value::intOf(3)));
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	ASSERT_TRUE(is_clean());
+	ASSERT_EQ(results.size(), roots.size());
+	for (const ValRef &result : results) {
+		EXPECT_TRUE(result.val.isUndef());
+		EXPECT_TRUE(result.ref.isUndef());
+	}
+}
+
+TEST_F(TermRegistry, CollectsBareRootsAndWritableSelections) {
+	Expression item = Expression::varOf(0)(Expression::varOf(1));
+	Signature array = word;
+	array.bounds = {3};
+	vector<Operand> roots = {Operand::varOf(1), item.top, Operand::intOf(9), item.top};
+	ASSERT_EQ(checkTypes(item, roots, {array, sample(UnsignedInteger)}, *this).size(), roots.size());
+	State inputs(0, Value::arrOf({10, 20, 30}));
+	inputs.push_back(Value::intOf(1));
+	vector<ValRef> results = evaluate(item, roots, inputs);
+	ASSERT_EQ(results.size(), 4u);
+	expectInteger(results[0].val, 1);
+	EXPECT_EQ(results[0].ref.uid, 1u);
+	expectInteger(results[2].val, 9);
+	EXPECT_TRUE(results[2].ref.isUndef());
+	for (int i : {1, 3}) {
+		expectInteger(results[i].val, 20);
+		EXPECT_TRUE(results[i].val.signature == word);
+		ASSERT_EQ(results[i].ref.uid, 0u);
+	}
+	inputs.set(results[1].ref, Value::intOf(99));
+	EXPECT_TRUE(sameData(inputs.get(0), Value::arrOf({10, 99, 30})));
+	expectInteger(inputs[results[3].ref], 99);
+	expectInteger(results[3].val, 20);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TermRegistry, EvaluatesReceiverBeforeMemberCall) {
 	RecordingCaller caller;
 	Expression expr = memberCall(call("increment", {Expression::intOf(3)}), "twice", {});

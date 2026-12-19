@@ -718,6 +718,13 @@ void Operation::tidy() {
 		return;
 	}
 
+	// A partial result has no encoding of its own. Rechecking would mix
+	// an unconstrained literal with the remaining concrete operands.
+	if (signature.isNumeric() and signature.isConcrete()
+			and any_of(operands.begin(), operands.end(), [](const Operand &arg) { return not arg.isConst(); })) {
+		return;
+	}
+
 	const bool wireGate = func == WIRE_OR or func == WIRE_AND or func == WIRE_XOR;
 	// Folding past the leading constant prefix regroups a left fold.
 	auto i = operands.begin();

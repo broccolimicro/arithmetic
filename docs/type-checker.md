@@ -196,7 +196,7 @@ because a bare `{}` can select the static overload's integer parameter.
 | `NEGATIVE` (sign test) | One integer or real scalar | Unconstrained `BOOL` for an unconstrained input, registered `bool` otherwise |
 | `NEGATION` | One numeric scalar | Preserve the unconstrained kind or infer a [signed encoding](numeric-inference.md#negation) |
 | `ADD` | One or more numeric scalars, all concrete with one radix or all unconstrained with one kind | [Width for the whole sum](numeric-inference.md#addition) or the common unconstrained kind |
-| `SUBTRACT` | Same inputs as `ADD` | [Signed difference](numeric-inference.md#subtraction) for multiple concrete inputs, identity for one input, or the common unconstrained kind |
+| `SUBTRACT` | Same inputs as `ADD` | [Signed difference](numeric-inference.md#subtraction) for multiple concrete inputs, input signature for one input, or the common unconstrained kind |
 | `MULTIPLY` | Same inputs as `ADD` | [Summed widths and offsets](numeric-inference.md#multiplication) or the common unconstrained kind |
 | `INTDIV` | Two unconstrained scalars of one numeric kind | Integer division for integers, real division for reals |
 | `INTMOD` | Two unconstrained integers | `INTEGER` |
@@ -229,7 +229,9 @@ See [cast operand layouts](implementation-details.md#casts-before-and-after-chec
 The [builder](../arithmetic/expression.cpp) stores
 `cast("Buffer", source, {width})` as `[Buffer, width, source]` with
 `numParams == 1`. The checker folds parameters before resolving the
-target. Exact matches reduce to the source.
+target. Exact matches currently become identity operations. This can
+expose a writable source even though a [cast returns only a value](decisions.md#writable-references)
+(R06 in [BUGS](../BUGS)).
 
 When either type is user-defined, the checker selects the target's
 [constructor](call-resolution.md) and verifies one matching output.
@@ -310,6 +312,10 @@ payload tags. Equality compares those values exactly.
 For both `T<1 + 2.5>` and `T<2.5 + 1>`, ordinary `tidy()` leaves the
 mixed pair in place. The checker reports the error before registry lookup,
 whether or not cleanup has run.
+
+A [known zero divisor](decisions.md#arithmetic) requires a compiler error.
+Folding catches zero when both inputs are constant. A runtime dividend
+can bypass this check (T16 in [BUGS](../BUGS)).
 
 **Temporary precision limit.** Checked folding uses the existing
 `int64_t` and `double` payloads. Integer overflow, division by zero and

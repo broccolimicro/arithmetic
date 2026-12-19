@@ -426,7 +426,7 @@ failure and an empty result.
 ### Infer the validity result
 
 `arithmetic::isValid(receiver, types)` returns an unconstrained `WIRE`
-for any unconstrained constant without querying the registry. Concrete
+for an unconstrained data input without querying the registry. Concrete
 data yields the registered scalar `wire` signature. A structure or array
 has one aggregate validity signal, even when a dimension has length zero.
 This helper infers the result type without evaluating the signal.

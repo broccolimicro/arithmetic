@@ -5,7 +5,9 @@ that owns a behavior. The public declarations and implementations live in
 [arithmetic/](../arithmetic/), with Google Test cases in [tests/](../tests/).
 Run the commands below from the library root.
 
-See [TODO](../TODO) for planned synchronization and guard work.
+Start with [the decisions](decisions.md). Record each new or revised
+decision or invariant there in one line, then update the affected guides.
+Use [BUGS](../BUGS) for discrepancies and [TODO](../TODO) for planned work.
 
 ## Build and test
 

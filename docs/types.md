@@ -423,7 +423,7 @@ An empty output vector means the selected term produces no outputs.
 
 The example only implements type lookup and classification. See the
 [call resolution design](call-resolution.md) for examples and
-[graph resolution](type-checker.md#graph-resolution) for single-output calls.
+[graph resolution](type-checker.md#graph-resolution) for checking calls.
 
 ## Operator reference
 

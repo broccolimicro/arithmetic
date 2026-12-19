@@ -247,19 +247,21 @@ static Signature callOutput(TypeSet types, int id, const string &name, Signature
 		error("", "term '" + name + "' has no output for an expression", __FILE__, __LINE__);
 		return failed;
 	}
-	if (outputs.size() > 1) {
-		error("", "multiple call outputs are not yet supported", __FILE__, __LINE__);
+	for (const Signature &output : outputs) {
+		if (not output.isConcrete()) {
+			internal("", "expected concrete output signature for " + name, __FILE__, __LINE__);
+			return failed;
+		}
+	}
+	if (not constructor.empty() and (outputs.size() != 1 or outputs.front() != constructor)) {
+		error("", "constructor must return exactly one " + name, __FILE__, __LINE__);
 		return failed;
 	}
-	if (not outputs.front().isConcrete()) {
-		internal("", "expected concrete output signature for " + name, __FILE__, __LINE__);
-		return failed;
-	}
-	if (not constructor.empty() and outputs.front() != constructor) {
-		error("", "constructor must return " + name, __FILE__, __LINE__);
-		return failed;
-	}
-	return outputs.front();
+	if (outputs.size() == 1) return outputs.front();
+
+	Signature result(Signature::ANONYMOUS);
+	result.members = std::move(outputs);
+	return result;
 }
 
 Signature Operation::resolveCall(const Operation &original, const vector<Signature> &variables,

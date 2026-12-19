@@ -137,11 +137,16 @@ for how the graph distinguishes `f<1>(2)` from `f(1, 2)`.
 
 ## Result arity
 
-The host can report any number of outputs. An expression currently needs
-exactly one. A zero-input call can supply a value. A zero-output call
-produces a compiler error, and the checker diagnoses multiple outputs
-as unsupported. In the [overload example](#resolve-a-call-and-query-its-outputs), lookup succeeds for term 23 but the
-checker cannot use it as an expression.
+A zero-input call can supply a value. A zero-output call is a compiler
+error in an expression. Every output must be concrete. A single output
+supplies the result signature directly. Constructors must return exactly
+one value of the target type.
+
+For multiple outputs the checker stores the ordered signatures in
+`Signature::ANONYMOUS`. In the [overload example](#resolve-a-call-and-query-its-outputs),
+term 23 produces a pair with `fixed<8>` at position 0 and `bool` at
+position 1. Rechecking queries the outputs by ID again. Evaluating and
+projecting multiple results remain [planned work](../proposals/registry.md).
 
 ## Conversions and operators
 

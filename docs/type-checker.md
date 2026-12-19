@@ -169,9 +169,9 @@ onto each temporary argument before dispatch.
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |
 | [Index](types.md#index-an-array-signature) or [slice](types.md#slice-an-array-signature) | Check integer indices and known bounds. A slice requires a constant length. |
 | [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
-| [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
+| [Invocation or call](#graph-resolution) | Specialize a type or select a term and check its ordered outputs. |
 
-**Limits.** Graph checking still lacks tuple results. Mixed arithmetic needs
+**Limits.** Tuple evaluation and projection remain pending. Mixed arithmetic needs
 [known bounds and spacing](numeric-inference.md#mixed-arithmetic). See [TODO](../TODO) for
 remaining work.
 
@@ -286,7 +286,7 @@ For a wire guard, check against the declared wire signature. Use
 against the declared output type. For separate positional roots, the host
 checks arity, validates every destination and binds each source in order
 before allowing any writes. [Anonymous tuple results](../proposals/registry.md)
-still need registry and evaluation support.
+still need evaluation and projection support.
 
 Pass the updated root and its inferred signature to `checkRoot` once the
 sublanguage knows the concrete destination type.
@@ -379,8 +379,8 @@ using `termInputs(17)`. Rechecking queries inputs and outputs by ID
 without selecting an overload again.
 
 A zero-input call such as `ready()` can produce a value. Using a term
-with zero outputs in an expression is a compiler error. Tuple results
-are currently unsupported.
+with zero outputs in an expression is a compiler error. Multiple outputs form an
+[ordered anonymous signature](call-resolution.md#result-arity).
 
 ### Folding eligible calls
 

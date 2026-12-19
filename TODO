@@ -101,7 +101,7 @@ semantic fixes and new operator support.
 
 1. Enforce substitution compatibility (T14), then unary cleanup (R05).
 2. Guard partial folds (T13) and extend literal inference in the order
-   described in proposals/numeric-folding.md. Resolve truthiness (4.3).
+   described in proposals/numeric-folding.md. Implement truthiness inference (4.3).
 3. Verify a complete host assignment (4.5). Extend operator coverage,
    integrate specialization and tuple results, then run the checks in 4.6.
 
@@ -148,7 +148,8 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Decide the truthiness domain (proposals/guards.md) and implement inference.
+[ ] Implement truthiness inference per proposals/guards.md. Test scalar
+    Boolean and wire inputs, invalid types and both output encodings.
 [ ] Infer addition with known integer literals before binding. Test x + 1000,
     W + 1 and both operand orders with the same concrete family.
 [ ] Extend literal inference to subtraction and multiplication. Exercise

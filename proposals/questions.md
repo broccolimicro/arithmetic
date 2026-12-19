@@ -93,18 +93,35 @@ function result is outside the contract.
 **5.1 Should an anonymous tuple use a temporary registry ID or carry
 ordered element signatures directly in `Signature`?**
 
-Recommend a registry-owned layout identified by a temporary ID if the
-host can guarantee its lifetime. It keeps ordinary signatures small and
-reuses member queries. The ID would identify a layout without granting
-anonymous values nominal equality. Inline signatures avoid that lifetime
-dependency but add storage and recursive copying. See [tuples](registry.md#represent-multiple-outputs).
+**Decided.** The registry owns the anonymous structure layout. Its ID
+supports ordered member queries without granting anonymous values nominal
+equality. See [tuples](registry.md#represent-multiple-outputs).
 
 **5.2 Should unpacking use projections from one shared call producer?**
 
-Recommend yes, with one evaluation of all requested projections together.
-Separate calls to `evaluate` have separate temporary vectors and could
-execute the same circuit twice. Verify execution count as well as output
-order, bounds and destination compatibility.
+**Decided.** Evaluate multiple roots together so every projection can
+reuse one execution of the producer. The exact projection representation
+remains open.
+
+**5.3.1 Should `Reference` support recursive aggregate destinations?**
+
+**Decided.** Yes. Preserve each member's reference in declaration order,
+including nested anonymous structures.
+
+**5.3.2 Which structure constructors preserve member references?**
+
+**Decided.** Only anonymous structures. Constructing `Point{x, y}` does
+not make its first field an alias of `x`.
+
+**5.3.3 Should array construction also preserve references?**
+
+**Decided.** No. Ordinary indexing and slicing of stored arrays still
+select writable locations.
+
+**5.3.4 Can a member remain writable when the whole structure is not?**
+
+**Decided.** Yes. In `{x, y + 1}`, only the first member is writable.
+See [unpacking](registry.md#references-during-unpacking).
 
 ## 6. Synchronization and state
 

@@ -191,9 +191,17 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
     inputs and outputs (T15). Update RuntimeBinding tests to use a choice
     among constants for open results. Retain single-execution coverage
     with a concrete call, for example a Boolean call selecting the branch.
-[ ] Represent multiple outputs as an ordered anonymous tuple. Check
-    unpacking arity and destination signatures and execute the call once.
-    Defer term template arguments until signatures include input types.
+[ ] Use registry-owned anonymous layouts for multiple outputs. Preserve
+    positional signatures, bounds and anonymous equality semantics.
+[ ] Add multi-root evaluation with shared intermediates. Test reordered
+    and repeated roots, bare operands and a shared call executing once.
+[ ] Extend Reference recursively for anonymous structure destinations.
+    Preserve writable children of mixed aggregates. Exclude named
+    constructors and array construction. Test direct and nested selection.
+[ ] Validate all destinations before writing. Cover arity, types, dynamic
+    indices, overlapping writes and rejected writes with no partial effects.
+    See proposals/registry.md for State and Action integration.
+[ ] Defer term template arguments until signatures include input types.
 
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

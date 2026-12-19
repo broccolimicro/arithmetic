@@ -140,7 +140,10 @@ and [physical lowering](../proposals/numeric-lowering.md#physical-lowering).
   input and output signatures by ID. Execute by ID.
 - Zero inputs are legal. Zero outputs cannot form an expression. One
   output supplies the result signature. **Pending.** Multiple outputs
-  form an ordered anonymous tuple and unpacking must execute the call once.
+  form an ordered anonymous structure with a registry-owned layout ID.
+  Layout lookup does not grant anonymous values nominal equality.
+  Multi-root evaluation shares intermediate results so one call producer
+  executes once for all requested outputs.
 - User-defined conversions require explicit casts, including conversions
   between built-in and user-defined types. Resolve a constructor using
   the target specialization, name and template parameters. It takes
@@ -222,6 +225,14 @@ Checking destinations before optimization does not waive this requirement.
 | Index, slice or member selection | Refines the location of an addressable base. Selecting from a temporary does not create storage. |
 | Host call | May provide a location only when explicitly supported. |
 | Arithmetic, Boolean and wire operations, conversions, ternary selection and synchronization | Produce a value without a writable location. |
+
+**Pending aggregate references.** Only anonymous structure construction
+collects references recursively, in member order. The whole structure is
+writable only when every member is writable. In `{x, y + 1}`, selecting
+the first member still yields the location of `x`. Named structure and
+array constructors do not forward references. Members of stored structures
+and elements of stored arrays retain ordinary selection semantics.
+See [unpacking](../proposals/registry.md#references-during-unpacking).
 
 **Pending enforcement.** Normalize a unary wire AND, OR or XOR to
 `isValid(x)`. Keep a unary Boolean gate if forwarding its operand could

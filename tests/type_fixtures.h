@@ -113,7 +113,7 @@ struct TermRegistry : ArithmeticType {
 
 	int selections = 0;
 	mutable vector<int> queries;
-	const vector<Entry> entries = {
+	vector<Entry> entries = {
 		{7, freeCall, "increment", {}, {{Signature::INTEGER}}, {word}},
 		{8, word, "twice", {}, {}, {word}},
 		{10, freeCall, "ready", {}, {}, {flag}},

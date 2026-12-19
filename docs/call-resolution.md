@@ -46,6 +46,12 @@ excludes it from `args`. A negative ID ends lookup. On success
 | `foo<8>(word)` | empty | `8` | `fixed<8>` | 23 | `fixed<8>`, `bool` |
 | `channel.peek<8>(word)` | `Channel` | `8` | `fixed<8>` | 31 | `bool` |
 
+A bound variable contributes different information depending on where
+it appears. In `foo<W>(x)`, the registry receives the typed value of `W`
+as a template argument and the signature of `x` as an input. In `foo(W)`,
+the input signature of `W` selects the overload. Two bindings with the
+same payload but different widths can select different terms.
+
 The IDs are illustrative. The same specialization and overload always
 return the same ID. Match concrete signatures exactly, including ordered
 bounds. The host validates unconstrained arguments against the selected

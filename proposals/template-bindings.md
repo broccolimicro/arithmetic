@@ -5,13 +5,6 @@ defines what the host supplies. This proposal covers how to consume it in
 [checkTypes](../arithmetic/check.cpp). See [TODO](../TODO) section 4.4 for
 the implementation order.
 
-## Verify nested resolution
-
-[Both checker entry points](../docs/type-checker.md) now accept bindings.
-Verify that overload selection sees their signatures and that nested
-invocations consume the folded values. Use fresh copies for each
-specialization because checking can discard template operands.
-
 ## Reuse declaration checking
 
 Extend the existing `checkConstant` path in [template.cpp](../arithmetic/template.cpp)

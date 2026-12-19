@@ -298,7 +298,7 @@ struct Registry {
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string name, std::vector<Value> args) {
         if (name == "fixed" && args.size() == 3 &&
-            areSame(args[0], Value::intOf(12)) &&
+            sameData(args[0], Value::intOf(12)) &&
             areSame(args[1], Value::intOf(-2)) &&
             areSame(args[2], Value::intOf(2))) {
             Signature result(Signature::REAL, 42);
@@ -323,19 +323,23 @@ struct Registry {
 int main() {
     Registry registry;
     TypeSet types(registry);
-    State inputs(0, Value::intOf(12));
-    inputs.push_back(Value::intOf(7));
+    Signature count(Signature::INTEGER, 7);
+    count.width = 16;
+    Value width = Value::intOf(12), length = Value::intOf(8);
+    width.signature = length.signature = count;
+    State inputs(0, width);
+    inputs.push_back(length);
 
     SignatureTemplate samples =
         fixedSignature(Expression::varOf(0), Expression::intOf(-2));
-    samples.bounds.push_back(Expression::varOf(1) + Expression::intOf(1));
+    samples.bounds.push_back(Expression::varOf(1));
 
-    Signature result = samples.evaluate(inputs, types, Caller());
+    Signature result = samples.evaluate(inputs, types);
     assert(result.kind == Signature::REAL && result.id == 42);
     assert(result.bounds == std::vector<int>{8});
     assert(result.width == 12 && result.offset == -2 && result.isSigned);
 
-    Signature scalar = fixedSignature(12, -2).evaluateConst(types);
+    Signature scalar = fixedSignature(12, -2).evaluate({}, types);
     assert(scalar.id == result.id && scalar.bounds.empty());
 }
 ```
@@ -345,10 +349,10 @@ The [signature evaluator](../arithmetic/template.cpp) performs three steps.
 1. Evaluate the parameter expressions in order. The registry receives
    `fixed` and the values `[12, -2, 2]`. The last value comes from the
    default radix.
-2. Call `resolveType`. Both evaluators report a compiler error and return
-   an empty signature on failure. They skip bounds and never try a term lookup.
+2. Call `resolveType`. On failure, report a compiler error and return
+   an empty signature. Skip bounds and never try a term lookup.
 3. Evaluate each bound in declaration order and append it to the signature.
-   Here the expression at UID 1 plus one gives 8.
+   Here the binding at UID 1 supplies the length 8.
 
 Bounds never enter the registry argument list. The scalar and the array
 therefore use the same resolved ID. To describe more dimensions, append
@@ -771,11 +775,6 @@ host operation.
 
 ## Specialization with bound parameters
 
-This is the agreed model for specialization. The [current evaluation
-paths](#constant-and-runtime-evaluation) still differ when a declaration
-reads parameters from state. See [T08](../BUGS) and the
-[implementation plan](../proposals/template-bindings.md).
-
 Within a scope, template parameters and runtime variables share one UID
 namespace. Both use `Operand::VAR`. A parameter binding supplies a concrete
 `Value` with its signature. A runtime variable gets its signature from its
@@ -805,17 +804,15 @@ Ordinary expressions can retain runtime inputs. For example, `W + x` is
 legal arithmetic for compatible inputs, but cannot supply an array bound
 while `x` is a runtime variable.
 
-## Constant and runtime evaluation
+## Evaluating declarations
 
-All three template classes expose the same two evaluation paths.
+All three declaration classes use `evaluate(parameters, types, caller)`.
+Pass a read-only `State` of typed compile-time bindings, or `{}` for
+declarations with no dependencies. The optional `CallerConstExpr`
+executes only terms approved by the registry. Runtime simulation uses
+the separate [expression evaluator](evaluation.md).
 
-| Method | Expression evaluation | Suitable inputs |
-| --- | --- | --- |
-| `evaluateConst(types, caller)` | `checkTypes` for parameters, bounds and supplied defaults | Literal arguments and computations independent of state |
-| `evaluate(values, types, caller)` | `evaluate` followed by reading `.val` | State-dependent parameters, bounds, defaults, and host calls |
-
-Both paths resolve signatures through `TypeSet`. For constant declarations,
-`SignatureTemplate::evaluateConst` checks and folds a copy of each parameter
+`SignatureTemplate::evaluate` checks and folds a copy of each parameter
 and bound expression. It uses the resulting value directly, including its inferred
 signature. Literal values and folded results must be concrete, including
 any elements of aggregates. An invalid parameter stops the enclosing type
@@ -829,9 +826,12 @@ declaration retains its call expression. A runtime-only call or missing
 constant caller leaves the parameter nonconstant and produces a compiler
 error. Nested type arguments such as `chan<fixed<8>>` resolve inside out.
 
-`InstanceTemplate::evaluateConst` checks supplied defaults on a copy too.
-Precheck calls in state-dependent declarations before evaluation. Both paths
-diagnose a missing type and skip its bounds.
+`InstanceTemplate::evaluate` resolves the declaration before checking a
+copy of the default. A failed lookup skips bounds and defaults. A literal
+binds to the destination. Typed data must match the resolved signature
+exactly, including bounds. A type-valued default keeps the selected
+specialization's ID. An incompatible default produces a compiler error
+and leaves the default undefined.
 
 `isConst(types)` inspects expressions without executing them. A signature
 checks every argument and bound. An instance requires a constant signature
@@ -843,12 +843,12 @@ is constant even though callers must supply its width.
 
 ### Bound validation
 
-After resolving the type, `evaluateConst` checks each bound in declaration
+After resolving the type, `evaluate` checks each bound in declaration
 order. For example, `wire[7 + 1]` and `wire[increment(7)]` both yield
 eight elements when the caller can fold `increment`. Mixed arithmetic
 such as `wire[1 + 2.5]` fails before integer and range validation.
 
-Both signature evaluators accept valid `Value::INT` dimensions from zero
+The signature evaluator accepts valid `Value::INT` dimensions from zero
 through `INT_MAX`, inclusive. The first invalid bound produces a compiler
 error and an empty signature. No partial dimensions survive. For example,
 `wire[4][0]` preserves both dimensions and `wire[4][-1]` fails.

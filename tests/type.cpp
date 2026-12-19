@@ -3,8 +3,8 @@
 namespace arithmetic_test {
 
 TEST_F(ArithmeticType, ValidityAndWireNotProduceOneWire) {
-	for (Signature input : {wireSignature().evaluateConst(*this), boolSignature().evaluateConst(*this),
-			fixedSignature(8).evaluateConst(*this), SignatureTemplate("Point").evaluateConst(*this)}) {
+	for (Signature input : {wireSignature().evaluate({}, *this), boolSignature().evaluate({}, *this),
+			fixedSignature(8).evaluate({}, *this), SignatureTemplate("Point").evaluate({}, *this)}) {
 		expectSignature(isValid(input, *this), "wire");
 		expectSignature(wireNot(input, *this), "wire");
 		input.bounds = {4};
@@ -27,8 +27,8 @@ TEST_F(BooleanTyping, ExplicitScalarCastsPreserveTarget) {
 			EXPECT_TRUE(cast(Signature(to), Signature(from), TypeSet()) == Signature(to));
 		}
 	}
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	Signature flag(Signature::BOOL, boolId);
 	Signature wire(Signature::WIRE, wireId);
 	for (Signature target : {narrow, wide, flag, wire}) {
@@ -43,7 +43,7 @@ TEST_F(BooleanTyping, ExplicitScalarCastsPreserveTarget) {
 }
 
 TEST_F(BooleanTyping, AggregateCastsPreserveIdentityOrTakeValidity) {
-	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature point = SignatureTemplate("Point").evaluate({}, *this);
 	Signature matrix(Signature::TYPE, point.id, {2, 0});
 	Signature wire(Signature::WIRE, wireId);
 	Signature flag(Signature::BOOL, boolId);
@@ -133,11 +133,11 @@ TEST_F(ArithmeticType, BooleanAndWireDeclarationsResolveIndependentlyOfLiterals)
 	for (Value value : {Value::boolOf(true), Value::vdd()}) {
 		SignatureTemplate declaration = value.type == Value::BOOL ? boolSignature() : wireSignature();
 		Signature literal = scalarLiteral(value);
-		Signature scalar = declaration.evaluateConst(*this);
+		Signature scalar = declaration.evaluate({}, *this);
 		expectSignature(scalar, declaration.name);
 		EXPECT_TRUE(scalar != literal);
 		declaration.bounds.push_back(Expression::intOf(2));
-		Signature pair = declaration.evaluate(State(), *this, Caller());
+		Signature pair = declaration.evaluate({}, *this);
 		expectSignature(pair, declaration.name, {}, {2});
 		EXPECT_TRUE(arithmetic::index(pair) != literal);
 	}
@@ -286,7 +286,7 @@ TEST_F(BooleanTyping, MixedGatesInferRegisteredBoolInEitherOrder) {
 }
 
 TEST_F(BooleanTyping, ReturnsScalarBoolForEveryArity) {
-	Signature flag = boolSignature().evaluateConst(*this);
+	Signature flag = boolSignature().evaluate({}, *this);
 	EXPECT_TRUE(booleanNot(flag, *this) == flag);
 	for (Gate gate : booleanGates) {
 		EXPECT_TRUE(gate({flag}, *this) == flag);
@@ -297,9 +297,9 @@ TEST_F(BooleanTyping, ReturnsScalarBoolForEveryArity) {
 }
 
 TEST_F(BooleanTyping, RejectsNonBooleanOperandsWithoutConversion) {
-	Signature flag = boolSignature().evaluateConst(*this);
-	for (Signature other : {wireSignature().evaluateConst(*this), fixedSignature(8).evaluateConst(*this),
-			ufixedSignature(16).evaluateConst(*this), SignatureTemplate("Point").evaluateConst(*this),
+	Signature flag = boolSignature().evaluate({}, *this);
+	for (Signature other : {wireSignature().evaluate({}, *this), fixedSignature(8).evaluate({}, *this),
+			ufixedSignature(16).evaluate({}, *this), SignatureTemplate("Point").evaluate({}, *this),
 			Signature(Signature::BOOL, boolId, {4}), Signature(Signature::BOOL, boolId, {0}),
 			Signature(Signature::TERM, boolId)}) {
 		expectFailure(booleanNot(other, *this), true);
@@ -362,8 +362,8 @@ TEST_F(BooleanTyping, BindsSeparateLiteralCopiesWithoutMergingThem) {
 	Value zero = Value::intOf(0);
 	Value a = zero;
 	Value b = zero;
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	ASSERT_TRUE(bindConstant(a, narrow, *this) == narrow);
 	ASSERT_TRUE(bindConstant(b, wide, *this) == wide);
 	EXPECT_TRUE(zero.signature.empty());
@@ -386,8 +386,8 @@ TEST_F(BooleanTyping, BindsSeparateLiteralCopiesWithoutMergingThem) {
 
 TEST_F(BooleanTyping, NumericEqualityBindsOperandsAndReturnsRegisteredBool) {
 	Signature flag(Signature::BOOL, boolId);
-	Signature x = fixedSignature(8).evaluateConst(*this);
-	Signature y = fixedSignature(16).evaluateConst(*this);
+	Signature x = fixedSignature(8).evaluate({}, *this);
+	Signature y = fixedSignature(16).evaluate({}, *this);
 	Signature zero = scalarLiteral(Value::intOf(0));
 	EXPECT_TRUE(bindConstant(zero, x, *this) == x);
 	EXPECT_TRUE(bindConstant(zero, y, *this) == y);
@@ -418,7 +418,7 @@ TEST_F(BooleanTyping, MixedEqualityBindsEitherOperandAndReturnsRegisteredBool) {
 
 TEST_F(BooleanTyping, EqualityRequiresMatchingDataAndReturnsBool) {
 	Signature flag(Signature::BOOL, boolId);
-	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature point = SignatureTemplate("Point").evaluate({}, *this);
 	Signature matrix(Signature::TYPE, point.id, {2, 3});
 	Signature term(Signature::TERM, point.id);
 	for (auto compare : {arithmetic::equal, arithmetic::notEqual}) {
@@ -552,8 +552,8 @@ TEST_F(BooleanTyping, RuntimeConditionPreservesUnconstrainedBranches) {
 TEST_F(BooleanTyping, TernaryBindsEitherBranchToItsConcretePeer) {
 	Signature flag(Signature::BOOL, boolId);
 	Signature wire(Signature::WIRE, wireId);
-	Signature word = fixedSignature(8).evaluateConst(*this);
-	Signature other = fixedSignature(16).evaluateConst(*this);
+	Signature word = fixedSignature(8).evaluate({}, *this);
+	Signature other = fixedSignature(16).evaluate({}, *this);
 	for (Signature condition : {flag, Signature(Signature::BOOL)}) {
 		for (Signature literal : {Signature(Signature::INTEGER), Signature(Signature::REAL)}) {
 			EXPECT_TRUE(ternary(condition, word, literal, *this) == word);
@@ -570,7 +570,7 @@ TEST_F(BooleanTyping, TernaryBindsEitherBranchToItsConcretePeer) {
 
 TEST_F(BooleanTyping, TernaryPreservesBranchSignature) {
 	Signature flag(Signature::BOOL, boolId);
-	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature word = fixedSignature(8).evaluate({}, *this);
 	for (Signature data : {word, Signature(Signature::REAL, word.id, {2, 3}),
 			Signature(Signature::REAL, word.id, {0})}) {
 		EXPECT_TRUE(ternary(flag, data, data, *this) == data);
@@ -580,9 +580,9 @@ TEST_F(BooleanTyping, TernaryPreservesBranchSignature) {
 
 TEST_F(BooleanTyping, TernaryRequiresScalarBoolAndMatchingData) {
 	Signature flag(Signature::BOOL, boolId);
-	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature word = fixedSignature(8).evaluate({}, *this);
 	Signature term(Signature::TERM, boolId);
-	for (Signature condition : {wireSignature().evaluateConst(*this), word, term,
+	for (Signature condition : {wireSignature().evaluate({}, *this), word, term,
 			Signature(Signature::BOOL, boolId, {1})}) {
 		expectFailure(ternary(condition, word, word, *this), true);
 	}
@@ -633,10 +633,10 @@ TEST_F(ArithmeticType, WireGatesResolveMixedConstantsAndConcreteData) {
 }
 
 TEST_F(ArithmeticType, WireGatesResolveOneWireForMixedData) {
-	Signature wire = wireSignature().evaluateConst(*this);
-	Signature flag = boolSignature().evaluateConst(*this);
-	Signature word = fixedSignature(8).evaluateConst(*this);
-	Signature point = SignatureTemplate("Point").evaluateConst(*this);
+	Signature wire = wireSignature().evaluate({}, *this);
+	Signature flag = boolSignature().evaluate({}, *this);
+	Signature word = fixedSignature(8).evaluate({}, *this);
+	Signature point = SignatureTemplate("Point").evaluate({}, *this);
 	Signature flags(Signature::BOOL, flag.id, {4});
 	for (Gate gate : wireGates) {
 		size_t before = lookups.size();
@@ -846,8 +846,8 @@ TEST_F(BooleanTyping, ResolvesArrayElementTypeBeforeBindingPayload) {
 }
 
 TEST_F(BooleanTyping, BindsSharedArrayElementsIndependently) {
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	for (bool reverse : {false, true}) {
 		SimpleOperationSet ops;
 		Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));

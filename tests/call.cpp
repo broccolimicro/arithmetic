@@ -768,13 +768,9 @@ TEST_F(TermRegistry, FailedCallStopsEnclosingLookupAndDispatch) {
 	Expression bad = call("missing", {});
 	Expression nested(Operation::MEMBER_CALL, vector<Expression>{Expression(Value::termOf("twice", 8)), bad});
 	SignatureTemplate declaration("buffer", {nested});
-	EXPECT_TRUE(declaration.evaluateConst(*this, caller).empty());
+	EXPECT_TRUE(declaration.evaluate({}, *this, caller).empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
-	ASSERT_TRUE(is_clean());
-	EXPECT_TRUE(declaration.evaluate(State(), *this, caller).empty());
-	EXPECT_FALSE(is_clean());
-	flag_internal(-1);
 	ASSERT_TRUE(is_clean());
 	EXPECT_TRUE(caller.calls.empty());
 	EXPECT_TRUE(lookups.empty());

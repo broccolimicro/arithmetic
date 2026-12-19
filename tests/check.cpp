@@ -337,8 +337,8 @@ TEST(RootTyping, TidyPreservesMixedNumericPairsExceptForWireValidity) {
 }
 
 TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
-	Signature x = fixedSignature(8).evaluateConst(*this);
-	Signature y = fixedSignature(16).evaluateConst(*this);
+	Signature x = fixedSignature(8).evaluate({}, *this);
+	Signature y = fixedSignature(16).evaluate({}, *this);
 	Signature flag(Signature::BOOL, boolId);
 	for (bool reverse : {false, true}) {
 		SimpleOperationSet ops;
@@ -385,8 +385,8 @@ struct RuntimeBinding : BooleanTyping {
 };
 
 TEST_F(RuntimeBinding, ChecksEachRootUseIndependently) {
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	SimpleOperationSet ops;
 	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
 	vector<Operand> roots = {source, source, source};
@@ -411,7 +411,7 @@ TEST_F(RuntimeBinding, ChecksEachRootUseIndependently) {
 
 TEST_F(RuntimeBinding, BindsLiteralAndPreservesExactReferences) {
 	SimpleOperationSet ops;
-	Signature fixed = fixedSignature(8).evaluateConst(*this);
+	Signature fixed = fixedSignature(8).evaluate({}, *this);
 	Operand literal = Operand::intOf(3);
 	Operand copy = literal;
 	EXPECT_TRUE(checkRoot(ops, copy, Signature::INTEGER, fixed) == fixed);
@@ -434,8 +434,8 @@ TEST_F(RuntimeBinding, BindsLiteralAndPreservesExactReferences) {
 }
 
 TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	for (bool reverse : {false, true}) {
 		SimpleOperationSet ops;
 		Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
@@ -490,7 +490,7 @@ TEST_F(RuntimeBinding, RejectsIncompatibleUseWithoutInsertingCast) {
 	SimpleOperationSet ops;
 	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
 	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
 	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY,
 		{Value::typeOf("fixed", narrow), source, Operand::varOf(0)}));
 	for (Operand consumer : {comparison, array}) {
@@ -502,8 +502,8 @@ TEST_F(RuntimeBinding, RejectsIncompatibleUseWithoutInsertingCast) {
 }
 
 TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	SimpleOperationSet ops;
 	Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));
 	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow), sum}));
@@ -523,7 +523,7 @@ TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
 }
 
 TEST_F(BooleanTyping, SortedComparisonsRetainLiteralBindings) {
-	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature word = fixedSignature(8).evaluate({}, *this);
 	Signature flag(Signature::BOOL, boolId);
 	Operand x = Operand::varOf(0), zero = Operand::intOf(0);
 	for (auto func : {Operation::EQUAL, Operation::NOT_EQUAL}) {
@@ -543,7 +543,7 @@ TEST_F(BooleanTyping, SortedComparisonsRetainLiteralBindings) {
 }
 
 TEST_F(BooleanTyping, ChecksEqualityAgainstConcreteData) {
-	Signature word = fixedSignature(8).evaluateConst(*this);
+	Signature word = fixedSignature(8).evaluate({}, *this);
 	Signature flag(Signature::BOOL, boolId);
 	Expression x = Expression::varOf(0);
 	for (Expression literal : {Expression::intOf(0), Expression::realOf(1.5)}) {
@@ -567,8 +567,8 @@ TEST_F(BooleanTyping, ChecksEqualityAgainstConcreteData) {
 }
 
 TEST_F(BooleanTyping, RejectsIncompatibleEqualityBeforeEvaluation) {
-	Signature x = fixedSignature(8).evaluateConst(*this);
-	Signature y = fixedSignature(16).evaluateConst(*this);
+	Signature x = fixedSignature(8).evaluate({}, *this);
+	Signature y = fixedSignature(16).evaluate({}, *this);
 	Expression a = Expression::varOf(0);
 	Expression b = Expression::varOf(1);
 	for (Expression expr : {a == b, a != b}) {
@@ -629,7 +629,7 @@ TEST_F(BooleanTyping, PropagatesTernaryConditionDuringFoldingAndEvaluation) {
 }
 
 TEST_F(RuntimeBinding, BindsOnlyTheOpenTernaryBranch) {
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
 	SimpleOperationSet ops;
 	Operand call = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
 	Operand flag = Operand::varOf(0), word = Operand::varOf(1);
@@ -665,8 +665,8 @@ TEST_F(TernaryTyping, SharesRuntimeSelectionAcrossRootEncodings) {
 	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(200), Operand::intOf(1)}));
 	vector<Operand> roots = {choice, choice, choice};
 	auto inferred = checkTypes(ops, roots, {}, *this);
-	Signature narrow = fixedSignature(8).evaluateConst(*this);
-	Signature wide = fixedSignature(16).evaluateConst(*this);
+	Signature narrow = fixedSignature(8).evaluate({}, *this);
+	Signature wide = fixedSignature(16).evaluate({}, *this);
 	ASSERT_TRUE(inferred[2] == Signature(Signature::INTEGER));
 	EXPECT_TRUE(checkRoot(ops, roots[0], inferred[0], narrow) == narrow);
 	EXPECT_TRUE(checkRoot(ops, roots[1], inferred[1], wide) == wide);

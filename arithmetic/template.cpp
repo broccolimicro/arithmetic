@@ -87,8 +87,9 @@ static Signature resolveSignature(const string &name, vector<Value> &params, Typ
 }
 
 // Check a copy because folding rewrites the graph and its root.
-static Value checkConstant(Expression expr, TypeSet types, CallerConstExpr caller, const string &context) {
-	if (expr.top.isExpr() and checkTypes(expr, {}, types, caller).empty()) {
+static Value checkConstant(Expression expr, const State &parameters, TypeSet types, CallerConstExpr caller, const string &context) {
+	bool bound = expr.top.isVar() and expr.top.index < parameters.size() and not parameters.values[expr.top.index].isUndef();
+	if ((expr.top.isExpr() or bound) and checkTypes(expr, {}, types, caller, parameters).empty()) {
 		return Value::undef();
 	}
 	if (not expr.top.isConst() or not expr.top.cnst.isConcreteParameter()) {
@@ -98,10 +99,10 @@ static Value checkConstant(Expression expr, TypeSet types, CallerConstExpr calle
 	return expr.top.cnst;
 }
 
-Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
+Signature SignatureTemplate::evaluate(const State &parameters, TypeSet types, CallerConstExpr caller) const {
 	std::vector<Value> params;
 	for (const auto &param : this->params) {
-		params.push_back(checkConstant(param, types, caller, "template argument for " + name));
+		params.push_back(checkConstant(param, parameters, types, caller, "template argument for " + name));
 		if (params.back().isUndef()) {
 			return Signature(Signature::UNKNOWN);
 		}
@@ -114,33 +115,7 @@ Signature SignatureTemplate::evaluateConst(TypeSet types, CallerConstExpr caller
 
 	// Then resolve array bounds expressions
 	for (const auto &bound : this->bounds) {
-		Value sz = checkConstant(bound, types, caller, "array bound for " + name);
-		if (sz.isUndef() or not appendBound(result, sz)) {
-			return Signature(Signature::UNKNOWN);
-		}
-	}
-
-	return result;
-}
-
-Signature SignatureTemplate::evaluate(State values, TypeSet types, Caller caller) const {
-	// First evaluate the parameters
-	std::vector<Value> params;
-	for (const auto &param : this->params) {
-		params.push_back(arithmetic::evaluate(param, param.top, values, types, caller).val);
-		if (params.back().isUndef()) {
-			return Signature(Signature::UNKNOWN);
-		}
-	}
-
-	Signature result = resolveSignature(name, params, types);
-	if (result.empty()) {
-		return result;
-	}
-
-	// Then resolve array bounds expressions
-	for (const auto &bound : this->bounds) {
-		Value sz = arithmetic::evaluate(bound, bound.top, values, types, caller).val;
+		Value sz = checkConstant(bound, parameters, types, caller, "array bound for " + name);
 		if (sz.isUndef() or not appendBound(result, sz)) {
 			return Signature(Signature::UNKNOWN);
 		}
@@ -159,13 +134,13 @@ bool InstanceTemplate::isConst(TypeSet types) const {
 	return type.isConst(types) and (defaultValue.isUndef() or defaultValue.isConstant(types));
 }
 
-Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
-	Instance result(name, type.evaluateConst(types, caller));
+Instance InstanceTemplate::evaluate(const State &parameters, TypeSet types, CallerConstExpr caller) const {
+	Instance result(name, type.evaluate(parameters, types, caller));
 	if (result.type.empty() or defaultValue.isUndef()) {
 		return result;
 	}
 
-	Value value = checkConstant(defaultValue, types, caller, "default for " + name);
+	Value value = checkConstant(defaultValue, parameters, types, caller, "default for " + name);
 	if (value.isUndef()) {
 		return result;
 	}
@@ -188,12 +163,6 @@ Instance InstanceTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) 
 	return result;
 }
 
-Instance InstanceTemplate::evaluate(State values, TypeSet types, Caller caller) const {
-	return Instance(name,
-		type.evaluate(values, types, caller),
-		defaultValue.isUndef() ? arithmetic::Value::undef() : arithmetic::evaluate(defaultValue, defaultValue.top, values, types, caller).val);
-}
-
 TypeTemplate::TypeTemplate(std::string name, std::vector<InstanceTemplate> params, std::vector<InstanceTemplate> members) : name(name), params(params), members(members) {
 }
 
@@ -214,25 +183,13 @@ bool TypeTemplate::isConst(TypeSet types) const {
 	return true;
 }
 
-Type TypeTemplate::evaluateConst(TypeSet types, CallerConstExpr caller) const {
+Type TypeTemplate::evaluate(const State &parameters, TypeSet types, CallerConstExpr caller) const {
 	Type result(name);
 	for (const auto &param : this->params) {
-		result.params.push_back(param.evaluateConst(types, caller));
+		result.params.push_back(param.evaluate(parameters, types, caller));
 	}
 	for (const auto &member : this->members) {
-		result.members.push_back(member.evaluateConst(types, caller));
-	}
-	return result;
-
-}
-
-Type TypeTemplate::evaluate(State values, TypeSet types, Caller caller) const {
-	Type result(name);
-	for (const auto &param : this->params) {
-		result.params.push_back(param.evaluate(values, types, caller));
-	}
-	for (const auto &member : this->members) {
-		result.members.push_back(member.evaluate(values, types, caller));
+		result.members.push_back(member.evaluate(parameters, types, caller));
 	}
 	return result;
 }

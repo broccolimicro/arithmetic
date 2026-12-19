@@ -136,7 +136,7 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
     ordered subtraction and the dependent default W * 2.
 [ ] Extend mixed arithmetic to real literals under the precision rules
     in proposals/numeric-folding.md.
-[ ] Propagate temporary ranges alongside signatures in checkTypes.
+[ ] Use temporary numeric ranges when sizing mixed arithmetic.
     Test uint<8> x + (flag ? 1000 : 2000) yielding uint<12>. Require an
     explicit cast when mixed arithmetic cannot establish finite bounds.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the

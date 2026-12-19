@@ -8,6 +8,54 @@
 
 namespace arithmetic {
 
+bool Range::known() const {
+	return lower <= upper;
+}
+
+Range Range::get(const Operand &arg, const std::vector<Range> &expressions) {
+	if (arg.isExpr() and arg.index < expressions.size()) {
+		return expressions[arg.index];
+	}
+	if (not arg.isConst() or not arg.cnst.isValid() or not arg.signature().isUnconstrained()) {
+		return {};
+	}
+	if (arg.cnst.type == Value::REAL and std::isfinite(arg.cnst.rval)) {
+		return {arg.cnst.rval, arg.cnst.rval};
+	}
+	if (arg.cnst.type == Value::INT) {
+		int64_t value = arg.cnst.ival;
+		double bound = static_cast<double>(value);
+		// Enclose inexact integers. Rounding INT64_MAX up to 2^63
+		// puts it outside the domain of the conversion back to int64_t.
+		if (bound >= 0x1p63 or static_cast<int64_t>(bound) > value) {
+			return {std::nextafter(bound, -INFINITY), bound};
+		}
+		if (static_cast<int64_t>(bound) < value) {
+			return {bound, std::nextafter(bound, INFINITY)};
+		}
+		return {bound, bound};
+	}
+	return {};
+}
+
+Range Range::infer(const Operation &op, const std::vector<Range> &expressions) {
+	if (not op.signature.isNumeric() or not op.signature.isUnconstrained()
+			or not op.signature.isScalar()) {
+		return {};
+	}
+	if (op.func == Operation::IDENTITY and op.operands.size() == 1) {
+		return get(op.operands[0], expressions);
+	}
+	if (op.func == Operation::TERNARY and op.operands.size() == 3) {
+		auto a = get(op.operands[1], expressions);
+		auto b = get(op.operands[2], expressions);
+		if (a.known() and b.known()) {
+			return {std::min(a.lower, b.lower), std::max(a.upper, b.upper)};
+		}
+	}
+	return {};
+}
+
 static void eraseFoldedOperations(OperationSet operations, Mapping<Operand> &replacements) {
 	if (replacements.fwd.empty()) {
 		return;
@@ -623,6 +671,7 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	const auto &variables = parameters.size() == 0 ? declarations : bound;
 
 	std::vector<Signature> expressions;
+	std::vector<Range> ranges;
 	// A failed operation has an empty signature but has already been checked.
 	enum Status { Unchecked, Checked, Changed };
 	std::vector<Status> status;
@@ -630,6 +679,7 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 		size_t index = it.stack.back();
 		if (index >= expressions.size()) {
 			expressions.resize(index + 1, Signature(Signature::UNKNOWN));
+			ranges.resize(index + 1);
 			status.resize(index + 1, Unchecked);
 		}
 		if (status[index] != Unchecked) {
@@ -665,6 +715,8 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 			}
 			// Write back the copy even on failure to clear a previous result.
 			curr.signature = expressions[index];
+			// Folded producers reach consumers as literals on the remapped edges.
+			ranges[index] = Range::infer(curr, ranges);
 			operations.setExpr(curr);
 		}
 		// UpIterator diagnoses missing operations before yielding their indices.

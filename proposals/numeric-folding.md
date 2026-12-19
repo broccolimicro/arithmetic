@@ -42,8 +42,8 @@ fractional bits. If no finite representation exists, as for decimal
 defines a rounding policy. Exact literal analysis awaits precision beyond
 the current `int64_t` and `double` payloads.
 
-Compute a temporary range for each producer alongside its signature
-during checking. For `uint<8> x`, the selection in `x + (flag ? 1000 : 2000)`
+Use the [temporary numeric ranges](../docs/numeric-inference.md#temporary-numeric-ranges)
+computed during checking. For `uint<8> x`, the selection in `x + (flag ? 1000 : 2000)`
 has bounds 1000 and 2000. The sum ranges from 1000 to 2255 and needs
 twelve unsigned bits. The condition controls which constant arrives.
 It supplies no numeric width.
@@ -74,7 +74,7 @@ and the result family. R04 remains a separate finite-precision issue.
    for subtraction. Test `SUBTRACT(a, b, x)` and `SUBTRACT(x, a, b)`
    separately. Cover `W * 2` in a dependent template default and verify
    that multiplying by zero still waits for the runtime input.
-3. **Propagate temporary ranges.** Test runtime choices among constants,
+3. **Size mixed expressions with runtime inputs.** Test choices among constants,
    shared producers and repeated checking. Exact real literal
    analysis also needs the [precision policy](#constants-and-runtime-ranges).
 

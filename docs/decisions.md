@@ -403,7 +403,14 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - A checked commutative operation retains its selected family through sorting.
 - Rechecking keeps an existing sufficient encoding of the required numeric kind.
 - **Pending** Preserve mathematical precision through unconstrained intermediates until binding.
-- **Pending** Compute temporary ranges alongside signatures during checking.
+- Compute temporary ranges alongside signatures during checking and discard them after the pass.
+- Integer and real ranges share inclusive `double` bounds.
+- A finite unbound literal has a singleton range when its stored value fits exactly in a `double`.
+- Round inexact integer bounds outward to enclose the original value.
+- Nonfinite literal values have unknown bounds.
+- Identity forwards its input range.
+- A runtime choice covers both branch ranges and has unknown bounds if either range is unknown.
+- Concrete numeric inputs contribute their full encoding range even when their value is known.
 - Range information is separate from type identity and implementation precision.
 - **Pending** Mixed arithmetic includes each literal's exact value and resolution before conversion.
 - **Pending** Require a cast if mixed arithmetic cannot infer a sufficient finite encoding.

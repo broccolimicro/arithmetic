@@ -766,6 +766,42 @@ defaults into that state or derive variable IDs from names. It preserves
 declaration order and returns a `Type`. Registering that type is a separate
 host operation.
 
+## Specialization with bound parameters
+
+This is the agreed model for specialization. The [current evaluation
+paths](#constant-and-runtime-evaluation) still differ when a declaration
+reads parameters from state. See [T08](../BUGS) and the
+[implementation plan](../proposals/template-bindings.md).
+
+Within a scope, template parameters and runtime variables share one UID
+namespace. Both use `Operand::VAR`. A parameter binding supplies a concrete
+`Value` with its signature. A runtime variable gets its signature from its
+declaration and remains in the graph. For example, with `W = 8`, checking
+`x + (W * 2)` leaves `x + 16`. The folded constant keeps the inferred
+encoding of the product. Only explicit compile-time bindings can be folded.
+
+The host specializes one declaration at a time. Consider
+`Buffer<W, D = W * 2, initial: fixed<W> = 0>` with a member
+`fixed<W> data[D]`. For `Buffer<8>` the host:
+
+1. Checks the supplied width against its declaration and binds 8 to W's UID.
+2. Checks and evaluates the omitted depth's default using that binding,
+   then binds 16 to D's UID.
+3. Requests `fixed<8>` from the registry, binds the default 0 to that
+   concrete signature and records the typed value for `initial`.
+4. Evaluates the members with the completed bindings. The member `data`
+   has the ID of `fixed<8>` and bounds `{16}`.
+
+Each nested lookup receives evaluated arguments. The host binds them to
+the nested declaration's own UIDs. It can reuse an existing specialization
+or register the completed result under a stable ID. The original template
+remains available for other bindings.
+
+Arguments, bounds and defaults must produce concrete compile-time values.
+Ordinary expressions can retain runtime inputs. For example, `W + x` is
+legal arithmetic for compatible inputs, but cannot supply an array bound
+while `x` is a runtime variable.
+
 ## Constant and runtime evaluation
 
 All three template classes expose the same two evaluation paths.

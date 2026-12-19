@@ -4,6 +4,9 @@ Run `checkTypes` after substituting parameters and before simplifying
 or evaluating a typed expression. It checks the graph **in place**.
 A root that used to point to an addition may now hold its sum directly.
 
+For the planned handling of compile-time bindings during this traversal,
+see [specialization with bound parameters](types.md#specialization-with-bound-parameters).
+
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker
 records [result signatures](#signature-ownership) on the updated graph

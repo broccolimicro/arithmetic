@@ -120,6 +120,7 @@ Type inference and evaluation
 T08  arithmetic/template.cpp, unchecked state-dependent declarations
      State-dependent evaluation bypasses checking for parameters, bounds
      and defaults. Constant declarations check all three on copies.
+     See TODO 4.4 and proposals/template-bindings.md for the planned fix.
 
 Open questions and incomplete features
 ---------------------------------------

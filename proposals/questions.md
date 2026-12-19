@@ -60,15 +60,12 @@ and [enforcement plan](registry.md#substitution-compatibility).
 
 **3.1 Which inputs should checked `isTrue(x)` accept?**
 
-Recommend scalar Boolean and wire inputs. Require a Boolean conversion
-for integers and fixed point. Reject arrays, structures and terms.
-This supports predicates and existing guard wires without making
-numeric nonzero tests implicit. The stricter alternative accepts only
-Boolean inputs and uses a wire directly as a guard. See [guards](guards.md).
+**Decided.** Accept scalar Boolean and wire inputs only. Numeric inputs
+require an explicit comparison or conversion. See [guards](guards.md#truthiness).
 
 **3.2 Should truthiness select the output encoding like `isValid(x)`?**
 
-Recommend unconstrained `WIRE` for an unconstrained input and the
+**Decided.** Use unconstrained `WIRE` for an unconstrained input and the
 registered scalar wire for a concrete input. This keeps literal handling
 consistent with wire operations. Test valid false separately because
 its truth wire is neutral while its validity wire is asserted.

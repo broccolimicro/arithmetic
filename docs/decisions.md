@@ -163,6 +163,11 @@ See [call resolution](call-resolution.md), [operand layouts](implementation-deta
   are distinct. Boolean operators and ternary conditions require scalar
   Booleans. Equality binds compatible operands. Ordering preserves the
   compared numeric values without first narrowing a literal to its peer.
+- **Pending checker rule.** `isTrue(x)` accepts only scalar Boolean and
+  wire inputs. As with `isValid(x)`, an unconstrained input yields
+  unconstrained `WIRE` and a concrete input yields the registered scalar
+  wire. Valid false produces a neutral truth wire and an asserted validity
+  wire. See [truthiness](../proposals/guards.md#truthiness).
 - Unconstrained integers and reals require an explicit cast to mix.
   Concrete fixed and unsigned fixed point use `REAL`. Both literal
   kinds can bind to fixed point. A real literal cannot implicitly bind

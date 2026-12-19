@@ -48,18 +48,6 @@ W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
 State and rewriting
 -------------------
 
-S02  arithmetic/value.cpp, localAssign
-     An unstable local write of the existing known value produces X.
-     A vacuous write should preserve the value. The simulator can filter
-     a wholly vacuous assignment, but an unchanged slot in a larger
-     nonvacuous assignment still needs protection.
-
-S03  arithmetic/value.cpp, vacuousAssign
-     A stable concrete write to X returns true because the old value is
-     unstable. This can suppress recovery in CHP, which excludes vacuous
-     transitions from the ready list. Boolean vacuous_assign returns
-     false for this case. Test stable X to V and X to N.
-
 S04  arithmetic/value.cpp, remoteAssign
      For a known remote end and incoming global X, stable=true produces
      U. CHP passes true in the final remote update. HSE's Boolean update

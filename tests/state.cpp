@@ -17,3 +17,65 @@ TEST(State, EqualityWithTrailingSlots) {
 		}
 	}
 }
+
+TEST(State, UnstableLocalWritePreservesUnchangedSlots) {
+	State current(0, Value::vdd());
+	current.push_back(Value::gnd());
+	State writes(0, Value::vdd());
+	writes.push_back(Value::vdd());
+
+	EXPECT_TRUE(vacuousAssign(current, current, false));
+	EXPECT_TRUE(localAssign(current, current, false) == current);
+	EXPECT_FALSE(vacuousAssign(current, writes, false));
+	State next = localAssign(current, writes, false);
+	EXPECT_TRUE(next.get(0).isValid());
+	EXPECT_TRUE(next.get(1).isUnstable());
+}
+
+TEST(State, StableDriveRecoversUnstableSlot) {
+	for (Value drive : {Value::vdd(), Value::gnd(), Value::intOf(7), Value::gnd(Value::INT)}) {
+		State current(0, Value::X(drive.type));
+		State writes(0, drive);
+		EXPECT_FALSE(vacuousAssign(current, writes, true));
+		State next = localAssign(current, writes, true);
+		EXPECT_TRUE(next == writes);
+		EXPECT_TRUE(vacuousAssign(next, writes, true));
+		EXPECT_TRUE(localAssign(current, writes, false).get(0).isUnstable());
+	}
+}
+
+TEST(State, PartialArrayWriteChecksEachDrivenElement) {
+	State current(0, Value::arrOf({7, 8, 9}));
+	Value patch = Value::U(Value::ARRAY);
+	patch.arr = {7, Value::gnd(Value::INT), Value::undef()};
+	State writes(0, patch);
+	EXPECT_FALSE(vacuousAssign(current, writes, false));
+	State next = localAssign(current, writes, false);
+	EXPECT_TRUE(sameData(next.get(0), Value::arrOf({7, Value::X(), 9})));
+
+	EXPECT_FALSE(vacuousAssign(next, writes, true));
+	State recovered = localAssign(next, writes, true);
+	EXPECT_TRUE(sameData(recovered.get(0), Value::arrOf({7, Value::gnd(Value::INT), 9})));
+	EXPECT_TRUE(vacuousAssign(recovered, writes, true));
+}
+
+TEST(State, StableRecoveryUpdatesGlobalAndLocalEnds) {
+	State global(0, Value::X());
+	global.push_back(Value::X());
+	global.push_back(Value::X());
+	State local = global;
+	Region localAction{State(0, Value::vdd())};
+	State drive(0, Value::vdd());
+	drive.push_back(Value::vdd());
+	drive.push_back(Value::vdd());
+	Region remoteAction{drive};
+
+	EXPECT_FALSE(vacuousAssign(global, remoteAction, true));
+	global = localAssign(global, remoteAction[0], true);
+	local = remoteAssign(localAssign(local, localAction[0], true), global, true);
+	EXPECT_TRUE(global == drive);
+	EXPECT_TRUE(local.get(0).isValid());
+	EXPECT_TRUE(local.get(1).isUnknown());
+	EXPECT_TRUE(local.get(2).isUnknown());
+	EXPECT_TRUE(vacuousAssign(global, remoteAction, true));
+}

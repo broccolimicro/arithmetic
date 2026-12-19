@@ -246,13 +246,14 @@ argument. Both ignore undefined and unknown scalar writes.
 
 | Incoming scalar | Stable local | Unstable local | Stable remote | Unstable remote |
 | --- | --- | --- | --- | --- |
-| Same as current | incoming | X | unchanged | unchanged |
+| Same as current | unchanged | unchanged | unchanged | unchanged |
 | Different from current | incoming | X | U | X |
 
 For an unknown aggregate write of the same aggregate kind, the functions
 recurse over overlapping elements. This permits partial updates.
 `vacuousAssign` returns true for an absent scalar write, an unknown scalar
-write, equal values, or a stable assignment to an unstable current value.
+write, or equal values. A stable assignment of a known value to X is
+nonvacuous and restores the driven value.
 
 The [execution model](architecture.md#assignments-and-alternatives) explains
 how actions collect writes before the simulator applies them.

@@ -454,8 +454,8 @@ The relevant sibling sources are `hse/hse/simulator.cpp` and
 HSE uses Boolean cubes and covers. CHP uses arithmetic states and regions.
 The trace above checks the update operations after a conflict has been
 identified. It does not establish that scheduling detects every conflict.
-See [BUGS](../BUGS) for differences in vacuity, remote propagation, and
-the HSE guard preprocessing path.
+See [BUGS](../BUGS) for issues with remote propagation and the HSE guard
+preprocessing path.
 
 ## Guards and execution
 

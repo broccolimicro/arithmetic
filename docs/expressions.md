@@ -260,10 +260,19 @@ look up the remapped root in the destination graph. An index changed by
 `offsetExpr` requires a matching producer at the new index. A mapping
 to the undefined sentinel removes the reference.
 
-Use `substitute(from, to)` for compatible replacements. An incompatible
-substitution violates the [compiler contract](decisions.md#graph-ownership-and-checking).
-The current API does not enforce it in every case (T14 in [BUGS](../BUGS)).
-Every match clears the result signature of the operation that reads the
+Both substitution APIs check each changed input, including a bare root.
+If the original has a signature, the replacement must already have the
+[same signature](types.md#compare-signatures). Check a replacement expression
+before importing it. For a mapping, use the checked variable operand or a
+checked producer in the same graph. Bind a literal to the required concrete
+type first. Fitting the same numeric range alone does not establish identity.
+
+An unchecked or incompatible replacement for a typed input reports an
+internal failure and leaves that input in place. Other edits can still
+succeed. Unchecked inputs remain available for symbolic substitution.
+
+For `substitute(from, to)`, every match that passes this check clears
+the result signature of the operation that reads the
 variable and all downstream consumers, even for a same-type replacement.
 Unrelated branches and imported producers retain their signatures.
 Recheck all live roots. To select a different overload, start with the

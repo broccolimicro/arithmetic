@@ -63,6 +63,27 @@ bool Signature::accommodates(const Signature &other) const {
 	return width >= required;
 }
 
+bool Signature::checkSubstitution(const Signature &replacement) const {
+	if (empty()) {
+		return true;
+	}
+	if (replacement.empty()) {
+		internal("", "unchecked replacement for a typed operand", __FILE__, __LINE__);
+		return false;
+	}
+	if (bounds != replacement.bounds) {
+		internal("", "substitution changes operand array bounds", __FILE__, __LINE__);
+		return false;
+	}
+	if (*this != replacement) {
+		internal("", "substitution changes operand type from kind " + std::to_string(kind)
+			+ " id " + std::to_string(id) + " to kind " + std::to_string(replacement.kind)
+			+ " id " + std::to_string(replacement.id), __FILE__, __LINE__);
+		return false;
+	}
+	return true;
+}
+
 static bool comparable(const Signature &a, const Signature &b) {
 	if (a.empty() or b.empty()) {
 		internal("", "comparison involving an empty signature", __FILE__, __LINE__);

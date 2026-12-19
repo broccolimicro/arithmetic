@@ -22,22 +22,6 @@ remains available for other bindings.
 Validate supplied argument counts and diagnose missing or circular
 bindings before registering the result. Compare with the [test registry](../docs/types.md#specialization-with-bound-parameters).
 
-## Substitution compatibility
-
-Enforce the [substitution contract](../docs/decisions.md#graph-ownership-and-checking)
-at the replaced operand. Checking only the consumer misses bare roots
-and consumers that accept several incompatible types. Both substitution
-overloads currently replace edges and clear dependent signatures without
-checking compatibility. A new variable may have no cached declaration.
-Plan how to compare the original and replacement signatures before the
-original information is lost, including when checking must be deferred.
-
-Exercise T14 in [BUGS](../BUGS), constructor arguments, free calls and
-member receivers. Keep the selected target and term IDs. An incompatible
-compiler substitution requires an internal diagnostic. A user writing
-an invalid cast or call still gets a compiler error at initial resolution.
-Verify compatible substitutions and symbolic template binding as well.
-
 ## Represent multiple outputs
 
 Build on the [existing output query](../docs/call-resolution.md#result-arity).

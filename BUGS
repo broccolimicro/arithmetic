@@ -136,16 +136,6 @@ T13  arithmetic/operation.cpp, partial folds of checked arithmetic
      unconstrained 16, 0 and 64 respectively. Rechecking rejects all three
      mixed operations in numericInputs. See proposals/numeric-folding.md.
 
-T14  arithmetic/check.cpp, rechecking a resolved intrinsic cast
-     Check cast("bool", x) for an integer variable. Substitute a variable
-     with a TERM signature for x and recheck with both declarations.
-     The checker returns BOOL without a diagnostic. A fresh cast of that
-     term reports "cast requires one data source". resolveCall returns
-     the cached target for an intrinsic cast before validating its source.
-     Incompatible substitution requires an internal failure. Both
-     substitute paths in arithmetic/algorithm.cpp currently replace
-     operands without checking compatibility. See proposals/registry.md.
-
 T15  arithmetic/check.cpp, resolved function output signatures
      callOutput rejects empty signatures but accepts an unconstrained
      INTEGER result. RuntimeBinding in tests/check.cpp supplies exactly

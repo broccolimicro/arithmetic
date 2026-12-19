@@ -510,7 +510,47 @@ TEST_F(ArithmeticRegistry, ExtractionInvalidatesOnlyTheEditedSumAndItsConsumers)
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticRegistry, SubstitutionInvalidatesSharedConsumersAndReselectsFamily) {
+TEST_F(ArithmeticRegistry, TypedBareRootsRejectUncheckedAndDifferentSignatures) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Expression bare = Expression::varOf(0);
+	ASSERT_TRUE(checkTypes(bare, {byte}, *this) == byte);
+	for (Signature type : {Signature(Signature::UNKNOWN), Signature(Signature::TERM, 8),
+			numeric(Signature::INTEGER, 8, 0, 2, false, 2), Signature(Signature::INTEGER, 1, {2})}) {
+		Expression replacement = Expression::varOf(1);
+		replacement.top.cacheSignature(type);
+		bare.substitute({0}, {replacement});
+		EXPECT_TRUE(bare.top == Operand::varOf(0));
+		Mapping<Operand> mapping;
+		mapping.set(bare.top, replacement.top);
+		bare.substitute(mapping);
+		EXPECT_TRUE(bare.top == Operand::varOf(0));
+		flag_internal(-2);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(ArithmeticRegistry, MappingChecksOriginalProducerBeforeInvalidation) {
+	Expression expr;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand producer = expr.pushExpr(Operation(Operation::IDENTITY, {x}));
+	expr.top = expr.pushExpr(Operation(Operation::IDENTITY, {producer}));
+	Signature flag(Signature::BOOL, 1);
+	ASSERT_TRUE(checkTypes(expr, {flag, flag}, *this) == flag);
+	y.cacheSignature(flag);
+	Operand wire = Operand::varOf(2);
+	wire.cacheSignature(Signature(Signature::WIRE, 2));
+	Mapping<Operand> mapping;
+	mapping.set(x, y);
+	mapping.set(producer, wire);
+	expr.substitute(mapping);
+	EXPECT_TRUE(expr.getExpr(producer.index)->operands.front() == y);
+	EXPECT_TRUE(expr.getExpr(expr.top.index)->operands.front() == producer);
+	EXPECT_TRUE(expr.top.signature(expr).empty());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, SubstitutionInvalidatesSharedConsumers) {
 	SimpleOperationSet ops;
 	Operand x = Operand::varOf(0), y = Operand::varOf(1);
 	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, y}));
@@ -523,13 +563,13 @@ TEST_F(ArithmeticRegistry, SubstitutionInvalidatesSharedConsumersAndReselectsFam
 	auto initial = checkTypes(ops, roots, vars, *this);
 	ASSERT_NE(initial[0].id, initial[3].id);
 
-	vars.push_back(vars[1]);
+	vars.push_back(vars[0]);
 	Expression replacement(Operation::IDENTITY, vector<Operand>{Operand::varOf(2)});
-	ASSERT_TRUE(checkTypes(replacement, vars, *this) == vars[1]);
+	ASSERT_TRUE(checkTypes(replacement, vars, *this) == vars[0]);
 	substitute(ops, {0}, {replacement});
 	Operand imported = ops.getExpr(sum.index)->operands.front();
 	ASSERT_TRUE(imported.isExpr());
-	EXPECT_TRUE(imported.signature(ops) == vars[1]);
+	EXPECT_TRUE(imported.signature(ops) == vars[0]);
 	for (Operand root : {sum, negated, product}) {
 		EXPECT_TRUE(root.signature(ops).empty());
 	}
@@ -538,16 +578,18 @@ TEST_F(ArithmeticRegistry, SubstitutionInvalidatesSharedConsumersAndReselectsFam
 	requests.clear();
 	auto updated = checkTypes(ops, roots, vars, *this);
 	ASSERT_EQ(requests.size(), 3u);
-	EXPECT_EQ(requests.front().first, vars[1].id);
-	EXPECT_EQ(updated[0].id, initial[3].id);
+	EXPECT_EQ(requests.front().first, vars[0].id);
+	EXPECT_NE(updated[0].id, initial[3].id);
 	for (size_t i = 0; i < 3; ++i) {
-		EXPECT_NE(updated[i].id, initial[i].id);
+		EXPECT_EQ(updated[i].id, initial[i].id);
 		EXPECT_EQ(updated[i].width, initial[i].width);
 	}
 	EXPECT_TRUE(updated[3] == initial[3]);
 
 	// The imported producer now follows its consumers in storage order.
-	substitute(ops, {2}, {Expression::varOf(0)});
+	Expression original = Expression::varOf(0);
+	checkTypes(original, vars, *this);
+	substitute(ops, {2}, {original});
 	EXPECT_TRUE(imported.signature(ops).empty());
 	for (Operand root : {sum, negated, product}) {
 		EXPECT_TRUE(root.signature(ops).empty());
@@ -564,7 +606,9 @@ TEST_F(ArithmeticRegistry, SubstitutionInvalidatesEvenWhenRenumberingWouldPreser
 	renumber.set(0, 1);
 	expr.renumberVars(renumber);
 	EXPECT_TRUE(expr.top.signature(expr) == initial);
-	expr.substitute({1}, {Expression::varOf(0)});
+	Expression replacement = Expression::varOf(0);
+	checkTypes(replacement, {byte}, *this);
+	expr.substitute({1}, {replacement});
 	EXPECT_TRUE(expr.top.signature(expr).empty());
 	EXPECT_TRUE(checkTypes(expr, {byte, byte}, *this) == initial);
 	EXPECT_TRUE(is_clean());
@@ -580,7 +624,7 @@ TEST_F(ArithmeticRegistry, MappingSubstitutionInvalidatesSharedConsumers) {
 	expr.top = product;
 	vector<Operand> roots = {sum, negated, product, other};
 	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
-		numeric(Signature::INTEGER, 5, 0, 2, false, 2)};
+		numeric(Signature::INTEGER, 8, 0, 2, false, 1)};
 	auto initial = checkTypes(expr, roots, vars, *this);
 
 	Mapping<Operand> mapping;
@@ -595,6 +639,7 @@ TEST_F(ArithmeticRegistry, MappingSubstitutionInvalidatesSharedConsumers) {
 		EXPECT_TRUE(roots[i].signature(expr) == initial[i]);
 	}
 
+	y.cacheSignature(vars[1]);
 	mapping.set(x, y);
 	bare.substitute(mapping);
 	EXPECT_TRUE(bare.top == y);
@@ -606,8 +651,8 @@ TEST_F(ArithmeticRegistry, MappingSubstitutionInvalidatesSharedConsumers) {
 	EXPECT_TRUE(other.signature(expr) == initial[3]);
 	auto updated = checkTypes(expr, roots, vars, *this);
 	EXPECT_TRUE(updated[0] == initial[3]);
-	EXPECT_EQ(updated[1].width, 7);
-	EXPECT_EQ(updated[2].width, 12);
+	EXPECT_EQ(updated[1].width, 10);
+	EXPECT_EQ(updated[2].width, 18);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -620,7 +665,7 @@ TEST_F(ArithmeticRegistry, MappingSubstitutionRedirectsEdgesAndRootWithoutRetypi
 	expr.top = before;
 	vector<Operand> roots = {before, consumer, after};
 	vector<Signature> vars = {numeric(Signature::INTEGER, 8, 0, 2, false, 1),
-		numeric(Signature::INTEGER, 8, 0, 2, false, 2)};
+		numeric(Signature::INTEGER, 8, 0, 2, false, 1)};
 	auto initial = checkTypes(expr, roots, vars, *this);
 	Mapping<Operand> mapping;
 	mapping.set(before, after);
@@ -631,7 +676,7 @@ TEST_F(ArithmeticRegistry, MappingSubstitutionRedirectsEdgesAndRootWithoutRetypi
 	EXPECT_TRUE(after.signature(expr) == initial[2]);
 	EXPECT_TRUE(consumer.signature(expr).empty());
 	auto updated = checkTypes(expr, roots, vars, *this);
-	EXPECT_NE(updated[1].id, initial[1].id);
+	EXPECT_EQ(updated[1].id, initial[1].id);
 	EXPECT_EQ(updated[1].width, initial[1].width);
 	EXPECT_TRUE(is_clean());
 }

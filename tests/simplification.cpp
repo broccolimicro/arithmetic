@@ -184,9 +184,20 @@ TEST_F(Simplification, MinimizeKeepsPossibleZeroDivisorAfterMergingOperands) {
 	expectResult(input, expected);
 }
 
+TEST_F(Simplification, MinimizePreservesUnknownAndSimplifiesKnownWireGates) {
+	Expression unknown = Expression::U() & wireAnd(ident(a));
+	Expression result = unknown.minimized(rewriteSimple());
+	expectResult(result, Expression::U() & a);
+	for (Value v : {Value::vdd(), Value::gnd(), Value::U(), Value::X()}) {
+		EXPECT_TRUE(sameData(evaluate(result, result.top, State(0, v)).val, Value::U() & v));
+	}
+	expectResult((Expression::vdd() & a).minimized(rewriteSimple()), isValid(a));
+	expectResult((Expression::gnd() | a).minimized(rewriteSimple()), isValid(a));
+}
+
 TEST_F(Simplification, MinimizeDoesNotTreatAnUnknownWireAsAsserted) {
 	Expression input = ident(Expression::U()) | wireOr(ident(a));
-	Expression expected = Expression::U() | isValid(a);
+	Expression expected = Expression::U() | a;
 	Expression result = input.minimized(rewriteSimple());
 	expectResult(result, expected);
 	State state(0, Value::gnd());

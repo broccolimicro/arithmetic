@@ -24,7 +24,7 @@ The checker keeps the finer offset even when a later branch extends
 the interval to a whole number. Nonfinite values and step counts that
 overflow during alignment give unknown bounds.
 
-Folded literals follow the same rules. Identity forwards the input range.
+Folded literals follow the same rules. Identity and `sync` forward the first input’s range.
 If either branch has unknown bounds, the choice does too. Other
 runtime computations currently have unknown bounds. Concrete inputs
 continue to use their full encoding range, even for a known payload.

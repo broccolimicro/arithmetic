@@ -96,6 +96,7 @@ struct Operation {
 		MEMBER,
 
 		INVOKE,
+		SYNC,
 	};
 
 	Operation();

@@ -66,6 +66,13 @@ static Signature scalarWire(TypeSet types) {
 	return Signature(Signature::UNKNOWN);
 }
 
+Signature sync(Signature data, Signature dependency) {
+	if (not hasValidity(data) or not hasValidity(dependency)) {
+		return Signature(Signature::UNKNOWN);
+	}
+	return data;
+}
+
 Signature isValid(Signature receiver, TypeSet types) {
 	if (not hasValidity(receiver)) {
 		return Signature(Signature::UNKNOWN);

@@ -325,6 +325,15 @@ TEST(NumericInference, RangesRequireKnownOpenValues) {
 	EXPECT_FALSE(Range::infer(choice, {{2, 3}}).known());
 }
 
+TEST(NumericInference, SyncPreservesThePayloadRange) {
+	Operation gated(Operation::SYNC, {Operand::exprOf(0), Operand::varOf(0)});
+	gated.signature = Signature(Signature::REAL);
+	auto range = Range::infer(gated, {{-1750, 125, -3}});
+	EXPECT_EQ(range.lower, -1750);
+	EXPECT_EQ(range.upper, 125);
+	EXPECT_EQ(range.offset, -3);
+}
+
 TEST(NumericInference, RangesIncludeFractionalBranches) {
 	Operation choice(Operation::TERNARY, {Operand::varOf(0), 0.125, -1.75});
 	choice.signature = Signature(Signature::REAL);

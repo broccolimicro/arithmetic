@@ -570,17 +570,18 @@ See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references
 - Failed replacement verification reports an internal failure.
 - Keep the edited graph available for inspection after verification fails.
 
-### Synchronization · Pending
+### Synchronization
 
 - `sync(a, b)` is a first-class operation with two ordered operands.
 - `sync(a, b)` preserves the payload and signature of `a`.
+- `sync(a, b)` forwards the numeric range of `a`.
 - The second operand converts implicitly to a wire through validity.
 - `isValid(sync(a, b)) = isValid(a) & wireOf(b)` uses physical wire AND.
 - A valid false second operand supplies V unless explicitly converted with `isTrue`.
 - Synchronization needs no previous phase, even when nested.
 - Inversion cannot distribute over both inputs of `sync`.
-- A preceding guard gates the assignment source as `x := sync(y, g)`.
-- A Boolean guard gates the source through `sync(y, isTrue(p))`.
+- **Pending** A preceding guard gates the assignment source as `x := sync(y, g)`.
+- **Pending** A Boolean guard gates the source through `sync(y, isTrue(p))`.
 - Synchronization leaves the assignment destination unchanged.
 - A blocked transfer leaves the destination untouched.
 

@@ -279,8 +279,8 @@ The table gives the Boolean library's results.
 | V, X | X | V | X | X |
 
 The [current arithmetic gates](values.md#wire-and-boolean-logic) differ
-from this reference for three input pairs. See [BUGS](../BUGS) for the
-cases involving U and X. These gate conventions also apply to symbolic
+from this reference for two input pairs. See [BUGS](../BUGS) for the
+cases involving X. These gate conventions also apply to symbolic
 wire expressions. The [state operators](state.md#combining-states-and-detecting-interference)
 combine constraints across UIDs, and [action operators](actions.md#compose-alternatives)
 compose writes and choices.
@@ -301,8 +301,8 @@ asserts the validity wire while leaving the truth wire neutral.
 
 ### Aggregate completion
 
-The current `wireOf` implementation folds wire AND over the elements.
-That calculation loses the previous completion state (W04 in [BUGS](../BUGS)).
+`wireOf` reads the supplied container state. The simulator owns completion
+history, so reading validity never advances the completion detector.
 See the [completion proposal](../proposals/synchronization.md#aggregate-completion)
 for the agreed phase trace and handling of U and X.
 
@@ -578,18 +578,16 @@ int main() {
                     Value::gnd(Value::INT), Value::U(Value::INT),
                     Value::X(Value::INT)}) {
         Value product = x * Value::intOf(0);
-        Value zero = intOf(isValid(x));
+        Value zero = sync(Value::intOf(0), x);
         assert(product.type == zero.type && sameData(product, zero));
     }
 }
 ```
 
-An asserted wire converts to integer zero. The conversion preserves N,
-U and X. This checks snapshots only. It cannot prove glitch freedom.
-An expression-level `CAST` requires a [resolved target](type-checker.md#casts)
-before evaluation. The simplifier does not apply this replacement.
+The same operation builds an expression with `sync(Expression::intOf(0), x)`.
+The simplifier does not yet apply this rewrite automatically.
 
-The pending [sync operation](decisions.md#synchronization--pending) gates
+The [sync operation](decisions.md#synchronization) gates
 only the source validity. A wire guard gives `x := sync(y, g)`. A Boolean
 predicate needs `x := sync(y, isTrue(p))` because valid false has asserted
 validity. See the [implementation plan](../proposals/synchronization.md).

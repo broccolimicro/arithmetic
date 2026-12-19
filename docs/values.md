@@ -127,9 +127,9 @@ and N, leaving U and X unchanged. Read each table by row and column.
 
 | Wire AND (`&`) | V | N | U | X |
 | --- | --- | --- | --- | --- |
-| V | V | N | V | X |
+| V | V | N | U | X |
 | N | N | N | N | N |
-| U | V | N | U | X |
+| U | U | N | U | X |
 | X | X | N | X | X |
 
 | Wire OR (`\|`) | V | N | U | X |
@@ -139,11 +139,10 @@ and N, leaving U and X unchanged. Read each table by row and column.
 | U | V | U | U | X |
 | X | V | X | X | X |
 
-Currently V AND U gives V, while the Boolean reference gives U. This matters for aggregates because
-`wireOf` combines their element wires using AND, starting with V.
-This implementation has no memory of the previous output. See
-[Aggregate completion](../proposals/synchronization.md#aggregate-completion) for the intended
-Muller C-element behavior.
+`sync(data, dependency)` copies the first value and sets its state to
+`(data & dependency).state`. For a payload of 7 and a dependency moving
+through N, V, N, the payload stays 7 while validity follows N, V, N.
+A valid false dependency supplies V. Use `isTrue` to gate on its truth.
 
 Boolean operators first call `boolOf`. Boolean NOT (`!`) flips the data
 bit and retains the state. A valid false determines AND (`&&`), and a valid
@@ -196,9 +195,10 @@ Choose the comparison that matches the question.
 
 `arrOf` and `structOf` create valid containers. Their members have independent
 states. For `Value::arrOf({1, Value::gnd()})`, the container's `isValid()`
-returns true while `wireOf` returns N. To check that every element is valid,
-inspect each element explicitly. The wire AND table explains why an unknown
-element alone need not make the aggregate wire unknown.
+returns true and `wireOf` returns V. Both read the supplied container state.
+Gating the container changes that state without changing its members.
+See [aggregate completion](../proposals/synchronization.md#aggregate-completion)
+for the simulator's role.
 
 A `Reference` combines a variable UID with a `Slice`. A `ValRef` pairs a
 computed value with its reference when one exists. Check `ref.isUndef()`

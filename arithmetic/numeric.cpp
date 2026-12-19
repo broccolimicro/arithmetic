@@ -84,7 +84,8 @@ Range Range::infer(const Operation &op, const std::vector<Range> &expressions) {
 			or not op.signature.isScalar()) {
 		return {};
 	}
-	if (op.func == Operation::IDENTITY and op.operands.size() == 1) {
+	if ((op.func == Operation::IDENTITY and op.operands.size() == 1)
+			or (op.func == Operation::SYNC and op.operands.size() == 2)) {
 		return get(op.operands[0], expressions);
 	}
 	if (op.func == Operation::TERNARY and op.operands.size() == 3) {

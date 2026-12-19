@@ -2,6 +2,97 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, SyncGatesOnlyValidityAcrossBothPhases) {
+	Signature number = numeric(Signature::INTEGER, 8);
+	Signature wire(Signature::WIRE, wireId);
+	Expression expr = sync(Expression::varOf(0), Expression::varOf(1));
+	ASSERT_TRUE(checkTypes(expr, {number, wire}, *this) == number);
+	EXPECT_EQ(expr.getExpr(expr.top.index)->format({"x", "g"}), "sync(x,g)");
+	for (Value gate : {Value::gnd(), Value::vdd(), Value::gnd(), Value::U(), Value::X()}) {
+		State state(0, Value::intOf(7));
+		state.push_back(gate);
+		ValRef result = evaluate(expr, expr.top, state);
+		Value folded = Operation::evaluateConstExpr(Operation::SYNC, {state.values[0], gate});
+		EXPECT_TRUE(result.ref.isUndef());
+		EXPECT_TRUE(result.val.signature == number);
+		for (auto &value : {result.val, folded}) {
+			EXPECT_EQ(value.type, Value::INT);
+			EXPECT_EQ(value.ival, 7);
+			EXPECT_EQ(value.state, gate.state);
+		}
+		EXPECT_EQ(sync(gate, Value::vdd()).state, gate.state);
+	}
+}
+
+TEST_F(ArithmeticRegistry, SyncRetainsNestedDependenciesAndOperandOrder) {
+	Expression g = Expression::varOf(0), h = Expression::varOf(1);
+	Expression expr = sync(sync(Expression::intOf(0), g), h);
+	Signature wire(Signature::WIRE, wireId);
+	for (int pass = 0; pass < 2; ++pass) {
+		if (pass) expr.tidy();
+		ASSERT_TRUE(checkTypes(expr, {wire, wire}, *this) == Signature(Signature::INTEGER));
+		ASSERT_TRUE(expr.top.isExpr());
+		auto outer = expr.getExpr(expr.top.index);
+		ASSERT_EQ(outer->func, Operation::SYNC);
+		ASSERT_EQ(outer->operands.size(), 2u);
+		ASSERT_TRUE(outer->operands[0].isExpr());
+		EXPECT_EQ(expr.getExpr(outer->operands[0].index)->func, Operation::SYNC);
+		for (Value first : {Value::gnd(), Value::vdd()}) {
+			for (Value second : {Value::gnd(), Value::vdd()}) {
+				State state(0, first);
+				state.push_back(second);
+				Value result = evaluate(expr, expr.top, state).val;
+				EXPECT_EQ(result.type, Value::INT);
+				EXPECT_EQ(result.ival, 0);
+				EXPECT_EQ(result.state, (first & second).state);
+			}
+		}
+	}
+}
+
+TEST(Synchronization, FoldsValidityAndDistinguishesBooleanPredicates) {
+	Expression data = Expression::intOf(7), flag = Expression::boolOf(false);
+	Expression valid = sync(data, flag), blocked = sync(data, isTrue(flag));
+	for (Expression *expr : {&valid, &blocked}) {
+		ASSERT_TRUE(checkTypes(*expr, {}) == Signature(Signature::INTEGER));
+		ASSERT_TRUE(expr->top.isConst());
+		EXPECT_EQ(expr->top.cnst.ival, 7);
+	}
+	EXPECT_TRUE(valid.top.cnst.isValid());
+	EXPECT_TRUE(blocked.top.cnst.isNeutral());
+	Expression inverted = ~sync(Expression::vdd(), Expression::gnd());
+	inverted.tidy();
+	EXPECT_TRUE(evaluate(inverted, inverted.top, State()).val.isValid());
+}
+
+TEST(Synchronization, AggregateGateSurvivesValidityReadsWithoutChangingMembers) {
+	for (Value data : {Value::arrOf({7, Value::gnd()}), Value::structOf("Pair", {7, Value::gnd()})}) {
+		EXPECT_TRUE(wireOf(data).isValid());
+		for (Value gate : {Value::gnd(), Value::U(), Value::X(), Value::vdd()}) {
+			Value result = sync(data, gate);
+			EXPECT_EQ(isValid(result).state, gate.state);
+			EXPECT_EQ(sync(Value::vdd(), result).state, gate.state);
+			ASSERT_EQ(result.arr.size(), 2u);
+			EXPECT_TRUE(sameData(result.arr[0], Value::intOf(7)));
+			EXPECT_TRUE(result.arr[1].isNeutral());
+		}
+	}
+}
+
+TEST(Synchronization, RequiresTwoDataOperands) {
+	Signature number(Signature::INTEGER), term(Signature::TERM, 7);
+	EXPECT_TRUE(Operation::getSignature(Operation::SYNC, {number}).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	for (auto args : {vector<Signature>{number, term}, vector<Signature>{term, number}}) {
+		EXPECT_TRUE(Operation::getSignature(Operation::SYNC, args).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+
 TEST_F(ArithmeticRegistry, UnaryComputationsPreserveValuesWithoutExposingStorage) {
 	Signature flag(Signature::BOOL, boolId), wire(Signature::WIRE, wireId);
 	for (auto func : {Operation::WIRE_AND, Operation::WIRE_OR, Operation::WIRE_XOR,

@@ -914,6 +914,62 @@ TEST_F(ArithmeticRegistry, TidyKeepsConcreteInputsForPartialNumericFolds) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, RechecksExactPartialFoldsWithoutChangingResultFamilies) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	Signature other = numeric(Signature::INTEGER, 8, 0, 2, false, 2);
+	Value eight = Value::intOf(8);
+	eight.signature = byte;
+	Operand x = Operand::varOf(0);
+	vector<Operand> roots = {
+		ops.pushExpr(Operation(Operation::ADD, {eight, eight, x})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {eight, eight, x})),
+		ops.pushExpr(Operation(Operation::MULTIPLY, {eight, eight, x})),
+		ops.pushExpr(Operation(Operation::ADD, {eight, eight}))};
+	auto expected = checkTypes(ops, roots, {other}, *this);
+	ASSERT_TRUE(roots.back().isConst());
+	ASSERT_EQ(expected.back().width, 9);
+	vector<Value> inputs = {Value::intOf(0), Value::intOf(255), Value::gnd(Value::INT),
+		Value::U(Value::INT), Value::X(Value::INT)};
+	vector<vector<ValRef>> before;
+	for (auto input : inputs) {
+		before.push_back(evaluate(ops, roots, State(0, input)));
+	}
+
+	// Model the proposed partial fold independently of tidy. Only the
+	// separate whole sum owns a nine-bit encoding for the value 16.
+	vector<int> literals = {16, 0, 64};
+	for (size_t i = 0; i < literals.size(); ++i) {
+		ASSERT_TRUE(roots[i].isExpr());
+		Operation op = *ops.getExpr(roots[i].index);
+		op.operands = {Operand::intOf(literals[i]), op.operands.back()};
+		ops.setExpr(op);
+	}
+
+	requests.clear();
+	for (int pass = 0; pass < 2; ++pass) {
+		roots = tidy(ops, roots).map(roots);
+		auto results = checkTypes(ops, roots, {other}, *this);
+		ASSERT_EQ(results.size(), expected.size());
+		for (size_t i = 0; i < roots.size(); ++i) {
+			EXPECT_EQ(results[i].id, expected[i].id);
+			EXPECT_EQ(results[i].width, expected[i].width);
+			EXPECT_EQ(results[i].offset, expected[i].offset);
+			EXPECT_EQ(results[i].radix, expected[i].radix);
+			EXPECT_EQ(results[i].isSigned, expected[i].isSigned);
+		}
+		for (size_t i = 0; i < inputs.size(); ++i) {
+			auto after = evaluate(ops, roots, State(0, inputs[i]));
+			ASSERT_EQ(after.size(), roots.size());
+			for (size_t j = 0; j < roots.size(); ++j) {
+				EXPECT_TRUE(areSame(after[j].val, before[i][j].val));
+			}
+		}
+	}
+	EXPECT_TRUE(requests.empty());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);

@@ -2,6 +2,7 @@
 
 #include "expression.h"
 
+#include <common/message.h>
 #include <sstream>
 
 namespace arithmetic
@@ -103,15 +104,54 @@ void State::setX(Reference lhs, bool define) {
 	values[lhs.uid].set(lhs.slice, rhs, define);
 }
 
+// The checker compares signatures. Here the evaluated addresses and payload
+// shape must agree before even the first leaf reaches the pending state.
+static bool canUnpack(const Reference &lhs, const Value &rhs) {
+	if (lhs.isUndef() or rhs.isUndef()) return false;
+	if (lhs.isDirect()) {
+		return not lhs.slice.isSlice() or (rhs.type == Value::ARRAY and rhs.arr.size() == lhs.slice.length);
+	}
+	if (rhs.type != Value::STRUCT or not rhs.sval.empty() or rhs.arr.size() != lhs.members.size()) {
+		return false;
+	}
+	for (size_t i = 0; i < lhs.members.size(); ++i) {
+		if (not canUnpack(lhs.members[i], rhs.arr[i])) return false;
+	}
+	return true;
+}
+
 void State::svIntersect(Reference lhs, Value rhs) {
+	if (not lhs.isDirect() and not canUnpack(lhs, rhs)) {
+		error("", "cannot unpack assignment into the evaluated destinations", __FILE__, __LINE__);
+		return;
+	}
+	accumulate(lhs, rhs);
+}
+
+void State::accumulate(const Reference &lhs, const Value &rhs) {
 	if (not lhs.isDirect()) {
-		cout << "State::svIntersect(): undef lhs" << endl;
+		for (size_t i = 0; i < lhs.members.size(); ++i) {
+			accumulate(lhs.members[i], rhs.arr[i]);
+		}
 		return;
 	}
 	if (lhs.uid >= values.size()) {
 		values.resize(lhs.uid+1);
 	}
-	values[lhs.uid].set(lhs.slice, intersect(values[lhs.uid].get(lhs.slice), rhs), true);
+	Value &slot = values[lhs.uid];
+	if (lhs.slice.isSlice() and rhs.type == Value::ARRAY and rhs.arr.size() == lhs.slice.length) {
+		// A prior write may end inside this slice. Intersect a sparse patch
+		// with the containing array so the overlapping prefix survives.
+		Slice parent = lhs.slice;
+		parent.start = 0;
+		parent.length = std::numeric_limits<size_t>::max();
+		Value patch = Value::U(Value::ARRAY);
+		patch.arr.resize(lhs.slice.start);
+		patch.arr.insert(patch.arr.end(), rhs.arr.begin(), rhs.arr.end());
+		slot.set(parent, intersect(slot.get(parent), patch), true);
+		return;
+	}
+	slot.set(lhs.slice, intersect(slot.get(lhs.slice), rhs), true);
 }
 
 bool State::isSubsetOf(const State &s) const {

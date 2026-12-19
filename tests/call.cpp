@@ -1,4 +1,5 @@
 #include "type_fixtures.h"
+#include <arithmetic/action.h>
 
 namespace arithmetic_test {
 
@@ -930,6 +931,23 @@ TEST_F(TupleCalls, RejectsInvalidSelectors) {
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
 	}
+}
+
+TEST_F(TupleCalls, UnpacksOneCallThroughChoiceAndParallel) {
+	Expression x = Expression::varOf(0), y = Expression::varOf(1), z = Expression::varOf(2);
+	Expression dest = construct({x, construct({y, z})});
+	Expression source = call("read", {});
+	ASSERT_TRUE(checkTypes(dest, {word, flag, row}) == result);
+	ASSERT_TRUE(checkWritable(dest, dest.top));
+	ASSERT_TRUE(checkTypes(source, {}, *this) == result);
+	Choice choice({Parallel({Action(dest, source)})});
+	Region writes = choice.evaluate(State(), TypeSet(), *this);
+	ASSERT_EQ(writes.states.size(), 1u);
+	EXPECT_EQ(calls, vector<int>({61}));
+	expectInteger(writes.states[0].get(0), 9);
+	EXPECT_TRUE(sameData(writes.states[0].get(1), Value::boolOf(true)));
+	EXPECT_TRUE(sameData(writes.states[0].get(2), Value::arrOf({1, 2})));
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(TupleCalls, RejectsMalformedReturnsInEveryDispatchPath) {

@@ -77,9 +77,13 @@ typed unstable value.
 
 ## Partial writes
 
-State operations currently require `ref.isDirect()`. They reject a group
-of references before accessing a UID. Whole-group writes are
-[planned separately](../proposals/registry.md#references-during-unpacking).
+Use `svIntersect` to accumulate [grouped writes](actions.md#unpacking).
+It checks the entire reference tree against the returned tuple before
+updating any slot. Direct `get` and `set` operations still require a UID.
+
+Array slices intersect element by element. For example, writing
+`[1, 2]` at start 0 and `[1, 2]` at start 1 gives `[1, X, 2]` in either
+order. Only the two writes at index 1 disagree.
 
 A direct `Reference` selects a UID and optionally a path through members, array
 indices, or bit ranges. A write into an existing array can replace one

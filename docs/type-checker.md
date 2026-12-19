@@ -288,7 +288,7 @@ For a wire guard, check against the declared wire signature. Use
 `isTrue(p)` when Boolean truth controls the guard. For a return, check
 against the declared output type. For separate positional roots, the host
 checks arity, validates every destination and binds each source in order
-before allowing any writes. Use [positional selections](call-resolution.md#result-arity) to read multiple outputs.
+before allowing any writes. Use [positional selections](call-resolution.md#result-arity) to read multiple outputs. For one [unpacking action](actions.md#unpacking), compare the complete ordered layouts with `checkRoot`.
 
 Pass the updated root and its inferred signature to `checkRoot` once the
 sublanguage knows the concrete destination type.

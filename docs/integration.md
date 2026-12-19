@@ -192,8 +192,8 @@ already determines a Boolean result.
 
 Check the entry point before relying on host dispatch.
 
-- `evaluate` accepts a runtime `Caller`. The current action evaluators
-  forward a `TypeSet` only.
+- Runtime expression and [action evaluators](actions.md#unpacking) accept
+  an optional `Caller` after `TypeSet`.
 - Constant graph, operation and template evaluators accept a
   `CallerConstExpr` that implements
   `Value evaluateCallConstExpr(int, std::vector<Value>)`. Supply a registry

@@ -41,13 +41,12 @@ action targets it. The final `true` requests a stable local assignment.
 
 | Call | Reads | Output |
 | --- | --- | --- |
-| `a.evaluate(writes, current)` | Both expressions against `current` | Accumulates one write in the supplied `State` |
+| `a.evaluate(writes, current)` | Both expressions against `current` | Accumulates the action’s writes in the supplied `State` |
 | `p.evaluate(current)` | Each action against `current` | A fresh assignment `State` |
 | `c.evaluate(current)` | Each parallel term against `current` | A `Region` with one assignment state per term, in order |
 
-All three accept an optional trailing `TypeSet`. The action API does not
-forward a `Caller` for host function calls. See [expression evaluation](evaluation.md#calls-and-type-services)
-for the services available when evaluating expressions directly.
+All three accept optional `TypeSet` and `Caller` arguments, in that order.
+They pass both services through to [expression evaluation](evaluation.md#calls-and-type-services).
 
 ### One action
 
@@ -66,6 +65,32 @@ actions read.
 immediately, without evaluating `expr`. The expression can still contribute
 to a parallel guard. A default `Action()` has an undefined destination and
 `Expression::vdd()` as its source.
+
+### Unpacking
+
+For `{i, buffer[i]} := read()`, use one call expression and one anonymous
+destination. Given declared variables, a registry and a runtime caller,
+the host can check and evaluate the assignment as follows.
+
+```cpp
+Expression dest = construct({i, buffer(i)});
+Expression source = call("read", {});
+Signature target = checkTypes(dest, variables, types);
+Signature output = checkTypes(source, variables, types);
+if (target.empty() || output.empty() || !checkWritable(dest, dest.top)) return false;
+if (checkRoot(source, source.top, output, target, types).empty()) return false;
+Action(dest, source).evaluate(writes, current, types, caller);
+```
+
+The checker compares arity and field types recursively. Evaluation captures
+the original index even when the first output changes `i`. The caller runs
+once and supplies both outputs. Nested anonymous destinations work the same
+way. A stored aggregate with a direct reference receives one whole value.
+
+A missing location, failed call or malformed tuple leaves earlier pending
+writes intact and contributes no writes from this action. Conflicting
+writes to valid locations still intersect. Separate actions in a parallel
+group each contribute independently.
 
 ### Conflicting writes
 

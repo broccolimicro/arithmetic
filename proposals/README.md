@@ -15,7 +15,7 @@ The [six review sections](questions.md) give context for accepted decisions.
 | When may cleanup and matching reorder or regroup operands? | [Operator properties](operator-properties.md) |
 | How can folding and simulation share operator behavior? | [Evaluation](evaluation.md) |
 | When can cleanup replace typed arithmetic inputs with a literal? | [Numeric constant folding](numeric-folding.md) |
-| How should the checker handle multiple outputs and custom operators? | [Registry extensions](registry.md) |
+| How should the host handle template binding and custom operators? | [Registry extensions](registry.md) |
 | How do bottom-up narrowing and top-down precision analysis differ? | [Numeric narrowing and lowering](numeric-lowering.md) |
 | How could an expression carry a guard through a rewrite? | [Synchronization and guards](synchronization.md) |
 

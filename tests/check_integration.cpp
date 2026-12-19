@@ -1,4 +1,5 @@
 #include "type_fixtures.h"
+#include <arithmetic/action.h>
 
 namespace arithmetic_test {
 
@@ -126,6 +127,110 @@ TEST_F(TypeChecking, AnonymousFieldsRequireAConcreteLayout) {
 	EXPECT_TRUE(checkTypes(unbound, {byte}).empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, UnpacksIndexAndElementFromOneSnapshot) {
+	Signature row = byte;
+	row.bounds = {3};
+	Expression dest = construct({y, x(y)});
+	Expression source = construct({x(y), y});
+	vector<Signature> vars = {row, byte};
+	Signature target = checkTypes(dest, vars);
+	ASSERT_TRUE(checkWritable(dest, dest.top));
+	Signature inferred = checkTypes(source, vars);
+	ASSERT_TRUE(checkRoot(source, source.top, inferred, target, *this) == target);
+	Action swap(dest, source);
+	State current(0, Value::arrOf({5, 2, 9}));
+	current.push_back(Value::intOf(1));
+	State writes;
+	swap.evaluate(writes, current);
+	State next = localAssign(current, writes, true);
+	EXPECT_TRUE(sameData(next.get(0), Value::arrOf({5, 1, 9})));
+	expectInteger(next.get(1), 2);
+	EXPECT_TRUE(sameData(current.get(0), Value::arrOf({5, 2, 9})));
+
+	// The last address fails after the first has already been captured.
+	current.set(1, Value::intOf(3));
+	State pending(1, Value::intOf(8));
+	swap.evaluate(pending, current);
+	expectInteger(pending.get(1), 8);
+	EXPECT_TRUE(pending.get(0).isUndef());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, RejectsMismatchedUnpackingLayoutsBeforeExecution) {
+	Expression dest = construct({x, construct({x, y})});
+	vector<Signature> vars = {byte, flag};
+	Signature target = checkTypes(dest, vars);
+	ASSERT_TRUE(target.isConcrete());
+	ASSERT_TRUE(checkWritable(dest, dest.top));
+	for (Expression source : {construct({x}), construct({x, construct({y, x})})}) {
+		Signature inferred = checkTypes(source, vars);
+		ASSERT_TRUE(inferred.isConcrete());
+		EXPECT_TRUE(checkRoot(source, source.top, inferred, target, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TypeChecking, InvalidNestedWriteLeavesPendingStateIntact) {
+	Reference nested, dest;
+	nested.members = {Reference(1), Reference(2)};
+	dest.members = {Reference(0), nested};
+	State pending(0, Value::intOf(42));
+	for (Value last : {Value::structOf("", {2}), Value::structOf("Named", {2, 3}, 7),
+			Value::structOf("", {2, Value::undef()})}) {
+		pending.svIntersect(dest, Value::structOf("", {1, last}));
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_EQ(pending.size(), 1u);
+		expectInteger(pending.get(0), 42);
+	}
+	dest.members[1].members[1] = Reference();
+	pending.svIntersect(dest, Value::structOf("", {1, Value::structOf("", {2, 3})}));
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(pending.size(), 1u);
+	expectInteger(pending.get(0), 42);
+}
+
+TEST_F(TypeChecking, UnpackingIntersectsRepeatedAndOverlappingWrites) {
+	Signature row = byte;
+	row.bounds = {3};
+	vector<Signature> vars = {row, row};
+	State current(0, Value::arrOf({5, 6, 7}));
+	current.push_back(Value::arrOf({1, 2, 3}));
+	Expression zero = Expression::intOf(0);
+	for (bool reverse : {false, true}) {
+		Expression first = x(zero, two), last = x(one, two);
+		Expression dest = reverse ? construct({last, first}) : construct({first, last});
+		Expression source = construct({y(zero, two), y(zero, two)});
+		Signature target = checkTypes(dest, vars);
+		ASSERT_TRUE(target.isConcrete());
+		ASSERT_TRUE(checkTypes(source, vars) == target);
+		ASSERT_TRUE(checkWritable(dest, dest.top));
+		State pending;
+		Action(dest, source).evaluate(pending, current);
+		EXPECT_TRUE(sameData(localAssign(current, pending, true).get(0), Value::arrOf({1, Value::X(), 2})));
+	}
+
+	Expression dest = construct({x(one), x(one)});
+	ASSERT_TRUE(checkTypes(dest, vars).isConcrete());
+	for (Expression second : {y(zero), y(one)}) {
+		Expression source = construct({y(zero), second});
+		ASSERT_TRUE(checkTypes(source, vars).isConcrete());
+		State pending;
+		Action(dest, source).evaluate(pending, current);
+		Value result = pending.get(0);
+		ASSERT_EQ(result.arr.size(), 2u);
+		EXPECT_TRUE(result.arr[0].isUndef());
+		if (areSame(second, y(zero))) expectInteger(result.arr[1], 1);
+		else EXPECT_TRUE(result.arr[1].isUnstable());
+	}
 	EXPECT_TRUE(is_clean());
 }
 

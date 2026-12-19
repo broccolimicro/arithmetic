@@ -223,8 +223,8 @@ has no location. Selecting the first slot returns the pair, so
 
 A named constructor, array constructor or function result supplies no
 locations. A stored aggregate has one direct reference. Selecting a field
-extends its slice. Only direct references can currently be passed to
-[State](state.md#partial-writes).
+extends its slice. Pass a complete group to [State::svIntersect](state.md#partial-writes)
+to accumulate its writes together.
 
 ### Member selection
 

@@ -114,7 +114,7 @@ select writable locations.
 **5.3.4 Can a member remain writable when the whole structure is not?**
 
 **Decided.** Yes. In `{x, y + 1}`, only the first member is writable.
-See [unpacking](registry.md#references-during-unpacking).
+See [unpacking](../docs/actions.md#unpacking).
 
 ## 6. Synchronization and state
 

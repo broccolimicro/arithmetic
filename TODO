@@ -159,10 +159,29 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+Follow docs/types.md and proposals/template-bindings.md for T08.
+Use one independently reviewable change per step.
+
+[ ] 1. Add optional bindings to both checkTypes entry points. Define sparse
+    slots, seed replacements and restrict folded cleanup to EXPR keys.
+    Test bare W, W + 1, mixed x + W, incompatible inputs, repeated roots
+    and VAR(0) alongside a surviving EXPR(0). Preserve unbound behavior.
+[ ] 2. Verify nested lookup and overload selection with bound inputs.
+    Resolve chan<fixed<W + 1>> inside out for W = 7 and W = 15 using
+    copies of one source. Check IDs, signatures and unchanged source.
+[ ] 3. Reconcile Caller and CallerConstExpr for declaration evaluation.
+    Verify an eligible call runs once and a runtime-only call never runs.
+[ ] 4. Check bound SignatureTemplate arguments and bounds on copies.
+    Failed arguments skip enclosing lookup. Failed bounds leave no
+    partial shape. Compare empty bindings with evaluateConst.
+[ ] 5. Share checked default evaluation and binding in InstanceTemplate.
+    Test dependent defaults, incompatible types and type-valued parameters.
+    Close T08 after checking all three declaration paths.
+[ ] 6. Exercise hierarchical specialization with a test registry. Verify
+    distinct scopes, progressive binding and reuse of stable IDs.
+
 See proposals/registry.md for the remaining host interface extensions.
 
-[ ] Supply variable signatures for state-dependent declaration parameters,
-    bounds and defaults. Check before evaluation and lookup (T08).
 [ ] Implement host parameter binding. Check arity and types, bind UIDs,
     evaluate dependent defaults in order and diagnose missing or circular
     bindings. Test Buffer<W, D = W * 2> and one cached specialization for

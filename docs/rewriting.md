@@ -5,6 +5,40 @@ For example, a rule can remove multiplication by one without knowing the
 other operand's value. When the goal is to compute a result for specific
 inputs, use [evaluation](evaluation.md) instead.
 
+## When to check types
+
+**For typed expressions, run `checkTypes()` before `tidy()` or
+`minimize()`.** The checker resolves types, inserts conversions and folds
+constant computations in one traversal. Cleanup can then use the
+[checked result signatures](type-checker.md#signature-ownership).
+Passing a registry to `tidy(types)` enables invocation lookup. It does
+not run the checker.
+
+| Context | How to use cleanup |
+| --- | --- |
+| Typed expression | Check all live roots together. Let the sublanguage validate each use with `checkRoot()` where needed. Simplify, remap every root and recheck after [edits that invalidate signatures](type-checker.md#rechecking-and-invalidation). |
+| Unchecked symbolic expression | Use cleanup for structural manipulation, identity removal or [partial invocation resolution](types.md#partial-and-final-resolution). Keep the original graph if you will need to type check it later. |
+| Rewrite pattern | Use the rule builder's cleanup path. It preserves pattern structure such as a single operand capturing a group of associative inputs. |
+
+**Unchecked cleanup makes no guarantee that checking afterward will
+produce the same values, types or diagnostics.** Two examples show why.
+
+- For a concrete unsigned eight-bit zero compared with the literal
+  `256`, checking equality first binds the literal to eight bits, warns
+  about overflow and compares zero with zero. Unchecked folding can
+  compare zero with 256 directly and replace the expression with false.
+- In `y + x`, the leftmost concrete operand selects the
+  [numeric family](numeric-inference.md#choosing-a-type-family).
+  Sorting by UID before checking can place `x` first. After checking,
+  the operation owns the selected family through sorting.
+
+A restriction on folding concrete constants alone cannot protect the
+second example. When investigating a cleanup issue, start with a checked
+graph and verify the result after cleanup and rechecking. Compare the
+payload, signature, diagnostics and synchronization behavior. An issue
+that occurs only when simplifying before checking calls for reviewing
+the caller's pass order.
+
 ## Choose how much to change
 
 | Goal | API | Effect |
@@ -63,13 +97,15 @@ ordered by UID. Structured operations skip constant folding in this pass.
 For other operators, cleanup folds a leading run of constants from left
 to right. Folding a later pair independently requires associativity.
 
-When a literal replaces a whole checked operation, it inherits that
-operation's signature. A partial arithmetic fold may produce an exact
-unconstrained literal if the surviving operation retains its family and
-sufficient encoding and rechecking preserves behavior. Cleanup must also
-preserve type errors in unchecked inputs. Current limitations T12 and T13
-in [BUGS](../BUGS) affect both pass orders. See the [numeric folding
-plan](../proposals/numeric-folding.md) for examples and verification.
+When cleanup replaces a whole checked operation with a constant, the
+member evaluator restores the operation's signature on that constant.
+For example, a checked sum of two unsigned eight-bit constants with
+value 8 produces 16 with the registered nine-bit result type.
+
+A partial arithmetic fold may produce an exact unconstrained literal
+only if the surviving operation retains its family and sufficient encoding
+and rechecking preserves behavior. Currently, rechecking can reject such
+a fold (T13 in [BUGS](../BUGS)). See the [numeric folding plan](../proposals/numeric-folding.md).
 
 Cleanup leaves mixed unconstrained integer and real operands for the
 checker. For example, `1 + 2.5` stays intact in a template argument,

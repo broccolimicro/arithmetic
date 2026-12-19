@@ -109,8 +109,8 @@ semantic fixes and new operator support.
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Protect numeric folds (4.2) and extend literal inference (4.3) in
-   the order described in proposals/numeric-folding.md.
+1. Guard partial numeric folds (4.2) and extend literal inference (4.3)
+   in the order described in proposals/numeric-folding.md.
 2. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
 3. Extend operator and aggregate coverage (4.3). Integrate specialization
@@ -121,8 +121,6 @@ Recommended order
 
 See "Signature ownership" in docs/type-checker.md for the agreed design.
 
-[ ] Cover whole checked folds and defer unchecked numeric folds that lose
-    type information or hide diagnostics (T12). Compare both pass orders.
 [ ] Guard partial numeric folds until each operator supports rechecking
     the exact unconstrained literal (T13). Verify all roots, retained
     families, encodings and runtime behavior after repeated cleanup.

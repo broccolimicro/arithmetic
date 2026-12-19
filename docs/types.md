@@ -242,6 +242,7 @@ binding, give `1` an explicit integer encoding too. See the
 [nested specialization test](../tests/template.cpp) for an example that
 checks fresh copies of the same graph with widths 7, 15 and 7.
 
+For [symbolic cleanup](rewriting.md#when-to-check-types),
 `expr.tidy(types)` defaults to partial resolution (`requireConcrete=false`).
 Use `expr.tidy(types, true)` to require every reachable invocation to
 resolve. The graph-level signature is
@@ -452,7 +453,7 @@ produces its validity wire. With multiple operands, the payload types
 and shapes can differ. For example, a point and an array of flags each
 contribute one validity signal. The result is always a scalar wire.
 
-All-constant inputs yield an unconstrained `WIRE` without a registry
+All-unconstrained inputs yield an unconstrained `WIRE` without a registry
 lookup. If any operand is concrete, the result is the registered
 `wire`. Constants can mix directly with concrete data in any order
 because validity requires no common payload type.

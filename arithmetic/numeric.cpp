@@ -8,6 +8,7 @@
 #include <charconv>
 #include <limits>
 #include <map>
+#include <numeric>
 
 namespace arithmetic {
 
@@ -43,28 +44,41 @@ Range Range::decimal(double value) {
 	return {n, n, -decimals};
 }
 
+static uint64_t commonFactor(const Range &range) {
+	if (range.lower != range.upper) return range.divisor;
+	return range.lower < 0 ? -uint64_t(range.lower) : uint64_t(range.lower);
+}
+
 Range Range::inRadix(int radix) const {
 	if (not known() or radix < 2) return {};
 	if (offset == 0 or radix == 10) return *this;
-	// Endpoints alone cannot prove which interior values occur on a finer grid.
-	if (lower != upper or offset > 0 or offset == std::numeric_limits<int>::min()) return {};
-	if (lower == 0) return {0, 0};
-	int64_t n = lower;
-	int decimals = -offset;
-	// Cancel the denominator before scaling to reject inexact conversions.
-	int twos = decimals, fives = decimals;
-	while (twos and n % 2 == 0) { n /= 2; --twos; }
-	while (fives and n % 5 == 0) { n /= 5; --fives; }
-	int targetOffset = 0;
+	if (offset > 0 or offset == std::numeric_limits<int>::min()) return {};
+	if (lower == 0 and upper == 0) return {0, 0};
+	Range result = *this;
+	result.divisor = commonFactor(*this);
+	// Cancel only factors shared by every branch, even when both endpoints are integral.
+	int twos = -offset, fives = -offset;
+	for (int prime : {2, 5}) {
+		int &remaining = prime == 2 ? twos : fives;
+		while (remaining and result.divisor % prime == 0) {
+			result.lower /= prime;
+			result.upper /= prime;
+			result.divisor /= prime;
+			--remaining;
+		}
+	}
+	result.offset = 0;
 	while (twos or fives) {
 		int factor = radix;
 		while (twos and factor % 2 == 0) { factor /= 2; --twos; }
 		while (fives and factor % 5 == 0) { factor /= 5; --fives; }
-		if (factor == radix or n < INT64_MIN / factor or n > INT64_MAX / factor) return {};
-		n *= factor;
-		--targetOffset;
+		if (factor == radix or result.lower < INT64_MIN / factor or result.upper > INT64_MAX / factor) return {};
+		result.lower *= factor;
+		result.upper *= factor;
+		result.divisor *= factor;
+		--result.offset;
 	}
-	return {n, n, targetOffset};
+	return result;
 }
 
 Range Range::get(const Operand &arg, const std::vector<Range> &expressions) {
@@ -96,11 +110,13 @@ Range Range::infer(const Operation &op, const std::vector<Range> &expressions) {
 		// Align both branches to the finer decimal grid before taking the union.
 		while (a.offset > b.offset) {
 			if (a.lower < INT64_MIN / 10 or a.upper > INT64_MAX / 10) return {};
+			if (a.lower != a.upper) a.divisor *= 10;
 			a.lower *= 10;
 			a.upper *= 10;
 			--a.offset;
 		}
-		return {std::min(a.lower, b.lower), std::max(a.upper, b.upper), a.offset};
+		return {std::min(a.lower, b.lower), std::max(a.upper, b.upper), a.offset,
+			std::gcd(commonFactor(a), commonFactor(b))};
 	}
 	return {};
 }
@@ -375,8 +391,7 @@ static Signature numericInputs(std::vector<Signature> &args, const std::string &
 			if (context and i < context->operands.size()) {
 				range = Range::get(context->operands[i], context->ranges).inRadix(first->radix);
 			}
-			if (not range.known() or (open == Signature::REAL and not fixed)
-					or (open == Signature::REAL and range.lower != range.upper)) {
+			if (not range.known() or (open == Signature::REAL and not fixed)) {
 				error("", "cannot infer a finite encoding for " + name + ", use an explicit cast", __FILE__, __LINE__);
 				return Signature(Signature::UNKNOWN);
 			}

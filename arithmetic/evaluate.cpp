@@ -83,13 +83,19 @@ static Value evaluateTernary(const Value &condition, const Value &whenTrue, cons
 	return result;
 }
 
-ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller caller) {
+ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller caller, const Signature &output) {
 	if (func == Operation::VALIDITY) {
 		if (args.size() != 1u) {
 			printf("internal:%s:%d: validity operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
 			return Value::X();
 		}
 		return isValid(args[0].val);
+	} else if (func == Operation::DIGIT) {
+		if (args.size() != 2) {
+			internal("", "digit expects two operands", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		return digit(args[0].val, args[1].val);
 	} else if (func == Operation::SYNC) {
 		if (args.size() != 2) {
 			internal("", "sync expects two operands", __FILE__, __LINE__);
@@ -337,7 +343,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		if (args.size() == 1u) {
 			return args[0].val;
 		}
-		return (args[0].val /  args[1].val);
+		return divide(args[0].val, args[1].val, output);
 	} else if (func == Operation::INTMOD) {
 		if (args.empty() or args.size() > 2u) {
 			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
@@ -428,20 +434,26 @@ ValRef Operation::evaluate(State values, vector<ValRef> expressions, TypeSet typ
 		args.push_back(operand.get(values, expressions));
 	}
 
-	ValRef result = Operation::evaluate(func, std::move(args), types, caller);
+	ValRef result = Operation::evaluate(func, std::move(args), types, caller, signature);
 	if (not signature.empty()) {
 		result.val.signature = signature;
 	}
 	return result;
 }
 
-Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, CallerConstExpr caller) {
+Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, CallerConstExpr caller, const Signature &output) {
 	if (func == Operation::VALIDITY) {
 		if (args.size() != 1u) {
 			printf("internal:%s:%d: validity operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
 			return Value::X();
 		}
 		return isValid(args[0]);
+	} else if (func == Operation::DIGIT) {
+		if (args.size() != 2) {
+			internal("", "digit expects two operands", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		return digit(args[0], args[1]);
 	} else if (func == Operation::SYNC) {
 		if (args.size() != 2) {
 			internal("", "sync expects two operands", __FILE__, __LINE__);
@@ -698,7 +710,7 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		if (args.size() == 1u) {
 			return args[0];
 		}
-		return (args[0] /  args[1]);
+		return divide(args[0], args[1], output);
 	} else if (func == Operation::INTMOD) {
 		if (args.empty() or args.size() > 2u) {
 			printf("internal:%s:%d: function %d expected 1 or 2 operands, found %zu\n", __FILE__, __LINE__, func, args.size());
@@ -795,7 +807,7 @@ Value Operation::evaluateConstExpr(vector<Value> expressions, TypeSet types, Cal
 		args.push_back(operand.getConst(expressions));
 	}
 
-	Value result = Operation::evaluateConstExpr(func, std::move(args), types, caller);
+	Value result = Operation::evaluateConstExpr(func, std::move(args), types, caller, signature);
 	if (not signature.empty()) {
 		result.signature = signature;
 	}

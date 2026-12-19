@@ -688,7 +688,7 @@ signature and defer the range check.
 
 An out-of-bounds constant or an extra array index on a scalar produces
 a compiler error. An unresolved receiver produces an internal failure.
-All failures return an empty signature. Scalar bit selection remains pending.
+All failures return an empty signature. For scalars use [digit selection](numeric-inference.md#scalar-digit-selection).
 
 ### Slice an array signature
 

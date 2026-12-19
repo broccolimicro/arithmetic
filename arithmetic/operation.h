@@ -97,6 +97,7 @@ struct Operation {
 
 		INVOKE,
 		SYNC,
+		DIGIT,
 	};
 
 	Operation();
@@ -156,9 +157,9 @@ struct Operation {
 		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges={});
 	void cacheInputs(const vector<Signature> &variables);
 
-	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller());
+	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller(), const Signature &output=Signature(Signature::UNKNOWN));
 	ValRef evaluate(State values, vector<ValRef> expressions, TypeSet types=TypeSet(), Caller caller=Caller()) const;
-	static Value evaluateConstExpr(int func, vector<Value> args, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr());
+	static Value evaluateConstExpr(int func, vector<Value> args, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr(), const Signature &output=Signature(Signature::UNKNOWN));
 	Value evaluateConstExpr(vector<Value> expressions, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr()) const;
 
 	void propagate(State &result, const State &global, vector<ValRef> &expressions, const vector<ValRef> gexpressions, Value v) const;

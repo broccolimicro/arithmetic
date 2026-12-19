@@ -103,13 +103,6 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Use real choice ranges in mixed arithmetic when the consumer grid is provable.
-    A nested choice of 0, 0.125 and 1 needs three binary fractional bits.
-[ ] Revisit shifts for nonbinary encodings and consider reversing the
-    direction for negative counts.
-[ ] Confirm runtime zero-divisor behavior for division and remainder
-    against circuit semantics. See proposals/numeric-operators.md.
-[ ] Define scalar bit selection separately from array indexing and slicing.
 [ ] Migrate the multi-output Bundle grouping in ../flow/flow/synthesize.cpp.
     Operation::ARRAY now requires an explicit element type. See SEMANTICS.
 
@@ -165,6 +158,8 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
     each supported operation. Run the arithmetic suite and verify a real
     sublanguage assignment from substitution through checking, cleanup,
     dispatch and lowering. Include invalid inputs and shared roots.
+    Compare division and remainder by zero against the lowered circuit.
+    Arithmetic diagnoses both and returns X.
 
 Deferred precision and physical representation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

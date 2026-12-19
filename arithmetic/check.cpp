@@ -491,6 +491,14 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	for (const Operand &arg : original.operands) {
 		args.push_back(arg.getSignature(variables, expressions));
 	}
+	if (func == DIGIT and operands.size() == 2 and operands[1].isConst()) {
+		const Value &position = operands[1].cnst;
+		if (position.isValid() and position.type == Value::INT and args[0].hasNumericEncoding()
+				and (position.ival < 0 or position.ival >= args[0].width)) {
+			error("", "digit position out of bounds", __FILE__, __LINE__);
+			return failed;
+		}
+	}
 	NumericContext context{operands, ranges};
 	Signature result = original.inferSignature(std::move(args), types, &context);
 	if (not result.empty() and (func == SHIFT_LEFT or func == SHIFT_RIGHT) and operands[1].isConst()) {
@@ -579,6 +587,7 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 	if (call) {
 		result = foldCheckedCall(curr, result, types, caller, replacements);
 	} else if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
+		curr.signature = result;
 		Value value = foldCheckedConstant(curr, result, types);
 		if (value.isUndef()) {
 			curr = original;

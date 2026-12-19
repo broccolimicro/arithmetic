@@ -884,6 +884,11 @@ Value operator-(Value v) {
 
 // Inverse
 Value inv(Value v) {
+	if (v.isValid() and ((v.type == Value::INT and v.ival == 0)
+			or (v.type == Value::REAL and v.rval == 0.0))) {
+		error("", "attempted to divide by zero", __FILE__, __LINE__);
+		return Value::X(Value::REAL);
+	}
 	const Signature &input = v.signature;
 	if (not v.isValid() or input.kind != Signature::REAL or not input.isConcrete()
 			or not input.hasNumericEncoding() or (v.type != Value::REAL and v.type != Value::INT)) {
@@ -907,12 +912,6 @@ Value inv(Value v) {
 	// Recover the integer index first so decimal inputs such as 0.1 stay exact.
 	long double radix = input.radix;
 	long double spacing = std::pow(radix, output.offset);
-	if (number == 0) {
-		// Combine exponents before scaling so a wide fractional grid can have a finite maximum.
-		long double span = std::pow(radix, (long double)output.width + output.offset);
-		long double limit = output.isSigned ? span / 2 : span;
-		return Value::realOf(limit - (output.isSigned and output.radix % 2 ? spacing / 2 : spacing));
-	}
 	long double index = std::round(number / std::pow(radix, input.offset));
 	long double scale = std::pow(radix, -(long double)input.offset - output.offset);
 	if (index != 0 and std::isfinite(index) and std::isfinite(scale)) {
@@ -977,6 +976,43 @@ Value operator^(Value v0, Value v1) {
 	return Value::X();
 }
 
+Value digit(Value data, Value position) {
+	if (data.isUnstable() or position.isUnstable()) return Value::X(Value::INT);
+	if (data.isNeutral() or position.isNeutral()) return Value::gnd(Value::INT);
+	if (data.isUnknown() or position.isUnknown()) return Value::U(Value::INT);
+	const Signature &sig = data.signature;
+	if (not data.isValid() or not position.isValid() or position.type != Value::INT
+			or not sig.hasNumericEncoding() or position.ival < 0 or position.ival >= sig.width) {
+		return Value::X(Value::INT);
+	}
+
+	// Floor division and a nonnegative remainder read radix-complement digits.
+	int64_t result;
+	if (data.type == Value::INT) {
+		// Whole payloads have zero fractional digits. Keep large integers exact.
+		int64_t exponent = int64_t(sig.offset) + position.ival;
+		if (exponent < 0) return Value::intOf(0);
+		int64_t units = data.ival;
+		while (exponent > 0 and units != 0 and units != -1) {
+			units = units / sig.radix - (units % sig.radix < 0);
+			--exponent;
+		}
+		result = units % sig.radix;
+	} else if (data.type == Value::REAL) {
+		// Recover the stored step count before dropping lower digits.
+		long double units = std::round(data.rval / std::pow((long double)sig.radix, sig.offset));
+		if (not std::isfinite(units)) return Value::X(Value::INT);
+		while (position.ival > 0 and units != 0 and units != -1) {
+			units = std::floor(units / sig.radix);
+			--position.ival;
+		}
+		result = std::fmod(units, sig.radix);
+	} else {
+		return Value::X(Value::INT);
+	}
+	return Value::intOf(result < 0 ? result + sig.radix : result);
+}
+
 static Value shift(Value value, const Value &count, bool left) {
 	if (value.isUnstable() or count.isUnstable()) {
 		return Value::X(value.type);
@@ -998,27 +1034,28 @@ static Value shift(Value value, const Value &count, bool left) {
 		}
 		return left ? Value::intOf(uint64_t(value.ival) << count.ival) : Value::intOf(value.ival >> count.ival);
 	}
-	if (not sig.hasNumericEncoding() or sig.radix != 2) {
+	if (not sig.hasNumericEncoding()) {
 		return Value::X(value.type);
 	}
 
-	// Work in units of the low bit so a fixed-point input can have either payload.
+	// Shift whole stored digits. A decimal payload can lie just below its grid point.
 	long double number = value.type == Value::INT ? (long double)value.ival : value.rval;
-	long double spacing = std::ldexp(1.L, sig.offset);
-	long double units = number / spacing;
+	long double spacing = std::pow((long double)sig.radix, sig.offset);
+	long double units = std::round(number / spacing);
 	if (count.ival >= sig.width) {
 		units = not left and sig.isSigned and number < 0 ? -1 : 0;
 	} else if (left) {
-		long double span = std::ldexp(1.L, sig.width);
-		units = std::fmod(std::ldexp(units, count.ival), span);
+		// Drop the outgoing digits before scaling to avoid a wider intermediate.
+		long double span = std::pow((long double)sig.radix, sig.width - count.ival);
+		units = std::fmod(units, span);
 		if (sig.isSigned and units >= span / 2) {
 			units -= span;
 		} else if (sig.isSigned and units < -span / 2) {
 			units += span;
 		}
+		units *= std::pow((long double)sig.radix, count.ival);
 	} else {
-		// Flooring a negative value replicates the sign bit.
-		units = std::floor(std::ldexp(units, -count.ival));
+		units = std::floor(units / std::pow((long double)sig.radix, count.ival));
 	}
 	long double result = units * spacing;
 	if (result >= -0x1p63L and result < 0x1p63L and result == std::floor(result)
@@ -1128,7 +1165,7 @@ Value operator*(Value v0, Value v1) {
 	return Value::X(v0.type);
 }
 
-static Value fixedQuotient(const Value &a, const Value &b) {
+static Value fixedQuotient(const Value &a, const Value &b, const Signature &result) {
 	long double x = a.type == Value::INT ? (long double)a.ival : a.rval;
 	long double y = b.type == Value::INT ? (long double)b.ival : b.rval;
 	if (y == 0) {
@@ -1157,7 +1194,8 @@ static Value fixedQuotient(const Value &a, const Value &b) {
 	int i, j;
 	long double numerator, denominator;
 	if (not steps(a, x, i, numerator) or not steps(b, y, j, denominator)) return Value::X(Value::REAL);
-	int offset = std::min(i, j);
+	// A selected branch can be coarser than the grid inferred across all branches.
+	int offset = result.hasNumericEncoding() ? result.offset : std::min(i, j);
 	long double spacing = std::pow((long double)radix, offset);
 	int64_t shift = int64_t(i) - j - offset;
 	if (shift >= 0) {
@@ -1173,10 +1211,14 @@ static Value fixedQuotient(const Value &a, const Value &b) {
 }
 
 Value operator/(Value v0, Value v1) {
+	return divide(v0, v1, Signature(Signature::UNKNOWN));
+}
+
+Value divide(Value v0, Value v1, const Signature &result) {
 	bool fixed = (v0.signature.hasNumericEncoding() and v0.signature.kind == Signature::REAL)
 		or (v1.signature.hasNumericEncoding() and v1.signature.kind == Signature::REAL);
 	if (fixed and v0.isValid() and v1.isValid()) {
-		return fixedQuotient(v0, v1);
+		return fixedQuotient(v0, v1, result);
 	}
 	if (fixed) {
 		v0 = realOf(v0);

@@ -13,7 +13,7 @@ and records the inclusive interval `[1000, 2000]`. The flag selects a value
 at runtime. It contributes no width. A nested choice with `-10` extends
 the interval to `[-10, 2000]`. Both choices keep the same type.
 
-A `Range` stores two inclusive integer step counts and one offset.
+A `Range` stores inclusive integer bounds, an offset and a common factor of the possible step counts.
 Multiply each endpoint by `radix^offset` to recover the value. Integers
 use offset zero, so even `INT64_MAX` has exact bounds.
 
@@ -61,11 +61,13 @@ Use an explicit cast to choose where to round. This policy cannot recover
 source digits already lost during parsing or folding.
 
 The checker requires a cast when it cannot establish bounds and spacing.
-Integer choices use unit spacing. Mixed arithmetic still requires a cast
-for a choice between distinct real values. Its decimal grid can be finer
-than any grid the individual values need in the consumer's radix. The current
-implementation also requires the scaled real literal to fit a signed
-64-bit step count. Signature-only inference has no values or ranges and
+Integer choices use unit spacing. For real choices the checker aligns
+branch step counts and takes their greatest common divisor. For example,
+0, 0.125 and 1 give 0, 125 and 1000 thousandths. Dividing by 125 gives
+0, 1 and 8 eighths, so a binary consumer needs three fractional bits.
+Replacing 0.125 with 0.1 leaves the endpoints unchanged but requires a
+cast for binary arithmetic. A decimal consumer can use either choice.
+Scaled bounds must fit signed 64-bit step counts. Signature-only inference has no values or ranges and
 cannot size mixed operands.
 
 
@@ -97,7 +99,7 @@ magnitude and is strictly less than the divisor magnitude. Use the smaller
 input width after allowing a sign digit for an unsigned divisor when the
 dividend is signed.
 
-The checker rejects known zero divisors. A runtime zero divisor currently
+The checker rejects known zero divisors. A runtime zero divisor
 reports an error and returns an unstable value for both operations.
 
 ## Fixed-point inverse
@@ -159,20 +161,8 @@ binary offset adjustment here would round the reciprocal of 499 to zero.
 
 ### Zero input
 
-The checker rejects a known zero. At runtime, zero produces the maximum
-of the reflected encoding. For signed binary `fixed<8,-2>`, this is
-255/32. The largest positive reciprocal from a nonzero input is 4.
-
-In output steps, the maximum is strictly above every positive reciprocal.
-
-| Input | Largest positive reciprocal in steps | Maximum output index |
-| --- | --- | --- |
-| Unsigned | `r^w` | `r^(w+1) - 1` |
-| Signed binary, width at least two | `2^(w-1)` | `2^w - 1` |
-| Signed, radix at least three | `r^w` | `ceil(r^(w+1) / 2) - 1` |
-
-A one-bit signed binary input has no positive value. Its only nonzero
-input produces a negative reciprocal, leaving the positive maximum free.
+The checker rejects a known zero. At runtime, either sign of zero reports
+division by zero and produces X with the checked reciprocal signature.
 
 ## Why the carry matters
 
@@ -299,19 +289,36 @@ kind. Mixing unconstrained integers and reals requires an explicit cast.
 A runtime condition in `flag ? 1 : 2` leaves the result an unconstrained
 integer. It does not make the expression constant.
 
+## Scalar digit selection
+
+Use `digit(value, position)` to read one digit of a concrete integer or
+fixed-point scalar. Position zero reads the least significant stored digit.
+The result is a read-only unsigned integer of width one and offset zero
+in the input radix. Even in binary the result is numeric.
+
+For a three-digit decimal encoding with offset −1, 12.3 occupies 123
+steps. Positions 0, 1 and 2 return 3, 2 and 1. The signed value −12.3
+uses radix complement and occupies the stored pattern 877. Its digits
+are 7, 7 and 8 in the same order.
+
+The position may be any scalar integer. Known positions outside the
+stored width fail checking. A runtime position outside that width produces X.
+
 ## Shifts
 
-A bitwise shift preserves the left operand's encoding. That operand must
-be a concrete binary integer or fixed-point scalar. Cast a literal first
-to specify its width. The count can be a literal or a runtime integer
-scalar. A signed right shift fills
-with the sign bit. Other shifts fill with zeros. A count at least as large
-as the width fills the entire result. Reject a known negative count at
-compile time. A negative count encountered at runtime produces X.
+A shift moves digits in the radix of a concrete integer or fixed-point
+scalar. The encoding stays unchanged. Cast a literal first to specify it.
+Left shifts multiply by a radix power and wrap to the original width.
+Right shifts divide by that power and floor to the original grid.
 
-The least significant bit has value `2^offset`. For example, shifting
-`−1.5` right once on a signed grid with half steps gives `−1.0`. Shifting
-out every bit of that negative value leaves `−0.5`, the all-ones pattern.
+For example, shifting 12.3 left once in three decimal digits with offset
+−1 gives 23.0. Shifting −1.1 right once on that grid gives −0.2.
+In binary, shifting −1.5 right once on a signed grid with half steps gives
+−1.0. A count at least as large as the width gives zero except for a
+negative signed right shift, which gives one negative step.
+
+The count must be a scalar integer. Reject a known negative count at
+compile time. A negative count encountered at runtime produces X.
 
 Constant and variable counts must agree. For `uint<8> x = 200` and `n = 1`:
 

@@ -143,6 +143,28 @@ bool numericScalar(const Signature &sig) {
 	return sig.isScalar() and sig.isNumeric();
 }
 
+Signature inv(Signature receiver) {
+	if (not receiver.isConcrete() or not receiver.isScalar() or receiver.kind != Signature::REAL) {
+		error("", "inverse requires a concrete fixed-point scalar", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (not receiver.hasNumericEncoding()) {
+		internal("", "missing fixed-point encoding for inverse", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	// Reflect the grid across the radix point and leave room for the largest reciprocal.
+	int64_t offset = (receiver.isSigned and receiver.radix == 2 ? 1LL : 0LL) - receiver.width - receiver.offset;
+	if (receiver.width == std::numeric_limits<int>::max() or offset < std::numeric_limits<int>::min()
+			or offset > std::numeric_limits<int>::max()) {
+		error("", "inverse result encoding exceeds the supported range", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	receiver.width++;
+	receiver.offset = int(offset);
+	receiver.id = -1;
+	return receiver;
+}
+
 Signature negation(Signature receiver) {
 	if (receiver.empty()) {
 		internal("", "unresolved negation operand", __FILE__, __LINE__);

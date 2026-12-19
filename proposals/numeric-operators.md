@@ -23,9 +23,8 @@ against circuit semantics before adopting instability as the result.
 
 ### Fixed-point inverse
 
-Widen the result by one radix digit. Keep the input radix and signedness.
-Choose the finest output spacing that accommodates the largest reciprocal
-magnitude on both sides of zero. Floor inexact reciprocals to that grid.
+[Inference](../docs/numeric-inference.md#fixed-point-inverse) already selects the grid.
+Both evaluators still need to floor inexact reciprocals to that grid.
 Every representable nonzero input then has a nonzero result.
 
 The input encoding determines the output grid. Flooring is part of

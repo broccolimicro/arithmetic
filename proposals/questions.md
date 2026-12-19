@@ -59,7 +59,7 @@ and [substitution guide](../docs/expressions.md#transform-an-expression).
 **3.1 Which inputs should checked `isTrue(x)` accept?**
 
 **Decided.** Accept scalar Boolean and wire inputs only. Numeric inputs
-require an explicit comparison or conversion. See [guards](guards.md#truthiness).
+require an explicit comparison or conversion. See [checked predicates](../docs/decisions.md#literal-kinds-and-predicates).
 
 **3.2 Should truthiness select the output encoding like `isValid(x)`?**
 

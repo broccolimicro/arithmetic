@@ -49,6 +49,7 @@ Signature ident(Signature receiver);
 
 // Validity of a data value has a scalar wire signature.
 Signature isValid(Signature receiver, TypeSet types);
+Signature isTrue(Signature receiver, TypeSet types);
 
 // Wire negation inverts the operand's validity.
 Signature wireNot(Signature receiver, TypeSet types);

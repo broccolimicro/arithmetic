@@ -151,12 +151,6 @@ T15  arithmetic/check.cpp, resolved function input and output signatures
      Specialized inputs and outputs must be concrete. Keep open literal arguments distinct from declared inputs
      and outputs. See docs/decisions.md and TODO 4.4.
 
-T16  arithmetic/check.cpp and arithmetic/operation.cpp, known zero divisor
-     Check (flag ? 1 : 2) / 0 or (flag ? 1 : 2) % 0 with runtime Boolean
-     flag. Both inputs have unconstrained INTEGER signatures. The type
-     check tests kinds and arity, and folding needs two constants. The
-     known zero thus escapes the diagnostic required during checking.
-
 Open questions and incomplete features
 ---------------------------------------
 

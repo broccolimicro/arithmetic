@@ -4,7 +4,17 @@ The checker infers intermediate widths before it knows the destination.
 It implements negation, addition, subtraction and multiplication on
 concrete operands of one radix. It also handles [unconstrained arithmetic](type-checker.md#inferring-one-operation).
 For inputs the checker cannot yet handle, see [mixed literal ranges](../proposals/numeric-folding.md)
-and [concrete division and inverse](../proposals/numeric-operators.md).
+and [concrete division and remainder](../proposals/numeric-operators.md).
+
+## Fixed-point inverse
+
+For an input of width `w` and offset `o`, `inv(x)` requests width `w + 1`
+in the input family, preserving radix and signedness. The offset is
+`1 - w - o` for signed binary and `-w - o` otherwise. For example,
+signed binary `fixed<8,-2>` yields `fixed<9,-5>`.
+
+Only the result encoding is inferred. Folding and runtime evaluation
+still compute a floating-point reciprocal without [flooring it to the grid](../proposals/numeric-operators.md#fixed-point-inverse).
 
 ## Why the carry matters
 

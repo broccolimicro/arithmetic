@@ -170,8 +170,8 @@ onto each temporary argument before dispatch.
 | [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
-**Limits.** Graph checking still lacks concrete division and remainder, truthiness,
-inverse and tuple results. Unsupported operations
+**Limits.** Graph checking still lacks concrete division, concrete remainder
+and tuple results. Unsupported operations
 report internal failures. See [numeric extensions](../proposals/numeric-operators.md) for
 the agreed division and inverse rules and [TODO](../TODO) for remaining work.
 
@@ -187,6 +187,7 @@ because a bare `{}` can select the static overload's integer parameter.
 | Operation | Operand count | Result |
 | --- | --- | --- |
 | `IDENTITY` | One | The complete input signature |
+| `TRUTHINESS` | One scalar Boolean or wire | Scalar wire using the same encoding rule as `VALIDITY` |
 | `VALIDITY`, `WIRE_NOT` | One | Scalar wire |
 | `WIRE_AND`, `WIRE_OR`, `WIRE_XOR` | One or more | Scalar wire |
 | `BOOLEAN_NOT` | One | Scalar Boolean |
@@ -194,6 +195,7 @@ because a bare `{}` can select the static overload's integer parameter.
 | `EQUAL`, `NOT_EQUAL` | Two compatible data operands | Unconstrained `BOOL` for two unconstrained operands, registered `bool` otherwise |
 | `LESS`, `LESS_EQUAL`, `GREATER`, `GREATER_EQUAL` | Two compatible numeric scalars | Unconstrained `BOOL` for two unconstrained inputs, registered `bool` otherwise |
 | `NEGATIVE` (sign test) | One integer or real scalar | Unconstrained `BOOL` for an unconstrained input, registered `bool` otherwise |
+| `INVERSE` | One concrete fixed-point scalar | [Reflected grid](numeric-inference.md#fixed-point-inverse) with one extra digit |
 | `NEGATION` | One numeric scalar | Preserve the unconstrained kind or infer a [signed encoding](numeric-inference.md#negation) |
 | `ADD` | One or more numeric scalars, all concrete with one radix or all unconstrained with one kind | [Width for the whole sum](numeric-inference.md#addition) or the common unconstrained kind |
 | `SUBTRACT` | Same inputs as `ADD` | [Signed difference](numeric-inference.md#subtraction) for multiple concrete inputs, input signature for one input, or the common unconstrained kind |
@@ -313,9 +315,9 @@ For both `T<1 + 2.5>` and `T<2.5 + 1>`, ordinary `tidy()` leaves the
 mixed pair in place. The checker reports the error before registry lookup,
 whether or not cleanup has run.
 
-A [known zero divisor](decisions.md#arithmetic) requires a compiler error.
-Folding catches zero when both inputs are constant. A runtime dividend
-can bypass this check (T16 in [BUGS](../BUGS)).
+The checker rejects a [known zero divisor](decisions.md#arithmetic) in
+division, remainder and inverse after remapping folded operands.
+The dividend can still depend on runtime data.
 
 **Temporary precision limit.** Checked folding uses the existing
 `int64_t` and `double` payloads. Integer overflow, division by zero and

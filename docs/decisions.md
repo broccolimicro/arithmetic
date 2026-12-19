@@ -344,8 +344,8 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - Wire NOT on data means `~isValid(x)`.
 - Gates and comparisons return an unconstrained result when all inputs are unconstrained.
 - A concrete input gives a gate or comparison its registered scalar result type.
-- **Pending** Checked `isTrue` accepts only scalar Boolean and wire inputs.
-- **Pending** Checked `isTrue` uses the same wire result rule as `isValid`.
+- Checked `isTrue` accepts only scalar Boolean and wire inputs.
+- Checked `isTrue` uses the same wire result rule as `isValid`.
 
 ### Equality, ordering and selection
 
@@ -429,16 +429,16 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - **Pending** Integer remainder magnitude is less than the divisor magnitude.
 - A known zero divisor is a compiler error.
 
-### Fixed-point inverse · Pending
+### Fixed-point inverse
 
 - The input encoding alone determines the reciprocal grid.
 - Preserve the input radix and signedness.
 - Increase the width by one radix digit.
 - For signed binary inputs use output offset `1 − width − offset`.
 - For all other fixed-point inputs use output offset `−width − offset`.
-- Floor an inexact reciprocal inside `INVERSE` without inserting a cast.
-- Every representable nonzero input must yield a nonzero reciprocal.
-- Rewrites must preserve the reciprocal's rounding point.
+- **Pending** Floor an inexact reciprocal inside `INVERSE` without inserting a cast.
+- **Pending** Every representable nonzero input must yield a nonzero reciprocal.
+- **Pending** Rewrites must preserve the reciprocal's rounding point.
 
 ### Bitwise shifts
 

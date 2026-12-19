@@ -44,7 +44,7 @@ registry and caller. Follow a specific decision through the compiler below.
 
 The [coverage table](type-checker.md#operation-coverage) describes what
 works today. [Proposals](../proposals/README.md) collect agreed designs awaiting
-implementation, including [fixed-point inverse](../proposals/numeric-operators.md#fixed-point-inverse),
+implementation, including [fixed-point inverse rounding](../proposals/numeric-operators.md#fixed-point-inverse),
 and questions still under discussion.
 
 ## Maintain the library

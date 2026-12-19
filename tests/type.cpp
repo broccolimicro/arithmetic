@@ -17,6 +17,27 @@ TEST_F(ArithmeticType, ValidityAndWireNotProduceOneWire) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, TruthinessChecksInputsBeforeFolding) {
+	for (Value input : {Value::boolOf(false), Value::boolOf(true), Value::vdd(), Value::gnd(), Value::U(), Value::X()}) {
+		Expression folded = isTrue(Expression(input));
+		EXPECT_TRUE(checkTypes(folded, {}) == Signature(Signature::WIRE));
+		ASSERT_TRUE(folded.top.isConst());
+		EXPECT_TRUE(sameData(folded.top.cnst, isTrue(input)));
+
+		Expression dynamic = isTrue(Expression::varOf(0));
+		Signature source = input.type == Value::BOOL ? Signature(Signature::BOOL, boolId) : Signature(Signature::WIRE, wireId);
+		EXPECT_TRUE(checkTypes(dynamic, {source}, *this) == Signature(Signature::WIRE, wireId));
+		EXPECT_TRUE(sameData(evaluate(dynamic, dynamic.top, State(0, input)).val, folded.top.cnst));
+	}
+	for (Signature bad : {Signature(Signature::INTEGER), Signature(Signature::REAL), Signature(Signature::TYPE, 1),
+			Signature(Signature::TERM, 2), Signature(Signature::BOOL, boolId, {1}), Signature(Signature::WIRE, wireId, {0})}) {
+		expectFailure(Operation::getSignature(Operation::TRUTHINESS, {bad}, *this), true);
+	}
+	Expression number = isTrue(Expression::intOf(1));
+	expectFailure(checkTypes(number, {}, *this), true);
+	expectFailure(Operation::getSignature(Operation::TRUTHINESS, {}, *this), false);
+}
+
 using Gate = Signature (*)(vector<Signature>, TypeSet);
 const Gate wireGates[] = {wireAnd, wireOr, wireXor};
 const Gate booleanGates[] = {booleanAnd, booleanOr, booleanXor};

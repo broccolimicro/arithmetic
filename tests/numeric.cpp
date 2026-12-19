@@ -702,6 +702,61 @@ TEST_F(ArithmeticRegistry, MultiplicationChecksEncodingLimitsBeforeLookup) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, KnownZeroDivisorRejectsDynamicDividend) {
+	Expression dividend(Operation::TERNARY, vector<Operand>{Operand::varOf(0), Operand::intOf(1), Operand::intOf(2)});
+	Signature flag(Signature::BOOL, boolId);
+	for (auto op : {Operation::INTDIV, Operation::INTMOD}) {
+		for (Expression zero : {Expression::intOf(0), Expression::intOf(3) - Expression::intOf(3)}) {
+			Expression expr(op, vector<Expression>{dividend, zero});
+			expectFailure(checkTypes(expr, {flag}, *this), true);
+		}
+		Expression ok(op, vector<Expression>{dividend, Expression::intOf(2)});
+		EXPECT_TRUE(checkTypes(ok, {flag}, *this) == Signature(Signature::INTEGER));
+	}
+	Expression real(Operation::TERNARY, vector<Operand>{Operand::varOf(0), Operand::realOf(1), Operand::realOf(2)});
+	Expression bad = real / Expression::realOf(-0.0);
+	expectFailure(checkTypes(bad, {flag}, *this), true);
+}
+
+TEST_F(ArithmeticRegistry, InverseReflectsFixedPointGrid) {
+	for (int radix : {2, 3, 10}) {
+		for (bool sign : {false, true}) {
+			for (int width : {1, 8}) {
+				Signature input = numeric(Signature::REAL, width, -2, radix, sign, 17);
+				Expression expr = inv(Expression::varOf(0));
+				Signature result = checkTypes(expr, {input}, *this);
+				ASSERT_TRUE(result.isConcrete());
+				EXPECT_EQ(result.kind, Signature::REAL);
+				EXPECT_EQ(result.width, width + 1);
+				EXPECT_EQ(result.offset, (sign and radix == 2 ? 3 : 2) - width);
+				EXPECT_EQ(result.radix, radix);
+				EXPECT_EQ(result.isSigned, sign);
+				ASSERT_FALSE(requests.empty());
+				EXPECT_EQ(requests.back().first, input.id);
+				EXPECT_TRUE(checkTypes(expr, {input}, *this) == result);
+				ASSERT_TRUE(expr.top.isExpr());
+				EXPECT_EQ(expr.getExpr(expr.top.index)->func, Operation::INVERSE);
+			}
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, InverseRejectsInvalidEncodingsAndZero) {
+	for (Signature bad : {Signature(Signature::REAL), numeric(Signature::INTEGER, 8), Signature(Signature::BOOL, 1),
+			Signature(Signature::REAL, 1, {2}), numeric(Signature::REAL, std::numeric_limits<int>::max()),
+			numeric(Signature::REAL, 8, std::numeric_limits<int>::max())}) {
+		expectFailure(Operation::getSignature(Operation::INVERSE, {bad}, *this), true);
+	}
+	expectFailure(Operation::getSignature(Operation::INVERSE, {}, *this), false);
+	expectFailure(Operation::getSignature(Operation::INVERSE, {Signature(Signature::REAL, 1)}, *this), false);
+	Value zero = Value::realOf(0);
+	zero.signature = numeric(Signature::REAL, 8, -2);
+	Expression expr = inv(Expression(zero));
+	expectFailure(checkTypes(expr, {}, *this), true);
+	EXPECT_TRUE(requests.empty());
+}
+
 struct NumericRegistry : BooleanTyping {
 	Signature resolveNumeric(int typeId, Signature encoding) const {
 		EXPECT_EQ(encoding.id, -1);

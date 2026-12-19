@@ -200,6 +200,7 @@ Value operator>>(Value v0, Value v1);
 Value operator+(Value v0, Value v1);
 Value operator-(Value v0, Value v1);
 Value operator*(Value v0, Value v1);
+Value divide(Value v0, Value v1, const Signature &result);
 Value operator/(Value v0, Value v1);
 Value operator%(Value v0, Value v1);
 
@@ -218,6 +219,7 @@ Value operator|(Value v0, Value v1);
 
 // typecast operators
 Value stringOf(Value v);
+Value digit(Value data, Value position);
 Value sync(Value data, Value dependency);
 Value wireOf(Value v); // compute validity
 Value boolOf(Value v); // compute truthiness

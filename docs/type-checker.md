@@ -161,7 +161,8 @@ onto each temporary argument before dispatch.
 | --- | --- |
 | Literals, resolved named values and variables | Read a stored signature, infer a scalar kind or look up a UID. |
 | Identity, gates, comparisons and arithmetic | Apply the [operator rules](#inferring-one-operation) below. |
-| [Shifts](numeric-inference.md#shifts) | Preserve the concrete binary input encoding. Require a scalar integer count and reject known negative counts after folding. |
+| [Digit selection](numeric-inference.md#scalar-digit-selection) | Check the numeric encoding, integer position and known bounds. Resolve one unsigned digit in the input radix. |
+| [Shifts](numeric-inference.md#shifts) | Preserve the concrete numeric input encoding. Require a scalar integer count and reject known negative counts after folding. |
 | [Ternary selection](types.md#infer-a-ternary-result) | Require a scalar Boolean condition and check both branches before folding. |
 | [Member](types.md#resolve-a-member-of-a-known-type) | Resolve the label in the receiver's layout and cache its position. |
 | [Named structure](types.md#construct-a-named-structure) | Resolve the type, check arity and bind fields in declaration order. |

@@ -101,6 +101,7 @@ void Operation::loadOperators() {
 
 		const uint8_t reductionFlags = Operator::COMMUTATIVE | Operator::ASSOCIATIVE | Operator::REFLEXIVE;
 
+		set(OpType::DIGIT, Operator("digit(", "", ",", ")", Operator::STRUCTURED));
 		set(OpType::SYNC, Operator("sync(", "", ",", ")", Operator::STRUCTURED));
 		set(OpType::VALIDITY, Operator("valid(", "", "", ")"));
 		set(OpType::WIRE_NOT, Operator("~", "", "", ""));
@@ -184,6 +185,8 @@ void Operation::loadOperators() {
 		result = Type(1.0/args[0].coeff, args[0].width, args[0].delay + args[0].width);
 		cost = args[0].width*args[0].width;
 		return {result, cost};
+	} else if (func == Operation::DIGIT) {
+		return {Type(1.0, 1.0, max(args[0].delay, args[1].delay) + args[1].width), args[0].width};
 	} else if (func == Operation::SYNC) {
 		result = args[0];
 		result.delay = max(result.delay, args[1].delay) + 1.0;
@@ -510,6 +513,26 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types, const
 		return isTrue(args.front(), types);
 	case INVERSE:
 		return resolveNumeric(arithmetic::inv(args.front()), args, types);
+	case DIGIT: {
+		if (args.size() != 2) {
+			internal("", "digit expects two operands", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (not args[0].isConcrete() or not args[0].isScalar() or not args[0].hasNumericEncoding()) {
+			error("", "digit requires a scalar with a concrete numeric encoding", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if (args[1].kind != Signature::INTEGER or not args[1].isScalar()) {
+			error("", "digit position must be a scalar integer", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		Signature result(Signature::INTEGER);
+		result.width = 1;
+		result.offset = 0;
+		result.radix = args[0].radix;
+		result.isSigned = false;
+		return resolveNumeric(result, args, types);
+	}
 	case SYNC:
 		if (args.size() != 2) {
 			internal("", "sync expects two operands", __FILE__, __LINE__);
@@ -571,8 +594,8 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types, const
 		if (args.size() != 2) {
 			internal("", "shift expects two operands", __FILE__, __LINE__);
 		} else if (not args[0].isConcrete() or not args[0].isScalar()
-				or not args[0].hasNumericEncoding() or args[0].radix != 2) {
-			error("", "shift requires a scalar with a concrete binary encoding", __FILE__, __LINE__);
+				or not args[0].hasNumericEncoding()) {
+			error("", "shift requires a scalar with a concrete numeric encoding", __FILE__, __LINE__);
 		} else if (args[1].kind != Signature::INTEGER or not args[1].isScalar()) {
 			error("", "shift count must be a scalar integer", __FILE__, __LINE__);
 		} else {

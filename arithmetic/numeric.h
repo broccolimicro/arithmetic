@@ -13,6 +13,8 @@ struct Range {
 	int64_t lower = 1;
 	int64_t upper = 0;
 	int offset = 0;
+	// Common factor of all possible step counts, including interior choices.
+	uint64_t divisor = 1;
 
 	bool known() const;
 	static Range decimal(double value);

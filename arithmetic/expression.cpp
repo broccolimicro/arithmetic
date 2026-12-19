@@ -479,6 +479,10 @@ ostream &operator<<(ostream &os, Expression e) {
 Expression operator~(Expression e)  { return e.push(Operation::WIRE_NOT,    {e.top}); }
 Expression operator-(Expression e)  { return e.push(Operation::NEGATION,    {e.top}); }
 Expression ident(Expression e)      { return e.push(Operation::IDENTITY,    {e.top}); }
+Expression digit(Expression data, Expression position) {
+	return data.push(Operation::DIGIT, {data.top, data.append(position)});
+}
+
 Expression sync(Expression data, Expression dependency) {
 	return data.push(Operation::SYNC, {data.top, data.append(dependency)});
 }

@@ -431,6 +431,7 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - An unconstrained real requires a concrete fixed-point peer in mixed arithmetic.
 - Integer literals use offset zero.
 - Real literals use the fewest fractional digits that exactly represent the decimal in the concrete radix.
+- A real choice needs a grid that exactly represents every possible branch in the consumer’s radix.
 - Mixed sums and differences use literal endpoints directly.
 - Products, quotients and remainders use the smallest positive input width covering each open range on its grid.
 - Require a cast if mixed arithmetic cannot infer a sufficient finite encoding.
@@ -459,11 +460,12 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - Size a quotient over the possible nonzero divisors.
 - Integer remainder magnitude is less than the divisor magnitude.
 - A known zero divisor is a compiler error.
+- Runtime division or remainder by zero reports an error and produces X.
 
 ### Fixed-point inverse
 
 - The input encoding alone determines the reciprocal grid.
-- A runtime zero input to fixed-point `INVERSE` produces the maximum value of the reflected output encoding.
+- A runtime zero input to `INVERSE` reports division by zero and produces X.
 - Preserve the input radix and signedness.
 - Increase the width by one radix digit.
 - For signed binary inputs use output offset `1 − width − offset`.
@@ -472,14 +474,24 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - Every representable nonzero input must yield a nonzero reciprocal.
 - **Pending** Rewrites must preserve the reciprocal's rounding point.
 
-### Bitwise shifts
+### Scalar digit selection
 
-- The left operand must be a concrete binary integer or fixed-point scalar.
-- A shift preserves the left operand's encoding and discards bits outside its width.
-- Widen before shifting to retain high bits.
+- `digit(value, position)` reads one stored radix digit of a concrete integer or fixed-point scalar.
+- Position zero selects the least significant stored digit.
+- Signed values expose their radix-complement digits.
+- A digit position must be a scalar integer in the range [0, width).
+- A known out-of-bounds digit position is a compiler error.
+- An out-of-bounds runtime digit position produces X.
+- Digit selection returns a read-only unsigned integer of width one and offset zero in the input radix.
+
+### Radix shifts
+
+- The left operand must be a concrete integer or fixed-point scalar.
+- A shift preserves the left operand's encoding and discards digits outside its width.
+- Widen before shifting to retain high digits.
 - A shift count must be a scalar integer.
-- Constant and runtime counts use the same bitwise semantics.
-- Signed right shifts fill with the sign bit.
+- Constant and runtime counts both shift by digits of the left operand’s radix.
+- Right shifts divide by the radix power and floor to the input grid.
 - All other shifts fill with zeros.
 - A count at least as large as the width fills the entire result.
 - A known negative count is a compiler error.

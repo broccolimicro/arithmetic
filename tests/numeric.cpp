@@ -2,6 +2,80 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, DigitReadsStoredDigitsWithoutForwardingReferences) {
+	Signature count = numeric(Signature::INTEGER, 8, 0, 2, true, 9);
+	auto check = [&](Signature sig, Value data, int position, int expected) {
+		data.signature = sig;
+		Expression folded = digit(Expression(data), Expression::intOf(position));
+		Signature output = checkTypes(folded, {}, *this);
+		ASSERT_TRUE(output.isConcrete());
+		EXPECT_EQ(output.kind, Signature::INTEGER);
+		EXPECT_EQ(output.width, 1);
+		EXPECT_EQ(output.offset, 0);
+		EXPECT_EQ(output.radix, sig.radix);
+		EXPECT_FALSE(output.isSigned);
+		EXPECT_EQ(requests.back().first, sig.id);
+		ASSERT_TRUE(folded.top.isConst());
+		EXPECT_TRUE(sameData(folded.top.cnst, Value::intOf(expected)));
+		Expression dynamic = digit(Expression::varOf(0), Expression::varOf(1));
+		ASSERT_TRUE(checkTypes(dynamic, {sig, count}, *this) == output);
+		data.signature = Signature(Signature::UNKNOWN);
+		State state(0, data);
+		state.push_back(Value::intOf(position));
+		auto result = evaluate(dynamic, dynamic.top, state);
+		EXPECT_TRUE(result.ref.isUndef());
+		EXPECT_TRUE(areSame(result.val, folded.top.cnst));
+		for (int i : {-1, sig.width}) {
+			state.values[1] = Value::intOf(i);
+			EXPECT_TRUE(evaluate(dynamic, dynamic.top, state).val.isUnstable());
+		}
+		for (Value v : {Value::gnd(Value::INT), Value::U(Value::INT), Value::X(Value::INT)}) {
+			state.values[1] = v;
+			EXPECT_EQ(evaluate(dynamic, dynamic.top, state).val.state, v.state);
+			state.values[1] = Value::intOf(position);
+			state.values[0] = v;
+			EXPECT_EQ(evaluate(dynamic, dynamic.top, state).val.state, v.state);
+			state.values[0] = data;
+		}
+	};
+	Signature fixed = numeric(Signature::REAL, 4, -1, 2, true, 7);
+	check(fixed, -1.5, 0, 1);
+	check(fixed, -1.5, 1, 0);
+	check(fixed, -1.5, 3, 1);
+	check(fixed, 2, 2, 1);
+	check(numeric(Signature::INTEGER, 64, 0, 2, true, 8), INT64_MIN, 63, 1);
+	Signature decimal = numeric(Signature::REAL, 3, -1, 10, true, 10);
+	check(decimal, 12.3, 0, 3);
+	check(decimal, 12.3, 1, 2);
+	check(decimal, 12.3, 2, 1);
+	// -123 steps are stored as 877 in three decimal digits.
+	check(decimal, -12.3, 0, 7);
+	check(decimal, -12.3, 1, 7);
+	check(decimal, -12.3, 2, 8);
+	check(decimal, -2, 0, 0);
+	check(decimal, -2, 1, 8);
+	check(numeric(Signature::INTEGER, 3, 0, 3, true, 11), -5, 1, 1);
+	check(numeric(Signature::REAL, 2, 1, 10, false, 12), 370, 0, 7);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, DigitRejectsInvalidEncodingsAndFoldedPositions) {
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Signature integer(Signature::INTEGER);
+	Signature array = byte;
+	array.bounds = {2};
+	for (auto bad : {integer, array, numeric(Signature::REAL, 8, -1, 1), Signature(Signature::BOOL, boolId)}) {
+		expectFailure(Operation::getSignature(Operation::DIGIT, {bad, integer}, *this), true);
+	}
+	for (auto bad : {array, Signature(Signature::REAL), Signature(Signature::BOOL)}) {
+		expectFailure(Operation::getSignature(Operation::DIGIT, {byte, bad}, *this), true);
+	}
+	for (int i : {-1, 8}) {
+		auto expr = digit(Expression::varOf(0), Expression::intOf(i-1) + Expression::intOf(1));
+		expectFailure(checkTypes(expr, {byte}, *this), true);
+	}
+}
+
 TEST_F(ArithmeticRegistry, ShiftsObserveTheEncodingBeforeTheShift) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature wide = numeric(Signature::INTEGER, 9, 0, 2, false, 2);
@@ -72,6 +146,17 @@ TEST_F(ArithmeticRegistry, ShiftsFoldAndEvaluateOnTheSameGrid) {
 	check(Operation::SHIFT_RIGHT, fixed, 3, 1, 1.5);
 	check(Operation::SHIFT_RIGHT, fixed, -1.5, 1, -1.0);
 	check(Operation::SHIFT_RIGHT, fixed, -1.5, 99, -0.5);
+	Signature decimal = numeric(Signature::REAL, 3, -1, 10, true, 4);
+	check(Operation::SHIFT_LEFT, decimal, 12.3, 1, 23.0);
+	check(Operation::SHIFT_LEFT, decimal, 4.9, 1, 49.0);
+	check(Operation::SHIFT_LEFT, decimal, 5.0, 1, -50.0);
+	check(Operation::SHIFT_RIGHT, decimal, -1.1, 1, -0.2);
+	check(Operation::SHIFT_RIGHT, decimal, 0.3, 0, 0.3);
+	check(Operation::SHIFT_RIGHT, decimal, -0.1, 3, -0.1);
+	Signature ternary = numeric(Signature::INTEGER, 3, 0, 3, true, 5);
+	check(Operation::SHIFT_LEFT, ternary, 5, 1, -12);
+	check(Operation::SHIFT_RIGHT, ternary, -5, 1, -2);
+	check(Operation::SHIFT_LEFT, ternary, -5, 3, 0);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -82,7 +167,7 @@ TEST_F(BooleanTyping, ShiftsRejectInvalidOperandsAndFoldedNegativeCounts) {
 	array.bounds = {2};
 	for (int op : {Operation::SHIFT_LEFT, Operation::SHIFT_RIGHT}) {
 		expectFailure(Operation::getSignature(op, {byte}), false);
-		for (auto bad : {integer, array, Signature(Signature::INTEGER, 1), numeric(Signature::REAL, 8, -1, 10)}) {
+		for (auto bad : {integer, array, Signature(Signature::INTEGER, 1), numeric(Signature::REAL, 8, -1, 1)}) {
 			expectFailure(Operation::getSignature(op, {bad, integer}), true);
 		}
 		for (auto bad : {array, Signature(Signature::REAL), Signature(Signature::BOOL)}) {
@@ -285,6 +370,58 @@ TEST_F(ArithmeticRegistry, MixedFixedPointUsesFiniteDecimalGrids) {
 	}
 	Expression sum = Expression::varOf(0) + Expression::realOf(1.0);
 	expectFailure(checkTypes(sum, {numeric(Signature::INTEGER, 8)}, *this), true);
+}
+
+TEST_F(ArithmeticRegistry, MixedRealChoicesKeepInteriorPrecisionAtEachUse) {
+	Signature binary = numeric(Signature::REAL, 8, 0, 2, false, 7);
+	Signature decimal = numeric(Signature::REAL, 8, 0, 10, false, 8);
+	Signature flag(Signature::BOOL, boolId);
+	SimpleOperationSet ops;
+	auto inner = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), 0.0, 0.125}));
+	auto choice = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(1), inner, 1.0}));
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::ADD, {Operand::varOf(2), choice})),
+		ops.pushExpr(Operation(Operation::ADD, {choice, Operand::varOf(3)})), choice};
+	for (int pass = 0; pass < 2; ++pass) {
+		auto types = checkTypes(ops, roots, {flag, flag, binary, decimal}, *this);
+		EXPECT_TRUE(types[2].isUnconstrained());
+		State state(0, Value::boolOf(false));
+		state.push_back(Value::boolOf(true));
+		state.push_back(Value::realOf(3));
+		state.push_back(Value::realOf(3));
+		for (int i : {0, 1}) {
+			EXPECT_EQ(types[i].radix, i ? 10 : 2);
+			EXPECT_EQ(types[i].offset, -3);
+			EXPECT_EQ(types[i].width, 12);
+			EXPECT_DOUBLE_EQ(evaluate(ops, roots[i], state).val.rval, 3.125);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+
+	SimpleOperationSet invalid;
+	inner = invalid.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), 0.0, 0.1}));
+	choice = invalid.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(1), inner, 1.0}));
+	roots = {invalid.pushExpr(Operation(Operation::ADD, {Operand::varOf(2), choice}))};
+	expectFailure(checkTypes(invalid, roots, {flag, flag, binary}, *this)[0], true);
+}
+
+TEST_F(ArithmeticRegistry, MixedDivisionRoundsOnTheGridOfAllBranches) {
+	SimpleOperationSet ops;
+	auto choice = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), 1.0, 0.125}));
+	Operand x = Operand::varOf(1);
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::INTDIV, {choice, x})),
+		ops.pushExpr(Operation(Operation::INTDIV, {x, choice}))};
+	Signature flag(Signature::BOOL, boolId);
+	Signature fixed = numeric(Signature::REAL, 8, 0, 2, false, 7);
+	auto types = checkTypes(ops, roots, {flag, fixed}, *this);
+	for (auto &type : types) ASSERT_EQ(type.offset, -3);
+	State state(0, Value::boolOf(true));
+	state.push_back(Value::realOf(3));
+	EXPECT_DOUBLE_EQ(evaluate(ops, roots[0], state).val.rval, 0.25);
+	EXPECT_DOUBLE_EQ(evaluate(ops, roots[1], state).val.rval, 3);
+	state.values[0] = Value::boolOf(false);
+	EXPECT_DOUBLE_EQ(evaluate(ops, roots[0], state).val.rval, 0);
+	EXPECT_DOUBLE_EQ(evaluate(ops, roots[1], state).val.rval, 24);
+	EXPECT_TRUE(is_clean());
 }
 
 TEST_F(ArithmeticRegistry, MixedDivisionUsesExactLiteralStepCount) {
@@ -1124,24 +1261,32 @@ TEST_F(ArithmeticRegistry, InverseFloorsOnTheInputDerivedGrid) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(ArithmeticRegistry, InverseRuntimeZeroReturnsOutputMaximum) {
-	auto check = [&](Signature input, double maximum) {
+TEST_F(ArithmeticRegistry, InverseRuntimeZeroReportsDivisionByZeroAndReturnsX) {
+	for (Signature input : {numeric(Signature::REAL, 8, -2, 2, true, 17),
+			numeric(Signature::REAL, 8, -2, 2, false, 18),
+			numeric(Signature::REAL, 1, 0, 2, true, 19),
+			numeric(Signature::REAL, 1, 0, 3, true, 20),
+			numeric(Signature::REAL, 3, 0, 10, true, 21)}) {
 		Expression expr = inv(Expression::varOf(0));
 		Signature output = checkTypes(expr, {input}, *this);
 		ASSERT_TRUE(output.isConcrete());
-		for (Value zero : {Value::intOf(0), Value::realOf(-0.0)}) {
+		EXPECT_TRUE(is_clean());
+		for (Value zero : {Value::intOf(0), Value::realOf(0.0), Value::realOf(-0.0)}) {
 			Value result = evaluate(expr, expr.top, State(0, zero)).val;
-			ASSERT_TRUE(result.signature == output);
-			ASSERT_TRUE(result.isValid() and result.type == Value::REAL);
-			EXPECT_DOUBLE_EQ(result.rval, maximum);
+			EXPECT_TRUE(result.signature == output);
+			EXPECT_EQ(result.type, Value::REAL);
+			EXPECT_TRUE(result.isUnstable());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
 		}
-	};
-	check(numeric(Signature::REAL, 8, -2, 2, true, 17), 255.0/32);
-	check(numeric(Signature::REAL, 8, -2, 2, false, 18), 511.0/64);
-	check(numeric(Signature::REAL, 1, 0, 2, true, 19), 1);
-	check(numeric(Signature::REAL, 1, 0, 3, true, 20), 4.0/3);
-	check(numeric(Signature::REAL, 3, 0, 10, true, 21), 4.999);
+	}
 	EXPECT_TRUE(is_clean());
+}
+
+TEST(NumericEvaluation, UncheckedInverseOfZeroAlsoReturnsX) {
+	EXPECT_TRUE(Operation::evaluateConstExpr(Operation::INVERSE, {Value::realOf(0)}).isUnstable());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
 }
 
 TEST_F(ArithmeticRegistry, InverseRejectsInvalidEncodingsAndZero) {

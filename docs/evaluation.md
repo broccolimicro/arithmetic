@@ -53,9 +53,15 @@ result in the expression vector at its operation index. The static
 value-only entry points use the signatures supplied by their caller.
 
 Both evaluators use the left operand’s width, offset and signedness for
-[bitwise shifts](numeric-inference.md#shifts). Both floor a [fixed-point inverse](numeric-inference.md#fixed-point-inverse)
+[radix shifts](numeric-inference.md#shifts). Both floor a [fixed-point inverse](numeric-inference.md#fixed-point-inverse)
 on the grid derived from its input. [Fixed-point division](numeric-inference.md#division-and-remainder)
-uses the finer input spacing. Integer division and remainder use the
+uses the checked output spacing. For example, if a branch selects 1
+from 1 and 0.125, dividing by a binary fixed-point 3 with unit spacing
+still gives 0.25. The three fractional bits come from the other branch.
+The static evaluators accept the output signature as their last argument.
+Omitting it derives the grid from the supplied values alone.
+
+Integer division and remainder use the
 ordinary integer payload operations.
 
 Checked casts already carry their target explicitly. Ordinary

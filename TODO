@@ -10,8 +10,6 @@ Active work
 Numeric folding and operator checks
 -----------------------------------
 
-[ ] Validate partial numeric folding against proposals/numeric-folding.md.
-    Recheck all live roots after cleanup and compare result encodings.
 [ ] Compare inferred signatures, folded values and runtime behavior for
     each supported operation. Include invalid inputs and shared roots.
     See docs/type-checker.md for coverage.

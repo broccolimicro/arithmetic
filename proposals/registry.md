@@ -24,19 +24,14 @@ bindings before registering the result. Compare with the [test registry](../docs
 
 ## Represent multiple outputs
 
-Build on the [existing output query](../docs/call-resolution.md#result-arity).
-Evaluate a multi-output call as an anonymous tuple in declaration order.
-Preserve each position's signature and bounds. Check unpacking arity and
-each destination signature.
+Project members of the [returned tuple](../docs/evaluation.md#calls-and-type-services)
+by position. Check unpacking arity and each destination signature.
 
 For example, unpacking the result of `foo<8>(word)` into `(data, ready)` binds
 `data` to output 0 and `ready` to output 1. Evaluate the call once and
 project both results from that evaluation. A tuple can contain different
 types and must preserve the existing [anonymous structure identity
 rules](../docs/types.md#structures-and-member-labels).
-
-Use the [checked result signature](../docs/call-resolution.md#result-arity)
-to preserve each field's signature during folding and runtime evaluation.
 
 Use [multi-root evaluation](../docs/evaluation.md#evaluate-several-roots-together)
 to project the outputs from a single call.

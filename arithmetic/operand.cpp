@@ -140,8 +140,9 @@ void Operand::cacheSignature(const Signature &signature) {
 Signature Operand::getSignature(const vector<Signature> &variables, const vector<Signature> &expressions) const {
 	switch (type) {
 	case CONST:
-		if (cnst.type == Value::STRUCT and (cnst.sval.empty() or cnst.signature.empty())) {
-			internal("", "expected a resolved named structure", __FILE__, __LINE__);
+		if (cnst.type == Value::STRUCT and (not cnst.signature.isConcrete()
+				or cnst.signature.kind != (cnst.sval.empty() ? Signature::ANONYMOUS : Signature::TYPE))) {
+			internal("", "expected a resolved structure", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
 		if (cnst.isUnresolvedIdentity()) {

@@ -62,6 +62,23 @@ static bool validCall(const Value *target, bool missingReceiver, bool missingCal
 	return true;
 }
 
+bool applyCallSignature(Value &value, const Signature &output) {
+	if (value.isUndef()) return false;
+	if (output.empty()) return true;
+	if (output.kind == Signature::ANONYMOUS and output.isScalar()) {
+		if (value.type != Value::STRUCT or not value.sval.empty() or value.arr.size() != output.members.size()) {
+			internal("", "expected an anonymous call result with " + std::to_string(output.members.size())
+				+ " members", __FILE__, __LINE__);
+			return false;
+		}
+		for (size_t i = 0; i < output.members.size(); ++i) {
+			if (not applyCallSignature(value.arr[i], output.members[i])) return false;
+		}
+	}
+	value.signature = output;
+	return true;
+}
+
 // Preserve the branch layout without exposing data from an unselected branch.
 static void propagateCondition(Value &result, Value::StateType state) {
 	result.state = state;
@@ -360,7 +377,9 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		}
 		int termId = target->signature.id;
 		args.erase(args.begin());
-		return caller.evaluateCall(termId, std::move(args)).val;
+		ValRef result = caller.evaluateCall(termId, std::move(args));
+		if (not applyCallSignature(result.val, output)) return Value::undef();
+		return result.val;
 	} else if (func == Operation::CAST) {
 		const Value *target = args.empty() ? nullptr : &args.front().val;
 		if (not validCastTarget(target, args.size())) {
@@ -435,7 +454,7 @@ ValRef Operation::evaluate(const State &values, const vector<ValRef> &expression
 	}
 
 	ValRef result = Operation::evaluate(func, std::move(args), types, caller, signature);
-	if (not signature.empty()) {
+	if (not isCall() and not signature.empty()) {
 		result.val.signature = signature;
 	}
 	return result;
@@ -735,7 +754,9 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			return Value::undef();
 		}
 		args.erase(args.begin());
-		return caller.evaluateCallConstExpr(termId, std::move(args));
+		Value result = caller.evaluateCallConstExpr(termId, std::move(args));
+		if (not applyCallSignature(result, output)) return Value::undef();
+		return result;
 	} else if (func == Operation::CAST) {
 		const Value *target = args.empty() ? nullptr : &args.front();
 		if (not validCastTarget(target, args.size())) {
@@ -808,7 +829,7 @@ Value Operation::evaluateConstExpr(vector<Value> expressions, TypeSet types, Cal
 	}
 
 	Value result = Operation::evaluateConstExpr(func, std::move(args), types, caller, signature);
-	if (not signature.empty()) {
+	if (not isCall() and not signature.empty()) {
 		result.signature = signature;
 	}
 	return result;

@@ -145,8 +145,9 @@ one value of the target type.
 For multiple outputs the checker stores the ordered signatures in
 `Signature::ANONYMOUS`. In the [overload example](#resolve-a-call-and-query-its-outputs),
 term 23 produces a pair with `fixed<8>` at position 0 and `bool` at
-position 1. Rechecking queries the outputs by ID again. Evaluating and
-projecting multiple results remain [planned work](../proposals/registry.md).
+position 1. Rechecking queries the outputs by ID again. Both callers return
+[one anonymous structure](evaluation.md#calls-and-type-services). Positional
+projection remains [planned work](../proposals/registry.md).
 
 ## Conversions and operators
 
@@ -155,4 +156,4 @@ involving a user-defined type use a constructor on the target. The host
 must interpret aliases and defaults consistently for both type and
 constructor lookup. See the [worked cast example](implementation-details.md#casts-before-and-after-checking).
 
-See [registry extensions](../proposals/registry.md) for tuple results and custom operators.
+See [registry extensions](../proposals/registry.md) for tuple projection and custom operators.

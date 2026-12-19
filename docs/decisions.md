@@ -310,6 +310,9 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - A zero-output term cannot be used as an expression.
 - A single output supplies the call's result signature.
 - Multiple outputs form one ordered anonymous structure signature.
+- A caller returns multiple outputs in an anonymous structure in declaration order.
+- A malformed result tuple is an internal failure.
+- Folding and evaluation attach checked signatures to tuple members without checking payload types.
 - **Pending** Unpacked outputs share one call producer.
 
 ### Conversion and execution

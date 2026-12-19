@@ -295,6 +295,18 @@ receive that term's ID and only the runtime arguments.
 - `CallerConstExpr::evaluateCallConstExpr(int termId, vector<Value> args)`
   receives plain values and returns a `Value`.
 
+For multiple outputs, both callers return one anonymous structure in
+declaration order. For example, a function returning a word and a ready
+flag supplies `Value::structOf("", {word, ready})`. A runtime caller wraps
+that value in a `ValRef` without a location.
+
+Folding, direct constant evaluation and runtime evaluation copy the
+checked signature onto the result and each output, including nested
+tuples and array bounds. Each tuple must be an unnamed structure with
+the declared member count. A shape mismatch reports an internal failure
+and returns `UNDEF`. A caller can return `UNDEF` directly to propagate
+failure. The host remains responsible for the payload types.
+
 For `memberCall(obj, "f", {x}, {width})` the host receives the selected
 ID and the arguments `[obj, x]`. The ID identifies the method and its
 specialization. Runtime dispatch needs no registry. Direct constant

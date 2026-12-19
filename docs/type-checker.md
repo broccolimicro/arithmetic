@@ -171,7 +171,7 @@ onto each temporary argument before dispatch.
 | [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term and check its ordered outputs. |
 
-**Limits.** Tuple evaluation and projection remain pending. Mixed arithmetic needs
+**Limits.** Tuple projection remains pending. Mixed arithmetic needs
 [known bounds and spacing](numeric-inference.md#mixed-arithmetic). See [TODO](../TODO) for
 remaining work.
 
@@ -286,7 +286,7 @@ For a wire guard, check against the declared wire signature. Use
 against the declared output type. For separate positional roots, the host
 checks arity, validates every destination and binds each source in order
 before allowing any writes. [Anonymous tuple results](../proposals/registry.md)
-still need evaluation and projection support.
+still need positional projection support.
 
 Pass the updated root and its inferred signature to `checkRoot` once the
 sublanguage knows the concrete destination type.
@@ -399,8 +399,9 @@ also checks eligibility. Runtime dispatch is unaffected.
 
 A folded named structure retains its registry ID. On subsequent checks,
 `Operand::getSignature` returns `TYPE` with that ID without a registry
-lookup. Anonymous structures and named structures without a resolved ID
-still report an internal failure.
+lookup. A folded tuple retains its concrete anonymous signature, so
+rechecking it needs neither a registry lookup nor another call. An
+untyped structure constant still reports an internal failure.
 
 ### Inline folding during traversal
 

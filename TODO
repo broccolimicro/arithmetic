@@ -110,14 +110,10 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 See docs/decisions.md and proposals/registry.md. Each batch is a separate
-review. Start with A4.2. The host track can proceed independently.
+review. Start with A4.3. The host track can proceed independently.
 
 Arithmetic batches
 ------------------
-
-[ ] A4.2. Preserve anonymous result members and their signatures during
-    constant folding and runtime dispatch. Test read-only results for
-    free and member calls.
 
 [ ] A4.3. Choose a positional projection representation. Project two
     results with multi-root evaluate and verify one call.

@@ -224,6 +224,9 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - An anonymous signature is concrete when all its members are concrete.
 - Matching anonymous signatures establish layout equivalence only.
 - Anonymous structure values compare unequal to every structure, including themselves.
+- Select named structure members by name only.
+- Select anonymous structure members by zero-based compile-time integer position only.
+- An out-of-bounds member position is a compiler error.
 - A member label compares by name.
 - Resolve the containing type before looking up a member.
 - A cached member position belongs to one resolved layout.
@@ -534,7 +537,7 @@ See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references
 - A checked variable read overrides stale simulator metadata with the cached declaration.
 - A computed value receives its producer's checked signature.
 - Evaluation obtains encodings from values without a separate signature vector.
-- A resolved member uses its cached position during evaluation.
+- A resolved named member uses its cached position during evaluation.
 - Checked structure and array constructors require resolved type operands.
 - A complete constant fold preserves the producer's result signature.
 - Graph-level `evaluateConstExpr` can follow identity chains to names before checking.

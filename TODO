@@ -110,13 +110,10 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 See docs/decisions.md and proposals/registry.md. Each batch is a separate
-review. Start with A4.3. The host track can proceed independently.
+review. Start with A5. The host track can proceed independently.
 
 Arithmetic batches
 ------------------
-
-[ ] A4.3. Choose a positional projection representation. Project two
-    results with multi-root evaluate and verify one call.
 
 [ ] A5. Support anonymous destination construction and recursive Reference
     slots. Test nested selection and partially writable aggregates.

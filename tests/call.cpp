@@ -877,6 +877,61 @@ TEST_F(TupleCalls, PreservesNestedOutputsAcrossDispatchAndFolding) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(TupleCalls, ProjectsSharedOutputsOnceAtRuntimeAndWhenFolded) {
+	SimpleOperationSet ops;
+	Operand shared = ops.pushExpr(Operation(Operation::CALL, {Operand::labelOf("read")}));
+	Operand first = ops.pushExpr(Operation(Operation::MEMBER, {shared, Operand::intOf(0)}));
+	Operand second = ops.pushExpr(Operation(Operation::MEMBER, {shared, Operand::intOf(1)}));
+	vector<Operand> roots = {second, first};
+	vector<Signature> expected = {nested, word};
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	for (Operand root : roots) {
+		EXPECT_FALSE(checkWritable(ops, root));
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+	}
+	vector<ValRef> values = evaluate(ops, roots, State(), TypeSet(), *this);
+	ASSERT_EQ(values.size(), 2u);
+	EXPECT_EQ(calls, vector<int>({61}));
+	for (size_t i = 0; i < roots.size(); ++i) {
+		EXPECT_TRUE(values[i].ref.isUndef());
+		EXPECT_TRUE(values[i].val.signature == expected[i]);
+		EXPECT_TRUE(sameData(values[i].val, payload.arr[1-i]));
+	}
+
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this, *this) == expected);
+	for (size_t i = 0; i < roots.size(); ++i) {
+		ASSERT_TRUE(roots[i].isConst());
+		EXPECT_TRUE(roots[i].cnst.signature == expected[i]);
+		EXPECT_TRUE(sameData(roots[i].cnst, payload.arr[1-i]));
+	}
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this, *this) == expected);
+	EXPECT_EQ(calls, vector<int>({61, 61}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TupleCalls, ProjectsNestedArrayWithBounds) {
+	Expression expr = member(member(call("read", {}), 1), 1);
+	ASSERT_TRUE(checkTypes(expr, {}, *this, *this) == row);
+	ASSERT_TRUE(expr.top.isConst());
+	Value value = evaluateConstExpr(expr, expr.top);
+	EXPECT_TRUE(value.signature == row);
+	EXPECT_TRUE(sameData(value, payload.arr[1].arr[1]));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TupleCalls, RejectsInvalidSelectors) {
+	Expression tuple = Expression::varOf(0);
+	Expression dynamic(Operation::MEMBER, vector<Operand>{Operand::varOf(0), Operand::varOf(1)});
+	for (Expression expr : {member(tuple, -1), member(tuple, 2), member(tuple, "data"),
+			member(Expression::varOf(2), 0), dynamic}) {
+		EXPECT_TRUE(checkTypes(expr, {result, integer, port}).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
 TEST_F(TupleCalls, RejectsMalformedReturnsInEveryDispatchPath) {
 	for (Value malformed : {Value::intOf(1), Value::structOf("Named", {1, 2}, 42),
 			Value::structOf("", {1}), Value::structOf("", {1, 2, 3}),

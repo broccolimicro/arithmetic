@@ -618,6 +618,10 @@ Expression construct(string funcName, vector<Expression> args) {
 	return result.push(Operation::STRUCT, result.append(args));
 }
 
+Expression member(Expression e0, int64_t position) {
+	return e0.push(Operation::MEMBER, {e0.top, Operand::intOf(position)});
+}
+
 Expression member(Expression e0, string memberName) {
 	return e0.push(Operation::MEMBER, {e0.top, Operand::labelOf(memberName)});
 }

@@ -146,8 +146,21 @@ For multiple outputs the checker stores the ordered signatures in
 `Signature::ANONYMOUS`. In the [overload example](#resolve-a-call-and-query-its-outputs),
 term 23 produces a pair with `fixed<8>` at position 0 and `bool` at
 position 1. Rechecking queries the outputs by ID again. Both callers return
-[one anonymous structure](evaluation.md#calls-and-type-services). Positional
-projection remains [planned work](../proposals/registry.md).
+[one anonymous structure](evaluation.md#calls-and-type-services).
+
+Use `member(result, 0)` to read the first output. For both outputs,
+build two selections over the same call operand in one graph. Given
+a call operand `result` in `ops`, use [multi-root evaluation](evaluation.md#evaluate-several-roots-together)
+to execute it once.
+
+```cpp
+Operand data = ops.pushExpr(Operation(Operation::MEMBER, {result, Operand::intOf(0)}));
+Operand ready = ops.pushExpr(Operation(Operation::MEMBER, {result, Operand::intOf(1)}));
+vector<Operand> roots = {data, ready};
+auto outputs = checkTypes(ops, roots, variables, types);
+// After successful checking, both values are read-only.
+auto values = evaluate(ops, roots, state, types, caller);
+```
 
 ## Conversions and operators
 
@@ -156,4 +169,4 @@ involving a user-defined type use a constructor on the target. The host
 must interpret aliases and defaults consistently for both type and
 constructor lookup. See the [worked cast example](implementation-details.md#casts-before-and-after-checking).
 
-See [registry extensions](../proposals/registry.md) for tuple projection and custom operators.
+See [registry extensions](../proposals/registry.md) for tuple assignment and custom operators.

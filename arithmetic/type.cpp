@@ -405,14 +405,26 @@ Signature slice(Signature receiver, int64_t start, int64_t length) {
 }
 
 Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
+	if (label.type == Value::INT) {
+		if (receiver.kind != Signature::ANONYMOUS or not receiver.isScalar()) {
+			error("", "positional selection requires an anonymous structure", __FILE__, __LINE__);
+		} else if (not label.isValid() or label.ival < 0 or (size_t)label.ival >= receiver.members.size()) {
+			error("", "anonymous member position out of bounds", __FILE__, __LINE__);
+		} else {
+			return receiver.memberType((int)label.ival, types);
+		}
+		return Signature(Signature::UNKNOWN);
+	}
 	if (label.type != Value::LABEL) {
-		internal("", "member selection requires a label", __FILE__, __LINE__);
+		internal("", "member selection requires a label or position", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 
 	// A previous lookup may have used a different layout.
 	label.memberIndex = -1;
-	if (receiver.empty() or types.empty()) {
+	if (receiver.kind == Signature::ANONYMOUS) {
+		error("", "anonymous structures require positional selection", __FILE__, __LINE__);
+	} else if (receiver.empty() or types.empty()) {
 		internal("", "cannot resolve member '" + label.sval + "' without "
 			+ (receiver.empty() ? "a resolved receiver" : "a type registry"), __FILE__, __LINE__);
 	} else if (receiver.kind != Signature::TYPE or not receiver.isScalar()) {

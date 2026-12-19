@@ -164,14 +164,14 @@ onto each temporary argument before dispatch.
 | [Digit selection](numeric-inference.md#scalar-digit-selection) | Check the numeric encoding, integer position and known bounds. Resolve one unsigned digit in the input radix. |
 | [Shifts](numeric-inference.md#shifts) | Preserve the concrete numeric input encoding. Require a scalar integer count and reject known negative counts after folding. |
 | [Ternary selection](types.md#infer-a-ternary-result) | Require a scalar Boolean condition and check both branches before folding. |
-| [Member](types.md#resolve-a-member-of-a-known-type) | Resolve the label in the receiver's layout and cache its position. |
+| [Member](types.md#resolve-a-member-of-a-known-type) | Cache a named field’s position or check a constant anonymous position. |
 | [Named structure](types.md#construct-a-named-structure) | Resolve the type, check arity and bind fields in declaration order. |
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |
 | [Index](types.md#index-an-array-signature) or [slice](types.md#slice-an-array-signature) | Check integer indices and known bounds. A slice requires a constant length. |
 | [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term and check its ordered outputs. |
 
-**Limits.** Tuple projection remains pending. Mixed arithmetic needs
+**Limits.** Mixed arithmetic needs
 [known bounds and spacing](numeric-inference.md#mixed-arithmetic). See [TODO](../TODO) for
 remaining work.
 
@@ -285,8 +285,7 @@ For a wire guard, check against the declared wire signature. Use
 `isTrue(p)` when Boolean truth controls the guard. For a return, check
 against the declared output type. For separate positional roots, the host
 checks arity, validates every destination and binds each source in order
-before allowing any writes. [Anonymous tuple results](../proposals/registry.md)
-still need positional projection support.
+before allowing any writes. Use [positional selections](call-resolution.md#result-arity) to read multiple outputs.
 
 Pass the updated root and its inferred signature to `checkRoot` once the
 sublanguage knows the concrete destination type.

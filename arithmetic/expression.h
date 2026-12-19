@@ -186,6 +186,7 @@ Expression invoke(Expression target, vector<Expression> params);
 Expression cast(string typeName, Expression source, vector<Expression> params={});
 Expression construct(string typeName, vector<Expression> args);
 Expression member(Expression e0, string memberName);
+Expression member(Expression e0, int64_t position);
 
 int passesGuard(const State &encoding, const State &global, const Expression &guard, State *total);
 Expression weakestGuard(const Expression &guard, const Expression &exclude);

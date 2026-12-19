@@ -89,7 +89,7 @@ Signature index(Signature receiver, int64_t idx);
 // Select length elements from start in the outermost dimension. Length may be zero.
 Signature slice(Signature receiver, int64_t start, int64_t length);
 
-// Refresh the label's cached index for this receiver and return the member signature.
+// Resolve an anonymous position or refresh a named member's cached index.
 Signature resolveMember(Signature receiver, Value &label, TypeSet types);
 
 struct Instance {

@@ -162,12 +162,8 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 Follow docs/types.md and proposals/template-bindings.md for T08.
 Use one independently reviewable change per step.
 
-[ ] 1. Add optional bindings to both checkTypes entry points. Define sparse
-    slots, seed replacements and restrict folded cleanup to EXPR keys.
-    Test bare W, W + 1, mixed x + W, incompatible inputs, repeated roots
-    and VAR(0) alongside a surviving EXPR(0). Preserve unbound behavior.
 [ ] 2. Verify nested lookup and overload selection with bound inputs.
-    Resolve chan<fixed<W + 1>> inside out for W = 7 and W = 15 using
+    Use a typed 1 in chan<fixed<W + 1>> and resolve inside out for W = 7 and W = 15 using
     copies of one source. Check IDs, signatures and unchanged source.
 [ ] 3. Reconcile Caller and CallerConstExpr for declaration evaluation.
     Verify an eligible call runs once and a runtime-only call never runs.

@@ -1,11 +1,30 @@
 # Expression type checker
 
-Run `checkTypes` after substituting parameters and before simplifying
+Run `checkTypes` before simplifying
 or evaluating a typed expression. It checks the graph **in place**.
 A root that used to point to an addition may now hold its sum directly.
 
-For the planned handling of compile-time bindings during this traversal,
-see [specialization with bound parameters](types.md#specialization-with-bound-parameters).
+Both entry points accept an optional final `const State &parameters`.
+For example, to bind UID 1 while keeping UID 0 as a runtime input:
+
+```cpp
+Value width = Value::intOf(8);
+width.signature = byteSignature; // A resolved integer encoding.
+State parameters(1, width); // UID 0 is UNDEF.
+Expression sum = Expression::varOf(0) + Expression::varOf(1);
+Signature result = checkTypes(sum, {byteSignature}, types, {}, parameters);
+```
+
+Each supplied value replaces its variable and provides its signature,
+including for a bare root. A nonconcrete value or missing concrete
+signature is an internal error before traversal. An absent or `UNDEF`
+slot uses the runtime declaration at that UID. The host must diagnose
+missing parameter bindings first. Only pass compile-time bindings here.
+See [specialization with bound parameters](types.md#specialization-with-bound-parameters).
+
+Checking changes the graph in place. Use a fresh copy for each specialization.
+Normal numeric rules apply. For example, adding a concrete integer parameter
+to an unconstrained literal still requires an explicit encoding for the literal.
 
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker

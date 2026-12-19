@@ -22,7 +22,7 @@ static void eraseFoldedOperations(OperationSet operations, Mapping<Operand> &rep
 		}
 	}
 	for (const auto &entry : replacements.fwd) {
-		operations.eraseExpr(entry.first.index);
+		if (entry.first.isExpr()) operations.eraseExpr(entry.first.index);
 	}
 }
 
@@ -592,8 +592,26 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 }
 
 std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> &roots,
-		const std::vector<Signature> &variables, TypeSet types, CallerConstExpr caller) {
+		const std::vector<Signature> &declarations, TypeSet types, CallerConstExpr caller, const State &parameters) {
 	Mapping<Operand> replacements(Operand::undef(), true);
+	// Remapped operands carry values, but original edges still need their signatures.
+	std::vector<Signature> bound;
+	if (parameters.size() != 0) {
+		bound = declarations;
+		bound.resize(std::max(bound.size(), parameters.size()), Signature(Signature::UNKNOWN));
+		for (size_t uid = 0; uid < parameters.size(); ++uid) {
+			const Value &value = parameters.values[uid];
+			if (value.isUndef()) continue;
+			if (not value.isConcreteParameter() or not value.signature.isConcrete()) {
+				internal("", "expected a concrete parameter at UID " + std::to_string(uid), __FILE__, __LINE__);
+				return std::vector<Signature>(roots.size(), Signature(Signature::UNKNOWN));
+			}
+			bound[uid] = value.signature;
+			replacements.set(Operand::varOf(uid), Operand(value));
+		}
+	}
+	const auto &variables = parameters.size() == 0 ? declarations : bound;
+
 	std::vector<Signature> expressions;
 	// A failed operation has an empty signature but has already been checked.
 	enum Status { Unchecked, Checked, Changed };
@@ -654,9 +672,10 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	return results;
 }
 
-Signature checkTypes(Expression &expression, const std::vector<Signature> &variables, TypeSet types, CallerConstExpr caller) {
+Signature checkTypes(Expression &expression, const std::vector<Signature> &variables,
+		TypeSet types, CallerConstExpr caller, const State &parameters) {
 	std::vector<Operand> roots = {expression.top};
-	auto results = checkTypes(expression, roots, variables, types, caller);
+	auto results = checkTypes(expression, roots, variables, types, caller, parameters);
 	expression.top = roots.front();
 	return results.front();
 }

@@ -230,7 +230,7 @@ Only reuse a cached index for the layout that supplied it.
 
 ### Partial and final resolution
 
-Use `substitute` to bind parameters. For a final check of supported
+Pass typed bindings to [checkTypes](type-checker.md) or use `substitute` for expression replacements. For a final check of supported
 expressions, `checkTypes` folds constant arithmetic and resolves nested
 invocations in one walk. No intervening `tidy` is needed. See the
 [precision limits](type-checker.md#constant-arithmetic-and-precision).
@@ -777,7 +777,7 @@ Within a scope, template parameters and runtime variables share one UID
 namespace. Both use `Operand::VAR`. A parameter binding supplies a concrete
 `Value` with its signature. A runtime variable gets its signature from its
 declaration and remains in the graph. For example, with `W = 8`, checking
-`x + (W * 2)` leaves `x + 16`. The folded constant keeps the inferred
+`x + (W * 2)` with a typed multiplier leaves `x + 16`. The folded constant keeps the inferred
 encoding of the product. Only explicit compile-time bindings can be folded.
 
 The host specializes one declaration at a time. Consider

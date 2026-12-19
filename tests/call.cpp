@@ -163,20 +163,55 @@ TEST_F(TermRegistry, PreservesMemberReceiverOnceForBothBuilders) {
 	}
 }
 
-TEST_F(TermRegistry, RejectsZeroOutputsAndDefersTupleSupport) {
+TEST_F(TermRegistry, RejectsZeroOutputs) {
+	Expression expr = memberCall(Expression::varOf(0), "send", {Expression::varOf(1)}, {Expression::intOf(8)});
+	EXPECT_TRUE(checkTypes(expr, {channel, word}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	const Operation &op = *expr.getExpr(expr.top.index);
+	EXPECT_EQ(op.numParams, 1u);
+	EXPECT_EQ(op.operands[0].cnst.type, Value::LABEL);
+	EXPECT_EQ(queries, vector<int>({31}));
+}
+
+TEST_F(TermRegistry, RechecksOrderedOutputsByTermId) {
+	Signature matrix(Signature::INTEGER, 44, {2, 3});
+	entries.push_back({34, port, "read", {}, {}, {flag, matrix, word}});
+	Expression recv = Expression::varOf(0);
 	Expression data = Expression::varOf(1);
-	Expression width = Expression::intOf(8);
-	for (Expression expr : {memberCall(Expression::varOf(0), "send", {data}, {width}),
-			call("foo", {data}, {width})}) {
-		EXPECT_TRUE(checkTypes(expr, {channel, word}, *this).empty());
-		EXPECT_FALSE(is_clean());
-		flag_errors(-1);
-		ASSERT_TRUE(is_clean());
-		const Operation &op = *expr.getExpr(expr.top.index);
-		EXPECT_EQ(op.numParams, 1u);
-		EXPECT_EQ(op.operands[0].cnst.type, Value::LABEL);
+	Expression free = call("foo", {data}, {Expression::intOf(8)});
+	Expression method = memberCall(recv, "read", {});
+	Signature pair(Signature::ANONYMOUS);
+	pair.members = {word, flag};
+	Signature triple(Signature::ANONYMOUS);
+	triple.members = {flag, matrix, word};
+	for (int pass = 0; pass < 2; ++pass) {
+		ASSERT_TRUE(checkTypes(free, {port, word}, *this) == pair);
+		ASSERT_TRUE(checkTypes(method, {port, word}, *this) == triple);
+		const Operation &fn = *free.getExpr(free.top.index);
+		const Operation &member = *method.getExpr(method.top.index);
+		EXPECT_TRUE(fn.signature == pair);
+		EXPECT_TRUE(member.signature == triple);
+		EXPECT_EQ(fn.termId(), 23);
+		EXPECT_EQ(fn.numParams, 0u);
+		EXPECT_EQ(member.termId(), 34);
+		ASSERT_EQ(member.operands.size(), 2u);
+		EXPECT_TRUE(member.operands[1] == recv.top);
 	}
-	EXPECT_EQ(queries, vector<int>({31, 23}));
+	EXPECT_EQ(selections, 2);
+	EXPECT_EQ(queries, vector<int>({23, 34, 23, 34}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RejectsNonConcreteLaterOutputBeforeRewritingCall) {
+	entries.push_back({34, freeCall, "read", {}, {}, {word, Signature(Signature::INTEGER)}});
+	Expression expr = call("read", {});
+	EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_EQ(expr.getExpr(expr.top.index)->operands.front().cnst.type, Value::LABEL);
 }
 
 TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnce) {

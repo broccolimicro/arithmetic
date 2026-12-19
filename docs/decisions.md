@@ -309,18 +309,15 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - A zero-input function with outputs can be called in an expression.
 - A zero-output term cannot be used as an expression.
 - A single output supplies the call's result signature.
-
-### Multiple outputs · Pending
-
-- Multiple outputs form one ordered anonymous structure.
-- Unpacked outputs share one call producer.
+- Multiple outputs form one ordered anonymous structure signature.
+- **Pending** Unpacked outputs share one call producer.
 
 ### Conversion and execution
 
 - User-defined conversions require an explicit cast in either direction.
 - A conversion involving a user type resolves a constructor of the target type.
 - The constructor uses the target specialization's name and template parameters.
-- The constructor takes only the source value and returns the target type.
+- The constructor takes only the source value and returns exactly one value of the target type.
 - An identity conversion needs no constructor.
 - A same-type cast copies the value without forwarding its location.
 - A checked constructor conversion remains a `CAST` with target and term IDs.

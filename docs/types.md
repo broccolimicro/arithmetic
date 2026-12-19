@@ -799,6 +799,13 @@ the nested declaration's own UIDs. It can reuse an existing specialization
 or register the completed result under a stable ID. The original template
 remains available for other bindings.
 
+The [HierarchicalRegistry test](../tests/template.cpp) uses a smaller
+`Buffer<W, D = W * 2>` inside `Device<N>`. UID 1 holds `N` in the outer
+scope and `D` in the inner scope. Resolving `Device<8>` gives the buffer
+16 elements while the next member of the device still sees 8. An explicit
+`Buffer<8, 16>` reuses that buffer's ID. `Buffer<8, 17>` gets a different
+ID and a length of 17, while its declared default remains 16.
+
 Arguments, bounds and defaults must produce concrete compile-time values.
 Ordinary expressions can retain runtime inputs. For example, `W + x` is
 legal arithmetic for compatible inputs, but cannot supply an array bound

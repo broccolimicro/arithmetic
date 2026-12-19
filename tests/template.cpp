@@ -1,4 +1,5 @@
 #include "type_fixtures.h"
+#include <map>
 
 namespace arithmetic_test {
 
@@ -233,6 +234,107 @@ TEST_F(TermRegistry, InvokesTemplateWithConstantCallResult) {
 
 Expression fixedInvocation() {
 	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
+}
+
+struct HierarchicalRegistry : ArithmeticRegistry {
+	const Signature widthType = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	TypeTemplate device{"Device"}, buffer{"Buffer"};
+	std::map<int, int> devices;
+	std::map<pair<int, int>, int> buffers;
+	std::map<int, Type> layouts;
+
+	void SetUp() override {
+		// UID 1 means N in Device and D in Buffer. Read N again after resolving Buffer.
+		Expression n = Expression::varOf(1);
+		device.params.emplace_back("N", SignatureTemplate("Width"));
+		device.members.emplace_back("buffer", SignatureTemplate("Buffer", {n}));
+		device.members.emplace_back("marker", SignatureTemplate("wire", {}, {n}));
+
+		Value two = Value::intOf(2);
+		two.signature = widthType;
+		Expression w = Expression::varOf(0);
+		buffer.params.emplace_back("W", SignatureTemplate("Width"));
+		buffer.params.emplace_back("D", SignatureTemplate("Depth"), w * Expression(two));
+		SignatureTemplate data = fixedSignature(w);
+		data.bounds.push_back(Expression::varOf(1));
+		buffer.members.emplace_back("data", data);
+	}
+
+	Signature resolveType(string name, vector<Value> args) {
+		if (name == "Width") return widthType;
+		if (name == "Depth") return resolveNumeric(widthType.id, numeric(Signature::INTEGER, 16));
+		if (name == "fixed") {
+			int width = args.at(0).ival;
+			return numeric(Signature::REAL, width, 0, 2, true, 200 + width);
+		}
+		if (name != "Device" and name != "Buffer") return BooleanTyping::resolveType(name, args);
+
+		Value width = args.at(0);
+		if (width.signature.empty()) bindConstant(width, widthType, *this);
+		if (width.signature != widthType) return Signature(Signature::UNKNOWN);
+		if (name == "Device") {
+			int &id = devices[width.ival];
+			if (id == 0) {
+				Type layout = device.evaluate(State(1, width), *this);
+				id = 1000 + layouts.size();
+				layouts.emplace(id, layout);
+			}
+			return Signature(Signature::TYPE, id);
+		}
+
+		State parameters(0, width);
+		Instance depth = buffer.params[1].evaluate(parameters, *this);
+		Value d = args.size() == 1 ? depth.defaultValue : args[1];
+		if (d.signature.empty()) bindConstant(d, depth.type, *this);
+		if (d.signature != depth.type) return Signature(Signature::UNKNOWN);
+		parameters.push_back(d);
+		int &id = buffers[{width.ival, d.ival}];
+		if (id == 0) {
+			// Reuse the evaluated parameter declaration so its default runs only once.
+			Type layout(buffer.name, {buffer.params[0].evaluate(parameters, *this), depth});
+			layout.members.push_back(buffer.members[0].evaluate(parameters, *this));
+			id = 1000 + layouts.size();
+			layouts.emplace(id, layout);
+		}
+		return Signature(Signature::TYPE, id);
+	}
+};
+
+TEST_F(HierarchicalRegistry, SpecializesNestedDeclarationsInLocalScopes) {
+	TypeSet types(*this);
+	for (int n : {8, 16, 8}) {
+		Signature outer = types.resolveType("Device", {Value::intOf(n)});
+		const Type &deviceLayout = layouts.at(outer.id);
+		ASSERT_EQ(deviceLayout.members.size(), 2u);
+		EXPECT_EQ(deviceLayout.members[1].type.bounds, vector<int>({n}));
+		Signature inner = deviceLayout.members[0].type;
+		const Type &bufferLayout = layouts.at(inner.id);
+		const Value &depth = bufferLayout.params.at(1).defaultValue;
+		expectInteger(depth, n * 2);
+		EXPECT_EQ(depth.signature.width, 16);
+		const Signature &data = bufferLayout.members.at(0).type;
+		EXPECT_EQ(data.kind, Signature::REAL);
+		EXPECT_EQ(data.width, n);
+		EXPECT_EQ(data.bounds, vector<int>({n * 2}));
+		EXPECT_TRUE(types.resolveType("Buffer", {Value::intOf(n), Value::intOf(n * 2)}) == inner);
+	}
+	EXPECT_EQ(layouts.size(), 4u);
+	EXPECT_NE(devices.at(8), devices.at(16));
+	EXPECT_NE(buffers.at({8, 16}), buffers.at({16, 32}));
+
+	Signature overridden = types.resolveType("Buffer", {Value::intOf(8), Value::intOf(17)});
+	EXPECT_NE(overridden.id, buffers.at({8, 16}));
+	const Type &layout = layouts.at(overridden.id);
+	EXPECT_EQ(layout.members.at(0).type.bounds, vector<int>({17}));
+	expectInteger(layout.params.at(1).defaultValue, 16);
+	EXPECT_EQ(types.resolveType("Buffer", {Value::intOf(8)}).id, buffers.at({8, 16}));
+	EXPECT_EQ(layouts.size(), 5u);
+
+	EXPECT_TRUE(device.members[0].type.params[0].top.isVar());
+	EXPECT_TRUE(buffer.members[0].type.params[0].top.isVar());
+	EXPECT_TRUE(buffer.members[0].type.bounds[0].top.isVar());
+	EXPECT_TRUE(buffer.params[1].defaultValue.top.isExpr());
+	EXPECT_TRUE(is_clean());
 }
 
 struct NestedBindings : ArithmeticRegistry {

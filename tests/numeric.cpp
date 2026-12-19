@@ -186,19 +186,131 @@ TEST_F(BooleanTyping, SignTestRequiresOneNumericScalar) {
 	}
 }
 
+TEST_F(ArithmeticRegistry, MixedArithmeticUsesRemappedValuesAndSharedBounds) {
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 7);
+	Signature flag(Signature::BOOL, boolId);
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0);
+	Operand thousand = ops.pushExpr(Operation(Operation::ADD, {400, 600}));
+	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(1), thousand, 2000}));
+	vector<Operand> roots = {
+		ops.pushExpr(Operation(Operation::ADD, {x, 0})),
+		ops.pushExpr(Operation(Operation::ADD, {1, x})),
+		ops.pushExpr(Operation(Operation::ADD, {x, thousand})),
+		ops.pushExpr(Operation(Operation::ADD, {1000, x})),
+		ops.pushExpr(Operation(Operation::ADD, {choice, x})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {x, 1})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {1000, 1, x})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {x, 1000, 1})),
+		ops.pushExpr(Operation(Operation::MULTIPLY, {choice, x})),
+		ops.pushExpr(Operation(Operation::MULTIPLY, {x, 0})),
+		ops.pushExpr(Operation(Operation::INTDIV, {x, 2})),
+		ops.pushExpr(Operation(Operation::INTMOD, {1000, x})), choice};
+	auto expected = checkTypes(ops, roots, {byte, flag}, *this);
+	for (auto &request : requests) EXPECT_EQ(request.first, byte.id);
+	vector<int> widths = {8, 9, 11, 11, 12, 9, 11, 11, 19, 9, 8, 8, 0};
+	for (int pass = 0; pass < 3; ++pass) {
+		auto types = checkTypes(ops, roots, {byte, flag}, *this);
+		ASSERT_TRUE(types == expected);
+		for (int n : {1000, 2000}) {
+			State state(0, Value::intOf(255));
+			state.push_back(Value::boolOf(n == 1000));
+			vector<int> values = {255, 256, 1255, 1255, 255+n, 254, 744, -746, n*255, 0, 127, 235, n};
+			for (size_t i = 0; i < roots.size(); ++i) {
+				SCOPED_TRACE(i);
+				EXPECT_EQ(types[i].width, widths[i]);
+				EXPECT_EQ(types[i].isSigned, i >= 5 and i <= 7);
+				EXPECT_EQ(types[i].offset, 0);
+				EXPECT_EQ(types[i].radix, 2);
+				EXPECT_EQ(evaluate(ops, roots[i], state).val.ival, values[i]);
+			}
+		}
+		for (Value v : {Value::gnd(Value::INT), Value::U(Value::INT), Value::X(Value::INT)}) {
+			EXPECT_TRUE(sameData(evaluate(ops, roots[9], State(0, v)).val, v));
+		}
+		roots = tidy(ops, roots).map(roots);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, MixedBoundsKeepExactIntegerEndpoints) {
+	Signature bit = numeric(Signature::INTEGER, 1);
+	Expression x = Expression::varOf(0);
+	Expression sum = x + Expression::intOf(INT64_MAX - 1);
+	EXPECT_EQ(checkTypes(sum, {bit}, *this).width, 63);
+	Expression negative = Expression::intOf(INT64_MIN) + x;
+	EXPECT_EQ(checkTypes(negative, {bit}, *this).width, 64);
+	Expression difference = x - Expression::intOf(INT64_MIN);
+	EXPECT_EQ(checkTypes(difference, {bit}, *this).width, 65);
+	EXPECT_TRUE(is_clean());
+	Expression unknown = x + Expression::U(Value::INT);
+	expectFailure(checkTypes(unknown, {bit}, *this), true);
+}
+
+TEST_F(ArithmeticRegistry, MixedFixedPointUsesFiniteDecimalGrids) {
+	auto check = [&](int func, int radix, double literal, int offset, double expected) {
+		SimpleOperationSet ops;
+		Value three = Value::realOf(3);
+		three.signature = numeric(Signature::REAL, 8, 0, radix, false, 7);
+		vector<Operand> roots = {ops.pushExpr(Operation(func, {three, literal})),
+			ops.pushExpr(Operation(func, {Operand::varOf(0), literal}))};
+		auto types = checkTypes(ops, roots, {three.signature}, *this);
+		ASSERT_TRUE(types[0].isConcrete());
+		EXPECT_TRUE(types[0] == types[1]);
+		EXPECT_EQ(types[0].offset, offset);
+		EXPECT_EQ(types[0].radix, radix);
+		ASSERT_TRUE(roots[0].isConst());
+		EXPECT_DOUBLE_EQ(roots[0].cnst.rval, expected);
+		EXPECT_DOUBLE_EQ(evaluate(ops, roots[1], State(0, three)).val.rval, expected);
+	};
+	check(Operation::ADD, 2, 0.25, -2, 3.25);
+	check(Operation::SUBTRACT, 10, 0.1, -1, 2.9);
+	check(Operation::MULTIPLY, 2, -0.125, -3, -0.375);
+	check(Operation::INTDIV, 2, 1.25, -2, 2.25);
+	check(Operation::INTDIV, 10, 0.1, -1, 30);
+	Signature fixed = numeric(Signature::REAL, 8, -1);
+	Expression x = Expression::varOf(0);
+	Expression quotient(Operation::INTDIV, vector<Expression>{Expression::realOf(1.25), x});
+	EXPECT_EQ(checkTypes(quotient, {fixed}, *this).offset, -2);
+	State state(0, Value::realOf(3));
+	EXPECT_DOUBLE_EQ(evaluate(quotient, quotient.top, state).val.rval, 0.25);
+	Expression half(Operation::INTDIV, vector<Expression>{x, Expression::intOf(2)});
+	EXPECT_EQ(checkTypes(half, {fixed}, *this).offset, -1);
+	EXPECT_DOUBLE_EQ(evaluate(half, half.top, state).val.rval, 1.5);
+	EXPECT_TRUE(is_clean());
+	Signature binary = numeric(Signature::REAL, 8);
+	for (double v : {0.1, std::numeric_limits<double>::infinity()}) {
+		Expression sum = Expression::varOf(0) + Expression::realOf(v);
+		expectFailure(checkTypes(sum, {binary}, *this), true);
+	}
+	Expression sum = Expression::varOf(0) + Expression::realOf(1.0);
+	expectFailure(checkTypes(sum, {numeric(Signature::INTEGER, 8)}, *this), true);
+}
+
+TEST_F(ArithmeticRegistry, MixedDivisionUsesExactLiteralStepCount) {
+	SimpleOperationSet ops;
+	Value three = Value::intOf(3);
+	three.signature = numeric(Signature::REAL, 8, 0, 20, false, 7);
+	Operand literal = Operand::realOf(1.0000000000001);
+	vector<Operand> roots = {ops.pushExpr(Operation(Operation::INTDIV, {literal, three})),
+		ops.pushExpr(Operation(Operation::INTDIV, {literal, Operand::varOf(0)}))};
+	auto results = checkTypes(ops, roots, {three.signature}, *this);
+	ASSERT_EQ(results[0].offset, -13);
+	ASSERT_TRUE(roots[0].isConst());
+	// The shortest decimal gives 81920000000008192 steps of 20^-13.
+	// Reconstructing that count from the double loses seven steps.
+	EXPECT_EQ(roots[0].cnst.rval, 0.3333333333333667);
+	EXPECT_EQ(evaluate(ops, roots[1], State(0, three)).val.rval, 0.3333333333333667);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(NumericInference, RangesRequireKnownOpenValues) {
-	auto min = Range::get(Operand::intOf(std::numeric_limits<int64_t>::min()), {});
-	EXPECT_EQ(min.lower, -0x1p63);
-	EXPECT_EQ(min.upper, -0x1p63);
-	auto max = Range::get(Operand::intOf(std::numeric_limits<int64_t>::max()), {});
-	EXPECT_EQ(max.lower, 0x1p63 - 1024);
-	EXPECT_EQ(max.upper, 0x1p63);
-	auto positive = Range::get(Operand::intOf(9007199254740993LL), {});
-	EXPECT_EQ(positive.lower, 0x1p53);
-	EXPECT_EQ(positive.upper, 0x1p53 + 2);
-	auto negative = Range::get(Operand::intOf(-9007199254740993LL), {});
-	EXPECT_EQ(negative.lower, -0x1p53 - 2);
-	EXPECT_EQ(negative.upper, -0x1p53);
+	for (int64_t value : vector<int64_t>{INT64_MIN, INT64_MAX, 9007199254740993LL, -9007199254740993LL}) {
+		auto range = Range::get(Operand::intOf(value), {});
+		EXPECT_EQ(range.lower, value);
+		EXPECT_EQ(range.upper, value);
+		EXPECT_EQ(range.offset, 0);
+	}
 	Value typed = Value::intOf(42);
 	typed.signature = numeric(Signature::INTEGER, 8);
 	for (Operand arg : vector<Operand>{typed, Value::U(Value::INT), Value::X(Value::INT),
@@ -217,8 +329,30 @@ TEST(NumericInference, RangesIncludeFractionalBranches) {
 	Operation choice(Operation::TERNARY, {Operand::varOf(0), 0.125, -1.75});
 	choice.signature = Signature(Signature::REAL);
 	auto range = Range::infer(choice, {});
-	EXPECT_EQ(range.lower, -1.75);
-	EXPECT_EQ(range.upper, 0.125);
+	EXPECT_EQ(range.lower, -1750);
+	EXPECT_EQ(range.upper, 125);
+	EXPECT_EQ(range.offset, -3);
+
+	Operation nested(Operation::TERNARY, {Operand::varOf(0), Operand::exprOf(0), 2.0});
+	nested.signature = choice.signature;
+	auto outer = Range::infer(nested, {range});
+	EXPECT_EQ(outer.lower, -1750);
+	EXPECT_EQ(outer.upper, 2000);
+	EXPECT_EQ(outer.offset, -3);
+	EXPECT_FALSE(Range::infer(nested, {{1, 1, -20}}).known());
+}
+
+TEST(NumericInference, DecimalRangesConvertExactlyAtEachUse) {
+	auto value = Range::decimal(-0.125);
+	auto binary = value.inRadix(2);
+	EXPECT_EQ(binary.lower, -1);
+	EXPECT_EQ(binary.upper, -1);
+	EXPECT_EQ(binary.offset, -3);
+	EXPECT_EQ(value.lower, -125);
+	EXPECT_EQ(value.offset, -3);
+	EXPECT_FALSE(Range::decimal(0.1).inRadix(2).known());
+	EXPECT_EQ(Range::decimal(1e-20).offset, -20);
+	EXPECT_FALSE(Range::decimal(1e20).known());
 }
 
 TEST_F(BooleanTyping, RangesFollowSharedChoicesAfterFolding) {

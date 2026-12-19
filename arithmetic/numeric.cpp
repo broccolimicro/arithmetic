@@ -1,11 +1,108 @@
 #include "numeric.h"
 
+#include "operation.h"
+#include <algorithm>
+
 #include <common/message.h>
 #include <cmath>
+#include <charconv>
 #include <limits>
 #include <map>
 
 namespace arithmetic {
+
+bool Range::known() const {
+	return lower <= upper;
+}
+
+// Read the shortest round-trip decimal without scaling a floating-point value.
+Range Range::decimal(double value) {
+	if (not std::isfinite(value)) return {};
+	char text[32];
+	auto end = std::to_chars(text, text + sizeof(text), std::abs(value), std::chars_format::scientific);
+	if (end.ec != std::errc()) return {};
+	int64_t n = 0;
+	int decimals = -1;
+	char *p = text;
+	for (; p != end.ptr and *p != 'e'; ++p) {
+		if (*p == '.') continue;
+		n = 10 * n + (*p - '0');
+		++decimals;
+	}
+	if (p == end.ptr) return {};
+	++p;
+	int exponent = 0;
+	if (*p == '+') ++p;
+	if (std::from_chars(p, end.ptr, exponent).ec != std::errc()) return {};
+	decimals -= exponent;
+	for (; decimals < 0; ++decimals) {
+		if (n > INT64_MAX / 10) return {};
+		n *= 10;
+	}
+	if (value < 0) n = -n;
+	return {n, n, -decimals};
+}
+
+Range Range::inRadix(int radix) const {
+	if (not known() or radix < 2) return {};
+	if (offset == 0 or radix == 10) return *this;
+	// Endpoints alone cannot prove which interior values occur on a finer grid.
+	if (lower != upper or offset > 0 or offset == std::numeric_limits<int>::min()) return {};
+	if (lower == 0) return {0, 0};
+	int64_t n = lower;
+	int decimals = -offset;
+	// Cancel the denominator before scaling to reject inexact conversions.
+	int twos = decimals, fives = decimals;
+	while (twos and n % 2 == 0) { n /= 2; --twos; }
+	while (fives and n % 5 == 0) { n /= 5; --fives; }
+	int targetOffset = 0;
+	while (twos or fives) {
+		int factor = radix;
+		while (twos and factor % 2 == 0) { factor /= 2; --twos; }
+		while (fives and factor % 5 == 0) { factor /= 5; --fives; }
+		if (factor == radix or n < INT64_MIN / factor or n > INT64_MAX / factor) return {};
+		n *= factor;
+		--targetOffset;
+	}
+	return {n, n, targetOffset};
+}
+
+Range Range::get(const Operand &arg, const std::vector<Range> &expressions) {
+	if (arg.isExpr() and arg.index < expressions.size()) {
+		return expressions[arg.index];
+	}
+	if (not arg.isConst() or not arg.cnst.isValid() or not arg.signature().isUnconstrained()) {
+		return {};
+	}
+	if (arg.cnst.type == Value::REAL) return decimal(arg.cnst.rval);
+	if (arg.cnst.type == Value::INT) return {arg.cnst.ival, arg.cnst.ival};
+	return {};
+}
+
+Range Range::infer(const Operation &op, const std::vector<Range> &expressions) {
+	if (not op.signature.isNumeric() or not op.signature.isUnconstrained()
+			or not op.signature.isScalar()) {
+		return {};
+	}
+	if (op.func == Operation::IDENTITY and op.operands.size() == 1) {
+		return get(op.operands[0], expressions);
+	}
+	if (op.func == Operation::TERNARY and op.operands.size() == 3) {
+		auto a = get(op.operands[1], expressions);
+		auto b = get(op.operands[2], expressions);
+		if (not a.known() or not b.known()) return {};
+		if (a.offset < b.offset) std::swap(a, b);
+		// Align both branches to the finer decimal grid before taking the union.
+		while (a.offset > b.offset) {
+			if (a.lower < INT64_MIN / 10 or a.upper > INT64_MAX / 10) return {};
+			a.lower *= 10;
+			a.upper *= 10;
+			--a.offset;
+		}
+		return {std::min(a.lower, b.lower), std::max(a.upper, b.upper), a.offset};
+	}
+	return {};
+}
 
 static bool losesPrecision(const Value &value, const Signature &target) {
 	if (value.type == Value::INT) {
@@ -211,6 +308,7 @@ static int64_t digitCount(const Powers &terms, int radix) {
 		position = term.first;
 		carry += term.second;
 	}
+	if (carry < 0) return 0; // This endpoint lies on the other side of zero.
 	while (carry > 0) {
 		width = ++position;
 		carry /= radix;
@@ -218,13 +316,45 @@ static int64_t digitCount(const Powers &terms, int radix) {
 	return width;
 }
 
-static Signature numericInputs(const std::vector<Signature> &args, const std::string &name) {
+static void addSteps(Powers &terms, int64_t value, int scale, int radix, int64_t position) {
+	// Split before scaling so even twice INT64_MIN is safe.
+	while (value != 0) {
+		terms[position++] += (value % radix) * scale;
+		value /= radix;
+	}
+}
+
+static int64_t intervalWidth(Powers &lower, Powers &upper, int radix, bool sign) {
+	if (sign and radix % 2 == 0) {
+		lower[0]--;
+		upper[0]++;
+	}
+	return std::max<int64_t>({1, digitCount(lower, radix), digitCount(upper, radix)});
+}
+
+static void sizeInput(Signature &arg, Range range) {
+	arg.offset = range.offset;
+	arg.isSigned = range.lower < 0;
+	Powers lower, upper;
+	addSteps(lower, range.lower, -2, arg.radix, 0);
+	addSteps(upper, range.upper, arg.isSigned ? 2 : 1, arg.radix, 0);
+	arg.width = int(intervalWidth(lower, upper, arg.radix, arg.isSigned));
+}
+
+static Signature numericInputs(std::vector<Signature> &args, const std::string &name,
+		const NumericContext *context, std::vector<Range> *bounds=nullptr) {
 	if (args.empty()) {
 		internal("", name + " requires operands", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result = args.front();
-	for (const Signature &arg : args) {
+	auto first = std::find_if(args.begin(), args.end(), [](const Signature &arg) { return arg.isConcrete(); });
+	Signature result = first == args.end() ? args.front() : *first;
+	bool fixed = std::any_of(args.begin(), args.end(), [](const Signature &arg) {
+		return arg.isConcrete() and arg.kind == Signature::REAL;
+	});
+	Signature::Kind open = Signature::UNKNOWN;
+	for (size_t i = 0; i < args.size(); ++i) {
+		Signature &arg = args[i];
 		if (arg.empty()) {
 			internal("", "unresolved " + name + " operand", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
@@ -233,12 +363,29 @@ static Signature numericInputs(const std::vector<Signature> &args, const std::st
 			error("", name + " requires numeric scalars", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
-		if (arg.isConcrete() != result.isConcrete() or (arg.isUnconstrained() and arg.kind != result.kind)) {
-			error("", "incompatible " + name + " operands, use an explicit cast", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		if (arg.isUnconstrained()) continue;
-		if (not arg.hasNumericEncoding()) {
+		if (arg.isUnconstrained()) {
+			if (open != Signature::UNKNOWN and arg.kind != open) {
+				error("", "incompatible " + name + " operands, use an explicit cast", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			open = arg.kind;
+			if (first == args.end()) continue;
+			Range range;
+			if (context and i < context->operands.size()) {
+				range = Range::get(context->operands[i], context->ranges).inRadix(first->radix);
+			}
+			if (not range.known() or (open == Signature::REAL and not fixed)
+					or (open == Signature::REAL and range.lower != range.upper)) {
+				error("", "cannot infer a finite encoding for " + name + ", use an explicit cast", __FILE__, __LINE__);
+				return Signature(Signature::UNKNOWN);
+			}
+			arg.radix = first->radix;
+			sizeInput(arg, range);
+			if (bounds) {
+				if (bounds->empty()) bounds->resize(args.size());
+				(*bounds)[i] = range;
+			}
+		} else if (not arg.hasNumericEncoding()) {
 			internal("", "missing numeric encoding for " + name, __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
@@ -252,9 +399,10 @@ static Signature numericInputs(const std::vector<Signature> &args, const std::st
 	return result;
 }
 
-static Signature sumType(const std::vector<Signature> &args, bool subtract) {
+static Signature sumType(std::vector<Signature> &args, bool subtract, const NumericContext *context) {
 	const std::string name = subtract ? "subtraction" : "addition";
-	Signature result = numericInputs(args, name);
+	std::vector<Range> bounds;
+	Signature result = numericInputs(args, name, context, &bounds);
 	if (result.empty() or result.isUnconstrained() or args.size() == 1) return result;
 	for (const Signature &arg : args) {
 		result.offset = std::min(result.offset, arg.offset);
@@ -275,7 +423,10 @@ static Signature sumType(const std::vector<Signature> &args, bool subtract) {
 		Powers &positive = reverse ? lower : upper;
 		int64_t start = int64_t(arg.offset) - result.offset;
 		int64_t end = start + arg.width;
-		if (arg.isSigned) {
+		if (arg.isUnconstrained()) {
+			addSteps(negative, bounds[i].lower, -2, arg.radix, start);
+			addSteps(positive, bounds[i].upper, result.isSigned ? 2 : 1, arg.radix, start);
+		} else if (arg.isSigned) {
 			negative[end]++;
 			negative[start] -= even ? 0 : 1;
 			positive[end]++;
@@ -286,11 +437,7 @@ static Signature sumType(const std::vector<Signature> &args, bool subtract) {
 			positive[start] -= scale;
 		}
 	}
-	if (result.isSigned and even) {
-		lower[0]--;
-		upper[0]++;
-	}
-	int64_t width = std::max(digitCount(lower, result.radix), digitCount(upper, result.radix));
+	int64_t width = intervalWidth(lower, upper, result.radix, result.isSigned);
 	if (width > std::numeric_limits<int>::max()) {
 		error("", name + " result width exceeds the supported range", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -300,16 +447,16 @@ static Signature sumType(const std::vector<Signature> &args, bool subtract) {
 	return result;
 }
 
-Signature add(const std::vector<Signature> &args) {
-	return sumType(args, false);
+Signature add(std::vector<Signature> args, const NumericContext *context) {
+	return sumType(args, false, context);
 }
 
-Signature subtract(const std::vector<Signature> &args) {
-	return sumType(args, true);
+Signature subtract(std::vector<Signature> args, const NumericContext *context) {
+	return sumType(args, true, context);
 }
 
-Signature multiply(const std::vector<Signature> &args) {
-	Signature result = numericInputs(args, "multiplication");
+Signature multiply(std::vector<Signature> args, const NumericContext *context) {
+	Signature result = numericInputs(args, "multiplication", context);
 	if (result.empty() or result.isUnconstrained() or args.size() == 1) return result;
 
 	int width = 0;
@@ -333,12 +480,12 @@ Signature multiply(const std::vector<Signature> &args) {
 	return result;
 }
 
-Signature divide(const std::vector<Signature> &args) {
+Signature divide(std::vector<Signature> args, const NumericContext *context) {
 	if (args.size() != 2) {
 		internal("", "division requires two operands", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result = numericInputs(args, "division");
+	Signature result = numericInputs(args, "division", context);
 	if (result.empty() or result.isUnconstrained()) return result;
 
 	const Signature &a = args[0], &b = args[1];
@@ -364,12 +511,12 @@ Signature divide(const std::vector<Signature> &args) {
 	return result;
 }
 
-Signature remainder(const std::vector<Signature> &args) {
+Signature remainder(std::vector<Signature> args, const NumericContext *context) {
 	if (args.size() != 2) {
 		internal("", "remainder requires two operands", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result = numericInputs(args, "remainder");
+	Signature result = numericInputs(args, "remainder", context);
 	if (result.empty()) return result;
 	if (result.kind != Signature::INTEGER) {
 		error("", "remainder requires integer operands", __FILE__, __LINE__);

@@ -3,8 +3,8 @@
 The checker infers intermediate widths before it knows the destination.
 Concrete arithmetic requires a common radix. The checker also handles
 [unconstrained arithmetic](type-checker.md#inferring-one-operation).
-Mixing concrete and unconstrained operands still requires explicit casts
-until [mixed arithmetic](../proposals/numeric-folding.md) uses the inferred ranges.
+For [mixed arithmetic](#mixed-arithmetic), the checker uses literal values
+and temporary bounds alongside concrete encodings.
 
 ## Temporary numeric ranges
 
@@ -13,21 +13,61 @@ and records the inclusive interval `[1000, 2000]`. The flag selects a value
 at runtime. It contributes no width. A nested choice with `-10` extends
 the interval to `[-10, 2000]`. Both choices keep the same type.
 
-Integer and real literals use the same pair of `double` bounds. For
-`flag ? 0.125 : -1.75` the interval is `[-1.75, 0.125]`. A finite literal
-usually has identical bounds. When a large integer falls between two
-representable doubles, those neighbors enclose it. For example, the
-bounds of `2^53 + 1` are `2^53` and `2^53 + 2`. The original payload stays
-intact. Nonfinite values have unknown bounds.
+A `Range` stores two inclusive integer step counts and one offset.
+Multiply each endpoint by `radix^offset` to recover the value. Integers
+use offset zero, so even `INT64_MAX` has exact bounds.
+
+Before a concrete operand supplies a radix, the checker uses decimal
+steps. For `flag ? 0.125 : -1.75`, it aligns the branches at offset −3.
+The stored bounds are −1750 and 125, representing −1.75 through 0.125.
+The checker keeps the finer offset even when a later branch extends
+the interval to a whole number. Nonfinite values and step counts that
+overflow during alignment give unknown bounds.
 
 Folded literals follow the same rules. Identity forwards the input range.
 If either branch has unknown bounds, the choice does too. Other
 runtime computations currently have unknown bounds. Concrete inputs
 continue to use their full encoding range, even for a known payload.
 
-These temporary bounds describe possible values. They do not make a
-runtime choice constant or change which arithmetic expressions pass
-type checking.
+A bounded runtime choice still waits for its condition.
+
+## Mixed arithmetic
+
+For `uint<8> x`, both `x + 1000` and `1000 + x` request an eleven-bit
+result from the family of `x`. The literal stays 1000 throughout checking
+and evaluation. Converting it to eight bits first would change it to 232.
+
+| Expression | Possible values | Result |
+| --- | --- | --- |
+| `x + 0` | 0 through 255 | `uint<8>` |
+| `x + 1` | 1 through 256 | `uint<9>` |
+| `x - 1` | −1 through 254 | `int<9>` |
+| `x + (flag ? 1000 : 2000)` | 1000 through 1255 or 2000 through 2255 | `uint<12>` |
+| `x * 2` | Even values from 0 through 510 | `uint<10>` |
+
+Sums and differences use the actual literal endpoints. For multiplication,
+division and remainder, first find the smallest width covering the open
+input on its grid, then apply the usual encoding rules. For example,
+the literal 2 needs two binary digits. The product rule adds those two
+digits to eight even though the actual product fits in nine.
+An integer literal has offset zero. A negative lower bound requires a
+signed input. The checker uses at least one digit, including for zero.
+
+A real literal needs a concrete fixed-point operand. Treat its shortest
+round-trip decimal as a fraction and find the fewest fractional digits
+needed in the concrete radix. In binary, 0.25 needs two fractional bits.
+Decimal 0.1 needs one decimal digit and has no finite binary encoding.
+Use an explicit cast to choose where to round. This policy cannot recover
+source digits already lost during parsing or folding.
+
+The checker requires a cast when it cannot establish bounds and spacing.
+Integer choices use unit spacing. Mixed arithmetic still requires a cast
+for a choice between distinct real values. Its decimal grid can be finer
+than any grid the individual values need in the consumer's radix. The current
+implementation also requires the scaled real literal to fit a signed
+64-bit step count. Signature-only inference has no values or ranges and
+cannot size mixed operands.
+
 
 ## Division and remainder
 
@@ -39,7 +79,10 @@ because `-128 / -1` gives 128.
 A fixed-point operand makes the quotient fixed point. For input offsets
 `i` and `j`, floor the quotient at offset `o = min(i, j)`. At quarter-step
 resolution, `-1 / 3` gives `-0.5`. Both evaluators use the input grids
-even when the payloads happen to be whole integers.
+even when the payloads happen to be whole integers. For an unbound real
+literal, division uses both the step count and offset from the same
+range conversion as inference. Recomputing the count from the floating-point
+payload can move the quotient across a rounding boundary.
 
 The smallest nonzero divisor has magnitude one divisor step. In output
 steps, dividing by it shifts the dividend's digit indices by `i - j - o`
@@ -183,7 +226,7 @@ one bit at each step would allocate eleven. Nested operations still
 infer their own intermediate types.
 
 The result is signed if any operand is signed and fixed point if any
-operand is fixed point. The first operand selects the registry family.
+operand is fixed point. The first concrete operand selects the registry family.
 A single operand retains its type. For multiple operands the checker
 requests one specialization after sizing the complete sum.
 
@@ -202,14 +245,14 @@ the maximum, subtract their smallest values from the largest `a`.
 For three unsigned eight-bit inputs the range is −510 through 255,
 so the result needs ten signed bits. As with addition, the checker
 uses the finest spacing and resolves the whole result once through
-the first operand's family. A one-input `SUBTRACT` preserves the input.
+the first concrete operand's family. A one-input `SUBTRACT` preserves the input.
 Unary minus uses `NEGATION`.
 
 ### Multiplication
 
 For concrete factors of the same radix, sum their widths and offsets.
 The result is signed if any factor is signed and fixed point if any
-factor is fixed point. Resolve once through the first operand's family.
+factor is fixed point. Resolve once through the first concrete operand's family.
 A single operand retains its type.
 
 No extra carry digit is needed. For example, the largest positive

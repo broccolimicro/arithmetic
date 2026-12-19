@@ -158,9 +158,8 @@ Evaluation assumes those checks have already happened. For instance,
 the evaluator can convert a number to a Boolean where checking would
 reject the number.
 
-For a typed version of the quick start, a concrete `x` and the literals
-`0` and `2` would mix concrete and unconstrained operands. The checker
-currently needs explicit conversions for that combination. Consult the
+For a typed version of the quick start, the checker combines concrete
+numeric `x` with the literals `0` and `2` using [mixed arithmetic](numeric-inference.md#mixed-arithmetic). Consult the
 [operator table](type-checker.md#inferring-one-operation) before adapting
 an unchecked example. Once the result is known, the host can use
 [`checkRoot`](type-checker.md#checking-a-root-in-the-sublanguage) to

@@ -25,9 +25,10 @@ TEST_F(ArithmeticRegistry, ChecksBoundParameterRootsAndFoldsTypedArithmetic) {
 	EXPECT_EQ(sum.size(), 0u);
 	EXPECT_TRUE(is_clean());
 
-	// Mixed concrete and unconstrained arithmetic still requires an explicit encoding.
 	Expression mixed = w + Expression::intOf(1);
-	expectFailure(checkTypes(mixed, {}, *this, {}, parameters), true);
+	EXPECT_TRUE(checkTypes(mixed, {}, *this, {}, parameters) == result);
+	ASSERT_TRUE(mixed.top.isConst());
+	EXPECT_TRUE(areSame(mixed.top.cnst, sum.top.cnst));
 }
 
 TEST_F(ArithmeticRegistry, ChecksSparseBindingsAndKeepsLiveOperationsWithMatchingIndices) {
@@ -250,11 +251,9 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		device.members.emplace_back("buffer", SignatureTemplate("Buffer", {n}));
 		device.members.emplace_back("marker", SignatureTemplate("wire", {}, {n}));
 
-		Value two = Value::intOf(2);
-		two.signature = widthType;
 		Expression w = Expression::varOf(0);
 		buffer.params.emplace_back("W", SignatureTemplate("Width"));
-		buffer.params.emplace_back("D", SignatureTemplate("Depth"), w * Expression(two));
+		buffer.params.emplace_back("D", SignatureTemplate("Depth"), w * Expression::intOf(2));
 		SignatureTemplate data = fixedSignature(w);
 		data.bounds.push_back(Expression::varOf(1));
 		buffer.members.emplace_back("data", data);
@@ -262,7 +261,7 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 
 	Signature resolveType(string name, vector<Value> args) {
 		if (name == "Width") return widthType;
-		if (name == "Depth") return resolveNumeric(widthType.id, numeric(Signature::INTEGER, 16));
+		if (name == "Depth") return resolveNumeric(widthType.id, numeric(Signature::INTEGER, 10));
 		if (name == "fixed") {
 			int width = args.at(0).ival;
 			return numeric(Signature::REAL, width, 0, 2, true, 200 + width);
@@ -311,7 +310,7 @@ TEST_F(HierarchicalRegistry, SpecializesNestedDeclarationsInLocalScopes) {
 		const Type &bufferLayout = layouts.at(inner.id);
 		const Value &depth = bufferLayout.params.at(1).defaultValue;
 		expectInteger(depth, n * 2);
-		EXPECT_EQ(depth.signature.width, 16);
+		EXPECT_EQ(depth.signature.width, 10);
 		const Signature &data = bufferLayout.members.at(0).type;
 		EXPECT_EQ(data.kind, Signature::REAL);
 		EXPECT_EQ(data.width, n);
@@ -351,15 +350,13 @@ struct NestedBindings : ArithmeticRegistry {
 };
 
 TEST_F(NestedBindings, SpecializesNestedInvocationsFromIndependentBindings) {
-	Value one = Value::intOf(1);
-	one.signature = numeric(Signature::INTEGER, 8);
-	Expression width = Expression::varOf(0) + Expression(one);
+	Expression width = Expression::varOf(0) + Expression::intOf(1);
 	Expression fixed = invoke(Expression(Value::typeOf("fixed")), {width});
 	const Expression source = invoke(Expression(Value::typeOf("chan")), {fixed});
 	for (int w : {7, 15, 7}) {
 		lookups.clear();
 		Value parameter = Value::intOf(w);
-		parameter.signature = one.signature;
+		parameter.signature = numeric(Signature::INTEGER, 8);
 		Expression expr = source;
 		Signature result = checkTypes(expr, {}, *this, {}, State(0, parameter));
 		ASSERT_TRUE(result.isConcrete());

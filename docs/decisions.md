@@ -404,16 +404,24 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - Rechecking keeps an existing sufficient encoding of the required numeric kind.
 - **Pending** Preserve mathematical precision through unconstrained intermediates until binding.
 - Compute temporary ranges alongside signatures during checking and discard them after the pass.
-- Integer and real ranges share inclusive `double` bounds.
-- A finite unbound literal has a singleton range when its stored value fits exactly in a `double`.
-- Round inexact integer bounds outward to enclose the original value.
+- A range stores inclusive `int64_t` lower and upper step counts and a shared offset.
+- Each endpoint equals its step count multiplied by the radix raised to the offset.
+- Unconstrained producer ranges use decimal spacing until a consumer supplies a concrete radix.
+- Align branch ranges to the finer offset before combining their bounds.
+- A range is unknown if its step counts overflow during alignment.
 - Nonfinite literal values have unknown bounds.
 - Identity forwards its input range.
 - A runtime choice covers both branch ranges and has unknown bounds if either range is unknown.
 - Concrete numeric inputs contribute their full encoding range even when their value is known.
 - Range information is separate from type identity and implementation precision.
-- **Pending** Mixed arithmetic includes each literal's exact value and resolution before conversion.
-- **Pending** Require a cast if mixed arithmetic cannot infer a sufficient finite encoding.
+- Mixed arithmetic sizes literals before any conversion to a peer's encoding.
+- Interpret a stored real literal by its shortest round-trip decimal for mixed arithmetic.
+- An unconstrained real requires a concrete fixed-point peer in mixed arithmetic.
+- Integer literals use offset zero.
+- Real literals use the fewest fractional digits that exactly represent the decimal in the concrete radix.
+- Mixed sums and differences use literal endpoints directly.
+- Products, quotients and remainders use the smallest positive input width covering each open range on its grid.
+- Require a cast if mixed arithmetic cannot infer a sufficient finite encoding.
 
 ### Arithmetic
 
@@ -465,7 +473,7 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - A known negative count is a compiler error.
 - A negative runtime count produces X.
 
-See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [ranges](../proposals/numeric-folding.md) and [division and remainder](numeric-inference.md#division-and-remainder).
+See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [mixed arithmetic](numeric-inference.md#mixed-arithmetic) and [division and remainder](numeric-inference.md#division-and-remainder).
 
 ## Writable references
 

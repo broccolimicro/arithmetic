@@ -88,7 +88,7 @@ semantic fixes and new operator support.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. Fix unary cleanup (R05).
-2. Extend literal inference in the order described in proposals/numeric-folding.md.
+2. Validate partial numeric folding as described in proposals/numeric-folding.md.
 3. Verify a complete host assignment (4.5). Extend operator coverage,
    integrate specialization and tuple results, then run the checks in 4.6.
 
@@ -130,15 +130,8 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Infer addition with known integer literals before binding. Test x + 1000,
-    W + 1 and both operand orders with the same concrete family.
-[ ] Extend literal inference to subtraction and multiplication. Exercise
-    ordered subtraction and the dependent default W * 2.
-[ ] Extend mixed arithmetic to real literals under the precision rules
-    in proposals/numeric-folding.md.
-[ ] Use temporary numeric ranges when sizing mixed arithmetic.
-    Test uint<8> x + (flag ? 1000 : 2000) yielding uint<12>. Require an
-    explicit cast when mixed arithmetic cannot establish finite bounds.
+[ ] Use real choice ranges in mixed arithmetic when the consumer grid is provable.
+    A nested choice of 0, 0.125 and 1 needs three binary fractional bits.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
 [ ] Confirm runtime zero-divisor behavior for division and remainder

@@ -142,7 +142,9 @@ T14  arithmetic/check.cpp, rechecking a resolved intrinsic cast
      The checker returns BOOL without a diagnostic. A fresh cast of that
      term reports "cast requires one data source". resolveCall returns
      the cached target for an intrinsic cast before validating its source.
-     See proposals/registry.md for the boundary with constructor selection.
+     Incompatible substitution requires an internal failure. Both
+     substitute paths in arithmetic/algorithm.cpp currently replace
+     operands without checking compatibility. See proposals/registry.md.
 
 Open questions and incomplete features
 ---------------------------------------

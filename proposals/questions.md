@@ -44,17 +44,17 @@ shows that a fresh and a rechecked cast can disagree.
 **2.1 Should an intrinsic cast revalidate a changed source against the
 retained target and reject changes requiring a constructor?**
 
-Recommend yes. The target ID still identifies the destination. It cannot
-establish that the new source is data or select a new constructor from
-the discarded arguments. Compare a fresh cast of a term with a cast whose
-integer source was replaced by that term.
+**Decided.** Incompatible substitution is an internal failure. A
+replacement must be compatible with the original input even if the cast
+would accept both. Keep the resolved target and conversion mechanism.
 
 **2.2 Should a resolved constructor or ordinary call require compatibility
 with its selected term, leaving reselection to the unresolved graph?**
 
-Recommend yes. Check the new inputs against `termInputs(id)`. Rebuild from
-the original expression when an edit may select another overload. This
-keeps execution by ID deterministic. See [registry changes](registry.md).
+**Decided.** Keep the selected term ID for constructors, free calls
+and member calls. An incompatible substitution is an internal failure.
+See the [substitution contract](../docs/decisions.md#graph-ownership-and-checking)
+and [enforcement plan](registry.md#substitution-compatibility).
 
 ## 3. Truthiness
 

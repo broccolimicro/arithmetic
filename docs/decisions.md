@@ -76,10 +76,16 @@ and [transfer conditions](../proposals/guards.md).
 - In a typed workflow, bind or substitute first and run `checkTypes`
   before `tidy` or `minimize`. Cleanup alone cannot validate a graph.
   Unchecked symbolic manipulation and rule patterns have distinct uses.
-- Type-preserving renumbering retains signatures. Semantic substitutions,
-  extraction and rule replacement invalidate affected results through
-  their consumers. Recheck all live roots. Retain an unresolved copy
-  when a change might require discarded template arguments.
+- Substitution must preserve type compatibility at the replaced operand,
+  including a bare root. An incompatible substitution is an **internal
+  failure** even if the consumer happens to accept both types. Preserve
+  resolved cast targets and selected term IDs. Substitution cannot change
+  an intrinsic cast into a constructor or select a different overload.
+  See [pending enforcement](../proposals/registry.md#substitution-compatibility).
+- Type-preserving renumbering retains signatures. Substitution, extraction
+  and rule replacement invalidate affected results through their consumers.
+  Recheck all live roots. Use a fresh unresolved graph for a different
+  specialization.
 - An invalid expression can fail without preventing independent roots
   from being checked. Report the original cause before propagating
   failure. Empty signatures indicate missing or failed inference.

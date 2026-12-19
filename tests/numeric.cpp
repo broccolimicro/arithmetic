@@ -186,6 +186,67 @@ TEST_F(BooleanTyping, SignTestRequiresOneNumericScalar) {
 	}
 }
 
+TEST(NumericInference, RangesRequireKnownOpenValues) {
+	auto min = Range::get(Operand::intOf(std::numeric_limits<int64_t>::min()), {});
+	EXPECT_EQ(min.lower, -0x1p63);
+	EXPECT_EQ(min.upper, -0x1p63);
+	auto max = Range::get(Operand::intOf(std::numeric_limits<int64_t>::max()), {});
+	EXPECT_EQ(max.lower, 0x1p63 - 1024);
+	EXPECT_EQ(max.upper, 0x1p63);
+	auto positive = Range::get(Operand::intOf(9007199254740993LL), {});
+	EXPECT_EQ(positive.lower, 0x1p53);
+	EXPECT_EQ(positive.upper, 0x1p53 + 2);
+	auto negative = Range::get(Operand::intOf(-9007199254740993LL), {});
+	EXPECT_EQ(negative.lower, -0x1p53 - 2);
+	EXPECT_EQ(negative.upper, -0x1p53);
+	Value typed = Value::intOf(42);
+	typed.signature = numeric(Signature::INTEGER, 8);
+	for (Operand arg : vector<Operand>{typed, Value::U(Value::INT), Value::X(Value::INT),
+			Value::gnd(Value::INT), Operand::realOf(std::numeric_limits<double>::infinity()),
+			Operand::realOf(std::numeric_limits<double>::quiet_NaN()), Operand::varOf(0), Operand::exprOf(1)}) {
+		EXPECT_FALSE(Range::get(arg, {}).known());
+	}
+	Operation choice(Operation::TERNARY, {Operand::varOf(0), 1, Operand::exprOf(0)});
+	choice.signature = Signature(Signature::INTEGER);
+	EXPECT_FALSE(Range::infer(choice, {{}}).known());
+	choice.signature = typed.signature;
+	EXPECT_FALSE(Range::infer(choice, {{2, 3}}).known());
+}
+
+TEST(NumericInference, RangesIncludeFractionalBranches) {
+	Operation choice(Operation::TERNARY, {Operand::varOf(0), 0.125, -1.75});
+	choice.signature = Signature(Signature::REAL);
+	auto range = Range::infer(choice, {});
+	EXPECT_EQ(range.lower, -1.75);
+	EXPECT_EQ(range.upper, 0.125);
+}
+
+TEST_F(BooleanTyping, RangesFollowSharedChoicesAfterFolding) {
+	SimpleOperationSet ops;
+	Operand flag = Operand::varOf(0);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {400, 600}));
+	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {flag, sum, 2000}));
+	Operand alias = ops.pushExpr(Operation(Operation::IDENTITY, {choice}));
+	Operand nested = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(1), -10, alias}));
+	vector<Operand> roots = {choice, alias, nested};
+	Signature boolean(Signature::BOOL, boolId);
+	for (int pass = 0; pass < 2; ++pass) {
+		auto results = checkTypes(ops, roots, {boolean, boolean}, *this);
+		ASSERT_TRUE(results == vector<Signature>(3, Signature(Signature::INTEGER)));
+		vector<Range> ranges;
+		for (auto root : roots) {
+			ASSERT_TRUE(root.isExpr());
+			auto op = ops.getExpr(root.index);
+			ASSERT_NE(op, nullptr);
+			ranges.resize(root.index + 1);
+			ranges[root.index] = Range::infer(*op, ranges);
+			EXPECT_EQ(ranges[root.index].lower, root == nested ? -10 : 1000);
+			EXPECT_EQ(ranges[root.index].upper, 2000);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(BooleanTyping, SignTestOfRuntimeChoiceRemainsUnconstrained) {
 	SimpleOperationSet ops;
 	Operand choice = ops.pushExpr(Operation(Operation::TERNARY, {Operand::varOf(0), -1, 1}));

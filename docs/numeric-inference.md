@@ -4,7 +4,30 @@ The checker infers intermediate widths before it knows the destination.
 Concrete arithmetic requires a common radix. The checker also handles
 [unconstrained arithmetic](type-checker.md#inferring-one-operation).
 Mixing concrete and unconstrained operands still requires explicit casts
-until [literal ranges](../proposals/numeric-folding.md) are available.
+until [mixed arithmetic](../proposals/numeric-folding.md) uses the inferred ranges.
+
+## Temporary numeric ranges
+
+For `flag ? 1000 : 2000`, the checker infers an unconstrained integer
+and records the inclusive interval `[1000, 2000]`. The flag selects a value
+at runtime. It contributes no width. A nested choice with `-10` extends
+the interval to `[-10, 2000]`. Both choices keep the same type.
+
+Integer and real literals use the same pair of `double` bounds. For
+`flag ? 0.125 : -1.75` the interval is `[-1.75, 0.125]`. A finite literal
+usually has identical bounds. When a large integer falls between two
+representable doubles, those neighbors enclose it. For example, the
+bounds of `2^53 + 1` are `2^53` and `2^53 + 2`. The original payload stays
+intact. Nonfinite values have unknown bounds.
+
+Folded literals follow the same rules. Identity forwards the input range.
+If either branch has unknown bounds, the choice does too. Other
+runtime computations currently have unknown bounds. Concrete inputs
+continue to use their full encoding range, even for a known payload.
+
+These temporary bounds describe possible values. They do not make a
+runtime choice constant or change which arithmetic expressions pass
+type checking.
 
 ## Division and remainder
 

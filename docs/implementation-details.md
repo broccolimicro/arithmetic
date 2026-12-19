@@ -32,6 +32,14 @@ for checked variables and the producer result for expression inputs.
 
 ## Numeric inference and registry lookup
 
+During `checkTypes`, the temporary `ranges` vector uses the same producer
+indices as `expressions`. Read [numeric bounds](numeric-inference.md#temporary-numeric-ranges)
+with `Range::get` on a remapped operand. A folded producer is now
+a literal, while a live expression reads its entry in the vector.
+`Range::infer` uses the checked operation after remapping.
+An inverted interval represents unknown bounds. The vector expires when
+checking returns.
+
 Both forms of `Operation::getSignature` share the same inference code. The
 static form starts with an unchecked operation. The member form can reuse
 the [family selected before sorting](numeric-inference.md#choosing-a-type-family).

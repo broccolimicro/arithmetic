@@ -851,6 +851,9 @@ TEST_F(ValueArgument, IndexingReturnedArrayDoesNotRecoverArgumentStorage) {
 	Expression result(Operation::CALL, vector<Operand>{Value::termOf("f", 83), Operand::varOf(0)});
 	Expression selected = result(Expression::intOf(1));
 	ASSERT_TRUE(checkTypes(selected, {input}, *this) == element);
+	EXPECT_FALSE(checkWritable(selected, selected.top));
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
 	State state(0, Value::arrOf({3, 7}));
 	ValRef value = evaluate(selected, selected.top, state, TypeSet(), *this);
 	expectInteger(value.val, 7);

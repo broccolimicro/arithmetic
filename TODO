@@ -136,9 +136,9 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Add checkWritable for required locations before optimization. Follow
-    identity and selections to storage. Reject x * 1 as a destination even
-    when the same expression can reduce to x as a source. Test shared uses.
+[ ] Integrate checkWritable and checkRoot in sublanguage statement
+    checking before cleanup. See docs/type-checker.md for the order and
+    tests/check_integration.cpp for arithmetic-only examples.
 [ ] Test channel send and recv in the sublanguage independently of
     assignment writability. See docs/call-resolution.md, Argument access.
 [ ] Validate assignments, writable destinations, guards, return values

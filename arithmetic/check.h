@@ -13,6 +13,9 @@ Signature checkTypes(Expression &expression, const std::vector<Signature> &varia
 	TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr(),
 	const State &parameters=State());
 
+// Validate a checked destination before simplifying the graph.
+bool checkWritable(ConstOperationSet operations, Operand root);
+
 // Check one use of an inferred root against a concrete data type.
 Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, Signature target, TypeSet types=TypeSet());
 

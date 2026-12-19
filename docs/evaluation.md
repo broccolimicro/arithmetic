@@ -165,7 +165,9 @@ again, or reevaluate `item` to follow a changed cursor.
 `lvalueBase(ops, top)` follows the first operand of each operation to find
 a base UID. It does not validate that the chain describes a writable
 location. For example, it can reach a variable through addition. Use the
-evaluated reference to determine whether a location was returned.
+[statement checker](type-checker.md#checking-a-root-in-the-sublanguage)
+to validate the destination before optimization. Check the evaluated
+reference at runtime because a dynamic index can still be out of bounds.
 
 ### Typed array construction
 

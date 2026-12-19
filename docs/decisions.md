@@ -501,7 +501,7 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 
 ## Writable references
 
-- **Pending** Validate writability at each use requiring a location before optimization.
+- Call `checkWritable` on each required location after inference and before optimization.
 - **Pending** Optimization must never make an invalid source program legal.
 - Every transformation must preserve the selected storage wherever a reference is required.
 - **Pending** Optimization may expose an incidental reference at a validated value-only use.
@@ -510,7 +510,7 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 - Identity forwards its operand's location.
 - Indexing, slicing and member selection refine a stored location.
 - Selecting from a computed value cannot create storage.
-- **Pending** A function call never forwards an argument’s writable location to its caller.
+- A function call never forwards an argument’s writable location to its caller.
 - Arithmetic, Boolean and wire computations return values without writable locations.
 - Casts, ternary selection and synchronization return values without writable locations.
 - A folded literal has no writable location.

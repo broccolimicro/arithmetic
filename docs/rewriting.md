@@ -183,8 +183,7 @@ The [writability contract](decisions.md#writable-references) allows more
 simplification once the caller has validated each use. For example,
 `y := x * 1` may reduce to `y := x` if the encoding permits it. Reject
 `x * 1 := y` before optimization. A reference exposed by rewriting a read
-cannot establish that the original expression was writable. The checker
-does not yet provide this validation.
+cannot establish that the original expression was writable. Call `checkWritable` on the checked destination before cleanup.
 
 Rule cleanup keeps associative patterns such as `add(x)` and `wireOr(x)`
 so that `x` can capture a group. Both modes remove `identity(x)`.

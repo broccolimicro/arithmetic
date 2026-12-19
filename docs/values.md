@@ -155,8 +155,9 @@ then valid. These overloaded C++ operators evaluate both arguments.
 
 At the payload level, `+`, `-` and `*` use real arithmetic when one input
 is an integer and the other is real. For example, adding 2 and 1.75 gives
-3.75 in either order. Division converts the right operand to the left
-operand’s kind. These operations assume checked inputs. Two values bound
+3.75 in either order. [Concrete fixed-point division](numeric-inference.md#division-and-remainder)
+uses the two input encodings. Unencoded division converts the right
+operand to the left operand’s kind. These operations assume checked inputs. Two values bound
 to the same fixed-point type can have different payload tags.
 Unconstrained integer and real literals require an explicit cast to mix.
 

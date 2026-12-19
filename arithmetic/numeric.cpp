@@ -333,4 +333,57 @@ Signature multiply(const std::vector<Signature> &args) {
 	return result;
 }
 
+Signature divide(const std::vector<Signature> &args) {
+	if (args.size() != 2) {
+		internal("", "division requires two operands", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result = numericInputs(args, "division");
+	if (result.empty() or result.isUnconstrained()) return result;
+
+	const Signature &a = args[0], &b = args[1];
+	result.offset = std::min(a.offset, b.offset);
+	// The smallest nonzero divisor is one step. Express the dividend
+	// divided by that step in units of the output grid.
+	int64_t shift = int64_t(a.offset) - b.offset - result.offset;
+	int64_t width = a.width + shift;
+	// A negative divisor can negate an unsigned dividend or the extra
+	// negative endpoint of an even-radix signed dividend.
+	if (b.isSigned and (not a.isSigned or result.radix % 2 == 0)) {
+		width++;
+	} else if (a.isSigned and result.radix % 2 != 0 and shift < 0) {
+		// Flooring a negative fraction can exceed the symmetric range by one step.
+		width++;
+	}
+	if (width > std::numeric_limits<int>::max()) {
+		error("", "division result width exceeds the supported range", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	result.width = int(std::max<int64_t>(1, width));
+	result.id = -1;
+	return result;
+}
+
+Signature remainder(const std::vector<Signature> &args) {
+	if (args.size() != 2) {
+		internal("", "remainder requires two operands", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result = numericInputs(args, "remainder");
+	if (result.empty()) return result;
+	if (result.kind != Signature::INTEGER) {
+		error("", "remainder requires integer operands", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	if (result.isUnconstrained()) return result;
+
+	// |a % b| <= |a| and |a % b| < |b|. Keep the dividend's sign
+	// and allow a sign digit when the divisor has an unsigned range.
+	result.isSigned = args[0].isSigned;
+	int64_t bound = int64_t(args[1].width) + (result.isSigned and not args[1].isSigned);
+	result.width = int(std::min<int64_t>(args[0].width, bound));
+	result.id = -1;
+	return result;
+}
+
 }

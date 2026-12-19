@@ -170,10 +170,9 @@ onto each temporary argument before dispatch.
 | [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
-**Limits.** Graph checking still lacks concrete division, concrete remainder
-and tuple results. Unsupported operations
-report internal failures. See [numeric extensions](../proposals/numeric-operators.md) for
-the agreed division and remainder rules and [TODO](../TODO) for remaining work.
+**Limits.** Graph checking still lacks tuple results. Mixed concrete and
+unconstrained arithmetic requires explicit casts. See [TODO](../TODO) for
+remaining work.
 
 ## Inferring one operation
 
@@ -200,8 +199,8 @@ because a bare `{}` can select the static overload's integer parameter.
 | `ADD` | One or more numeric scalars, all concrete with one radix or all unconstrained with one kind | [Width for the whole sum](numeric-inference.md#addition) or the common unconstrained kind |
 | `SUBTRACT` | Same inputs as `ADD` | [Signed difference](numeric-inference.md#subtraction) for multiple concrete inputs, input signature for one input, or the common unconstrained kind |
 | `MULTIPLY` | Same inputs as `ADD` | [Summed widths and offsets](numeric-inference.md#multiplication) or the common unconstrained kind |
-| `INTDIV` | Two unconstrained scalars of one numeric kind | Integer division for integers, real division for reals |
-| `INTMOD` | Two unconstrained integers | `INTEGER` |
+| `INTDIV` | Two concrete numeric scalars of one radix or two unconstrained scalars of one numeric kind | [Integer or fixed-point quotient](numeric-inference.md#division-and-remainder), ordinary real division for unconstrained reals |
+| `INTMOD` | Two concrete integers of one radix or two unconstrained integers | Integer remainder with the dividend's sign |
 
 Ordering compares values directly. For an eight-bit unsigned `x`,
 `x < 1000` keeps the full literal and still waits for `x` to become valid.

@@ -1134,8 +1134,44 @@ Value operator*(Value v0, Value v1) {
 	return Value::X(v0.type);
 }
 
+static Value fixedQuotient(const Value &a, const Value &b) {
+	long double x = a.type == Value::INT ? (long double)a.ival : a.rval;
+	long double y = b.type == Value::INT ? (long double)b.ival : b.rval;
+	if (y == 0) {
+		error("", "attempted to divide by zero", __FILE__, __LINE__);
+		return Value::X(Value::REAL);
+	}
+
+	// Divide step indices so exact decimal quotients stay on their grid.
+	long double radix = a.signature.radix;
+	int i = a.signature.offset, j = b.signature.offset, offset = std::min(i, j);
+	long double spacing = std::pow(radix, offset);
+	long double numerator = std::round(x / std::pow(radix, i));
+	long double denominator = std::round(y / std::pow(radix, j));
+	int64_t shift = int64_t(i) - j - offset;
+	if (shift >= 0) {
+		numerator *= std::pow(radix, shift);
+	} else {
+		denominator *= std::pow(radix, -shift);
+	}
+	long double units = numerator / denominator;
+	if (not std::isfinite(numerator) or not std::isfinite(denominator) or not std::isfinite(units)) {
+		units = (x / y) / spacing;
+	}
+	return Value::realOf(std::isfinite(units) ? std::floor(units) * spacing : x / y);
+}
+
 Value operator/(Value v0, Value v1) {
-	if (v0.type == Value::WIRE
+	bool fixed = v0.signature.isConcrete() and v1.signature.isConcrete()
+		and v0.signature.hasNumericEncoding() and v1.signature.hasNumericEncoding()
+		and (v0.signature.kind == Signature::REAL or v1.signature.kind == Signature::REAL);
+	if (fixed and v0.isValid() and v1.isValid()) {
+		return fixedQuotient(v0, v1);
+	}
+	if (fixed) {
+		v0 = realOf(v0);
+		v1 = realOf(v1);
+	} else if (v0.type == Value::WIRE
 		or v0.type == Value::BOOL
 		or v0.type == Value::INT
 		or v0.type == Value::REAL) {

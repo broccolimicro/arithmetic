@@ -44,7 +44,7 @@ registry and caller. Follow a specific decision through the compiler below.
 
 The [coverage table](type-checker.md#operation-coverage) describes what
 works today. [Proposals](../proposals/README.md) collect agreed designs awaiting
-implementation, including [concrete division](../proposals/numeric-operators.md),
+implementation, including [mixed literal ranges](../proposals/numeric-folding.md),
 and questions still under discussion.
 
 ## Maintain the library

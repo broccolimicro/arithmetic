@@ -718,6 +718,104 @@ TEST_F(BooleanTyping, KnownZeroDivisorRejectsDynamicDividend) {
 	expectFailure(checkTypes(bad, {flag}, *this), true);
 }
 
+TEST_F(ArithmeticRegistry, ConcreteDivisionAndRemainder) {
+	auto check = [&](int op, Signature a, Value x, Signature b, Value y, Signature expected, Value value) {
+		x.signature = a;
+		y.signature = b;
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(op, {x, y})),
+			ops.pushExpr(Operation(op, {Operand::varOf(0), Operand::varOf(1)}))};
+		auto results = checkTypes(ops, roots, {a, b}, *this);
+		ASSERT_TRUE(roots[0].isConst());
+		ASSERT_TRUE(roots[1].isExpr());
+		ASSERT_TRUE(results[0] == results[1]);
+		EXPECT_EQ(results[0].kind, expected.kind);
+		EXPECT_EQ(results[0].width, expected.width);
+		EXPECT_EQ(results[0].offset, expected.offset);
+		EXPECT_EQ(results[0].isSigned, expected.isSigned);
+		EXPECT_EQ(results[0].radix, expected.radix);
+		ASSERT_FALSE(requests.empty());
+		EXPECT_EQ(requests.back().first, a.id);
+		State state(0, x);
+		state.push_back(y);
+		Value runtime = evaluate(ops, roots[1], state).val;
+		for (const Value &result : {roots[0].cnst, runtime}) {
+			EXPECT_TRUE(result.signature == results[0]);
+			EXPECT_TRUE(sameData(result, value));
+		}
+		EXPECT_TRUE(checkTypes(ops, roots, {a, b}, *this) == results);
+	};
+
+	Signature s = numeric(Signature::INTEGER, 8, 0, 2, true, 1);
+	Signature u = numeric(Signature::INTEGER, 4, 0, 2, false, 2);
+	Signature wide = numeric(Signature::INTEGER, 9, 0, 2, true);
+	Signature five = numeric(Signature::INTEGER, 5, 0, 2, true);
+	check(Operation::INTDIV, s, -128, s, -1, wide, 128);
+	check(Operation::INTDIV, s, -7, u, 3, s, -2);
+	check(Operation::INTDIV, u, 15, s, -1, five, -15);
+	check(Operation::INTMOD, s, -29, u, 15, five, -14);
+	check(Operation::INTMOD, u, 15, s, -4, u, 3);
+	check(Operation::INTMOD, s, -128, s, -1, s, 0);
+
+	Signature fixed = numeric(Signature::REAL, 8, -2, 2, true, 3);
+	Signature finer = numeric(Signature::REAL, 11, -2, 2, true);
+	check(Operation::INTDIV, fixed, -32, fixed, -0.25, finer, 128.0);
+	check(Operation::INTDIV, fixed, -1, fixed, 3, finer, -0.5);
+	check(Operation::INTDIV, fixed, 1, u, 3, fixed, 0.25);
+	check(Operation::INTDIV, u, 15, fixed, 0.25, numeric(Signature::REAL, 9, -2, 2, true), 60.0);
+	Signature decimal = numeric(Signature::REAL, 3, -1, 10, false, 4);
+	check(Operation::INTDIV, decimal, 0.3, decimal, 0.1, numeric(Signature::REAL, 4, -1, 10), 3.0);
+	Signature odd = numeric(Signature::REAL, 2, 1, 3, true, 5);
+	check(Operation::INTDIV, odd, -12, odd, 3, odd, -6.0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, DivisionAndRemainderRuntimeStates) {
+	Signature integer = numeric(Signature::INTEGER, 8, 0, 2, true, 1);
+	Signature fixed = numeric(Signature::REAL, 8, -2, 2, true, 2);
+	for (Signature input : {integer, fixed}) {
+		for (int op : {Operation::INTDIV, Operation::INTMOD}) {
+			if (op == Operation::INTMOD and input.kind == Signature::REAL) continue;
+			Expression expr(op, vector<Operand>{Operand::varOf(0), Operand::varOf(1)});
+			Signature result = checkTypes(expr, {input, input}, *this);
+			ASSERT_TRUE(result.isConcrete());
+			State state(0, Value::intOf(1));
+			state.push_back(Value::intOf(0));
+			EXPECT_TRUE(evaluate(expr, expr.top, state).val.isUnstable());
+			EXPECT_FALSE(is_clean());
+			flag_errors(-1);
+			auto type = input.kind == Signature::REAL ? Value::REAL : Value::INT;
+			for (Value divisor : {Value::gnd(type), Value::U(type), Value::X(type)}) {
+				state.values[1] = divisor;
+				Value value = evaluate(expr, expr.top, state).val;
+				EXPECT_TRUE(value.signature == result);
+				EXPECT_TRUE(sameData(value, divisor));
+			}
+			EXPECT_TRUE(is_clean());
+		}
+	}
+}
+
+TEST_F(ArithmeticRegistry, ConcreteDivisionChecksOperands) {
+	Signature s = numeric(Signature::INTEGER, 8, 0, 2, true, 1);
+	Signature fixed = numeric(Signature::REAL, 8, -2, 2, true, 2);
+	for (int op : {Operation::INTDIV, Operation::INTMOD}) {
+		expectFailure(Operation::getSignature(op, {s}, *this), false);
+		expectFailure(Operation::getSignature(op, {s, Signature(Signature::INTEGER)}, *this), true);
+		expectFailure(Operation::getSignature(op, {s, numeric(Signature::INTEGER, 4, 0, 3)}, *this), true);
+		expectFailure(Operation::getSignature(op, {s, Signature(Signature::INTEGER, 3)}, *this), false);
+		Value zero = Value::intOf(0);
+		zero.signature = s;
+		Expression bad(op, vector<Operand>{Operand::varOf(0), zero});
+		expectFailure(checkTypes(bad, {s}, *this), true);
+	}
+	expectFailure(Operation::getSignature(Operation::INTMOD, {s, fixed}, *this), true);
+	expectFailure(Operation::getSignature(Operation::INTMOD, {fixed, s}, *this), true);
+	s.width = std::numeric_limits<int>::max();
+	expectFailure(Operation::getSignature(Operation::INTDIV, {s, s}, *this), true);
+	EXPECT_TRUE(requests.empty());
+}
+
 TEST_F(ArithmeticRegistry, InverseReflectsFixedPointGrid) {
 	for (int radix : {2, 3, 10}) {
 		for (bool sign : {false, true}) {

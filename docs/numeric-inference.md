@@ -1,10 +1,38 @@
 # Numeric inference
 
 The checker infers intermediate widths before it knows the destination.
-It implements negation, addition, subtraction and multiplication on
-concrete operands of one radix. It also handles [unconstrained arithmetic](type-checker.md#inferring-one-operation).
-For inputs the checker cannot yet handle, see [mixed literal ranges](../proposals/numeric-folding.md)
-and [concrete division and remainder](../proposals/numeric-operators.md).
+Concrete arithmetic requires a common radix. The checker also handles
+[unconstrained arithmetic](type-checker.md#inferring-one-operation).
+Mixing concrete and unconstrained operands still requires explicit casts
+until [literal ranges](../proposals/numeric-folding.md) are available.
+
+## Division and remainder
+
+Integer division truncates toward zero. The remainder takes the dividend's
+sign, so `-7 / 3` gives `-2` and `-7 % 3` gives `-1`. A signed eight-bit
+dividend divided by a signed eight-bit divisor needs nine signed bits
+because `-128 / -1` gives 128.
+
+A fixed-point operand makes the quotient fixed point. For input offsets
+`i` and `j`, floor the quotient at offset `o = min(i, j)`. At quarter-step
+resolution, `-1 / 3` gives `-0.5`. Both evaluators use the input grids
+even when the payloads happen to be whole integers.
+
+The smallest nonzero divisor has magnitude one divisor step. In output
+steps, dividing by it shifts the dividend's digit indices by `i - j - o`
+positions. Start with the dividend width plus that shift, with at least
+one digit in the final result. A signed divisor can require another digit
+when negating an unsigned dividend or an even-radix signed minimum.
+For signed odd-radix dividends, a negative shift can also require one
+extra digit when flooring past the negative endpoint.
+
+Remainder accepts integers only. Its magnitude never exceeds the dividend
+magnitude and is strictly less than the divisor magnitude. Use the smaller
+input width after allowing a sign digit for an unsigned divisor when the
+dividend is signed.
+
+The checker rejects known zero divisors. A runtime zero divisor currently
+reports an error and returns an unstable value for both operations.
 
 ## Fixed-point inverse
 

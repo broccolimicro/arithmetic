@@ -51,9 +51,48 @@ project both results from that evaluation. A tuple can contain different
 types and must preserve the existing [anonymous structure identity
 rules](../docs/types.md#structures-and-member-labels).
 
-Decide where to keep the tuple layout and how projections share one
-evaluation across roots. Separate graph evaluations have separate
-temporary vectors. Defer term-valued template parameters until term
+**Agreed layout.** The registry owns the anonymous structure and its
+temporary layout ID. Keep the ID valid throughout checking and all graph
+uses. Reuse `memberCount` and `memberType` for positional queries. Decide
+how the host supplies the ID and distinguishes anonymous layouts from
+named types. Current structure checking requires a name, and simply
+assigning a concrete ID would affect typed equality and deduplication.
+
+**Agreed execution.** Add a multi-root `evaluate` overload. Traverse the
+union of reachable operations once with a shared vector of intermediate
+`ValRef` results. Collect roots in request order, including repeated
+roots, bare variables and constants. Check that a shared call executes
+once per invocation even when several outputs are selected.
+
+### References during unpacking
+
+**Agreed.** Extend `Reference` recursively for anonymous structure
+construction. Keep locations in `ValRef::ref` alongside the value snapshot.
+Retain a slot for every member, including computed values with no
+reference. Named structure and array construction produce values only.
+A stored structure or array still has its usual direct reference.
+
+For `{buffer[i], ready} := foo(x)`, evaluate the destination against one
+snapshot. Capture the selected index and the reference to `ready`. Match
+the ordered outputs to those references. Check the complete shape,
+types and writability before accumulating any writes. Test repeated
+and overlapping destinations through the existing intersection path.
+
+Member selection must distinguish a direct reference, where it extends
+the path, from an aggregate reference, where it selects a child.
+A missing reference and a partially writable aggregate are different.
+For `{{x, y}, z + 1}`, the first pair and its leaves remain writable,
+but the outer structure cannot receive a whole assignment.
+
+Audit [state access](../arithmetic/state.cpp) before passing aggregate
+references to it. The current implementation uses one UID and slice.
+Verify whole writes, rejected writes with no partial effects, and
+selection from mixed aggregates. Keep independently requested graph
+roots separate from the members of one aggregate destination.
+
+## Term parameters
+
+Defer term-valued template parameters until term
 signatures can describe their input types.
 
 ## Custom operators

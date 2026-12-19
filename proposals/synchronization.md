@@ -5,36 +5,9 @@ motivates the agreed designs below. Synchronization gates an existing
 validity signal. Aggregate completion determines that signal for an
 aggregate and has separate timing semantics.
 
-## Generalizing beyond zero
-
-Consider simplifying `(a * b) / a` to b where cancellation is valid.
-The output must still wait for a. A wire expression such as
-`isValid(a) & isValid(b)` describes a condition but returns a wire and
-loses b's payload. Pairing that condition with b as separate roots works
-only if every consumer knows to use both. A nested expression normally
-consumes one operand.
-
-The planned first-class operator `sync(a, b)` takes two ordered operands.
-Copy the payload and signature of `a`, discard its writable reference
-and change only its validity. Implicitly convert `b` to a wire using
-the [validity conversion](../docs/concepts.md#converting-data-to-wires).
-
-```text
-isValid(sync(a, b)) = isValid(a) & wireOf(b)
-```
-
-Use the ordinary wire gate in both evaluators. No previous output or
-assignment phase is needed. For a valid 7 and guard sequence N, V, N,
-the result has validity N, V, N and retains the payload 7 throughout.
-A valid Boolean false on the right supplies V. Use `isTrue` when the
-predicate itself must hold.
-
-Do not distribute inversion over both operands. With valid `a` and
-neutral `b`, inverting the result gives V, while AND of the inverted
-inputs gives N. Check U and X against the wire gate, including W01 in
-[BUGS](../BUGS). A rewrite must still preserve the original operation’s
-state behavior. For example, current wire AND gives V for V and U,
-whereas multiplying zero by an unknown integer gives U.
+See [sync](../docs/values.md#wire-and-boolean-logic) for the implemented
+operation and [the rewrite contract](../docs/concepts.md#symbolic-equivalence-and-synchronization)
+for the conditions on future simplifications.
 
 ## Aggregate completion
 
@@ -108,9 +81,7 @@ Verify enabling and firing through both phases. A blocked transfer leaves
 the destination untouched. Writing a spacer is a separate transition.
 
 For aggregate payloads, verify that a later validity read observes the
-gated signal without rewriting the members. The current `wireOf`
-recomputes completion from members (W04), so setting the container
-state alone cannot guarantee this.
+gated signal without rewriting the members.
 
 ## Early output
 

@@ -187,6 +187,7 @@ because a bare `{}` can select the static overload's integer parameter.
 | --- | --- | --- |
 | `IDENTITY` | One | The complete input signature |
 | `TRUTHINESS` | One scalar Boolean or wire | Scalar wire using the same encoding rule as `VALIDITY` |
+| `SYNC` | Two operands with validity | First operand’s signature, without a writable location |
 | `VALIDITY`, `WIRE_NOT` | One | Scalar wire |
 | `WIRE_AND`, `WIRE_OR`, `WIRE_XOR` | One or more | Scalar wire |
 | `BOOLEAN_NOT` | One | Scalar Boolean |

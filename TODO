@@ -1,29 +1,12 @@
 Arithmetic development tasks
 ============================
 
-1. Add a first-class synchronization operator
----------------------------------------------
+1. Aggregate completion in the simulator
+----------------------------------------
 
-See docs/decisions.md for all design rules, including pending work.
-See proposals/synchronization.md for the plan and BUGS R02 for unsafe rewrites.
-
-    sync(data, dependency)
-
-Keep the left operand's payload and signature. Return no reference.
-Only change its validity, using wire AND with the implicitly converted
-right operand. No phase storage or execution context is required.
-
-    isValid(sync(a, b)) = isValid(a) & wireOf(b)
-
-[ ] Add Operation::SYNC, operator metadata, formatting, and a binary
-    Expression builder. Preserve operand order and nesting during tidy.
-    Exchanging inputs changes which payload and signature are retained.
-[ ] Check the implicit wire conversion and compare constant and runtime
-    evaluation for V, N, U and X. Test nested expressions, valid false,
-    zero, and return to spacer. Verify no writable reference escapes.
-[ ] Verify aggregate validity reads preserve the gate without changing
-    the members (W04). Keep completion history separate from sync.
-[ ] Check that inversion is never distributed over both inputs.
+[ ] Advance aggregate completion in the simulator and supply it to arithmetic.
+    Test both phases with mixed members. See proposals/synchronization.md.
+    The sync operator reads completion without advancing it.
 
 2. Fold guards into assignment sources
 --------------------------------------
@@ -59,8 +42,7 @@ See proposals/synchronization.md for Boolean predicates and examples.
         (a * b) / a -> sync(b, a)       when cancellation is valid
 
     Use constants of the result type. Check each rule against the
-    original operator for U and X before enabling it. In particular,
-    W01 affects the proposed synchronized zero for an unknown input.
+    original operator for U and X before enabling it.
 [ ] Compare data, validity, synchronization and glitch behavior across
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.
@@ -168,8 +150,7 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
     assignment writability. See docs/call-resolution.md, Argument access.
 [ ] Validate assignments, writable destinations, guards, return values
     and unpacking in the sublanguage. Cover wire assignments from vdd
-    and gnd and fixed<8> x assigned flag ? 1 : 2. When sync is available,
-    verify that it retains the first input's signature without a location.
+    and gnd and fixed<8> x assigned flag ? 1 : 2.
 
 4.6 Evaluation, migration and physical lowering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

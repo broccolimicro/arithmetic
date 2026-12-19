@@ -479,6 +479,10 @@ ostream &operator<<(ostream &os, Expression e) {
 Expression operator~(Expression e)  { return e.push(Operation::WIRE_NOT,    {e.top}); }
 Expression operator-(Expression e)  { return e.push(Operation::NEGATION,    {e.top}); }
 Expression ident(Expression e)      { return e.push(Operation::IDENTITY,    {e.top}); }
+Expression sync(Expression data, Expression dependency) {
+	return data.push(Operation::SYNC, {data.top, data.append(dependency)});
+}
+
 Expression isValid(Expression e)    { return e.push(Operation::VALIDITY,    {e.top}); }
 Expression isTrue(Expression e)     { return e.push(Operation::TRUTHINESS,  {e.top}); }
 Expression isNegative(Expression e) { return e.push(Operation::NEGATIVE,    {e.top}); }

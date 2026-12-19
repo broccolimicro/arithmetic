@@ -218,6 +218,7 @@ Value operator|(Value v0, Value v1);
 
 // typecast operators
 Value stringOf(Value v);
+Value sync(Value data, Value dependency);
 Value wireOf(Value v); // compute validity
 Value boolOf(Value v); // compute truthiness
 Value realOf(Value v);

@@ -90,6 +90,12 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		return isValid(args[0].val);
+	} else if (func == Operation::SYNC) {
+		if (args.size() != 2) {
+			internal("", "sync expects two operands", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		return sync(args[0].val, args[1].val);
 	} else if (func == Operation::WIRE_NOT) {
 		if (args.size() != 1u) {
 			printf("internal:%s:%d: wire not (~) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());
@@ -436,6 +442,12 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			return Value::X();
 		}
 		return isValid(args[0]);
+	} else if (func == Operation::SYNC) {
+		if (args.size() != 2) {
+			internal("", "sync expects two operands", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		return sync(args[0], args[1]);
 	} else if (func == Operation::WIRE_NOT) {
 		if (args.size() != 1u) {
 			printf("internal:%s:%d: wire not (~) operator expected 1 operand, found %zu\n", __FILE__, __LINE__, args.size());

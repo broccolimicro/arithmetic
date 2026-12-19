@@ -1363,9 +1363,9 @@ Value operator&(Value v0, Value v1) {
 		return Value::gnd();
 	} else if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X();
-	} else if (v0.isValid() or v1.isValid()) {
+	} else if (v0.isValid() and v1.isValid()) {
 		return Value::vdd();
-	} else if (v0.isUnknown() and v1.isUnknown()) {
+	} else if (v0.isUnknown() or v1.isUnknown()) {
 		return Value::U();
 	}
 	return Value::X();
@@ -1392,18 +1392,16 @@ Value stringOf(Value v) {
 	return Value::stringOf(os.str());
 }
 
+Value sync(Value data, Value dependency) {
+	data.state = (data & dependency).state;
+	return data;
+}
+
 Value wireOf(Value v) {
 	if (v.type == Value::WIRE) {
 		return v;
 	} else if (v.isUnstable()) {
 		return Value::X();
-	} else if (v.type == Value::ARRAY
-		or v.type == Value::STRUCT) {
-		Value result = Value::vdd();
-		for (auto i = v.arr.begin(); i != v.arr.end(); i++) {
-			result = result & wireOf(*i);
-		}
-		return result;
 	} else if (v.isUnknown()) {
 		return Value::U();
 	} else if (v.isNeutral()) {

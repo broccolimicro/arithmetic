@@ -91,6 +91,7 @@ ostream &operator<<(ostream &os, Expression e);
 Expression operator~(Expression e);
 Expression operator-(Expression e);
 Expression ident(Expression e);
+Expression sync(Expression data, Expression dependency);
 Expression isValid(Expression e);
 Expression isTrue(Expression e);
 Expression isNegative(Expression e);

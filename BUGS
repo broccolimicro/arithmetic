@@ -14,22 +14,14 @@ W01  arithmetic/value.cpp, operator& and operator|
      differences, in either order.
 
        Gate   Inputs   Current   Boolean gate
-       &      V U      V         U
        &      N X      N         X
        |      V X      V         X
 
      V | U = V is correct for a gate. unionOf(V,U) = U is correct for
      a constraint. The V,N gate tests and the guard seeds in action.cpp
      agree with the gate convention. Confirm whether physical controlling
-     inputs should mask X before changing the last two cases. Boolean
+     inputs should mask X before changing these two cases. Boolean
      gate operations propagate X, while arithmetic masks it in those cases.
-
-W04  arithmetic/value.cpp, wireOf for ARRAY and STRUCT
-     Folding wire AND from V discards the previous completion state.
-     With one V and one N the fold yields N even when completion was V.
-     Arithmetic should read the prior aggregate validity. The simulator
-     should advance the Muller C-element. See proposals/synchronization.md for the
-     phase trace and controlling cases involving U and X.
 
 W05  arithmetic/value.cpp, Boolean && and ||
      A controlling Boolean can produce valid data before both inputs
@@ -63,13 +55,6 @@ H01  Cross-repository observation, ../hse/hse/simulator.cpp
      This can lose a controlling input. Reproduced with the Boolean
      helpers. Verify reachability in a full HSE simulation before changing
      the simulator. General Boolean cover minimization has set semantics.
-
-R01  arithmetic/rewrite.cpp, rewriteSimple()
-     The rule (U | a) > vdd produces V when a is N, but the gate
-     result is U. The rule (U & a) > isValid(a) produces V when a is V,
-     but the Boolean reference gate gives U. The matcher also accepts
-     valid constants for U patterns. Check literal U and valid constants
-     separately, and compare results before and after minimization.
 
 R02  arithmetic/rewrite.cpp, rewriteSimple()
      Unconditional cancellation and zero rules change observable results.

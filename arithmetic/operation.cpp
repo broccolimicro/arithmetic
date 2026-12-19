@@ -101,6 +101,7 @@ void Operation::loadOperators() {
 
 		const uint8_t reductionFlags = Operator::COMMUTATIVE | Operator::ASSOCIATIVE | Operator::REFLEXIVE;
 
+		set(OpType::SYNC, Operator("sync(", "", ",", ")", Operator::STRUCTURED));
 		set(OpType::VALIDITY, Operator("valid(", "", "", ")"));
 		set(OpType::WIRE_NOT, Operator("~", "", "", ""));
 		set(OpType::WIRE_OR, Operator("", "", "|", "", reductionFlags));
@@ -183,6 +184,10 @@ void Operation::loadOperators() {
 		result = Type(1.0/args[0].coeff, args[0].width, args[0].delay + args[0].width);
 		cost = args[0].width*args[0].width;
 		return {result, cost};
+	} else if (func == Operation::SYNC) {
+		result = args[0];
+		result.delay = max(result.delay, args[1].delay) + 1.0;
+		return {result, 1.0};
 	} else if (func == Operation::VALIDITY
 		or func == Operation::BOOLEAN_NOT) { // boolean not (~)
 		result = Type(0.0, 0.0, log2(args[0].width));
@@ -505,6 +510,12 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types, const
 		return isTrue(args.front(), types);
 	case INVERSE:
 		return resolveNumeric(arithmetic::inv(args.front()), args, types);
+	case SYNC:
+		if (args.size() != 2) {
+			internal("", "sync expects two operands", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		return sync(args[0], args[1]);
 	case VALIDITY:
 		return isValid(args.front(), types);
 	case WIRE_NOT:

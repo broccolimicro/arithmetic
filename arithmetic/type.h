@@ -48,6 +48,7 @@ Signature cast(Signature target, Signature source, TypeSet types);
 Signature ident(Signature receiver);
 
 // Validity of a data value has a scalar wire signature.
+Signature sync(Signature data, Signature dependency);
 Signature isValid(Signature receiver, TypeSet types);
 Signature isTrue(Signature receiver, TypeSet types);
 

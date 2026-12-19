@@ -392,7 +392,7 @@ struct ConstructorCaller {
 		calls.push_back(id);
 		EXPECT_EQ(args.size(), 1u);
 		if (id == 103) {
-			return Value::vdd();
+			return ValRef(Value::vdd(), args.at(0).ref);
 		}
 		return Value::structOf("Buffer", {args.at(0).val}, id == 101 ? 71 : 70);
 	}
@@ -589,11 +589,19 @@ TEST_F(CastRegistry, UserDataToWireRequiresConstructorAndIdentityDoesNot) {
 	Expression expr = cast("wire", Expression::varOf(0));
 	ASSERT_TRUE(checkTypes(expr, {small}, *this) == Signature(Signature::WIRE, wireId));
 	State inputs(0, Value::structOf("Buffer", {}, small.id));
-	EXPECT_TRUE(sameData(evaluate(expr, expr.top, inputs, TypeSet(), caller).val, Value::vdd()));
+	ValRef converted = evaluate(expr, expr.top, inputs, TypeSet(), caller);
+	EXPECT_TRUE(sameData(converted.val, Value::vdd()));
+	EXPECT_TRUE(converted.ref.isUndef());
 	EXPECT_EQ(caller.calls, vector<int>({103}));
 	Expression same = cast("Buffer", Expression::varOf(0), {Expression::intOf(8)});
 	ASSERT_TRUE(checkTypes(same, {small}, *this) == small);
-	EXPECT_TRUE(same.top == Operand::varOf(0));
+	same.tidy();
+	ASSERT_TRUE(checkTypes(same, {small}, *this) == small);
+	ASSERT_TRUE(same.top.isExpr());
+	EXPECT_TRUE(same.getExpr(same.top.index)->isIntrinsicCast());
+	ValRef result = evaluate(same, same.top, inputs);
+	EXPECT_TRUE(result.ref.isUndef());
+	EXPECT_TRUE(sameData(result.val, inputs.values[0]));
 	EXPECT_EQ(selections, 1);
 	EXPECT_TRUE(is_clean());
 }

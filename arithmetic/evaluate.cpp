@@ -18,6 +18,9 @@ static bool validCastTarget(const Value *target, size_t count) {
 }
 
 static Value intrinsicCast(const Signature &sig, Value source) {
+	if (source.signature.isConcrete() and source.signature == sig) {
+		return source;
+	}
 	if (sig.kind == Signature::BOOL) {
 		return boolOf(source);
 	}
@@ -189,7 +192,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val == args[1].val);
 	} else if (func == Operation::NOT_EQUAL) {
@@ -198,7 +201,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val != args[1].val);
 	} else if (func == Operation::LESS) {
@@ -207,7 +210,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val <  args[1].val);
 	} else if (func == Operation::GREATER) {
@@ -216,7 +219,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val >  args[1].val);
 	} else if (func == Operation::LESS_EQUAL) {
@@ -225,7 +228,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val <= args[1].val);
 	} else if (func == Operation::GREATER_EQUAL) {
@@ -234,7 +237,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val >= args[1].val);
 	} else if (func == Operation::NEGATIVE) {
@@ -249,7 +252,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		} else if (args.size() == 2u) {
 			args.push_back(Value::X());
 		}
@@ -278,7 +281,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val << args[1].val);
 	} else if (func == Operation::SHIFT_RIGHT) {
@@ -287,16 +290,13 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val >> args[1].val);
 	} else if (func == Operation::ADD) {
 		if (args.empty()) {
 			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
 			return Value::X();
-		}
-		if (args.size() == 1u) {
-			return args[0];
 		}
 		Value result = args[0].val;
 		for (size_t i = 1u; i < args.size(); i++) {
@@ -308,9 +308,6 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
 			return Value::X();
 		}
-		if (args.size() == 1u) {
-			return args[0];
-		}
 		Value result = args[0].val;
 		for (size_t i = 1u; i < args.size(); i++) {
 			result = result - args[i].val;
@@ -320,9 +317,6 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		if (args.empty()) {
 			printf("internal:%s:%d: function %d requires operands\n", __FILE__, __LINE__, func);
 			return Value::X();
-		}
-		if (args.size() == 1u) {
-			return args[0];
 		}
 		Value result = args[0].val;
 		for (size_t i = 1u; i < args.size(); i++) {
@@ -335,7 +329,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val /  args[1].val);
 	} else if (func == Operation::INTMOD) {
@@ -344,7 +338,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::X();
 		}
 		if (args.size() == 1u) {
-			return args[0];
+			return args[0].val;
 		}
 		return (args[0].val %  args[1].val);
 	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
@@ -361,7 +355,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Value::undef();
 		}
 		if (args.size() == 3) {
-			return Operation::evaluate(CALL, {args[1], args[2]}, types, caller);
+			return Operation::evaluate(CALL, {args[1], args[2]}, types, caller).val;
 		}
 		return intrinsicCast(target->signature, args[1].val);
 	} else if (func == Operation::ARRAY) {

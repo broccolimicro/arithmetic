@@ -72,7 +72,7 @@ In [check.cpp](../arithmetic/check.cpp), `checkOperation` handles failed
 dependencies and type invocations. For other operations it calls
 `curr.checkOperands(original, variables, expressions, types, casts)`.
 The copy still has the original operand positions at entry. A call can
-then discard its template operands or a cast can become an identity.
+then discard its template operands or a cast can acquire a constructor ID.
 `Operation::resolveCall` reads template values from the copy and runtime
 argument signatures from the original edges. A previously selected term
 goes directly to output validation.
@@ -167,7 +167,7 @@ layout to identify the source and any constructor.
 | --- | --- |
 | Intrinsic conversion | `CAST [TYPE, source]` |
 | Constructor conversion | `CAST [TYPE, TERM, source]` |
-| Identical source and target | Currently becomes identity, which can leak a reference (R06 in [BUGS](../BUGS)) |
+| Identical source and target | `[type, source]` copies the value without a constructor or location |
 | Folded conversion | A constant carrying the target signature replaces the cast |
 
 Constructor folding requires a constant source, an eligible term ID and

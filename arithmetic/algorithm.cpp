@@ -749,6 +749,24 @@ static bool failedInvocationInput(const Operation &original, const Operation &ma
 	return false;
 }
 
+static bool canForwardUnary(OperationSet ops, const Operation &curr) {
+	if (curr.preservesReference()) return true;
+	Operand input = curr.operands.front();
+	if (input.isExpr() and not curr.signature.empty()) {
+		const auto &source = ops.getExpr(input.index)->signature;
+		if (source.empty() or source != curr.signature) return false;
+	}
+	// Follow selections to distinguish stored data from computed values.
+	while (input.isExpr()) {
+		auto op = ops.getExpr(input.index);
+		if (op->isCall()) return false; // The host can supply a location.
+		if (not op->preservesReference()) return true;
+		if (op->operands.empty()) return false;
+		input = op->operands.front();
+	}
+	return not input.isVar();
+}
+
 // tidy() does a few things:
 // 1. propagate constants
 // 2. remove single-input identities, preserving elastic rule patterns
@@ -815,6 +833,10 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		bool unary = not curr.isCall()
 			and curr.func != Operation::INVOKE and curr.func != Operation::ARRAY
 			and curr.operands.size() == 1u;
+		// A unary wire reduction reads validity. Rule patterns still capture groups.
+		if (unary and not rules and curr.isWireGate()) {
+			curr.func = Operation::VALIDITY;
+		}
 		if (curr.func == Operation::INVOKE and not types.empty() and curr.canFoldInvocation()) {
 			Value resolved = curr.evaluateConstExpr({}, types);
 			step.set(curr.op(), resolved.isUndef() ? Operand::undef() : Operand(resolved));
@@ -832,8 +854,8 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 			}
 			step.set(curr.op(), folded);
 		} else if (unary and not curr.operands[0].isConst() and curr.isReflexive()
-				and (not rules or not curr.isAssociative())) {
-			// Associative rule patterns can capture a group of inputs.
+				and (not rules or not curr.isAssociative())
+				and canForwardUnary(expr, curr)) {
 			step.set(curr.op(), curr.operands[0]);
 		} else if (comparable) {
 			for (size_t candidate : candidates) {
@@ -1183,6 +1205,75 @@ vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &
 	return result;
 }
 
+// Build children first so shared subexpressions stay shared within a copy.
+// Leave the root for the caller to install at the matched index.
+static Operation buildReplacement(OperationSet expr, const RuleSet &rules, Operand root,
+		const map<size_t, Operation> &vars) {
+	map<size_t, Operand> copied;
+	for (ConstUpIterator it(rules.sub, {root}); not it.done(); ++it) {
+		Operation op(it->func, vector<Operand>{});
+		op.numParams = it->numParams;
+		for (const Operand &arg : it->operands) {
+			if (arg.isExpr()) {
+				op.operands.push_back(copied.at(arg.index));
+			} else if (arg.isVar()) {
+				auto var = vars.find(arg.index);
+				if (var == vars.end()) {
+					internal("", "unbound replacement variable", __FILE__, __LINE__);
+					return Operation::undef();
+				}
+				const Operation &binding = var->second;
+				if (binding.func == Operation::IDENTITY) {
+					op.operands.insert(op.operands.end(), binding.operands.begin(), binding.operands.end());
+				} else {
+					op.operands.push_back(expr.pushExpr(binding));
+				}
+			} else {
+				op.operands.push_back(arg);
+			}
+		}
+		if (it->op() == root) return op;
+		copied[it->exprIndex] = expr.pushExpr(op);
+	}
+	return Operation::undef();
+}
+
+static Operation expandReplacement(OperationSet expr, const RuleSet &rules, const Match &match) {
+	const Operation &root = *rules.sub.getExpr(match.replace.index);
+	if (not root.isAssociative() or not root.isCommutative() or root.operands.size() != 1
+			or not root.operands.front().isExpr()) {
+		return buildReplacement(expr, rules, match.replace, match.vars);
+	}
+
+	// Each distinct group in the body contributes one dimension. Repeated
+	// occurrences of the same variable use the same element in each copy.
+	Operand body = root.operands.front();
+	vector<size_t> groups, widths;
+	for (ConstUpIterator it(rules.sub, {body}); not it.done(); ++it) {
+		for (const Operand &arg : it->operands) {
+			if (not arg.isVar() or find(groups.begin(), groups.end(), arg.index) != groups.end()) continue;
+			auto var = match.vars.find(arg.index);
+			if (var != match.vars.end() and var->second.func == Operation::IDENTITY
+					and var->second.operands.size() > 1) {
+				groups.push_back(arg.index);
+				widths.push_back(var->second.operands.size());
+			}
+		}
+	}
+	if (groups.empty()) return buildReplacement(expr, rules, match.replace, match.vars);
+
+	Operation result(root.func, vector<Operand>{});
+	auto vars = match.vars;
+	for (LatticeIterator pos(widths); not pos.done(); pos.next()) {
+		for (size_t i = 0; i < groups.size(); ++i) {
+			size_t uid = groups[i];
+			vars[uid] = Operation(match.vars.at(uid).operands[pos[i]]);
+		}
+		result.operands.push_back(expr.pushExpr(buildReplacement(expr, rules, body, vars)));
+	}
+	return result;
+}
+
 void replace(OperationSet expr, const RuleSet &rules, Match match) {
 	if (not match.replace.isExpr()) {
 		auto slotPtr = expr.getExpr(match.expr);
@@ -1236,93 +1327,21 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 			// We matched to a commutative operation and we need to collapse the
 			// matched operands to the output of our expression.
 			match.expr = extract(expr, match.expr, match.top).index;
-			int sz = match.top.size();
-			match.top.clear();
-			for (int i = 0; i < sz; i++) {
-				match.top.push_back(i);
-			}
 		}
 
-		//cout << "top=e" << match.expr << endl;
-		//cout << "after insert: " << expr.cast<Expression>().to_string(true) << endl;
-
-		// Iterate over the replacement expression
-		map<size_t, size_t> exprMap;
-		for (auto curr = ConstDownIterator(rules.sub, {match.replace}); not curr.done(); ++curr) {
-			// TODO(edward.bingham) to support elastic operations (wireAnd, booleanAnd, etc):
-			//  1. Identify and remember the most recent elastic operation in the replacement rule, assume there cannot be elastic operation inside elastic operation in the replacement rule
-			//  2. If we encounter an elastic operation in the replacement rule, pre-walk the replacement rule and identify all variables
-			//  3. Lookup those variables and create the appropriate Lattice Iterator, we'll be mapping a single expression in the replacement rule to all of the iterations of the lattice
-			//  4. Create those operations and insert them into the exprMap, for each operation, also keep track of the variable assignments
-			//  5. When exprMap has more than one entry, replicate the replacement across the operations.
-
-			// Along the way, compute the exprIndex mapping
-			auto pos = exprMap.insert({curr->exprIndex, 0});
-			if (pos.second) {
-				if (curr->exprIndex != match.replace.index) {
-					pos.first->second = expr.pushExpr(Operation()).index;
-				} else {
-					pos.first->second = match.expr;
-				}
+		Operation replacement = expandReplacement(expr, rules, match);
+		if (partial and not extracted) {
+			Operation slot = *expr.getExpr(match.expr);
+			for (auto i = match.top.rbegin(); i != match.top.rend(); ++i) {
+				slot.operands.erase(slot.operands.begin() + *i);
 			}
-			auto slotPtr = expr.getExpr(pos.first->second);
-			if (slotPtr == nullptr) {
-				printf("internal:%s:%d: expression %lu not found\n", __FILE__, __LINE__, pos.first->second);
-				return;
-			}
-			Operation slot = *slotPtr;
-
+			slot.operands.insert(slot.operands.begin() + match.top.front(),
+				replacement.operands.begin(), replacement.operands.end());
 			slot.signature = Signature(Signature::UNKNOWN);
-			slot.func = curr->func;
-			slot.numParams = curr->numParams;
-			size_t ins = 0;
-			if (match.top.empty()) {
-				slot.operands.clear();
-			} else {
-				for (int i = (int)match.top.size()-1; i >= 0; i--) {
-					slot.operands.erase(slot.operands.begin() + match.top[i]);
-				}
-				ins = match.top[0];
-			}
-
-			for (auto op = curr->operands.begin(); op != curr->operands.end(); op++) {
-				if (op->isExpr()) {
-					pos = exprMap.insert({op->index, 0});
-					if (pos.second) {
-						pos.first->second = expr.pushExpr(Operation()).index;
-					}
-					
-					slot.operands.insert(
-						slot.operands.begin()+ins,
-						Operand::exprOf(pos.first->second));
-					++ins;
-				} else if (op->isVar()) {
-					auto v = match.vars.find(op->index);
-					if (v != match.vars.end()) {
-						// TODO(edward.bingham) copy the expression for every combination of variables?
-						if (v->second.func == Operation::IDENTITY) {
-							slot.operands.insert(
-								slot.operands.begin()+ins,
-								v->second.operands.begin(), v->second.operands.end());
-							ins += v->second.operands.size();
-						} else {
-							slot.operands.insert(
-								slot.operands.begin()+ins,
-								expr.pushExpr(v->second));
-							++ins;
-						}
-					} else {
-						printf("variable not mapped\n");
-					}
-				} else {
-					slot.operands.insert(
-						slot.operands.begin()+ins,
-						*op);
-					++ins;
-				}
-			}
-			match.top.clear();
 			expr.setExpr(slot);
+		} else {
+			replacement.exprIndex = match.expr;
+			expr.setExpr(replacement);
 		}
 		// Extraction already invalidated the outer operation and its consumers.
 		if (extracted) {

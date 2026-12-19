@@ -6,10 +6,9 @@ current rules and the linked proposals for implementation plans.
 
 ## 1. Writable references and simplification
 
-[Unary cleanup](operator-properties.md) exposes a writable variable in
-place of a computed value (R05 in [BUGS](../BUGS)). For a wire gate on
-integer 7, even the result changes from V to 7. For a Boolean gate on
-true, only the location changes. A payload test misses the second case.
+[Unary cleanup](../docs/rewriting.md#sorting-and-regrouping) must preserve
+both payload and location. A payload test alone misses a Boolean gate
+that exposes its input's writable location.
 
 **1.1 Which operations may return a writable location?** Should a
 computed result ever expose an input location unless the operation

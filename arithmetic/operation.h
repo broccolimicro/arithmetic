@@ -18,6 +18,7 @@ struct Operator {
 		REFLEXIVE = 2,
 		STRUCTURED = 4,
 		ASSOCIATIVE = 8,
+		PRESERVES_REFERENCE = 16,
 	};
 
 	string prefix;
@@ -28,6 +29,7 @@ struct Operator {
 	bool commutative;
 	bool associative;
 	bool reflexive;
+	bool preservesReference;
 	bool structured;
 
 	bool is(string prefix, string trigger, string infix, string postfix) const;
@@ -124,7 +126,10 @@ struct Operation {
 	bool sameOperator(const Operation &other) const;
 	bool isCommutative() const;
 	bool isAssociative() const;
+	bool isWireGate() const;
 	bool isReflexive() const;
+	// Forward or refine the first operand’s storage location.
+	bool preservesReference() const;
 	bool isStructured() const;
 	bool isCall() const;
 	// Cast layout only. Resolution validates the target and constructor IDs.

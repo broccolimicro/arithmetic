@@ -2,6 +2,42 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, UnaryComputationsPreserveValuesWithoutExposingStorage) {
+	Signature flag(Signature::BOOL, boolId), wire(Signature::WIRE, wireId);
+	for (auto func : {Operation::WIRE_AND, Operation::WIRE_OR, Operation::WIRE_XOR,
+			Operation::BOOLEAN_AND, Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR,
+			Operation::ADD, Operation::SUBTRACT, Operation::MULTIPLY, Operation::CAST, Operation::IDENTITY}) {
+		SCOPED_TRACE(func);
+		bool boolean = func == Operation::BOOLEAN_AND or func == Operation::BOOLEAN_OR
+			or func == Operation::BOOLEAN_XOR or func == Operation::CAST;
+		bool gate = func == Operation::WIRE_AND or func == Operation::WIRE_OR or func == Operation::WIRE_XOR;
+		Signature element = boolean ? flag : numeric(Signature::INTEGER, 8);
+		Signature matrix = element;
+		matrix.bounds = {1, 1};
+		Expression row(Operation::INDEX, vector<Operand>{Operand::varOf(0), Operand::intOf(0)});
+		Expression x(Operation::INDEX, vector<Expression>{row, Expression::intOf(0)});
+		Expression expr = func == Operation::CAST ? cast("bool", x) : Expression(func, vector<Expression>{x});
+		Signature expected = gate ? wire : element;
+		for (int pass = 0; pass < 2; ++pass) {
+			if (pass) expr.tidy();
+			ASSERT_TRUE(checkTypes(expr, {matrix}, *this) == expected);
+			auto type = boolean ? Value::BOOL : Value::INT;
+			for (Value v : {boolean ? Value::boolOf(false) : Value::intOf(7),
+					Value::gnd(type), Value::U(type), Value::X(type)}) {
+				State state(0, Value::arrOf({Value::arrOf({v})}));
+				ValRef result = evaluate(expr, expr.top, state);
+				EXPECT_TRUE(result.val.signature == expected);
+				EXPECT_TRUE(sameData(result.val, gate ? wireOf(v) : v));
+				EXPECT_EQ(result.ref.isUndef(), func != Operation::IDENTITY);
+				if (func == Operation::IDENTITY) {
+					EXPECT_TRUE(sameData(state.get(result.ref), v));
+				}
+			}
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticType, ChecksBareScalarExpressionsWithoutRegistryLookup) {
 	Expression integer = Expression::intOf(3);
 	Expression real = Expression::realOf(3.0);

@@ -164,21 +164,23 @@ checked result signature. Matching tries both input orders and requires
 exact arity. Nested comparisons stay binary. A literal can move to the
 first position without losing the encoding bound at that use.
 
-`REFLEXIVE` tells ordinary cleanup to replace `f(x)` with `x`
-for a single nonconstant input. Addition, multiplication, the six gates
-above and `IDENTITY` have this property. Rule cleanup keeps associative
-patterns such as `add(x)` so that `x` can capture a group. It removes
-`identity(x)` in either mode. A single constant goes through evaluation
-only when eligible for folding. If cleanup defers it, the operator stays
-in the graph so the checker can validate the operand.
+`REFLEXIVE` describes unary value behavior after input conversion.
+Addition, multiplication, Boolean and wire reductions, and identity
+have this property. Unary wire gates still need the conversion to
+`isValid(x)`. A stored integer 7 produces V.
 
-**Known exception (R05).** A unary wire gate on an integer computes
-its validity and returns no location. The current shortcut exposes the
-integer and its writable reference. Unary Boolean gates also acquire a
-writable reference even when the signature and payload agree. The [agreed cleanup rules](decisions.md#writable-references)
-normalize unary wire gates to `isValid(x)` and retain unary Boolean gates
-when removal would expose storage. See [BUGS](../BUGS) for R05 and the
-related arithmetic and cast cases in R06.
+`PRESERVES_REFERENCE` tells cleanup whether an operation forwards or
+refines its first input's location. Identity, indexing (including slices)
+and member selection have this property. Cleanup follows selections to
+their base and treats host calls as potentially writable.
+
+For example, `add(x)` must stay when `x` is a variable. Removing the
+addition would expose storage. In `add(x * y)`, the product already
+returns only a value, so cleanup can remove the addition when signatures
+agree. Eligible constants still fold.
+
+Rule cleanup keeps associative patterns such as `add(x)` and `wireOr(x)`
+so that `x` can capture a group. Both modes remove `identity(x)`.
 
 The matcher uses `CombinatoricIterator(n, n)` for non-associative
 operators, advancing with `nextPerm()` for commutative ones. Associative
@@ -328,8 +330,16 @@ refer to positions or indices that have changed.
   associative-only operator remains unimplemented.
 - **Single-input associative and commutative patterns** such as `add(a)` and `wireOr(a)`
   can match a group of inputs. The source calls these elastic patterns.
-  Replacement support for expanding combinations of captured groups is
-  incomplete. Check the resulting graph for the arities you use.
+  At the replacement root, a single-input associative and commutative
+  operator collects one copy of its body per combination of captured inputs.
+
+For example, the rule `a * add(b) > add(a * b)` transforms
+`x * (y + z)` into `x*y + x*z`. The matcher binds `a` to `x` and captures
+both `y` and `z` for `b`. Each product uses just one value of `b`.
+If two distinct groups occur in the body, their sizes multiply. A repeated
+variable uses the same element throughout a copy. Expansion applies at
+the replacement root only. Nested elastic operators do not establish
+independent groups.
 
 For a partial match, `replace` preserves unmatched inputs. If the new
 operation has a different operator, the implementation can first extract
@@ -434,5 +444,5 @@ Keep an original copy and evaluate both versions on representative inputs.
 Check the result kind, encoding state, and payload where valid. If the
 expression is an assignment destination, compare references as well.
 The [rewrite tests](../tests/rewrite.cpp) illustrate evaluating both sides
-of a rule and matching structure constructors. Their positive integer
-samples leave zero and nonvalid inputs to be tested separately.
+of a rule and matching structure constructors. The rule checks use deterministic nonzero integers.
+Zero divisors and nonvalid inputs require separate tests.

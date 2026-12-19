@@ -9,32 +9,8 @@
 using namespace arithmetic;
 using namespace std;
 
-void verifyRule(const RuleSet &rules, int idx) {
-	Rule rule = rules.rules[idx];
-	cout << "evaluating rule " << to_string(rules.sub, rule.left, false) << "->" << to_string(rules.sub, rule.right, false) << endl;
-	State s;
-	for (ConstDownIterator i(rules.sub, {rule.left, rule.right}); not i.done(); ++i) {
-		auto j = i.get();
-		for (auto k = j.operands.begin(); k != j.operands.end(); k++) {
-			if (k->isVar() and (k->index >= s.values.size() or s.values[k->index].isUndef())) {
-				s.set(k->index, Value::intOf(rand()%100+1), true);
-			}
-		}
-	}
-
-	cout << "on state " << s << endl;
-	try {
-		Value left = evaluate(rules.sub, rule.left, s).val;
-		Value right = evaluate(rules.sub, rule.right, s).val;
-
-		EXPECT_TRUE(sameData(left, right)) << "rule " << idx << ": " << left.typeName() << ":" << left << " != " << right.typeName() << ":" << right << endl << subExpr(rules.sub, rule.left) << "vs" << endl << subExpr(rules.sub, rule.right);
-	} catch (const std::exception& e) {
-		FAIL() << e.what() << " rule " << idx << ": " << subExpr(rules.sub, rule.left) << "vs" << endl << subExpr(rules.sub, rule.right);
-	}
-	cout << endl;
-}
-
-void verifyRewrite(RuleSet rules) {
+static void verifyRewrite(RuleSet rules) {
+	ASSERT_FALSE(rules.empty());
 	// Patterns have no variable declarations. Resolve their Boolean casts
 	// on this sample graph only, leaving labels intact for rule matching.
 	for (Operand ref : rules.sub.exprIndex()) {
@@ -46,10 +22,20 @@ void verifyRewrite(RuleSet rules) {
 			rules.sub.setExpr(op);
 		}
 	}
-	for (int i = 0; i < (int)rules.rules.size(); i++) {
-		verifyRule(rules, i);
+	// Keep divisors nonzero. Include both orderings, equal inputs and a = b + c.
+	for (const auto &rule : rules.rules) {
+		SCOPED_TRACE(to_string(rules.sub, rule.left, false) + " -> " + to_string(rules.sub, rule.right, false));
+		for (auto inputs : {vector<int>{2, 5, 3}, {5, 2, 3}, {3, 3, 3}, {-4, 2, -1}, {2, -5, 3}}) {
+			State state;
+			for (int input : inputs) state.push_back(Value::intOf(input));
+			Value left = evaluate(rules.sub, rule.left, state).val;
+			Value right = evaluate(rules.sub, rule.right, state).val;
+			EXPECT_FALSE(left.isUndef()) << state;
+			EXPECT_FALSE(right.isUndef()) << state;
+			EXPECT_TRUE(sameData(left, right)) << state << " gave " << left << " and " << right;
+		}
 	}
-}	
+}
 
 TEST(Rewrite, OrderingAndGroupingFlagsAreIndependent) {
 	Operator ordered("", "", "", "", Operator::ASSOCIATIVE);
@@ -102,8 +88,11 @@ TEST(Rewrite, RuleCleanupKeepsSingleInputPatterns) {
 		const Operation &op = *expr.getExpr(expr.top.index);
 		EXPECT_EQ(op.func, func);
 		EXPECT_TRUE(op.isReflexive());
+		EXPECT_FALSE(op.preservesReference());
+		auto expected = op.isWireGate() ? Operation::VALIDITY : func;
 		expr.tidy();
-		EXPECT_TRUE(expr.top == x);
+		ASSERT_TRUE(expr.top.isExpr());
+		EXPECT_EQ(expr.getExpr(expr.top.index)->func, expected);
 	}
 
 	for (bool rules : {false, true}) {
@@ -111,6 +100,36 @@ TEST(Rewrite, RuleCleanupKeepsSingleInputPatterns) {
 		auto mapping = arithmetic::tidy(identity.sub, {identity.top}, TypeSet(), rules);
 		EXPECT_TRUE(mapping.map(identity.top) == x);
 	}
+}
+
+TEST(Rewrite, ReflexiveCleanupRespectsReferenceSources) {
+	Expression x = Expression::varOf(0), y = Expression::varOf(1);
+	for (auto func : {Operation::IDENTITY, Operation::INDEX, Operation::MEMBER}) {
+		Operation op(func, {Operand::varOf(0)});
+		EXPECT_TRUE(op.preservesReference());
+		EXPECT_EQ(op.isReflexive(), func == Operation::IDENTITY);
+	}
+	Expression product = x * y;
+	Expression sum(Operation::ADD, vector<Expression>{product});
+	sum.tidy();
+	ASSERT_TRUE(sum.top.isExpr());
+	EXPECT_EQ(sum.getExpr(sum.top.index)->func, Operation::MULTIPLY);
+
+	for (Expression source : {x, call("lookup", {x}), memberCall(x, "lookup", {})}) {
+		Expression wrapper(Operation::ADD, vector<Expression>{source});
+		wrapper.tidy();
+		ASSERT_TRUE(wrapper.top.isExpr());
+		EXPECT_EQ(wrapper.getExpr(wrapper.top.index)->func, Operation::ADD);
+	}
+
+	Expression flag(Operation::BOOLEAN_AND, vector<Expression>{!x});
+	flag.tidy();
+	ASSERT_TRUE(flag.top.isExpr());
+	EXPECT_EQ(flag.getExpr(flag.top.index)->func, Operation::BOOLEAN_NOT);
+}
+
+TEST(Rewrite, Canonical) {
+	verifyRewrite(rewriteCanonical());
 }
 
 TEST(Rewrite, Basic) {
@@ -125,24 +144,50 @@ TEST(Rewrite, Undirected) {
 	verifyRewrite(rewriteUndirected());
 }
 
-TEST(Rewrite, Commutative) {
-	Expression a = Expression::varOf(0);
-	Expression b = Expression::varOf(1);
-	Expression c = Expression::varOf(2);
-	Expression d = Expression::varOf(3);
-
-	auto rules = RuleSet({
-		(a & wireOr(b)) > (wireOr(a&b)),
-	});
-
+static void verifyDistribution(const RuleSet &rules) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression c = Expression::varOf(2), d = Expression::varOf(3);
 	Expression dut = (a | b) & (c | d);
-	//Expression exp = ((a & c) | (a & d) | (b & c) | (b & d));
-	//exp.minimize();
-	cout << dut << endl;
 	dut.minimize(rules);
-	cout << dut << endl;
-	//dut.minimize();
-	//EXPECT_TRUE(areSame(dut, exp)) << dut << " != " << exp << endl;
+	Expression expected = wireOr({a & c, b & c, a & d, b & d});
+	EXPECT_TRUE(areSame(dut, expected)) << dut << " != " << expected;
+	for (int mask = 0; mask < 16; ++mask) {
+		State state;
+		for (int i = 0; i < 4; ++i) {
+			state.push_back(mask & (1 << i) ? Value::vdd() : Value::gnd());
+		}
+		bool high = (mask & 0b0011) and (mask & 0b1100);
+		EXPECT_TRUE(sameData(evaluate(dut, dut.top, state).val, high ? Value::vdd() : Value::gnd())) << state;
+	}
+}
+
+TEST(Rewrite, Commutative) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
+	verifyDistribution(RuleSet({(a & (b | c)) > ((a & b) | (a & c))}));
+}
+
+TEST(Rewrite, ElasticDistribution) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	verifyDistribution(RuleSet({(a & wireOr(b)) > wireOr(a & b)}));
+}
+
+TEST(Rewrite, ElasticReplacementUsesEachGroupOncePerCombination) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression c = Expression::varOf(2), d = Expression::varOf(3), e = Expression::varOf(4);
+	RuleSet rules({(add(a) * add(b)) > add(a * b)});
+	Expression dut = (a+b) * (c+d+e);
+	Expression expected = add({a*c, a*d, a*e, b*c, b*d, b*e});
+	dut.minimize(rules);
+	EXPECT_TRUE(areSame(dut, expected)) << dut << " != " << expected;
+}
+
+TEST(Rewrite, ElasticReplacementReusesRepeatedBindings) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
+	RuleSet rules({(-add(a)) > add(a - (a+a))});
+	Expression dut = -(a+b+c);
+	Expression expected = add({a-(a+a), b-(b+b), c-(c+c)});
+	dut.minimize(rules);
+	EXPECT_TRUE(areSame(dut, expected)) << dut << " != " << expected;
 }
 
 TEST(Rewrite, Unbundle) {
@@ -157,15 +202,11 @@ TEST(Rewrite, Unbundle) {
 	});
 
 	Expression dut = member(construct("Bundle", {a, b}), "valid");
-	cout << dut << endl;
 	dut.minimize(rules);
-	cout << dut << endl;
 	EXPECT_TRUE(areSame(dut, a)) << dut << " != " << a << endl;
 
 	dut = member(construct("Bundle", {a, b}), "data");
-	cout << dut << endl;
 	dut.minimize(rules);
-	cout << dut << endl;
 	EXPECT_TRUE(areSame(dut, b)) << dut << " != " << b << endl;
 }
 

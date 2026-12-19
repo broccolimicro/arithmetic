@@ -156,8 +156,9 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     ordered subtraction and the dependent default W * 2.
 [ ] Extend mixed arithmetic to real literals under the precision rules
     in proposals/numeric-folding.md.
-[ ] Decide how to represent runtime bounds separately from Signature.
-    Test x + (flag ? 1000 : 2000).
+[ ] Propagate temporary ranges alongside signatures in checkTypes.
+    Test uint<8> x + (flag ? 1000 : 2000) yielding uint<12>. Require an
+    explicit cast when mixed arithmetic cannot establish finite bounds.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
 [ ] Implement concrete division and remainder inference and encoded
@@ -186,6 +187,10 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 [ ] Exercise TypeSet with a production host. Verify aliases, overload
     rejection, defaults, receiver handling and stable IDs through both
     evaluators. Audit declaration consumers before removing legacy APIs.
+[ ] Require concrete signatures from the registry for resolved function
+    inputs and outputs (T15). Update RuntimeBinding tests to use a choice
+    among constants for open results. Retain single-execution coverage
+    with a concrete call, for example a Boolean call selecting the branch.
 [ ] Represent multiple outputs as an ordered anonymous tuple. Check
     unpacking arity and destination signatures and execute the call once.
     Defer term template arguments until signatures include input types.

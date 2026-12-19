@@ -146,6 +146,13 @@ T14  arithmetic/check.cpp, rechecking a resolved intrinsic cast
      substitute paths in arithmetic/algorithm.cpp currently replace
      operands without checking compatibility. See proposals/registry.md.
 
+T15  arithmetic/check.cpp, resolved function output signatures
+     callOutput rejects empty signatures but accepts an unconstrained
+     INTEGER result. RuntimeBinding in tests/check.cpp supplies exactly
+     this for term 81. The registry contract requires concrete function
+     results. Keep open literal arguments distinct from declared inputs
+     and outputs. See docs/decisions.md and TODO 4.4.
+
 Open questions and incomplete features
 ---------------------------------------
 

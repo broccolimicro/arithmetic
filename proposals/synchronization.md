@@ -1,8 +1,9 @@
 # Synchronization and guards
 
 The [rewrite contract](../docs/concepts.md#what-a-rewrite-must-preserve)
-motivates the agreed designs below. The location of the previous phase
-for nested synchronization remains open.
+motivates the agreed designs below. Synchronization gates an existing
+validity signal. Aggregate completion determines that signal for an
+aggregate and has separate timing semantics.
 
 ## Generalizing beyond zero
 
@@ -13,15 +14,27 @@ loses b's payload. Pairing that condition with b as separate roots works
 only if every consumer knows to use both. A nested expression normally
 consumes one operand.
 
-The planned first-class operator `sync(data, dependency)` takes exactly
-two operands. It carries the first operand's payload and synchronizes
-with the second operand's validity. Thus `sync(b, a)` and
-`sync(b, isValid(a))` mean the same thing. Operand order matters because
-the first operand supplies the payload and signature. The result has
-[no writable reference](../docs/decisions.md#writable-references).
+The planned first-class operator `sync(a, b)` takes two ordered operands.
+Copy the payload and signature of `a`, discard its writable reference
+and change only its validity. Implicitly convert `b` to a wire using
+the [validity conversion](../docs/concepts.md#converting-data-to-wires).
 
-The validity signal follows Muller C-element semantics. Wire inversion
-obeys `~sync(a, b) = sync(~a, ~b)`.
+```text
+isValid(sync(a, b)) = isValid(a) & wireOf(b)
+```
+
+Use the ordinary wire gate in both evaluators. No previous output or
+assignment phase is needed. For a valid 7 and guard sequence N, V, N,
+the result has validity N, V, N and retains the payload 7 throughout.
+A valid Boolean false on the right supplies V. Use `isTrue` when the
+predicate itself must hold.
+
+Do not distribute inversion over both operands. With valid `a` and
+neutral `b`, inverting the result gives V, while AND of the inverted
+inputs gives N. Check U and X against the wire gate, including W01 in
+[BUGS](../BUGS). A rewrite must still preserve the original operation’s
+state behavior. For example, current wire AND gives V for V and U,
+whereas multiplying zero by an unknown integer gives U.
 
 ## Aggregate completion
 
@@ -94,13 +107,10 @@ depends on the guard even when the payload is constant.
 Verify enabling and firing through both phases. A blocked transfer leaves
 the destination untouched. Writing a spacer is a separate transition.
 
-## Where the previous phase lives
-
-Can the simulator implement `sync` without additional state per node?
-When the inputs disagree, the C-element holds its previous output.
-Identify where to read that phase for nested expressions and guarded
-assignments. Trace a synchronized constant through return to spacer.
-A permanently valid input could prevent reset.
+For aggregate payloads, verify that a later validity read observes the
+gated signal without rewriting the members. The current `wireOf`
+recomputes completion from members (W04), so setting the container
+state alone cannot guarantee this.
 
 ## Early output
 

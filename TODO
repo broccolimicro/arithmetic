@@ -9,35 +9,21 @@ synchronization contract and BUGS R02 for rewrites that lose dependencies.
 
     sync(data, dependency)
 
-Use exactly two ordered operands. The first supplies the result type and
-payload. The second can be any expression and contributes only its validity.
+Keep the left operand's payload and signature. Return no reference.
+Only change its validity, using wire AND with the implicitly converted
+right operand. No phase storage or execution context is required.
 
-    sync(a, b) = sync(a, isValid(b))
-
-A valid Boolean false is still valid data. When a Boolean predicate must
-be true to enable an assignment, convert it to a guard wire with isTrue
-before using it as the dependency.
-
-Use Muller C-element semantics for the validity of sync. Preserve the
-wire inversion identity in symbolic transformations.
-
-    ~sync(a, b) = sync(~a, ~b)
-
-The working design adds no simulator state per sync node. Check this
-assumption over complete data and spacer cycles. The inversion identity
-relates complementary phases but cannot by itself select the held output
-when the inputs disagree. Identify where the previous phase is available
-for both guarded assignments and nested expressions.
+    isValid(sync(a, b)) = isValid(a) & wireOf(b)
 
 [ ] Add Operation::SYNC, operator metadata, formatting, and a binary
     Expression builder. Preserve operand order and nesting during tidy.
     Exchanging inputs changes which payload and signature are retained.
-[ ] Define runtime and constant evaluation, including N, U, X and mixed
-    phases. Return no writable reference even for addressable inputs,
-    including array indices, bit slices and member paths.
-[ ] Teach guard propagation and rewriting about both dependencies.
-    Test inversion in both phases, implicit validity conversion, and
-    valid false versus neutral. Avoid inverse rules that rewrite forever.
+[ ] Check the implicit wire conversion and compare constant and runtime
+    evaluation for V, N, U and X. Test nested expressions, valid false,
+    zero, and return to spacer. Verify no writable reference escapes.
+[ ] Verify aggregate validity reads preserve the gate without changing
+    the members (W04). Keep completion history separate from sync.
+[ ] Check that inversion is never distributed over both inputs.
 
 2. Fold guards into assignment sources
 --------------------------------------
@@ -70,9 +56,9 @@ See proposals/synchronization.md for Boolean predicates and examples.
         x / x       -> sync(1, x)       when x is nonzero
         (a * b) / a -> sync(b, a)       when cancellation is valid
 
-    Use constants of the result type. Verify that a constant payload
-    returns to spacer correctly. In particular, a permanently asserted
-    constant wired directly to a C-element would prevent reset.
+    Use constants of the result type. Check each rule against the
+    original operator for U and X before enabling it. In particular,
+    W01 affects the proposed synchronized zero for an unknown input.
 [ ] Compare data, validity, synchronization and glitch behavior across
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.

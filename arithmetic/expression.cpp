@@ -368,7 +368,7 @@ Expression &Expression::renumberVars(const Mapping<int> &m) {
 
 Expression &Expression::substitute(const Mapping<Operand> &m) {
 	Operand replacement = m.map(top);
-	if (not top.isVar() or replacement != top) {
+	if (replacement != top and top.signature(*this).checkSubstitution(replacement.signature(*this))) {
 		top = replacement;
 	}
 	arithmetic::substitute(*this, m);
@@ -417,6 +417,9 @@ Expression &Expression::substitute(std::vector<size_t> from, std::vector<Express
 	}
 
 	size_t index = pos - from.begin();
+	if (not top.signature().checkSubstitution(to[index].top.signature(to[index]))) {
+		return *this;
+	}
 	if (not to[index].top.isExpr()) {
 		top = to[index].top;
 		return *this;

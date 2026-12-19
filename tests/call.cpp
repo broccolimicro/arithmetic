@@ -484,6 +484,57 @@ TEST_F(CastRegistry, RejectsUnresolvedCastsBeforeConversionOrDispatch) {
 	EXPECT_TRUE(caller.calls.empty());
 }
 
+TEST_F(CastRegistry, SubstitutionChecksSourceBeforeReusingResolvedCast) {
+	Signature byte = sample(UnsignedInteger);
+	Expression expr = cast("bool", Expression::varOf(0));
+	Signature target = checkTypes(expr, {byte}, *this);
+	ASSERT_EQ(target.kind, Signature::BOOL);
+	for (Signature type : {Signature(Signature::UNKNOWN), Signature(Signature::TERM, 8), sample(Fixed)}) {
+		Expression replacement = Expression::varOf(1);
+		replacement.top.cacheSignature(type);
+		expr.substitute({0}, {replacement});
+		flag_internal(-1);
+		EXPECT_TRUE(expr.getExpr(expr.top.index)->operands.back() == Operand::varOf(0));
+		EXPECT_TRUE(expr.top.signature(expr) == target);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(CastRegistry, SubstitutionPreservesConstructorSelection) {
+	Expression expr = cast("Buffer", Expression::varOf(0), {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+	Expression other = Expression::varOf(1);
+	checkTypes(other, {large, small}, *this);
+	expr.substitute({0}, {other});
+	flag_internal(-1);
+	EXPECT_TRUE(expr.getExpr(expr.top.index)->operands.back() == Operand::varOf(0));
+	checkTypes(other, {large, large}, *this);
+	expr.substitute({0}, {other});
+	EXPECT_TRUE(checkTypes(expr, {large, large}, *this) == small);
+	EXPECT_EQ(expr.getExpr(expr.top.index)->termId(), 102);
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, SubstitutionChecksFreeArgumentsAndMemberReceivers) {
+	Expression x = Expression::varOf(0), width = Expression::intOf(8);
+	for (Expression expr : {call("foo", {x}, {width}),
+			memberCall(x, "send", {Expression::varOf(1)}, {width})}) {
+		bool member = expr.getExpr(expr.top.index)->func == Operation::MEMBER_CALL;
+		vector<Signature> vars = {member ? port : flag, word};
+		ASSERT_TRUE(checkTypes(expr, vars, *this) == flag);
+		Operand other = Operand::varOf(1);
+		other.cacheSignature(word);
+		Mapping<Operand> mapping;
+		mapping.set(x.top, other);
+		expr.substitute(mapping);
+		flag_internal(-1);
+		EXPECT_TRUE(expr.getExpr(expr.top.index)->operands[1] == x.top);
+		EXPECT_EQ(expr.getExpr(expr.top.index)->termId(), member ? 32 : 17);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
 TEST_F(CastRegistry, ResolvesAndExecutesConstructorById) {
 	ConstructorCaller caller;
 	Expression width = Expression::intOf(4) + Expression::intOf(4);

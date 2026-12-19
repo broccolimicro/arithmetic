@@ -113,10 +113,8 @@ References still compare by kind and index.
 
 ### Rechecking and invalidation
 
-These rules cover the graph edits listed below. Two known gaps affect
-rechecking. A resolved intrinsic cast can skip source validation (T14),
-and partial numeric folds can produce unsupported inputs (T13).
-See [BUGS](../BUGS).
+These rules cover the graph edits listed below. Partial numeric folds
+can still produce unsupported inputs (T13 in [BUGS](../BUGS)).
 
 - On first inference select the [numeric family](numeric-inference.md#choosing-a-type-family)
   before sorting. A type-preserving rewrite retains that selection.

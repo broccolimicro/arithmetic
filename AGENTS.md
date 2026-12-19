@@ -6,6 +6,22 @@ checkout, also consult `../../AGENTS.md` for project conventions.
 
 After each change, suggest a very short Git commit message. The maintainer reviews and commits the changes.
 
+## Resuming after the architecture review
+
+All six sections of [the review](proposals/questions.md) have answers.
+Read [decisions](docs/decisions.md) for the accepted rules. Check **Pending**
+items against the code before assuming implementation. For synchronization
+use the [latest proposal](proposals/synchronization.md) and review W01 and
+W04 in [BUGS](BUGS) before enabling rewrites.
+
+Follow [TODO](TODO) section 4.1 for the current order.
+
+The review baseline was 361 passing unit tests and 26 standalone examples
+compiled and run separately. The documentation test target is still pending.
+For later work check R05 against `Rewrite.RuleCleanupKeepsSingleInputPatterns`
+and T15 against the `RuntimeBinding` fixture in [check.cpp](tests/check.cpp).
+Update or remove this checkpoint as the work lands.
+
 Keep library headers and implementations paired by basename in
 `arithmetic/`. Include the matching header first in each implementation.
 The `tests/` directory is exempt and may use shared headers.

@@ -81,7 +81,8 @@ and [transfer conditions](../proposals/guards.md).
   failure** even if the consumer happens to accept both types. Preserve
   resolved cast targets and selected term IDs. Substitution cannot change
   an intrinsic cast into a constructor or select a different overload.
-  See [pending enforcement](../proposals/registry.md#substitution-compatibility).
+  A checked input requires a checked replacement with the same kind, ID
+  and bounds. See [substitution](expressions.md#transform-an-expression).
 - Type-preserving renumbering retains signatures. Substitution, extraction
   and rule replacement invalidate affected results through their consumers.
   Recheck all live roots. Use a fresh unresolved graph for a different

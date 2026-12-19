@@ -38,8 +38,7 @@ preserve the absence of a reference in that case.
 ## 2. Rechecking resolved casts and calls
 
 [Resolved operands](../docs/implementation-details.md#casts-before-and-after-checking)
-retain IDs after template arguments are discarded. T14 in [BUGS](../BUGS)
-shows that a fresh and a rechecked cast can disagree.
+retain IDs after template arguments are discarded.
 
 **2.1 Should an intrinsic cast revalidate a changed source against the
 retained target and reject changes requiring a constructor?**
@@ -54,7 +53,7 @@ with its selected term, leaving reselection to the unresolved graph?**
 **Decided.** Keep the selected term ID for constructors, free calls
 and member calls. An incompatible substitution is an internal failure.
 See the [substitution contract](../docs/decisions.md#graph-ownership-and-checking)
-and [enforcement plan](registry.md#substitution-compatibility).
+and [substitution guide](../docs/expressions.md#transform-an-expression).
 
 ## 3. Truthiness
 

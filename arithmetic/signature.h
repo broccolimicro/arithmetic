@@ -42,6 +42,8 @@ struct Signature {
 	// Can this same-radix scalar encoding represent every value of other?
 	// Registry identity and nominal compatibility are checked separately.
 	bool accommodates(const Signature &other) const;
+	// Unchecked inputs permit symbolic substitution. Checked inputs require identity.
+	bool checkSubstitution(const Signature &replacement) const;
 };
 
 // Both signatures must be nonempty. Unconstrained constant kinds compare without a registry.

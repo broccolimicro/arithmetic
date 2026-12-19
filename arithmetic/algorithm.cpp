@@ -626,6 +626,9 @@ template <typename Replace>
 static void substituteInputs(OperationSet expr, Replace replace) {
 	// Visit original producers before their consumers, including disconnected roots.
 	vector<bool> invalidated;
+	// Mappings can redirect a later edge from or to an edited producer.
+	// Keep the original signatures available until all edges are checked.
+	vector<Operation> edits;
 	for (UpIterator it(expr, expr.exprIndex()); not it.done(); ++it) {
 		Operation operation = *it;
 		bool modified = false;
@@ -645,8 +648,11 @@ static void substituteInputs(OperationSet expr, Replace replace) {
 			}
 			invalidated[operation.exprIndex] = true;
 			operation.signature = Signature(Signature::UNKNOWN);
-			expr.setExpr(operation);
+			edits.push_back(std::move(operation));
 		}
+	}
+	for (auto &operation : edits) {
+		expr.setExpr(std::move(operation));
 	}
 }
 
@@ -656,7 +662,7 @@ void substitute(OperationSet expr, const Mapping<Operand> &mapping) {
 			return false;
 		}
 		Operand replacement = mapping.map(arg);
-		if (replacement == arg) {
+		if (replacement == arg or not arg.signature(expr).checkSubstitution(replacement.signature(expr))) {
 			return false;
 		}
 		arg = replacement;
@@ -675,6 +681,9 @@ void substitute(OperationSet expr, std::vector<size_t> from, std::vector<Express
 		}
 
 		const Expression &replacement = to[pos - from.begin()];
+		if (not arg.signature().checkSubstitution(replacement.top.signature(replacement))) {
+			return false;
+		}
 		if (replacement.top.isExpr()) {
 			Mapping<size_t> result = expr.appendExpr(replacement);
 			arg = Operand::exprOf(result.map(replacement.top.index));

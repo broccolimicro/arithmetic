@@ -38,7 +38,7 @@ is unconstrained and `Signature(Signature::REAL, 42)` can describe a
 registered fixed-point type. Runtime expressions can also be
 [unconstrained](contextual-inference.md#encoding-and-constancy).
 
-Use `isType()` for data, `isConcrete()` for registered data and
+Use `isType()` for data, `isConcrete()` for fully specified data and
 `isUnconstrained()` for open built-in encodings. Terms and empty
 signatures return false for all three. Use `empty()` to detect failure.
 
@@ -212,10 +212,24 @@ have the same resolved type before their members can establish equality.
 For example, `Point{1, 2}` and `Vector{1, 2}` compare unequal when their
 declared types differ, even though their payloads match.
 
-An empty type name together with an empty signature identifies an anonymous
-structure. A nonempty name with an empty signature denotes an unresolved
+An anonymous structure has an empty name. Before checking, its signature
+can be empty. A nonempty name with an empty signature denotes an unresolved
 named structure. Comparing an unresolved named structure reports an
 internal failure. Prefer named structures for ordinary data.
+
+An anonymous layout lives in the signature itself. For example, given
+concrete signatures for a word and a flag, build their ordered pair with
+
+```cpp
+Signature pair(Signature::ANONYMOUS);
+pair.members = {word, flag};
+```
+
+The ID stays −1. The pair is concrete when both members are concrete.
+`pair.memberCount(types)` returns 2 and `pair.memberType(1, types)` returns
+the flag signature. These queries use the registry only for named types.
+Comparing layouts includes every member's bounds and nested signatures
+in order. Matching layouts say nothing about value equality.
 
 Anonymous structures compare unequal to every structure, including
 themselves. They share a single sort position before resolved structures.

@@ -35,12 +35,9 @@ project both results from that evaluation. A tuple can contain different
 types and must preserve the existing [anonymous structure identity
 rules](../docs/types.md#structures-and-member-labels).
 
-**Agreed layout.** The registry owns the anonymous structure and its
-temporary layout ID. Keep the ID valid throughout checking and all graph
-uses. Reuse `memberCount` and `memberType` for positional queries. Decide
-how the host supplies the ID and distinguishes anonymous layouts from
-named types. Current structure checking requires a name, and simply
-assigning a concrete ID would affect typed equality and deduplication.
+Build a [local anonymous signature](../docs/types.md#structures-and-member-labels)
+from the ordered outputs. Check every output is concrete before attaching
+the result to the call. Use `Signature::memberType` for positional queries.
 
 Use [multi-root evaluation](../docs/evaluation.md#evaluate-several-roots-together)
 to project the outputs from a single call.

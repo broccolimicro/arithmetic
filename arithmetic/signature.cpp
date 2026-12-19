@@ -1,5 +1,7 @@
 #include "signature.h"
 
+#include "type.h"
+#include <algorithm>
 #include <common/message.h>
 #include <cstdint>
 #include <tuple>
@@ -7,7 +9,7 @@
 namespace arithmetic {
 
 Signature::Signature(Kind kind, int id, std::vector<int> bounds) : kind(kind), id(id), bounds(bounds) {
-	if (id < 0 and isType() and kind != TYPE) {
+	if (kind == ANONYMOUS or (id < 0 and isType() and kind != TYPE)) {
 		this->id = -1;
 	} else if (id < 0) {
 		this->kind = UNKNOWN;
@@ -22,15 +24,32 @@ bool Signature::empty() const {
 }
 
 bool Signature::isType() const {
-	return kind == TYPE or kind == INTEGER or kind == REAL or kind == BOOL or kind == WIRE;
+	return kind == ANONYMOUS or kind == TYPE or kind == INTEGER or kind == REAL or kind == BOOL or kind == WIRE;
 }
 
 bool Signature::isConcrete() const {
+	if (kind == ANONYMOUS) {
+		return std::all_of(members.begin(), members.end(), [](const Signature &field) { return field.isConcrete(); });
+	}
 	return isType() and id >= 0;
 }
 
 bool Signature::isUnconstrained() const {
-	return isType() and kind != TYPE and id < 0;
+	return isType() and kind != TYPE and kind != ANONYMOUS and id < 0;
+}
+
+int Signature::memberCount(TypeSet types) const {
+	if (kind == ANONYMOUS) return (int)members.size();
+	return kind == TYPE and not types.empty() ? types.memberCount(id) : 0;
+}
+
+Signature Signature::memberType(int index, TypeSet types) const {
+	if (kind == ANONYMOUS) {
+		if (index >= 0 and index < (int)members.size()) return members[index];
+	} else if (kind == TYPE and not types.empty()) {
+		return types.memberType(id, index);
+	}
+	return Signature(UNKNOWN);
 }
 
 bool Signature::isScalar() const {
@@ -92,16 +111,16 @@ static bool comparable(const Signature &a, const Signature &b) {
 	return true;
 }
 
-bool operator==(Signature a, Signature b) {
-	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) == std::tie(b.kind, b.id, b.bounds);
+bool operator==(const Signature &a, const Signature &b) {
+	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds, a.members) == std::tie(b.kind, b.id, b.bounds, b.members);
 }
 
-bool operator!=(Signature a, Signature b) {
-	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) != std::tie(b.kind, b.id, b.bounds);
+bool operator!=(const Signature &a, const Signature &b) {
+	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds, a.members) != std::tie(b.kind, b.id, b.bounds, b.members);
 }
 
-bool operator<(Signature a, Signature b) {
-	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds) < std::tie(b.kind, b.id, b.bounds);
+bool operator<(const Signature &a, const Signature &b) {
+	return comparable(a, b) and std::tie(a.kind, a.id, a.bounds, a.members) < std::tie(b.kind, b.id, b.bounds, b.members);
 }
 
 }

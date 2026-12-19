@@ -23,7 +23,8 @@ identities. Ordered array dimensions live in `signature.bounds`.
 `resolveType` supplies the built-in kind, registry ID and numeric fields
 (`width`, `offset`, `radix`, `isSigned`) together. A width of zero means
 encoding details are unavailable. Binding and checked cast targets
-retain the signature. Equality and ordering use only kind, ID and bounds.
+retain the signature. Equality and ordering include kind, ID, bounds
+and the ordered members of anonymous signatures.
 An integer and a fixed-point type can have identical grids. Their kinds
 remain `INTEGER` and `REAL` respectively. Read the checked target during
 conversion. Stored simulator values may carry stale signatures.

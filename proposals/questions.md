@@ -88,9 +88,8 @@ function result is outside the contract.
 **5.1 Should an anonymous tuple use a temporary registry ID or carry
 ordered element signatures directly in `Signature`?**
 
-**Decided.** The registry owns the anonymous structure layout. Its ID
-supports ordered member queries without granting anonymous values nominal
-equality. See [tuples](registry.md#represent-multiple-outputs).
+**Decided.** Store ordered member signatures directly in
+[`Signature`](../docs/types.md#structures-and-member-labels).
 
 **5.2 Should unpacking use projections from one shared call producer?**
 

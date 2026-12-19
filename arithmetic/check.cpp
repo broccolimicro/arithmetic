@@ -213,14 +213,14 @@ static Signature checkStruct(const Operation &original, Operation &curr, const v
 		error("", "expected a structure type for '" + target.sval + "'", __FILE__, __LINE__);
 		return failed;
 	}
-	int count = types.memberCount(result.id);
+	int count = result.memberCount(types);
 	if (count != (int)curr.operands.size() - 1) {
 		error("", target.sval + " expects " + std::to_string(count) + " fields, found " +
 			std::to_string(curr.operands.size() - 1), __FILE__, __LINE__);
 		return failed;
 	}
 	for (int i = 0; i < count; ++i) {
-		Signature field = types.memberType(result.id, i);
+		Signature field = result.memberType(i, types);
 		if (not field.isConcrete()) {
 			internal("", "missing field signature for " + target.sval, __FILE__, __LINE__);
 			return failed;

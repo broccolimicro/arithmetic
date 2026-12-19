@@ -110,18 +110,13 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 See docs/decisions.md and proposals/registry.md. Each batch is a separate
-review. Start with A3. The host track can proceed independently.
+review. Start with A4. The host track can proceed independently.
 
 Arithmetic batches
 ------------------
 
-[ ] A3. Agree on how TypeSet supplies and identifies anonymous layouts
-    before changing the interface. Test positional memberCount/memberType,
-    ordered bounds and stable layout access across rechecking. Sharing a
-    layout ID must not make anonymous values equal. Test that cleanup
-    keeps distinct anonymous constants separate.
-
-[ ] A4. Use A3 for multiple term outputs. Check every output is concrete.
+[ ] A4. Use anonymous signatures for multiple term outputs.
+    Check every output is concrete.
     Test free and member calls, constant folding and runtime dispatch.
     Project two read-only results with multi-root evaluate and verify one call. Keep zero
     outputs invalid in expressions and single outputs unchanged.

@@ -327,15 +327,9 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 			return failed;
 		}
 		Signature source = args.front();
-		if (source == receiver) {
-			*this = Operation(operands.back(), exprIndex);
-			return receiver;
-		}
-		if (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE) {
-			if (cast(receiver, source, types).empty()) {
-				return failed;
-			}
-			if (not hasCastEncoding(receiver)) {
+		bool exact = source == receiver;
+		if (exact or (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE)) {
+			if (not exact and (cast(receiver, source, types).empty() or not hasCastEncoding(receiver))) {
 				return failed;
 			}
 			operands = {Operand(castType), operands.back()};
@@ -378,7 +372,7 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	}
 	if (isCall() or func == CAST) {
 		Signature result = resolveCall(original, variables, expressions, types);
-		if (result.empty() or func == IDENTITY or isIntrinsicCast()) {
+		if (result.empty() or isIntrinsicCast()) {
 			return result;
 		}
 
@@ -515,10 +509,6 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 
 static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSet types,
 		CallerConstExpr caller, Mapping<Operand> &replacements) {
-	if (curr.func == Operation::IDENTITY) {
-		replacements.set(curr.op(), curr.operands.front());
-		return result;
-	}
 	if (curr.isIntrinsicCast()) {
 		if (curr.operands.back().isConst()) {
 			Value value = curr.evaluateConstExpr({}, types);

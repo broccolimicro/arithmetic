@@ -12,7 +12,8 @@ index_vector<Operator> Operation::operators;
 Operator::Operator() {
 	commutative = false;
 	associative = false;
-	reflexive = true;
+	reflexive = false;
+	preservesReference = false;
 }
 
 Operator::Operator(string prefix, string trigger, string infix, string postfix, uint8_t flags) {
@@ -23,6 +24,7 @@ Operator::Operator(string prefix, string trigger, string infix, string postfix, 
 	this->commutative = (flags & COMMUTATIVE) != 0;
 	this->associative = (flags & ASSOCIATIVE) != 0;
 	this->reflexive = (flags & REFLEXIVE) != 0;
+	this->preservesReference = (flags & PRESERVES_REFERENCE) != 0;
 	this->structured = (flags & STRUCTURED) != 0;
 }
 
@@ -120,7 +122,7 @@ void Operation::loadOperators() {
 		set(OpType::NEGATIVE, Operator("ltz(", "", "", ")"));
 		set(OpType::TERNARY, Operator("", "?", ":", "", Operator::STRUCTURED));
 
-		set(OpType::IDENTITY, Operator("+", "", "", "", Operator::REFLEXIVE));
+		set(OpType::IDENTITY, Operator("+", "", "", "", Operator::REFLEXIVE | Operator::PRESERVES_REFERENCE));
 		set(OpType::NEGATION, Operator("-", "", "", ""));
 		set(OpType::INVERSE, Operator("inv(", "", "", ")"));
 
@@ -137,10 +139,10 @@ void Operation::loadOperators() {
 		set(OpType::CAST, Operator("(", ")", ",", "", Operator::STRUCTURED));
 
 		set(OpType::ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
-		set(OpType::INDEX, Operator("", "[", ":", "]", Operator::STRUCTURED));
+		set(OpType::INDEX, Operator("", "[", ":", "]", Operator::STRUCTURED | Operator::PRESERVES_REFERENCE));
 
 		set(OpType::STRUCT, Operator("", "{", ",", "}", Operator::STRUCTURED));
-		set(OpType::MEMBER, Operator("", ".", "", ""));
+		set(OpType::MEMBER, Operator("", ".", "", "", Operator::PRESERVES_REFERENCE));
 	
 		set(OpType::INVOKE, Operator("", "<", ",", ">", Operator::STRUCTURED));
 
@@ -348,11 +350,20 @@ bool Operation::isAssociative() const {
 	return false;
 }
 
+bool Operation::isWireGate() const {
+	return func == WIRE_OR or func == WIRE_AND or func == WIRE_XOR;
+}
+
 bool Operation::isReflexive() const {
 	if (func >= 0 and func < (int)Operation::operators.size()) {
 		return Operation::operators[func].reflexive;
 	}
-	return true;
+	return false;
+}
+
+bool Operation::preservesReference() const {
+	return func >= 0 and func < (int)Operation::operators.size()
+		and Operation::operators[func].preservesReference;
 }
 
 bool Operation::isStructured() const {
@@ -726,7 +737,7 @@ void Operation::tidy() {
 		return;
 	}
 
-	const bool wireGate = func == WIRE_OR or func == WIRE_AND or func == WIRE_XOR;
+	const bool wireGate = isWireGate();
 	// Folding past the leading constant prefix regroups a left fold.
 	auto i = operands.begin();
 	while (i != operands.end() and next(i) != operands.end()) {

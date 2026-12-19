@@ -521,29 +521,96 @@ TEST(Expression, TidyConstants) {
 	Expression d = Expression::intOf(12);
 	
 	Expression e = (a+b)*c-d;
-	cout << e << endl;
 	e.top = tidy(e, {e.top}).map(e.top);
-	cout << e << endl;
 	ASSERT_EQ(e.size(), 0u);
-	EXPECT_TRUE(e.top.isConst());
+	ASSERT_TRUE(e.top.isConst());
 	EXPECT_EQ(e.top.cnst.type, Value::INT);
 	EXPECT_EQ(e.top.cnst.ival, 12);
 }
 
 TEST(Expression, TidyCommutative) {
-	Expression a = Expression::varOf(0);
-	Expression b = Expression::varOf(1);
-	Expression c = Expression::varOf(2);
-	Expression d = Expression::varOf(3);
-	
-	Expression e = (a+b)+(c+d);
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression c = Expression::varOf(2), d = Expression::varOf(3);
+	Expression e = (d+b)+(c+a);
 	ASSERT_EQ(e.size(), 3u);
-	cout << e << endl;
 	e.top = tidy(e, {e.top}).map(e.top);
-	cout << e << endl;
 	ASSERT_EQ(e.size(), 1u);
-	EXPECT_TRUE(e.top.isExpr());
-	EXPECT_EQ(e.getExpr(e.top.index)->operands.size(), 4u);
+	ASSERT_TRUE(e.top.isExpr());
+	const Operation &sum = *e.getExpr(e.top.index);
+	EXPECT_EQ(sum.func, Operation::ADD);
+	EXPECT_EQ(sum.operands, (vector<Operand>{a.top, b.top, c.top, d.top}));
+}
+
+static void expectTidy(Expression input, const Expression &expected) {
+	SCOPED_TRACE(input.to_string());
+	for (int pass = 0; pass < 2; ++pass) {
+		input.tidy();
+		ASSERT_TRUE(areSame(input, expected)) << "pass " << pass << ": " << input << " != " << expected;
+	}
+}
+
+TEST(Expression, TidyFlattensAndFoldsOnlyCompatibleOperations) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
+	Expression two = Expression::intOf(2), three = Expression::intOf(3);
+	expectTidy((b+two)+(three+a), add({Expression::intOf(5), a, b}));
+	expectTidy((b*two)*(three*a), mult({Expression::intOf(6), a, b}));
+	expectTidy((b+a)*(three+two), Expression::intOf(5)*(a+b));
+	expectTidy(c-(b-a), c-(b-a));
+	expectTidy((c-b)-a, (c-b)-a);
+	expectTidy((c-a)-(three-two), (c-a)-Expression::intOf(1));
+	expectTidy((c==b)==a, a==(b==c));
+}
+
+TEST(Expression, TidyPreservesArgumentRoles) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
+	expectTidy(call("f", {c, ident(b), b+a}), call("f", {c, b, a+b}));
+	expectTidy(memberCall(ident(c), "f", {b+a, a}), memberCall(c, "f", {a+b, a}));
+	expectTidy(member(ident(a), "data"), member(a, "data"));
+	expectTidy(construct("Pair", {ident(b), ident(a)}), construct("Pair", {b, a}));
+	expectTidy(cast("Buffer", ident(a), {Expression::intOf(2)+Expression::intOf(6)}),
+		cast("Buffer", a, {Expression::intOf(8)}));
+}
+
+TEST(Expression, TidyFlattensGatesWithoutMixingOperators) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
+	expectTidy((c|a)|b, wireOr({a,b,c}));
+	expectTidy(c & (b & a), wireAnd({a,b,c}));
+	expectTidy((c|a)&b, b & (a|c));
+	expectTidy((c || a) || b, booleanOr({a,b,c}));
+	expectTidy(c && (b && a), booleanAnd({a,b,c}));
+	expectTidy((c || a) && b, b && (a || c));
+}
+
+TEST(Expression, TidyPreservesValueAndReferenceBoundaries) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	expectTidy(ident(ident(a)), a);
+	expectTidy(add(ident(a)), add(a));
+	expectTidy(add(member(a, "x")), add(member(a, "x")));
+	expectTidy(add(a*b), a*b);
+	expectTidy(mult(b+a), a+b);
+	expectTidy(booleanOr(ident(a)), booleanOr(a));
+	expectTidy(booleanAnd(!a), !a);
+	expectTidy(wireAnd(ident(a)), isValid(a));
+	expectTidy(wireOr(b+a), isValid(a+b));
+	expectTidy(wireXor(a), isValid(a));
+}
+
+TEST(Expression, TidySharesRepeatedResultsAcrossLiveRoots) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1);
+	Expression input = (a+b)*(b+a);
+	Expression expected = a+b;
+	expected.push(Operation::MULTIPLY, {expected.top, expected.top});
+	Operand first = input.getExpr(input.top.index)->operands.front();
+	vector<Operand> roots = {input.top, first, input.top};
+	for (int pass = 0; pass < 2; ++pass) {
+		roots = tidy(input, roots).map(roots);
+		input.top = roots[0];
+		ASSERT_TRUE(areSame(input, expected)) << input;
+		EXPECT_TRUE(areSame(subExpr(input, roots[1]), a+b));
+		EXPECT_TRUE(roots[2] == input.top);
+		ASSERT_EQ(input.size(), 2u);
+		EXPECT_EQ(input.getExpr(input.top.index)->operands, (vector<Operand>{roots[1], roots[1]}));
+	}
 }
 
 TEST(Expression, Simplify) {
@@ -551,20 +618,10 @@ TEST(Expression, Simplify) {
 	Expression b = Expression::varOf(1);
 	Expression c = Expression::varOf(2);
 
-	//vector<Type> vars({Type(1.0, 16.0, 0.0), Type(1.0, 16.0, 0.0), Type(1.0, 16.0, 0.0)});
-	
 	Expression dut = (a*c+b*c-c*a)/c;
-	//Cost cost = arithmetic::cost(dut, dut.top, vars);
-	//cout << "Before: dut=" << dut;
-	//cout << "\tcost=" << cost.complexity << " del=" << cost.critical << endl;
 	dut.minimize();
-	//cout << "After: dut=" << dut;
 	EXPECT_TRUE(areSame(dut, b));
-
-	//Cost cost2 = arithmetic::cost(dut, dut.top, vars);
-	//cout << "\tcost=" << cost2.complexity << " del=" << cost2.critical << endl;
-	//EXPECT_LE(cost2.complexity, cost.complexity);
-	//EXPECT_LE(cost2.critical, cost.critical);
+	EXPECT_EQ(dut.size(), 0u);
 }
 
 TEST(Expression, ChainOfAdds) {
@@ -578,6 +635,11 @@ TEST(Expression, ChainOfAdds) {
 	
 	Expression dut = a+b+c+d+e+f+g;
 	dut.minimize();
+	ASSERT_EQ(dut.size(), 1u);
+	EXPECT_TRUE(areSame(dut, add({a,b,c,d,e,f,g})));
+	State state;
+	for (int i = 0; i < 7; ++i) state.push_back(Value::intOf(1 << i));
+	EXPECT_TRUE(sameData(evaluate(dut, dut.top, state).val, Value::intOf(127)));
 }
 
 TEST(Expression, ElasticRewrite) {
@@ -593,40 +655,52 @@ TEST(Expression, ElasticRewrite) {
 
 	Expression dut = e*add({a,b,c,d});
 	auto m = arithmetic::search(dut, {dut.top}, rules);
-	cout << ::to_string(m) << endl;
+	ASSERT_EQ(m.size(), 1u);
+	const Match &match = m.front();
+	EXPECT_EQ(match.expr, dut.top.index);
+	EXPECT_EQ(match.top, (vector<size_t>{0, 1}));
+	ASSERT_EQ(match.vars.size(), 2u);
+	EXPECT_EQ(match.vars.at(0).operands, (vector<Operand>{e.top}));
+	EXPECT_EQ(match.vars.at(1).operands, (vector<Operand>{a.top,b.top,c.top,d.top}));
+
+	dut.minimize(rules);
+	Expression expected = add({a*e, b*e, c*e, d*e});
+	EXPECT_TRUE(areSame(dut, expected)) << dut << " != " << expected;
 }
 
 TEST(Expression, Boolean) {
-	Expression a = Expression::varOf(0);
-	Expression b = Expression::varOf(1);
-	Expression c = Expression::varOf(2);
-	Expression d = Expression::varOf(3);
-
-	//Expression dut = ((true and not a) and not b) or ((false or c) or d);
-	//Expression dut = ((false or c) or d);
+	Expression c = Expression::varOf(2), d = Expression::varOf(3);
 	Expression dut = (false or c) or d;
-	cout << dut << endl;
 	dut.minimize();
-	cout << dut << endl;
+	EXPECT_TRUE(areSame(dut, c or d));
+	for (bool x : {false, true}) {
+		for (bool y : {false, true}) {
+			State state(2, Value::boolOf(x));
+			state.push_back(Value::boolOf(y));
+			EXPECT_TRUE(sameData(evaluate(dut, dut.top, state).val, Value::boolOf(x or y)));
+		}
+	}
 }
 
 TEST(Expression, Identity) {
 	Expression a = Expression::varOf(0);
-
-	Expression dut = a;
-	dut.push(Operation::OpType::BOOLEAN_NOT, {dut.top});
-	cout << dut << endl;
+	Expression dut = ident(ident(!a));
 	dut.minimize();
-	cout << dut << endl;
+	EXPECT_TRUE(areSame(dut, !a));
+	EXPECT_EQ(dut.size(), 1u);
 }
 
 TEST(Expression, Truthiness) {
 	Expression a = Expression::varOf(0);
-
 	Expression dut = isTrue(a);
-	cout << dut << endl;
 	dut.minimize();
-	cout << dut << endl;
+	EXPECT_TRUE(areSame(dut, isTrue(a)));
+	for (Value v : {Value::gnd(Value::BOOL), Value::U(Value::BOOL), Value::boolOf(false),
+			Value::boolOf(true), Value::U(Value::BOOL), Value::gnd(Value::BOOL), Value::X(Value::BOOL)}) {
+		ValRef result = evaluate(dut, dut.top, State(0, v));
+		EXPECT_TRUE(sameData(result.val, isTrue(v)));
+		EXPECT_TRUE(result.ref.isUndef());
+	}
 }
 
 TEST(Expression, Function) {
@@ -638,9 +712,9 @@ TEST(Expression, Function) {
 	Expression f = Expression::varOf(5);
 
 	Expression dut = call("ident", {a+b, c, d+e+f});
-	cout << dut << endl;
 	dut.minimize();
-	cout << dut << endl;
+	EXPECT_EQ(dut.size(), 3u);
+	EXPECT_TRUE(areSame(dut, call("ident", {a+b, c, add({d,e,f})})));
 }
 
 TEST(Expression, Minimize) {
@@ -651,14 +725,11 @@ TEST(Expression, Minimize) {
 
 	Expression dut = isTrue(ident(ident(a))&&ident(ident(b))&&c==d);
 	dut.tidy();
-	cout << dut.to_string(true) << endl;
+	EXPECT_TRUE(areSame(dut, isTrue(booleanAnd({a,b,c==d}))));
 	dut.minimize();
-
 	Expression expect = isTrue(a)&isTrue(b)&isTrue(c==d);
 	expect.tidy();
-	cout << "found: " << dut.to_string(true) << endl;
-	cout << "expected: " << expect.to_string(true) << endl;
-	EXPECT_TRUE(areSame(dut, expect));
+	EXPECT_TRUE(areSame(dut, expect)) << dut;
 }
 
 TEST(Expression, Apply) {
@@ -710,13 +781,10 @@ TEST(Expression, DanglingExpression) {
 	after.push(Operation::BOOLEAN_AND, {Operand::exprOf(0), Operand::exprOf(7)});
 	after.top = Operand::exprOf(8);
 
-	Expression before(after);
-	cout << before << endl;
-
 	after.minimize();
-	cout << after << endl;
-	EXPECT_TRUE(!areSame(before, after)) << before << endl << after << endl;
-	//TODO: document Expected result to test
+	Expression expected = Expression::varOf(2) && (Expression::varOf(7) || !Expression::varOf(6));
+	EXPECT_TRUE(areSame(after, expected)) << after;
+	EXPECT_EQ(after.size(), 3u);
 }
 
 TEST(Expression, Iteration) {

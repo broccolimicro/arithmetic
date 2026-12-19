@@ -123,8 +123,8 @@ therefore still occur.
 Read `result.val` for the data. Check `result.ref.isUndef()` separately
 before writing. A variable can have a location even when it has no current
 value. The [reference rules](decisions.md#writable-references) give arithmetic
-and casts value-only results. Unary arithmetic and same-type casts can
-currently leak the source location (R06 in [BUGS](../BUGS)).
+and casts value-only results. This includes unary arithmetic and same-type casts.
+Only an explicit identity forwards the input location unchanged here.
 
 Indexing extends the reference of an addressable base. The index can itself
 depend on the input state.

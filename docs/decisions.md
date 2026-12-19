@@ -309,6 +309,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - The constructor uses the target specialization's name and template parameters.
 - The constructor takes only the source value and returns the target type.
 - An identity conversion needs no constructor.
+- A same-type cast copies the value without forwarding its location.
 - A checked constructor conversion remains a `CAST` with target and term IDs.
 - An intrinsic cast retains its resolved target signature.
 - Explicit intrinsic casts can convert among numeric, Boolean and wire scalars.
@@ -491,10 +492,10 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 - **Pending** Anonymous constructors collect member references recursively in declaration order.
 - **Pending** An anonymous structure is writable as a whole only when every member is writable.
 - **Pending** Writable members remain addressable when other anonymous members are computed values.
-- **Pending** Normalize unary wire AND, OR and XOR to `isValid(x)`.
-- **Pending** Retain a unary Boolean gate when removing it would expose a writable location.
+- Normalize unary wire AND, OR and XOR to `isValid(x)`.
+- Retain a unary Boolean gate when removing it would expose a writable location.
 
-See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references-during-unpacking) and [unary cleanup](../proposals/operator-properties.md).
+See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references-during-unpacking) and [unary cleanup](rewriting.md#sorting-and-regrouping).
 
 ## Evaluation and transformation
 
@@ -523,8 +524,13 @@ See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references
 - Flattening and regrouping require associativity.
 - Grouping an arbitrary subset requires both associativity and commutativity.
 - Equality and inequality commute but remain binary.
-- Unary identity requires a separate justification from commutativity or associativity.
+- Reflexivity describes the result of a unary operation after implicit input conversion.
+- Reference preservation describes forwarding or refining the first input's location.
+- Reflexivity and reference preservation are independent operator properties.
+- Remove a reflexive wrapper only when the input preserves the result signature and location.
 - Rule cleanup preserves single-input patterns that capture an associative group.
+- An elastic replacement root expands its body once per combination of captured group elements.
+- Repeated uses of a captured variable select the same element within each copy.
 - Preserve ordered operand roles and template boundaries when matching.
 - Non-associative matches require the full operand count.
 - Repeated pattern variables must agree with their earlier bindings.

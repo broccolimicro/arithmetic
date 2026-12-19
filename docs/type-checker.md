@@ -230,11 +230,10 @@ See [cast operand layouts](implementation-details.md#casts-before-and-after-chec
 The [builder](../arithmetic/expression.cpp) stores
 `cast("Buffer", source, {width})` as `[Buffer, width, source]` with
 `numParams == 1`. The checker folds parameters before resolving the
-target. Exact matches currently become identity operations. This can
-expose a writable source even though a [cast returns only a value](decisions.md#writable-references)
-(R06 in [BUGS](../BUGS)).
+target. Exact matches keep the intrinsic `[type, source]` layout.
+They copy the value without exposing the source's writable location.
 
-When either type is user-defined, the checker selects the target's
+When the types differ and either is user-defined, the checker selects the target's
 [constructor](call-resolution.md) and verifies one matching output.
 The operation remains `CAST` with operands `[type, term, source]` and
 zero template operands. Rechecking reuses the IDs. Both evaluators pass

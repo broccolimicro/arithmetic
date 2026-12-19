@@ -115,24 +115,6 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
      before cancellation. Exact arithmetic gives 1 in both groupings.
 
-R05  arithmetic/algorithm.cpp, tidy removing unary gates
-     Build WIRE_AND(x), WIRE_OR(x) or WIRE_XOR(x) with a single VAR
-     of type uint<8>. Check with a wire registry and evaluate with x = 7.
-     Each returns V with no reference. Run tidy, remap the root and
-     recheck. Each now returns integer 7 and a writable reference to x.
-     The REFLEXIVE shortcut forwards the operand, bypassing wireOf.
-     With BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR on a registered
-     Boolean variable holding true, type and payload survive but the
-     result also acquires the variable's writable reference.
-     See "Writable references" in docs/decisions.md for the agreed fix.
-
-R06  arithmetic/evaluate.cpp and arithmetic/check.cpp, writable results
-     For one argument, ADD, SUBTRACT and MULTIPLY return args[0] with
-     its reference. A same-type CAST becomes IDENTITY during checking,
-     which also forwards the source reference. With a variable or stored
-     member as input, these computations can expose writable storage.
-     Only IDENTITY should forward the location in these examples.
-
 Type inference and evaluation
 -----------------------------
 
@@ -153,4 +135,3 @@ Open questions and incomplete features
 * State::extendN appends valid Boolean false values. Confirm the intended
   fill value before changing it. The sibling cube's extendN fills empty
   masks, so the name alone does not establish neutrality.
-* General elastic replacement is incomplete. See docs/rewriting.md.

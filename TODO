@@ -87,19 +87,10 @@ semantic fixes and new operator support.
 4.1 Recommended order and regression checks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Fix unary cleanup (R05).
-2. Validate partial numeric folding as described in proposals/numeric-folding.md.
-3. Verify a complete host assignment (4.5). Extend operator coverage,
+1. Validate partial numeric folding as described in proposals/numeric-folding.md.
+2. Verify a complete host assignment (4.5). Extend operator coverage,
    integrate specialization and tuple results, then run the checks in 4.6.
 
-[ ] R05. Implement the unary gate decisions in docs/decisions.md.
-    Update RuleCleanupKeepsSingleInputPatterns for ordinary cleanup.
-    Check unary wire and Boolean gates, including nested writable
-    selections. Compare signatures, references and V/N/U/X before and
-    after cleanup and rechecking. Preserve rule capture behavior.
-[ ] R06. Preserve value-only results for unary ADD, SUBTRACT, MULTIPLY
-    and same-type casts. Test a writable source before and after checking
-    and cleanup. Verify that IDENTITY still forwards the location.
 [ ] Add a documentation test target. Compile and run standalone C++
     examples in README.md and docs/ against the rebuilt library with
     assertions enabled. Report the source location of each failure.

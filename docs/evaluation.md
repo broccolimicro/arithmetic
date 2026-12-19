@@ -164,14 +164,14 @@ evaluated reference to determine whether a location was returned.
 ### Typed array construction
 
 Both evaluators require a `TYPE` operand with a concrete element signature
-at the start of `TYPED_ARRAY`, even for an empty array. The element type
+at the start of `Operation::ARRAY`, even for an empty array. The element type
 can itself have array dimensions. Only the remaining operands enter the
 payload. [Type checking](types.md#construct-a-homogeneous-array) validates
 each element before evaluation.
 
 A missing or unresolved declaration reports an internal failure and
 returns `UNDEF`. Runtime evaluation stops before a consumer reads the
-failed array. `LEGACY_ARRAY` still groups all operands as payload.
+failed array.
 
 ### Structure construction
 

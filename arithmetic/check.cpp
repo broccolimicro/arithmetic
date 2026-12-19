@@ -413,7 +413,7 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	}
 
 	// A type identifier carries its specialization ID, but is not a data instance.
-	size_t firstData = (func == Operation::TYPED_ARRAY or func == Operation::STRUCT) ? 1 : 0;
+	size_t firstData = (func == Operation::ARRAY or func == Operation::STRUCT) ? 1 : 0;
 	for (size_t i = firstData; i < operands.size(); ++i) {
 		const Operand &arg = operands[i];
 		if (func != Operation::IDENTITY and arg.isConst() and arg.cnst.type == Value::TYPE) {
@@ -422,7 +422,7 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 		}
 	}
 	Signature failed(Signature::UNKNOWN);
-	if (func == Operation::TYPED_ARRAY) {
+	if (func == Operation::ARRAY) {
 		return checkArray(original, *this, variables, expressions, types, casts);
 	} else if (func == Operation::STRUCT) {
 		return checkStruct(original, *this, variables, expressions, types, casts);

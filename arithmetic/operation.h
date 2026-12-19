@@ -87,15 +87,13 @@ struct Operation {
 		CAST,
 
 		// Group operations
-		LEGACY_ARRAY, // Raw grouping retained for existing graphs and Flow.
-		ARRAY [[deprecated("Use arithmetic::array(elementType, elements) or Operation::TYPED_ARRAY with the element type first")]] = LEGACY_ARRAY,
+		ARRAY, // Operand zero declares the element type.
 		INDEX,
 
 		STRUCT,
 		MEMBER,
 
 		INVOKE,
-		TYPED_ARRAY, // Operand zero declares the element type. ARRAY groups raw values.
 	};
 
 	Operation();

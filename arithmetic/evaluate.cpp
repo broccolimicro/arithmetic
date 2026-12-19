@@ -364,7 +364,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return Operation::evaluate(CALL, {args[1], args[2]}, types, caller);
 		}
 		return intrinsicCast(target->signature, args[1].val);
-	} else if (func == Operation::LEGACY_ARRAY or func == Operation::TYPED_ARRAY) {
+	} else if (func == Operation::ARRAY) {
 		vector<Value> values;
 		values.reserve(args.size());
 		for (const auto &arg : args) {
@@ -727,14 +727,12 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			return Operation::evaluateConstExpr(CALL, {args[1], args[2]}, types, caller);
 		}
 		return intrinsicCast(target->signature, args[1]);
-	} else if (func == Operation::TYPED_ARRAY) {
+	} else if (func == Operation::ARRAY) {
 		if (args.empty() or args.front().type != Value::TYPE or not args.front().signature.isConcrete()) {
 			internal("", "expected a resolved element type before array evaluation", __FILE__, __LINE__);
 			return Value::undef();
 		}
 		return Value::arrOf(vector<Value>(args.begin() + 1, args.end()));
-	} else if (func == Operation::LEGACY_ARRAY) {
-		return Value::arrOf(args);
 	} else if (func == Operation::INDEX) {
 		if (args.size() == 2) {
 			return index(args[0], args[1]);
@@ -811,7 +809,7 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 		}
 		exprs[i->exprIndex] = i->evaluate(values, exprs, types, caller);
 		if ((i->isCall() or i->func == Operation::CAST or i->func == Operation::STRUCT
-				or i->func == Operation::TYPED_ARRAY)
+				or i->func == Operation::ARRAY)
 			and exprs[i->exprIndex].val.isUndef()) {
 			return Value::undef();
 		}

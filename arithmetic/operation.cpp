@@ -136,8 +136,7 @@ void Operation::loadOperators() {
 		set(OpType::CALL, Operator("", "(", ",", ")", Operator::STRUCTURED));
 		set(OpType::CAST, Operator("(", ")", ",", "", Operator::STRUCTURED));
 
-		set(OpType::TYPED_ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
-		set(OpType::LEGACY_ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
+		set(OpType::ARRAY, Operator("[", "", ",", "]", Operator::STRUCTURED));
 		set(OpType::INDEX, Operator("", "[", ":", "]", Operator::STRUCTURED));
 
 		set(OpType::STRUCT, Operator("", "{", ",", "}", Operator::STRUCTURED));

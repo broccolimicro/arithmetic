@@ -751,7 +751,7 @@ TEST(ArrayConstruction, ExcludesTypeFromPayloadAndKeepsEmptyDeclaration) {
 	EXPECT_TRUE(sameData(evaluate(expr, expr.top, State(0, Value::intOf(1))).val, Value::arrOf({1, 2})));
 	Expression parsed = arithmetic::array({type, Expression::intOf(3)});
 	EXPECT_TRUE(sameData(evaluate(parsed, parsed.top, State()).val, Value::arrOf({3})));
-	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::LEGACY_ARRAY, {1, 2}), Value::arrOf({1, 2})));
+	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::ARRAY, {Value::typeOf("fixed", 42), 1, 2}), Value::arrOf({1, 2})));
 }
 
 TEST(ArrayConstruction, RequiresExplicitType) {
@@ -770,7 +770,7 @@ TEST(ArrayConstruction, EvaluationRequiresConcreteElementType) {
 	for (vector<Operand> args : vector<vector<Operand>>{
 			{}, {Value::intOf(1)}, {Value::typeOf("fixed")},
 			{Value::typeOf("fixed", Signature(Signature::REAL))}}) {
-		Operation op(Operation::TYPED_ARRAY, args);
+		Operation op(Operation::ARRAY, args);
 		EXPECT_TRUE(op.evaluateConstExpr({}).isUndef());
 		EXPECT_FALSE(is_clean());
 		flag_internal(-1);
@@ -790,7 +790,7 @@ TEST(ArrayConstruction, EvaluationRequiresConcreteElementType) {
 }
 
 TEST(ArrayConstruction, EvaluatesEmptyArrayOfRows) {
-	Operation rows(Operation::TYPED_ARRAY, {Value::typeOf("fixed", 42, {4})});
+	Operation rows(Operation::ARRAY, {Value::typeOf("fixed", 42, {4})});
 	EXPECT_TRUE(areSame(rows.evaluateConstExpr({}), Value::arrOf({})));
 	EXPECT_TRUE(areSame(rows.evaluate(State(), {}).val, Value::arrOf({})));
 	EXPECT_TRUE(is_clean());
@@ -851,8 +851,8 @@ TEST_F(BooleanTyping, BindsSharedArrayElementsIndependently) {
 	for (bool reverse : {false, true}) {
 		SimpleOperationSet ops;
 		Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));
-		Operand a = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow), sum}));
-		Operand b = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", wide), sum, Operand::varOf(0)}));
+		Operand a = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("fixed", narrow), sum}));
+		Operand b = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("fixed", wide), sum, Operand::varOf(0)}));
 		vector<Operand> roots = reverse ? vector<Operand>{b, sum, a} : vector<Operand>{a, sum, b};
 		auto results = arithmetic::checkTypes(ops, roots, {wide}, *this);
 		ASSERT_EQ(results.size(), 3u);

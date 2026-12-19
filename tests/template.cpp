@@ -2,6 +2,74 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, ChecksBoundParameterRootsAndFoldsTypedArithmetic) {
+	Value width = Value::intOf(8);
+	width.signature = numeric(Signature::INTEGER, 8);
+	State parameters(0, width);
+	Expression w = Expression::varOf(0);
+	Expression bare = w;
+	EXPECT_TRUE(checkTypes(bare, {}, *this, {}, parameters) == width.signature);
+	ASSERT_TRUE(bare.top.isConst());
+	EXPECT_TRUE(areSame(bare.top.cnst, width));
+
+	Value one = Value::intOf(1);
+	one.signature = width.signature;
+	Expression sum = w + Expression(one);
+	Signature result = checkTypes(sum, {}, *this, {}, parameters);
+	ASSERT_TRUE(result.isConcrete());
+	EXPECT_EQ(result.width, 9);
+	ASSERT_TRUE(sum.top.isConst());
+	EXPECT_EQ(sum.top.cnst.ival, 9);
+	EXPECT_TRUE(sum.top.cnst.signature == result);
+	EXPECT_EQ(sum.size(), 0u);
+	EXPECT_TRUE(is_clean());
+
+	// Mixed concrete and unconstrained arithmetic still requires an explicit encoding.
+	Expression mixed = w + Expression::intOf(1);
+	expectFailure(checkTypes(mixed, {}, *this, {}, parameters), true);
+}
+
+TEST_F(ArithmeticRegistry, ChecksSparseBindingsAndKeepsLiveOperationsWithMatchingIndices) {
+	Value width = Value::intOf(8);
+	width.signature = numeric(Signature::INTEGER, 8);
+	State parameters(0, width);
+	parameters.set(2, width);
+	ASSERT_TRUE(parameters.values[1].isUndef());
+	SimpleOperationSet ops;
+	Operand w = Operand::varOf(0), x = Operand::varOf(1), d = Operand::varOf(2);
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, w}));
+	ASSERT_EQ(sum.index, w.index);
+	vector<Operand> roots = {sum, w, x, d, sum, w};
+	vector<Signature> variables = {Signature(Signature::UNKNOWN), width.signature};
+	auto results = checkTypes(ops, roots, variables, *this, {}, parameters);
+	ASSERT_EQ(results.size(), roots.size());
+	EXPECT_EQ(results[0].width, 9);
+	EXPECT_TRUE(results[0] == results[4]);
+	for (size_t i : {1, 3, 5}) {
+		ASSERT_TRUE(roots[i].isConst());
+		EXPECT_TRUE(areSame(roots[i].cnst, width));
+	}
+	EXPECT_TRUE(roots[2].isVar());
+	const Operation *op = ops.getExpr(sum.index);
+	ASSERT_NE(op, nullptr);
+	EXPECT_TRUE(op->operands[0].isVar());
+	ASSERT_TRUE(op->operands[1].isConst());
+	EXPECT_TRUE(areSame(op->operands[1].cnst, width));
+	EXPECT_TRUE(checkTypes(ops, roots, variables, *this) == results);
+	EXPECT_EQ(evaluate(ops, roots[0], State(1, Value::intOf(4))).val.ival, 12);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, RejectsInvalidOrIncompatibleParameterBindings) {
+	Expression sum = Expression::varOf(0) + Expression::varOf(1);
+	Value flag = Value::boolOf(true);
+	flag.signature = Signature(Signature::BOOL, boolId);
+	expectFailure(checkTypes(sum, {numeric(Signature::INTEGER, 8)}, *this, {}, State(1, flag)), true);
+	Expression bare = Expression::varOf(0);
+	expectFailure(checkTypes(bare, {}, *this, {}, State(0, Value::intOf(8))), false);
+	EXPECT_TRUE(bare.top.isVar());
+}
+
 TEST(TemplateConstness, ChecksSignatureAndOnlySuppliedDefaults) {
 	SignatureTemplate fixed = fixedSignature(8);
 	SignatureTemplate dependent = fixedSignature(Expression::varOf(0));

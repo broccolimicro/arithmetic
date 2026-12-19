@@ -418,9 +418,6 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
 			return Value::X();
-		} else if (args[1].val.type != Value::LABEL) {
-			printf("internal:%s:%d: '.' operator expected string name, found %s\n", __FILE__, __LINE__, ::to_string(args[1].val).c_str());
-			return Value::X();
 		}
 
 		return member(args[0], args[1].val);
@@ -793,9 +790,6 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 	} else if (func == Operation::MEMBER) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
-			return Value::X();
-		} else if (args[1].type != Value::LABEL) {
-			printf("internal:%s:%d: '.' operator expected string name, found %s\n", __FILE__, __LINE__, ::to_string(args[1]).c_str());
 			return Value::X();
 		}
 

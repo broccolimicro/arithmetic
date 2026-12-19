@@ -236,6 +236,10 @@ themselves. They share a single sort position before resolved structures.
 Duplicate elimination skips operations with anonymous or unresolved
 structure constants, including those nested in aggregates.
 
+Use `member(pairExpr, 0)` for the word and `member(pairExpr, 1)` for the
+flag. The position must be a compile-time integer in bounds because each
+member can have a different type. Named structures require a label.
+
 A member label compares by name. Its `memberIndex` caches a lookup in the
 containing type. Resolve the receiver's type first, then look up the
 member name in that type. In `a.data` and `b.data`, the labels compare
@@ -605,8 +609,8 @@ and the label's index is cleared.
 
 A missing member produces a user-facing compiler error. Selecting directly
 from a function or array also produces a compiler error. Index an array
-down to its element first. An unresolved receiver, missing registry,
-non-label operand or missing signature for a known member indicates an
+down to its element first. For named lookup, an unresolved receiver,
+missing registry or missing signature for a known member indicates an
 internal failure.
 
 For an expression graph, `checkTypes` performs this lookup for each

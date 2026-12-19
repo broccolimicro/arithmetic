@@ -442,11 +442,15 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	} else if (func == Operation::STRUCT) {
 		return checkStruct(original, *this, variables, expressions, types, casts);
 	} else if (func == Operation::MEMBER) {
-		if (operands.size() != 2 or not operands[1].isConst()) {
-			internal("", "member selection requires a receiver and a constant label", __FILE__, __LINE__);
+		if (operands.size() != 2) {
+			internal("", "member selection requires a receiver and a selector", __FILE__, __LINE__);
 			return failed;
 		}
 		Signature receiver = original.operands[0].getSignature(variables, expressions);
+		if (not operands[1].isConst()) {
+			error("", "member position must be a compile-time constant", __FILE__, __LINE__);
+			return failed;
+		}
 		Value &label = operands[1].cnst;
 		if (not receiver.empty()) {
 			return resolveMember(receiver, label, types);

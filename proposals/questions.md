@@ -94,8 +94,7 @@ ordered element signatures directly in `Signature`?**
 **5.2 Should unpacking use projections from one shared call producer?**
 
 **Decided.** Evaluate multiple roots together so every projection can
-reuse one execution of the producer. The exact projection representation
-remains open.
+reuse one execution of the producer. Use [positional MEMBER operations](../docs/call-resolution.md#result-arity).
 
 **5.3.1 Should `Reference` support recursive aggregate destinations?**
 

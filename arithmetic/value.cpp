@@ -1642,44 +1642,29 @@ ValRef index(ValRef v, Value start, Value length) {
 }
 
 Value member(Value v0, Value v1) {
-	if (v0.type != Value::STRUCT or v1.type != Value::LABEL) {
-		printf("error: 'operator.' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
-		return Value::X();
-	}
-
-	if (v1.memberIndex < 0) {
-		printf("internal: member '%s' not yet resolved for '%s'\n", v1.sval.c_str(), v0.ctypeName());
-		return Value::X();
-	}
-
-	if (v1.memberIndex >= (int)v0.arr.size()) {
-		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.memberIndex, v0.sval.c_str(), v0.arr.size());
-		return Value::X();
-	}
-
-	return v0.arr[v1.memberIndex];
+	return member(ValRef(std::move(v0)), std::move(v1)).val;
 }
 
 ValRef member(ValRef v0, Value v1) {
-	if (v0.val.type != Value::STRUCT or v1.type != Value::LABEL) {
+	if (v0.val.type != Value::STRUCT or (v1.type != Value::LABEL and v1.type != Value::INT)) {
 		printf("error: 'operator.' not defined for '%s' and '%s'\n", v0.val.ctypeName(), v1.ctypeName());
 		return Value::X();
 	}
 
-	if (v1.memberIndex < 0) {
-		printf("internal: member '%s' not yet resolved for '%s'\n", v1.sval.c_str(), v0.val.ctypeName());
+	int64_t index = v1.type == Value::INT ? v1.ival : v1.memberIndex;
+	if (v1.type == Value::INT and (not v1.isValid() or not v0.val.sval.empty())) {
+		printf("internal: invalid positional member selection\n");
+		return Value::X();
+	}
+	if (index < 0 or (size_t)index >= v0.val.arr.size()) {
+		printf("internal: unresolved or out-of-bounds member for structure '%s'\n", v0.val.sval.c_str());
 		return Value::X();
 	}
 
-	if (v1.memberIndex >= (int)v0.val.arr.size()) {
-		printf("internal: member %s(%d) out of bounds for structure '%s' of size %zu\n", v1.sval.c_str(), v1.memberIndex, v0.val.sval.c_str(), v0.val.arr.size());
-		return Value::X();
-	}
-
-	Value item = v0.val.arr[v1.memberIndex];
+	Value item = v0.val.arr[index];
 	v0.val = item;
 	if (not v0.ref.isUndef()) {
-		v0.ref.slice.member((size_t)v1.memberIndex);
+		v0.ref.slice.member((size_t)index);
 	}
 	return v0;
 }

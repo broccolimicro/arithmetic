@@ -99,16 +99,17 @@ semantic fixes and new operator support.
 4.1 Recommended order and regression checks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Fix intrinsic cast rechecking (T14), then unary cleanup (R05).
+1. Enforce substitution compatibility (T14), then unary cleanup (R05).
 2. Guard partial folds (T13) and extend literal inference in the order
    described in proposals/numeric-folding.md. Resolve truthiness (4.3).
 3. Verify a complete host assignment (4.5). Extend operator coverage,
    integrate specialization and tuple results, then run the checks in 4.6.
 
-[ ] T14. Validate the current source even with a retained cast target.
-    Compare fresh and substituted graphs for valid scalars, terms, arrays
-    and user types. Cover explicit and inserted casts. Decide when a
-    changed source requires fresh constructor lookup (proposals/registry.md).
+[ ] T14. Diagnose incompatible substitutions as internal failures.
+    Cover both substitution APIs, bare roots, consumers accepting both
+    types, intrinsic casts, constructors, free calls and member receivers.
+    Preserve selected IDs. Keep initial user errors distinct. See
+    proposals/registry.md for cases requiring declaration information.
 [ ] R05. Implement the unary gate decisions in docs/decisions.md.
     Update RuleCleanupKeepsSingleInputPatterns for ordinary cleanup.
     Audit unary arithmetic and identical-type casts for reference leaks.

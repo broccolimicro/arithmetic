@@ -260,13 +260,14 @@ look up the remapped root in the destination graph. An index changed by
 `offsetExpr` requires a matching producer at the new index. A mapping
 to the undefined sentinel removes the reference.
 
-Use `substitute(from, to)` when a replacement might change the type. Every match
-clears the result signature of the operation that reads the variable and
-all its downstream consumers, even when the replacement has the same type.
+Use `substitute(from, to)` for compatible replacements. An incompatible
+substitution violates the [compiler contract](decisions.md#graph-ownership-and-checking).
+The current API does not enforce it in every case (T14 in [BUGS](../BUGS)).
+Every match clears the result signature of the operation that reads the
+variable and all downstream consumers, even for a same-type replacement.
 Unrelated branches and imported producers retain their signatures.
-Run `checkTypes()` with all live roots before using the edited results.
-If a change may affect overload selection, substitute before resolving
-calls because resolution discards the template arguments.
+Recheck all live roots. To select a different overload, start with the
+original unresolved expression. Resolution discards template arguments.
 
 For multiple substitutions, supply one replacement for each UID in the same
 order. The algorithm visits the original operations once. Newly imported

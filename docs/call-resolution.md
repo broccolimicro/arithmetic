@@ -169,4 +169,4 @@ involving a user-defined type use a constructor on the target. The host
 must interpret aliases and defaults consistently for both type and
 constructor lookup. See the [worked cast example](implementation-details.md#casts-before-and-after-checking).
 
-See [registry extensions](../proposals/registry.md) for tuple assignment and custom operators.
+See [unpacking](actions.md#unpacking) for tuple assignment and [registry extensions](../proposals/registry.md) for custom operators.

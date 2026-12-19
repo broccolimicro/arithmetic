@@ -24,7 +24,7 @@ struct Action {
 	void renumberVars(const Mapping<size_t> &m);
 	void renumberVars(const Mapping<int> &m);
 	
-	void evaluate(State &next, const State &curr, TypeSet types=TypeSet()) const;
+	void evaluate(State &next, const State &curr, TypeSet types=TypeSet(), Caller caller=Caller()) const;
 
 	std::string to_string(bool debug = false, ucs::ConstNetlist symbols=ucs::ConstNetlist()) const;
 };
@@ -55,7 +55,7 @@ struct Parallel {
 	bool isVacuous() const;
 	bool isPassive() const;
 
-	State evaluate(const State &curr, TypeSet types=TypeSet()) const;
+	State evaluate(const State &curr, TypeSet types=TypeSet(), Caller caller=Caller()) const;
 	Expression guard() const;
 
 	void renumberVars(const Mapping<size_t> &m);
@@ -93,7 +93,7 @@ struct Choice {
 	bool isVacuous() const;
 	bool isPassive() const;
 
-	Region evaluate(const State &curr, TypeSet types=TypeSet()) const;
+	Region evaluate(const State &curr, TypeSet types=TypeSet(), Caller caller=Caller()) const;
 	Expression guard() const;
 
 	void renumberVars(const Mapping<size_t> &m);

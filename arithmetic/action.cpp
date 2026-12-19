@@ -47,13 +47,15 @@ void Action::renumberVars(const Mapping<int> &m) {
 	rvalue.renumberVars(m);
 }
 
-void Action::evaluate(State &next, const State &curr, TypeSet types) const {
+void Action::evaluate(State &next, const State &curr, TypeSet types, Caller caller) const {
 	if (lvalue.isUndef()) {
 		return;
 	}
-	next.svIntersect(
-		arithmetic::evaluate(lvalue, lvalue.top, curr, types).ref,
-		arithmetic::evaluate(rvalue, rvalue.top, curr, types).val);
+	ValRef destination = arithmetic::evaluate(lvalue, lvalue.top, curr, types, caller);
+	ValRef source = arithmetic::evaluate(rvalue, rvalue.top, curr, types, caller);
+	if (destination.ref.isWritable() and not source.val.isUndef()) {
+		next.svIntersect(destination.ref, source.val);
+	}
 }
 
 bool areSame(Action a0, Action a1) {
@@ -178,10 +180,10 @@ Parallel Parallel::mask(vector<int> cov) const {
 	return p0;
 }*/
 
-State Parallel::evaluate(const State &curr, TypeSet types) const {
+State Parallel::evaluate(const State &curr, TypeSet types, Caller caller) const {
 	State result;
 	for (auto i = actions.begin(); i != actions.end(); i++) {
-		i->evaluate(result, curr, types);
+		i->evaluate(result, curr, types, caller);
 	}
 	return result;
 }
@@ -348,10 +350,10 @@ bool Choice::isPassive() const {
 	return true;
 }
 
-Region Choice::evaluate(const State &curr, TypeSet types) const {
+Region Choice::evaluate(const State &curr, TypeSet types, Caller caller) const {
 	Region result;
 	for (auto i = terms.begin(); i != terms.end(); i++) {
-		result.states.push_back(i->evaluate(curr, types));
+		result.states.push_back(i->evaluate(curr, types, caller));
 	}
 	return result;
 }

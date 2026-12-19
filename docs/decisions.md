@@ -121,6 +121,10 @@ See [architecture](architecture.md) and [integration](integration.md).
 
 - Parallel actions read one snapshot and accumulate writes separately.
 - An assignment reads its destination and source from the same snapshot.
+- Unpacking requires matching ordered layouts and writable destinations before execution.
+- Unpacking captures every destination index from the input snapshot.
+- A missing location or malformed tuple rejects the entire unpacking write.
+- Repeated and overlapping destinations intersect their writes.
 - A choice supplies alternatives for the simulator to select and commit.
 - A passive observation drives no net.
 - An infeasible guard cannot pass in any admissible state.
@@ -527,7 +531,7 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 - Normalize unary wire AND, OR and XOR to `isValid(x)`.
 - Keep a unary Boolean gate if forwarding its input could change an observable reference.
 
-See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references-during-unpacking) and [unary cleanup](rewriting.md#sorting-and-regrouping).
+See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cleanup](rewriting.md#sorting-and-regrouping).
 
 ## Evaluation and transformation
 

@@ -50,6 +50,9 @@ struct State
 	State combineMask(const State &m) const;
 
 	void apply(vector<int> uidMap);
+
+private:
+	void accumulate(const Reference &lhs, const Value &rhs);
 };
 
 ostream &operator<<(ostream &os, const State &s);

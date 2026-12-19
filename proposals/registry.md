@@ -1,4 +1,4 @@
-# Multiple outputs and custom operators
+# Template binding and custom operators
 
 ## Bind template parameters
 
@@ -21,28 +21,6 @@ remains available for other bindings.
 
 Validate supplied argument counts and diagnose missing or circular
 bindings before registering the result. Compare with the [test registry](../docs/types.md#specialization-with-bound-parameters).
-
-## Represent multiple outputs
-
-Check unpacking arity and each destination signature against the
-[projected outputs](../docs/call-resolution.md#result-arity).
-
-### References during unpacking
-
-Use the [references collected by anonymous constructors](../docs/evaluation.md#structure-construction)
-to implement simultaneous assignment.
-
-For `{buffer[i], ready} := foo(x)`, evaluate the destination against one
-snapshot. Capture the selected index and the reference to `ready`. Match
-the ordered outputs to those references. Check the complete shape,
-types and writability before accumulating any writes. Test repeated
-and overlapping destinations through the existing intersection path.
-
-Audit [state access](../arithmetic/state.cpp) before passing aggregate
-references to it. The current implementation uses one UID and slice.
-Verify whole writes, rejected writes with no partial effects, and
-selection from mixed aggregates. Keep independently requested graph
-roots separate from the members of one aggregate destination.
 
 ## Term parameters
 

@@ -109,16 +109,8 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See docs/decisions.md and proposals/registry.md. Each batch is a separate
-review. Start with A6. The host track can proceed independently.
-
-Arithmetic batches
-------------------
-
-[ ] A6. Integrate unpacking with State and Action. Capture dynamic indices
-    from one snapshot. Check arity, types and all destinations before any
-    writes. Verify rejected writes leave state unchanged and repeated or
-    overlapping writes use the existing intersection semantics.
+See docs/decisions.md and proposals/registry.md. Arithmetic supports
+[simultaneous unpacking](docs/actions.md#unpacking). Host integration remains.
 
 Production host batches (separate from arithmetic changes)
 ----------------------------------------------------------

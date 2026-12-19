@@ -183,8 +183,8 @@ int main() {
 ```
 
 Read an ordinary argument through `.val`, even if it has a location.
-Return the computed `Value` or the selected argument's `.val`. Returning
-the entire argument currently leaks its location through a
+Return the computed `Value` or the selected argument's `.val`. Arithmetic
+discards any returned location to guarantee a
 [read-only function result](decisions.md#term-selection). For a member call built
 with an explicit receiver, the receiver is the first argument. Arguments
 are evaluated eagerly, so a host callback can run even when another input

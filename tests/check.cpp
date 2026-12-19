@@ -408,7 +408,7 @@ struct RuntimeBinding : BooleanTyping {
 	vector<Signature> termInputs(int) const { return {}; }
 	vector<Signature> termOutputs(int id) const {
 		EXPECT_EQ(id, 81);
-		return {Signature(Signature::INTEGER)};
+		return {{Signature::BOOL, boolId}};
 	}
 
 	int executions = 0;
@@ -416,7 +416,12 @@ struct RuntimeBinding : BooleanTyping {
 		EXPECT_EQ(id, 81);
 		EXPECT_TRUE(args.empty());
 		++executions;
-		return Value::intOf(200);
+		return Value::boolOf(true);
+	}
+
+	Operand runtimeChoice(SimpleOperationSet &ops) {
+		Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 81)}));
+		return ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(200), Operand::intOf(1)}));
 	}
 };
 
@@ -424,7 +429,7 @@ TEST_F(RuntimeBinding, ChecksEachRootUseIndependently) {
 	Signature narrow = fixedSignature(8).evaluate({}, *this);
 	Signature wide = fixedSignature(16).evaluate({}, *this);
 	SimpleOperationSet ops;
-	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+	Operand source = runtimeChoice(ops);
 	vector<Operand> roots = {source, source, source};
 	auto inferred = checkTypes(ops, roots, {}, *this);
 	EXPECT_TRUE(checkRoot(ops, roots[0], inferred[0], narrow) == narrow);
@@ -433,7 +438,7 @@ TEST_F(RuntimeBinding, ChecksEachRootUseIndependently) {
 	vector<Signature> expected = {narrow, wide, Signature(Signature::INTEGER)};
 	EXPECT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
 	EXPECT_TRUE(checkRoot(ops, roots[0], narrow, narrow) == narrow);
-	ASSERT_EQ(ops.size(), 3u);
+	ASSERT_EQ(ops.size(), 4u);
 	for (int i : {0, 1}) {
 		ASSERT_TRUE(roots[i].isExpr());
 		EXPECT_TRUE(ops.getExpr(roots[i].index)->operands.back() == source);
@@ -441,7 +446,7 @@ TEST_F(RuntimeBinding, ChecksEachRootUseIndependently) {
 	}
 	expectFailure(checkRoot(ops, roots[2], inferred[2], {Signature::BOOL, boolId}), true);
 	EXPECT_TRUE(roots[2] == source);
-	EXPECT_EQ(ops.size(), 3u);
+	EXPECT_EQ(ops.size(), 4u);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -469,12 +474,12 @@ TEST_F(RuntimeBinding, BindsLiteralAndPreservesExactReferences) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
+TEST_F(RuntimeBinding, ConvertsSharedChoiceOnlyAtConsumers) {
 	Signature narrow = fixedSignature(8).evaluate({}, *this);
 	Signature wide = fixedSignature(16).evaluate({}, *this);
 	for (bool reverse : {false, true}) {
 		SimpleOperationSet ops;
-		Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+		Operand source = runtimeChoice(ops);
 		Operand a = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
 		Operand b = ops.pushExpr(Operation(Operation::NOT_EQUAL, {Operand::varOf(1), source}));
 		Operand both = ops.pushExpr(Operation(Operation::BOOLEAN_AND, {a, b}));
@@ -484,7 +489,7 @@ TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 		auto results = checkTypes(ops, roots, vars, *this);
 		EXPECT_TRUE(results[1] == Signature(Signature::INTEGER));
 		EXPECT_TRUE(roots[1] == source);
-		ASSERT_EQ(ops.size(), 9u);
+		ASSERT_EQ(ops.size(), 10u);
 		auto checkCast = [&](Operand consumer, size_t pos, Signature target) {
 			Operand edge = ops.getExpr(consumer.index)->operands.at(pos);
 			ASSERT_TRUE(edge.isExpr());
@@ -505,7 +510,7 @@ TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 		checkCast(array, 1, narrow);
 		checkCast(array, 2, narrow);
 		EXPECT_TRUE(checkTypes(ops, roots, vars, *this) == results);
-		EXPECT_EQ(ops.size(), 9u);
+		EXPECT_EQ(ops.size(), 10u);
 		auto mapping = tidy(ops, roots);
 		roots = mapping.map(roots);
 		EXPECT_TRUE(checkTypes(ops, roots, vars, *this) == results);
@@ -524,7 +529,7 @@ TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 
 TEST_F(RuntimeBinding, RejectsIncompatibleUseWithoutInsertingCast) {
 	SimpleOperationSet ops;
-	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+	Operand source = runtimeChoice(ops);
 	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
 	Signature narrow = fixedSignature(8).evaluate({}, *this);
 	Operand array = ops.pushExpr(Operation(Operation::ARRAY,
@@ -533,7 +538,7 @@ TEST_F(RuntimeBinding, RejectsIncompatibleUseWithoutInsertingCast) {
 		vector<Operand> roots = {consumer};
 		auto results = checkTypes(ops, roots, {{Signature::BOOL, boolId}}, *this);
 		expectFailure(results.front(), true);
-		EXPECT_EQ(ops.size(), 3u);
+		EXPECT_EQ(ops.size(), 4u);
 	}
 }
 
@@ -667,9 +672,9 @@ TEST_F(BooleanTyping, PropagatesTernaryConditionDuringFoldingAndEvaluation) {
 TEST_F(RuntimeBinding, BindsOnlyTheOpenTernaryBranch) {
 	Signature narrow = fixedSignature(8).evaluate({}, *this);
 	SimpleOperationSet ops;
-	Operand call = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
+	Operand choice = runtimeChoice(ops);
 	Operand flag = Operand::varOf(0), word = Operand::varOf(1);
-	Operand a = ops.pushExpr(Operation(Operation::TERNARY, {flag, call, word}));
+	Operand a = ops.pushExpr(Operation(Operation::TERNARY, {flag, choice, word}));
 	Operand b = ops.pushExpr(Operation(Operation::TERNARY, {flag, word, Operand::intOf(1)}));
 	vector<Operand> roots = {a, b};
 	vector<Signature> vars = {{Signature::BOOL, boolId}, narrow};
@@ -681,7 +686,7 @@ TEST_F(RuntimeBinding, BindsOnlyTheOpenTernaryBranch) {
 	EXPECT_EQ(ops.getExpr(cast.index)->func, Operation::CAST);
 	EXPECT_TRUE(ops.getExpr(b.index)->operands[2].cnst.signature == narrow);
 	EXPECT_TRUE(checkTypes(ops, roots, vars, *this) == result);
-	EXPECT_EQ(ops.size(), 4u);
+	EXPECT_EQ(ops.size(), 5u);
 	EXPECT_TRUE(is_clean());
 }
 

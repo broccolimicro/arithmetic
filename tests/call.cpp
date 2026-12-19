@@ -140,7 +140,8 @@ TEST_F(TermRegistry, KeepsFoldedRuntimeArgumentsWithoutExecutingCall) {
 	const Operation &op = *expr.getExpr(expr.top.index);
 	ASSERT_EQ(op.operands.size(), 2u);
 	EXPECT_TRUE(areSame(op.operands[0].cnst, Value::termOf("test", 11)));
-	EXPECT_TRUE(op.operands[1] == Operand::intOf(3));
+	expectInteger(op.operands[1].cnst, 3);
+	EXPECT_TRUE(op.operands[1].cnst.signature == integer);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -199,10 +200,10 @@ TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnc
 	EXPECT_TRUE(queries.empty());
 }
 
-struct CallBinding : ArithmeticType {
+struct CallBinding : BooleanTyping {
 	const Signature port{Signature::TYPE, 41};
-	const Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 42);
-	const Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 43);
+	const Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 45);
+	const Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 46);
 	int selections = 0;
 	int executions = 0;
 
@@ -221,14 +222,14 @@ struct CallBinding : ArithmeticType {
 	}
 
 	vector<Signature> termOutputs(int id) const {
-		if (id == 50) return {{Signature::INTEGER}};
+		if (id == 50) return {{Signature::BOOL, boolId}};
 		return {byte};
 	}
 
 	ValRef evaluateCall(int id, vector<ValRef> args) {
 		if (id == 50) {
 			++executions;
-			return Value::intOf(257);
+			return Value::boolOf(true);
 		}
 		EXPECT_EQ(id, 51);
 		EXPECT_EQ(args.size(), 3u);
@@ -258,7 +259,8 @@ TEST_F(CallBinding, BindsFoldedLiteralAndWarnsOnlyOnce) {
 
 TEST_F(CallBinding, BindsSharedMemberArgumentsAfterRemovingTemplateParameters) {
 	SimpleOperationSet ops;
-	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 50)}));
+	Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 50)}));
+	Operand source = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(257), Operand::intOf(1)}));
 	Operation store(Operation::MEMBER_CALL, {Value::labelOf("store"), Operand::intOf(8),
 		Operand::varOf(0), source, source});
 	store.numParams = 1;
@@ -266,7 +268,7 @@ TEST_F(CallBinding, BindsSharedMemberArgumentsAfterRemovingTemplateParameters) {
 	vector<Signature> expected = {byte, Signature(Signature::INTEGER)};
 	for (int pass = 0; pass < 2; ++pass) {
 		ASSERT_TRUE(checkTypes(ops, roots, {port}, *this) == expected);
-		ASSERT_EQ(ops.size(), 4u);
+		ASSERT_EQ(ops.size(), 5u);
 		const Operation &op = *ops.getExpr(roots[0].index);
 		ASSERT_EQ(op.operands.size(), 4u);
 		EXPECT_TRUE(op.operands[1] == Operand::varOf(0));
@@ -291,14 +293,15 @@ TEST_F(CallBinding, BindsSharedMemberArgumentsAfterRemovingTemplateParameters) {
 
 TEST_F(CallBinding, RejectsMismatchedResolvedInputsBeforeInsertingCasts) {
 	SimpleOperationSet ops;
-	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 50)}));
+	Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 50)}));
+	Operand source = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(257), Operand::intOf(1)}));
 	Operand store = ops.pushExpr(Operation(Operation::MEMBER_CALL,
 		{Value::termOf("store", 51), Operand::varOf(0), source, Operand::varOf(1)}));
 	vector<Operand> roots = {store};
 	EXPECT_TRUE(checkTypes(ops, roots, {port, byte}, *this).front().empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
-	EXPECT_EQ(ops.size(), 2u);
+	EXPECT_EQ(ops.size(), 3u);
 	EXPECT_EQ(selections, 0);
 	EXPECT_TRUE(is_clean());
 }
@@ -353,7 +356,7 @@ struct CastRegistry : BooleanTyping {
 		case 101: return {numeric(Signature::INTEGER, 8, 0, 2, false, 72)};
 		case 102: return {large};
 		case 103: return {small};
-		case 104: return {{Signature::BOOL}};
+		case 104: return {{Signature::BOOL, boolId}};
 		default:
 			ADD_FAILURE() << "unknown constructor ID " << id;
 			return {};
@@ -822,7 +825,7 @@ struct ValueArgument : ArithmeticRegistry {
 		EXPECT_EQ(id, 83);
 		EXPECT_EQ(args.size(), 1u);
 		EXPECT_TRUE(args.at(0).val.signature == input);
-		return args[0].val;
+		return args[0];
 	}
 };
 
@@ -839,6 +842,20 @@ TEST_F(ValueArgument, RuntimeCallAcceptsComputedAndLiteralInputs) {
 		expectInteger(result.val, 3);
 		EXPECT_TRUE(result.ref.isUndef());
 	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ValueArgument, IndexingReturnedArrayDoesNotRecoverArgumentStorage) {
+	Signature element = input;
+	input.bounds = {2};
+	Expression result(Operation::CALL, vector<Operand>{Value::termOf("f", 83), Operand::varOf(0)});
+	Expression selected = result(Expression::intOf(1));
+	ASSERT_TRUE(checkTypes(selected, {input}, *this) == element);
+	State state(0, Value::arrOf({3, 7}));
+	ValRef value = evaluate(selected, selected.top, state, TypeSet(), *this);
+	expectInteger(value.val, 7);
+	EXPECT_TRUE(value.val.signature == element);
+	EXPECT_TRUE(value.ref.isUndef());
 	EXPECT_TRUE(is_clean());
 }
 

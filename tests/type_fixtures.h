@@ -96,6 +96,7 @@ struct ArithmeticType : testing::Test {
 };
 
 struct TermRegistry : ArithmeticType {
+	const Signature integer = numeric(Signature::INTEGER, 32, 0, 2, true, 44);
 	const Signature freeCall{Signature::UNKNOWN};
 	const Signature flag{Signature::TYPE, 1};
 	const Signature word{Signature::REAL, Fixed};
@@ -155,7 +156,13 @@ struct TermRegistry : ArithmeticType {
 	vector<Signature> termInputs(int id) const {
 		for (const Entry &entry : entries) {
 			if (entry.id == id) {
+				// Lookup accepts an open literal. The selected parameter is concrete.
 				vector<Signature> inputs = entry.args;
+				for (Signature &input : inputs) {
+					if (input.isUnconstrained() and input.kind == Signature::INTEGER) {
+						input = integer;
+					}
+				}
 				if (not entry.receiver.empty()) {
 					inputs.insert(inputs.begin(), entry.receiver);
 				}

@@ -289,7 +289,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Rechecking validates arguments against the selected term ID.
 - `termOutputs(id)` gives the output signatures in declaration order.
 - Specialized term inputs have concrete signatures.
-- **Pending** Specialized term outputs must have concrete signatures.
+- Specialized term outputs must have concrete signatures.
 - Term arguments connect wires or buses and may participate in communication protocols.
 - Non-channel arguments and receivers are input values and require no writable storage.
 - Only channels may carry outputs through term arguments.
@@ -299,7 +299,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Template parameters are compile-time values outside the runtime access model.
 - Only functions return values.
 - Processes run indefinitely and return no values.
-- **Pending** Every function result is read-only, including each member of a multiple-output result.
+- Every function result is read-only, including each member of a multiple-output result.
 - A zero-input function with outputs can be called in an expression.
 - A zero-output term cannot be used as an expression.
 - A single output supplies the call's result signature.

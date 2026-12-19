@@ -17,7 +17,8 @@ The planned first-class operator `sync(data, dependency)` takes exactly
 two operands. It carries the first operand's payload and synchronizes
 with the second operand's validity. Thus `sync(b, a)` and
 `sync(b, isValid(a))` mean the same thing. Operand order matters because
-the first operand supplies the payload and, when addressable, the location.
+the first operand supplies the payload and signature. The result has
+[no writable reference](../docs/decisions.md#writable-references).
 
 The validity signal follows Muller C-element semantics. Wire inversion
 obeys `~sync(a, b) = sync(~a, ~b)`.
@@ -71,31 +72,34 @@ simulator, separate from wire constraint intersection and union.
 
 See [guard checking and transfer conditions](guards.md) for enabling rules.
 
-## Folding guards into destinations
+## Guards on assignments
 
-A guard wire g preceding an assignment can be carried by the destination.
+Fold a preceding wire guard into the **right-hand side** of each assignment
+it controls. Leave the destination expression unchanged.
 
 ```text
-[g]; x := y    →    sync(x, g) := y
+[g]; x := y           →   x := sync(y, g)
+[g]; buffer[i] := 7   →   buffer[i] := sync(7, g)
 ```
 
-The destination still identifies x. The dependency on g belongs to the
-decision to fire the write, including when y is constant. For a Boolean
-predicate p, use `isTrue(p)` as the guard wire so a valid false payload
-does not enable the write.
+For a Boolean predicate `p`, use `sync(y, isTrue(p))`. A valid false
+payload would otherwise satisfy a validity test.
 
-The goal is to carry synchronization through the expression graph wherever
-a guard controls a subsequent assignment. This is planned behavior.
-[Action evaluation](../docs/actions.md#what-each-evaluator-does) currently takes
-only the reference from the destination, and guard construction looks at
-the sources. Both paths need to account for destination dependencies.
+[Action evaluation](../docs/actions.md#what-each-evaluator-does) gets
+the writable reference from the destination and the value from the
+source. This placement preserves the selected location even for a
+dynamic index. The synchronized source retains the data signature and
+depends on the guard even when the payload is constant.
+
+Verify enabling and firing through both phases. A blocked transfer leaves
+the destination untouched. Writing a spacer is a separate transition.
 
 ## Where the previous phase lives
 
 Can the simulator implement `sync` without additional state per node?
 When the inputs disagree, the C-element holds its previous output.
-Identify where to read that phase for nested expressions and writable
-destinations. Trace a synchronized constant through return to spacer.
+Identify where to read that phase for nested expressions and guarded
+assignments. Trace a synchronized constant through return to spacer.
 A permanently valid input could prevent reset.
 
 ## Early output

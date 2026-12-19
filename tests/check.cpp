@@ -1008,6 +1008,7 @@ TEST_F(MemberResolution, ChecksWritableArrayMemberWithIntegerVariables) {
 	ASSERT_FALSE(result.empty());
 	EXPECT_TRUE(result == Signature(Signature::TYPE, 20));
 
+	EXPECT_TRUE(checkWritable(expr, expr.top));
 	Value matrix = Value::arrOf(vector<Value>(4, Value::arrOf(vector<Value>(8, Value::intOf(0)))));
 	State values(0, Value::structOf("Bundle", {matrix}, 10));
 	values.push_back(Value::intOf(3));
@@ -1081,6 +1082,7 @@ TEST_F(MemberResolution, ChecksNestedWritableMember) {
 	ASSERT_FALSE(result.empty());
 	EXPECT_TRUE(result == Signature(Signature::TYPE, 21));
 
+	EXPECT_TRUE(checkWritable(field, field.top));
 	Value inner = Value::structOf("Inner", {1, 2, 3}, 11);
 	State values(0, Value::structOf("Outer", {0, inner}, 12));
 	ValRef selected = evaluate(field, field.top, values);

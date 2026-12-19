@@ -109,6 +109,25 @@ static Operand insertCast(OperationSet operations, Operand source, Signature tar
 	return operations.pushExpr(cast);
 }
 
+bool checkWritable(ConstOperationSet operations, Operand root) {
+	while (root.isExpr()) {
+		const Operation *op = operations.getExpr(root.index);
+		if (op == nullptr) {
+			internal("", "missing destination operation " + std::to_string(root.index), __FILE__, __LINE__);
+			return false;
+		}
+		if (not op->preservesReference()) break;
+		if (op->operands.empty()) {
+			internal("", "missing destination base operand", __FILE__, __LINE__);
+			return false;
+		}
+		root = op->operands.front();
+	}
+	if (root.isVar()) return true;
+	error("", "expected a writable destination", __FILE__, __LINE__);
+	return false;
+}
+
 Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, Signature target, TypeSet types) {
 	if (inferred.empty() or target.empty() or target.isUnconstrained()) {
 		internal("", "root checking requires an inferred signature and a resolved target", __FILE__, __LINE__);

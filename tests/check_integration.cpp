@@ -41,6 +41,94 @@ struct TypeChecking : ArithmeticRegistry {
 	}
 };
 
+TEST_F(TypeChecking, SharedProductCanSupplyAValueButCannotReceiveOne) {
+	Expression graph = x*one;
+	vector<Operand> roots = {graph.top, graph.top, y.top};
+	auto types = checkTypes(graph, roots, {byte, byte}, *this);
+	ASSERT_FALSE(types[0].empty());
+	ASSERT_TRUE(checkWritable(graph, roots[2]));
+	EXPECT_FALSE(checkWritable(graph, roots[0]));
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(checkRoot(graph, roots[1], types[1], types[2], *this) == byte);
+	State inputs(0, Value::intOf(37));
+	expectInteger(evaluate(graph, roots[1], inputs).val, 37);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, OnlyStorageSelectionsSurviveDestinationChecking) {
+	Signature row = byte;
+	row.bounds = {4};
+	Expression slice = ident(x)(y, two);
+	ASSERT_FALSE(checkTypes(slice, {row, byte}, *this).empty());
+	EXPECT_TRUE(checkWritable(slice, slice.top));
+
+	for (Expression dest : {one, ident(one+two), ident(sync(x,y))(one),
+			choice(Expression::boolOf(true), x, x)(one), digit(y, one)}) {
+		SCOPED_TRACE(dest.to_string());
+		ASSERT_FALSE(checkTypes(dest, {row, byte}, *this).empty());
+		EXPECT_FALSE(checkWritable(dest, dest.top));
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TypeChecking, WireAssignmentsBindBothPhasesAtTheDestination) {
+	Signature wire(Signature::WIRE, wireId);
+	for (Expression source : {Expression::gnd(), Expression::vdd()}) {
+		vector<Operand> roots = {x.top, source.top};
+		auto types = checkTypes(source, roots, {wire}, *this);
+		ASSERT_TRUE(checkWritable(source, roots[0]));
+		ASSERT_TRUE(checkRoot(source, roots[1], types[1], types[0], *this) == wire);
+		ASSERT_TRUE(roots[1].isConst());
+		EXPECT_TRUE(roots[1].cnst.signature == wire);
+		EXPECT_EQ(roots[1].cnst.state, source.top.cnst.state);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, GuardAndFixedAssignmentUseSeparateRootConstraints) {
+	Signature fixed = numeric(Signature::REAL, 8, 0, 2, true, 8);
+	Signature wire(Signature::WIRE, wireId);
+	Expression graph = choice(x, one, two);
+	Operand guard = graph.pushExpr(Operation(Operation::TRUTHINESS, {x.top}));
+	vector<Operand> roots = {y.top, graph.top, guard, x.top};
+	auto types = checkTypes(graph, roots, {flag, fixed}, *this);
+	ASSERT_TRUE(checkWritable(graph, roots[0]));
+	ASSERT_TRUE(types[1] == Signature(Signature::INTEGER));
+	ASSERT_TRUE(checkRoot(graph, roots[1], types[1], types[0], *this) == fixed);
+	ASSERT_TRUE(checkRoot(graph, roots[2], types[2], wire, *this) == wire);
+	expectFailure(checkRoot(graph, roots[3], types[3], wire, *this), true);
+	for (bool condition : {false, true}) {
+		State state(0, Value::boolOf(condition));
+		Value result = evaluate(graph, roots[1], state).val;
+		EXPECT_TRUE(result.signature == fixed);
+		expectInteger(result, condition ? 1 : 2);
+		EXPECT_EQ(evaluate(graph, roots[2], state).val.isValid(), condition);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, PositionalReturnsBindIndependentlyBeforeUnpacking) {
+	Signature wide = numeric(Signature::INTEGER, 16, 0, 2, false, 9);
+	Expression graph = choice(Expression::varOf(2), one, two);
+	vector<Operand> roots = {x.top, y.top, graph.top, graph.top};
+	auto types = checkTypes(graph, roots, {wide, byte, flag}, *this);
+	// The function returns (byte, wide). Unpack in the order (y, x).
+	vector<Signature> outputs = {byte, wide};
+	for (size_t i = 0; i < outputs.size(); ++i) {
+		Operand &value = roots[i+2];
+		Signature bound = checkRoot(graph, value, types[i+2], outputs[i], *this);
+		ASSERT_TRUE(bound == outputs[i]);
+		ASSERT_TRUE(checkWritable(graph, roots[1-i]));
+		EXPECT_TRUE(checkRoot(graph, value, bound, types[1-i], *this) == outputs[i]);
+		EXPECT_EQ(graph.getExpr(value.index)->operands.back(), graph.top);
+	}
+	EXPECT_NE(roots[2].index, roots[3].index);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TypeChecking, NestedFoldFeedsCarryAcrossByteBoundary) {
 	Expression input = x+((three*three)-(two*two*two));
 	Signature result = resolveNumeric(byte.id, numeric(Signature::INTEGER, 9));

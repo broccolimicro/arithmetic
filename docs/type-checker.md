@@ -265,6 +265,29 @@ The sublanguage checks writability, guards and return types. For example,
 `checkTypes` folds `1 + 2` to `3` and returns an unconstrained `INTEGER`.
 Only the assignment tells us that the destination is `fixed<8>`.
 
+For an assignment, infer both sides and validate the updated destination
+before any cleanup. For example, given two roots in one graph:
+
+```cpp
+auto inferred = checkTypes(operations, roots, variables, types);
+if (inferred[0].empty() || inferred[1].empty()) return false;
+if (!checkWritable(operations, roots[0])) return false;
+return !checkRoot(operations, roots[1], inferred[1], inferred[0], types).empty();
+```
+
+`checkWritable` follows identity, member and array selections back to a
+variable. It reports a compiler error for a computed destination, even
+when the same root is a legal source. For example, `x * 1 := y` must fail
+before simplification can expose `x`. A bound template parameter has
+already become a constant. Dynamic bounds still need runtime checks.
+
+For a wire guard, check against the declared wire signature. Use
+`isTrue(p)` when Boolean truth controls the guard. For a return, check
+against the declared output type. For separate positional roots, the host
+checks arity, validates every destination and binds each source in order
+before allowing any writes. [Anonymous tuple results](../proposals/registry.md)
+still need registry and evaluation support.
+
 Pass the updated root and its inferred signature to `checkRoot` once the
 sublanguage knows the concrete destination type.
 

@@ -159,12 +159,9 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See docs/types.md for the host binding model.
-
-[ ] Exercise hierarchical specialization with a test registry. Verify
-    distinct scopes, progressive binding and reuse of stable IDs.
-
-See proposals/registry.md for the remaining host interface extensions.
+See docs/types.md for the host binding model, HierarchicalRegistry in
+tests/template.cpp for a working example and proposals/registry.md for
+the remaining host interface extensions.
 
 [ ] Implement host parameter binding. Check arity and types, bind UIDs,
     evaluate dependent defaults in order and diagnose missing or circular

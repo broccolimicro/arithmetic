@@ -1,5 +1,18 @@
 # arithmetic
 
+Arithmetic is an expression-processing engine for asynchronous hardware languages.
+
+It combines four major capabilities:
+
+1. A symbolic intermediate representation for computations, references and declarations.
+2. A type and specialization engine for resolving expressions and determining numeric encodings.
+3. An expression transformation engine for simplification, substitution and rule-based optimization.
+4. A simulation foundation for evaluating computations with physical state and composing concurrent assignments.
+
+The expression graph connects all four. Value provides their shared
+computational representation, Signature provides their shared type
+representation, and State provides their shared execution environment.
+
 Build an expression once and evaluate it against different circuit states.
 Bok uses this C++17 library for computations, guards, assignments and type
 parameters in CHP, Flow and GC. HSE and PRS use the sibling `boolean` library.

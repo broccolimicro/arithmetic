@@ -819,6 +819,86 @@ TEST_F(TermRegistry, FoldsSharedMemberCallBeforeEnclosingInvocation) {
 	EXPECT_TRUE(is_clean());
 }
 
+struct TupleCalls : TermRegistry {
+	Signature row{Signature::INTEGER, 44, {2}};
+	Signature nested{Signature::ANONYMOUS};
+	Signature result{Signature::ANONYMOUS};
+	Value payload = Value::structOf("", {Value::intOf(9),
+		Value::structOf("", {Value::boolOf(true), Value::arrOf({1, 2})})});
+	vector<int> calls;
+
+	void SetUp() override {
+		nested.members = {flag, row};
+		result.members = {word, nested};
+		entries = {{61, freeCall, "read", {}, {}, result.members},
+			{62, port, "read", {}, {}, result.members}};
+		payload.arr[0].signature = integer;
+	}
+
+	bool isConstExpr(int id) const { return id == 61 or id == 62; }
+
+	Value evaluateCallConstExpr(int id, vector<Value> args) {
+		calls.push_back(id);
+		EXPECT_EQ(args.size(), id == 61 ? 0u : 1u);
+		return payload;
+	}
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		calls.push_back(id);
+		EXPECT_EQ(args.size(), id == 61 ? 0u : 1u);
+		return ValRef(payload, Reference(0));
+	}
+
+	void expectResult(const Value &value) {
+		ASSERT_TRUE(sameData(value, payload));
+		EXPECT_TRUE(value.signature == result);
+		EXPECT_TRUE(value.arr[0].signature == word);
+		EXPECT_TRUE(value.arr[1].signature == nested);
+		EXPECT_TRUE(value.arr[1].arr[0].signature == flag);
+		EXPECT_TRUE(value.arr[1].arr[1].signature == row);
+	}
+};
+
+TEST_F(TupleCalls, PreservesNestedOutputsAcrossDispatchAndFolding) {
+	Expression receiver(Value::structOf("Port", {}, port.id));
+	for (Expression expr : {call("read", {}), memberCall(receiver, "read", {})}) {
+		ASSERT_TRUE(checkTypes(expr, {}, *this) == result);
+		ValRef runtime = evaluate(expr, expr.top, State(), TypeSet(), *this);
+		EXPECT_TRUE(runtime.ref.isUndef());
+		expectResult(runtime.val);
+		expectResult(evaluateConstExpr(expr, expr.top, *this, *this));
+		ASSERT_TRUE(checkTypes(expr, {}, *this, *this) == result);
+		ASSERT_TRUE(expr.top.isConst());
+		expectResult(expr.top.cnst);
+		ASSERT_TRUE(checkTypes(expr, {}, *this, *this) == result);
+		expectResult(expr.top.cnst);
+	}
+	EXPECT_EQ(calls, vector<int>({61, 61, 61, 62, 62, 62}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TupleCalls, RejectsMalformedReturnsInEveryDispatchPath) {
+	for (Value malformed : {Value::intOf(1), Value::structOf("Named", {1, 2}, 42),
+			Value::structOf("", {1}), Value::structOf("", {1, 2, 3}),
+			Value::structOf("", {1, Value::structOf("", {2})})}) {
+		payload = malformed;
+		Expression expr = call("read", {});
+		ASSERT_TRUE(checkTypes(expr, {}, *this) == result);
+		EXPECT_TRUE(evaluate(expr, expr.top, State(), TypeSet(), *this).val.isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, *this).isUndef());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(checkTypes(expr, {}, *this, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_internal(-1);
+		ASSERT_TRUE(is_clean());
+	}
+}
+
 TEST_F(TermRegistry, EvaluatesSharedRootsOnceInRequestOrder) {
 	SimpleOperationSet ops;
 	Operand shared = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("increment", 7), Operand::varOf(0)}));

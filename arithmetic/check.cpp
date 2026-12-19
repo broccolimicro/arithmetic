@@ -563,11 +563,10 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 		return result;
 	}
 	Value value = caller.evaluateCallConstExpr(id, std::move(args));
-	if (value.isUndef()) {
+	if (not applyCallSignature(value, result)) {
 		replacements.set(curr.op(), Operand::undef());
 		return Signature(Signature::UNKNOWN);
 	}
-	value.signature = result;
 	replacements.set(curr.op(), Operand(value));
 	return result;
 }

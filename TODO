@@ -99,7 +99,7 @@ See docs/rewriting.md and proposals/operator-properties.md.
 ---------------------------
 
 See docs/type-checker.md for implemented operations, docs/implementation-details.md
-for checked graph layouts and BUGS T08 for unchecked declarations.
+for checked graph layouts and docs/types.md for declaration evaluation.
 The section numbers group related work. Synchronization work in sections
 1-3 can proceed independently of the current type checker.
 
@@ -159,18 +159,9 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Follow docs/types.md and proposals/template-bindings.md for T08.
-Use one independently reviewable change per step.
+See docs/types.md for the host binding model.
 
-[ ] 3. Reconcile Caller and CallerConstExpr for declaration evaluation.
-    Verify an eligible call runs once and a runtime-only call never runs.
-[ ] 4. Check bound SignatureTemplate arguments and bounds on copies.
-    Failed arguments skip enclosing lookup. Failed bounds leave no
-    partial shape. Compare empty bindings with evaluateConst.
-[ ] 5. Share checked default evaluation and binding in InstanceTemplate.
-    Test dependent defaults, incompatible types and type-valued parameters.
-    Close T08 after checking all three declaration paths.
-[ ] 6. Exercise hierarchical specialization with a test registry. Verify
+[ ] Exercise hierarchical specialization with a test registry. Verify
     distinct scopes, progressive binding and reuse of stable IDs.
 
 See proposals/registry.md for the remaining host interface extensions.

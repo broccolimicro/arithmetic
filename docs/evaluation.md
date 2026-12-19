@@ -146,8 +146,8 @@ therefore still occur.
 
 ## Read a value or use its location
 
-Read `result.val` for the data. Check `result.ref.isUndef()` separately
-before writing. A variable can have a location even when it has no current
+Read `result.val` for the data. Check `result.ref.isWritable()` separately
+after validating the destination with `checkWritable`. A variable can have a location even when it has no current
 value. The [reference rules](decisions.md#writable-references) give arithmetic
 and casts value-only results. This includes unary arithmetic and same-type casts.
 Only an explicit identity forwards the input location unchanged here.
@@ -209,6 +209,22 @@ resolved type ID into the value without querying the registry. A missing
 target, an unresolved label or an invalid structure type reports an internal
 failure and returns `UNDEF`. Runtime evaluation stops before a consuming
 operation can use that result.
+
+For an anonymous destination, use `construct({x, y})`. The checker
+infers the layout from the fields without a registry lookup. Each field
+needs a concrete data signature. Cast an unconstrained literal explicitly.
+
+For example, given variables `x` and `y`, consider
+`construct({construct({x, y}), y + 1})`. The outer reference has two
+slots. The first contains the locations of `x` and `y`, and the second
+has no location. Selecting the first slot returns the pair, so
+`member(member(dest, 0), 1)` selects `y`. The whole destination fails
+`checkWritable` because the sum has no location.
+
+A named constructor, array constructor or function result supplies no
+locations. A stored aggregate has one direct reference. Selecting a field
+extends its slice. Only direct references can currently be passed to
+[State](state.md#partial-writes).
 
 ### Member selection
 
@@ -342,7 +358,8 @@ the [encoding state](values.md#validity-and-truthiness).
 | Was a value supplied? | `!result.val.isUndef()` |
 | Is a scalar payload ready to read? | Check `result.val.type` and `result.val.isValid()`. |
 | Does a condition hold in C++? | `result.val.isTrue()` |
-| Did evaluation identify a location? | `!result.ref.isUndef()` |
+| Is there a direct UID and slice? | `result.ref.isDirect()` |
+| Does every member have storage? | `result.ref.isWritable()` |
 | Should unknown or unstable truth propagate? | Use `isTrue(result.val)` to obtain a wire. |
 
 The value helper accepts numeric inputs. [Checked `TRUTHINESS`](type-checker.md#inferring-one-operation)

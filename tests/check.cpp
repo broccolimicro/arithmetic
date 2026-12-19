@@ -910,6 +910,15 @@ TEST_F(StructTyping, RechecksResolvedTargetAndSharesRuntimeInput) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(StructTyping, NamedConstructorDoesNotCollectMemberReferences) {
+	Expression pair = construct("Pair", {Expression::varOf(0), Expression::varOf(1)});
+	ASSERT_TRUE(checkTypes(pair, {sample(SignedInteger), sample(UnsignedInteger)}, *this).isConcrete());
+	State state(0, Value::intOf(1));
+	state.push_back(Value::intOf(2));
+	EXPECT_TRUE(evaluate(pair, pair.top, state).ref.isUndef());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(StructTyping, RejectsUnknownTypeArityAndFieldMismatches) {
 	Expression one = Expression::intOf(1);
 	for (Expression expr : {construct("Missing", {}), construct("Pair", {one}),

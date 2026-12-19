@@ -200,9 +200,11 @@ Gating the container changes that state without changing its members.
 See [aggregate completion](../proposals/synchronization.md#aggregate-completion)
 for the simulator's role.
 
-A `Reference` combines a variable UID with a `Slice`. A `ValRef` pairs a
-computed value with its reference when one exists. Check `ref.isUndef()`
-before using a result as a write destination.
+A `ValRef` pairs a computed value with its location information.
+A direct `Reference` combines a variable UID with a `Slice`. An
+[anonymous constructor](evaluation.md#structure-construction) collects
+references in `ref.members`. Check `ref.isWritable()` for the whole group
+and `ref.isDirect()` before using a UID.
 
 - `Slice::member(i)` selects a structure member by position.
 - `Slice::index(i)` selects an element or bit.

@@ -611,6 +611,10 @@ Expression cast(string typeName, Expression source, vector<Expression> params) {
 	return buildCall(Operation::CAST, typeName, {std::move(source)}, std::move(params));
 }
 
+Expression construct(vector<Expression> args) {
+	return construct("", std::move(args));
+}
+
 Expression construct(string funcName, vector<Expression> args) {
 	args.insert(args.begin(), Expression::labelOf(funcName));
 

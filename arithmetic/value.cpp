@@ -87,11 +87,28 @@ Reference::Reference(size_t uid) {
 Reference::~Reference() {
 }
 
+bool Reference::isDirect() const {
+	return uid != std::numeric_limits<size_t>::max();
+}
+
 bool Reference::isUndef() const {
-	return uid == std::numeric_limits<size_t>::max();
+	return not isDirect() and members.empty();
+}
+
+bool Reference::isWritable() const {
+	return isDirect() or (not members.empty() and all_of(members.begin(), members.end(),
+		[](const Reference &member) { return member.isWritable(); }));
 }
 
 std::string Reference::to_string(ucs::ConstNetlist nets) const {
+	if (not members.empty()) {
+		string result = "{";
+		for (size_t i = 0; i < members.size(); ++i) {
+			if (i != 0) result += ", ";
+			result += members[i].to_string(nets);
+		}
+		return result + "}";
+	}
 	if (isUndef()) {
 		return "undef";
 	} else if (nets.empty()) {
@@ -1587,7 +1604,7 @@ ValRef index(ValRef v, Value i) {
 		if (i.ival >= 0 and i.ival < (int)v.val.arr.size()) {
 			Value item = v.val.arr[i.ival];
 			v.val = item;
-			if (not v.ref.isUndef()) {
+			if (v.ref.isDirect()) {
 				v.ref.slice.index((size_t)i.ival);
 			}
 			return v;
@@ -1599,7 +1616,7 @@ ValRef index(ValRef v, Value i) {
 		if (i.ival < 0 or uint64_t(i.ival) >= std::numeric_limits<uint64_t>::digits) {
 			return v.val;
 		}
-		if (not v.ref.isUndef()) {
+		if (v.ref.isDirect()) {
 			v.ref.slice.index((size_t)i.ival);
 		}
 		return v;
@@ -1635,7 +1652,7 @@ ValRef index(ValRef v, Value start, Value length) {
 	} else if (v.val.isValid()) {
 		v.val.ival = length.ival == 0 ? 0 : (v.val.ival >> start.ival) & lowBitMask(length.ival);
 	}
-	if (not v.ref.isUndef() and not v.ref.slice.slice(start.ival, length.ival)) {
+	if (v.ref.isDirect() and not v.ref.slice.slice(start.ival, length.ival)) {
 		return Value::X(v.val.type);
 	}
 	return v;
@@ -1661,11 +1678,18 @@ ValRef member(ValRef v0, Value v1) {
 		return Value::X();
 	}
 
+	if (v0.ref.isDirect()) {
+		v0.ref.slice.member((size_t)index);
+	} else if (not v0.ref.members.empty()) {
+		if (v0.ref.members.size() != v0.val.arr.size()) {
+			internal("", "anonymous reference layout does not match its value", __FILE__, __LINE__);
+			return Value::undef();
+		}
+		Reference selected = v0.ref.members[index];
+		v0.ref = selected;
+	}
 	Value item = v0.val.arr[index];
 	v0.val = item;
-	if (not v0.ref.isUndef()) {
-		v0.ref.slice.member((size_t)index);
-	}
 	return v0;
 }
 

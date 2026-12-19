@@ -35,8 +35,11 @@ struct Reference {
 
 	size_t uid;
 	Slice slice;
+	vector<Reference> members;
 
+	bool isDirect() const;
 	bool isUndef() const;
+	bool isWritable() const;
 
 	std::string to_string(ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
 };

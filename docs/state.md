@@ -77,7 +77,11 @@ typed unstable value.
 
 ## Partial writes
 
-A `Reference` selects a UID and optionally a path through members, array
+State operations currently require `ref.isDirect()`. They reject a group
+of references before accessing a UID. Whole-group writes are
+[planned separately](../proposals/registry.md#references-during-unpacking).
+
+A direct `Reference` selects a UID and optionally a path through members, array
 indices, or bit ranges. A write into an existing array can replace one
 element without touching its neighbors. To describe that same write in
 an empty assignment state, pass `define = true` so the path can be created.

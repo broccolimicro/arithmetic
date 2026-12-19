@@ -1,7 +1,9 @@
 # Expression type checker
 
 Run `checkTypes` before simplifying
-or evaluating a typed expression. It checks the graph **in place**.
+or evaluating a typed expression. [Cleanup order](rewriting.md#when-to-check-types)
+explains how early folding or sorting can change the result.
+The checker updates the graph **in place**.
 A root that used to point to an addition may now hold its sum directly.
 
 Both entry points accept an optional final `const State &parameters`.

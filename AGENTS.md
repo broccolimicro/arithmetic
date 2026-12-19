@@ -55,7 +55,10 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
   [actions](docs/actions.md).
 - For graph edits and evaluation, read [expressions](docs/expressions.md),
   [evaluation](docs/evaluation.md) and [integration](docs/integration.md).
-  Compare the existing `tidy` and `replace` paths before changing traversal.
+  Before diagnosing cleanup, read [When to check types](docs/rewriting.md#when-to-check-types)
+  and trace the caller's pass order. Identify whether the input is a typed
+  expression, a symbolic graph or a rewrite pattern. Compare the existing
+  `tidy` and `replace` paths before changing traversal.
 - For type checking, read [types](docs/types.md), the
   [checker guide](docs/type-checker.md) and
   [implementation details](docs/implementation-details.md).

@@ -180,24 +180,24 @@ int main() {
 ```
 
 The builder imports each expression and preserves its variable dependencies.
-With UID 0 bound to 7, evaluation asks the registry for `fixed<8>` first,
-then passes that type to `chan`. Use `Value::termOf` for a function template.
-For values that are already available, the [three-argument overload](types.md#resolving-an-existing-value)
-performs lookup immediately.
-
-To specialize the example in place with a host registry named `types`,
-bind the width variable and run cleanup.
+For a typed specialization, work on a copy and use
+[`checkTypes`](type-checker.md) from `<arithmetic/check.h>`. Here the
+replacement is an unbound integer literal, so both addends have the
+same unconstrained kind. The checker folds the width to 8, resolves
+`fixed<8>` and passes the result to `chan` in the same traversal.
 
 ```cpp
-channel.substitute({0}, {Expression::intOf(7)});
-channel.tidy(types);
+Expression instance = channel;
+instance.substitute({0}, {Expression::intOf(7)});
+Signature result = checkTypes(instance, {}, types);
 ```
 
-On success, `channel.top` holds the resolved channel type. Cleanup defers
-invocations that still need a registry or concrete arguments. Calling
-`tidy()` without a registry also preserves zero-parameter invocations.
-Use `channel.tidy(types, true)` to [require concrete invocations](types.md#partial-and-final-resolution)
-once all bindings are available.
+On success, `instance.top` holds the resolved channel type. For a
+parameter with a concrete encoding, see [typed bindings](types.md#partial-and-final-resolution).
+For symbolic work, `tidy(types)` can resolve ready invocations and leave
+others pending. Follow the [cleanup order](rewriting.md#when-to-check-types)
+when a later stage needs a typed expression. Function template parameters
+belong to the [call](call-resolution.md).
 
 ## Compose graphs explicitly
 

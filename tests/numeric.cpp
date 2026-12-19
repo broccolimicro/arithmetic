@@ -502,6 +502,28 @@ TEST(NumericInference, ComputesEncodingsWithoutARegistry) {
 	EXPECT_EQ(arithmetic::add({byte}).id, byte.id);
 }
 
+TEST_F(ArithmeticRegistry, TidyPreservesWholeCheckedNumericResult) {
+	Value eight = Value::intOf(8);
+	eight.signature = numeric(Signature::INTEGER, 8);
+	Expression sum = Expression(eight) + Expression(eight);
+	// Supply the checked result directly because checkTypes also folds the sum.
+	Operation op = *sum.getExpr(sum.top.index);
+	op.signature = op.getSignature(vector<Signature>{}, {}, *this);
+	sum.setExpr(op);
+	requests.clear();
+	sum.tidy();
+	ASSERT_TRUE(sum.top.isConst());
+	expectInteger(sum.top.cnst, 16);
+	const Signature &result = sum.top.cnst.signature;
+	EXPECT_TRUE(result == op.signature);
+	EXPECT_EQ(result.width, 9);
+	EXPECT_EQ(result.offset, 0);
+	EXPECT_EQ(result.radix, 2);
+	EXPECT_FALSE(result.isSigned);
+	EXPECT_TRUE(requests.empty());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);

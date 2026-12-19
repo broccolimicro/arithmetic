@@ -47,6 +47,7 @@ struct Expression {
 	Mapping<size_t> appendExpr(ConstOperationSet expr);
 
 	void clear();
+	// For typed expressions run checkTypes first. See docs/rewriting.md.
 	void tidy(TypeSet types=TypeSet(), bool requireConcrete=false);
 	Expression &minimize(RuleSet rules=RuleSet(), Minimizer minimizer=nullptr);
 	Expression minimized(RuleSet rules=RuleSet(), Minimizer minimizer=nullptr) const;

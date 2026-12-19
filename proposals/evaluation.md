@@ -20,4 +20,4 @@ they express different responsibilities.
   diagnostics and operand order before moving another case.
 
 Use the [existing input encodings](../docs/evaluation.md#input-encodings)
-when comparing paths. See [TODO](../TODO) section 4.7.
+when comparing paths. See [TODO](../TODO) under Evaluation refactoring.

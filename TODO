@@ -1,37 +1,28 @@
 Arithmetic development tasks
 ============================
 
-1. Aggregate completion in the simulator
-----------------------------------------
+See SEMANTICS for downstream integration and migration, BUGS for observed
+failures and docs/decisions.md for the design rules.
 
-[ ] Advance aggregate completion in the simulator and supply it to arithmetic.
-    Test both phases with mixed members. See proposals/synchronization.md.
-    The sync operator reads completion without advancing it.
+Active work
+===========
 
-2. Fold guards into assignment sources
+Numeric folding and operator checks
+-----------------------------------
+
+[ ] Validate partial numeric folding against proposals/numeric-folding.md.
+    Recheck all live roots after cleanup and compare result encodings.
+[ ] Compare inferred signatures, folded values and runtime behavior for
+    each supported operation. Include invalid inputs and shared roots.
+    See docs/type-checker.md for coverage.
+[ ] Audit gates for assumptions that unconstrained inputs are constants.
+[ ] Keep unconstrained runtime intermediates mathematical until conversion.
+    Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before binding.
+
+Synchronization during simplification
 --------------------------------------
 
-Lower a wire guard [g]; x := y to x := sync(y, g).
-For a Boolean predicate p, use x := sync(y, isTrue(p)).
-Keep the destination unchanged.
-See proposals/synchronization.md for Boolean predicates and examples.
-
-[ ] Trace guard scope through sequences, parallel groups and choices.
-    Track every applicable dependency for each affected assignment.
-    Preserve branch-local guards and mutual exclusion or arbitration.
-    Verify guard-only paths and skip alternatives before removing any
-    separate guard representation.
-[ ] Trace the synchronized source through Parallel::guard, enabling
-    and firing. Verify that sync(7, g) retains the dependency on g.
-    Distinguish blocked writes from writes that return to spacer.
-[ ] Check lvalueBase, dynamic indexing, variable remapping and guard
-    propagation. A blocked assignment must not write or commit guard
-    knowledge. Test loss of a guard between enabling and firing.
-[ ] Compare traces before and after lowering, including return to spacer
-    and the CHP case where a state variable could record a guard passage.
-
-3. Preserve synchronization during algebraic simplification
------------------------------------------------------------
+See docs/rewriting.md and proposals/synchronization.md.
 
 [ ] Replace rules that drop data dependencies with synchronized results.
     Candidate forms, subject to type and arithmetic preconditions, include
@@ -47,41 +38,8 @@ See proposals/synchronization.md for Boolean predicates and examples.
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.
 
-3.1 Separate operand ordering and grouping
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-See docs/rewriting.md and proposals/operator-properties.md.
-
-[ ] Support contiguous groups in input order before registering an
-    associative-only operator. Test full and partial matches.
-
-4. Complete the type system
----------------------------
-
-See docs/type-checker.md for implemented operations, docs/implementation-details.md
-for checked graph layouts and docs/types.md for declaration evaluation.
-The section numbers group related work. Synchronization work in sections
-1-3 can proceed independently of the current type checker.
-
-See 4.7 for evaluator refactoring. Keep these changes separate from
-semantic fixes and new operator support.
-
-4.1 Recommended order and regression checks
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-1. Validate partial numeric folding as described in proposals/numeric-folding.md.
-2. Verify a complete host assignment (4.5). Extend operator coverage,
-   integrate specialization and tuple results, then run the checks in 4.6.
-
-[ ] Add a documentation test target. Compile and run standalone C++
-    examples in README.md and docs/ against the rebuilt library with
-    assertions enabled. Report the source location of each failure.
-
-4.2 Expression inference and conversions
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-See "Graph ownership and checking" in docs/decisions.md and the
-implementation notes under "Signature ownership" in docs/type-checker.md.
+Bottom-up narrowing
+-------------------
 
 [ ] Implement optional bottom-up narrowing separately from tidy. Propagate
     safe narrowing through all consumers and live roots.
@@ -91,75 +49,30 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 [ ] Restore the original encoding only at uses that need it. Test one
     shared sum feeding arithmetic, a direct shift and shifts through
     existing implicit and explicit casts. Verify no stacked casts, no
-    duplicated producer and unchanged results. Cover inverse rounding
-    when available. Decline rewrites when safety cannot be established.
-[ ] Future Encoder interface for numeric conversion by resolved type ID.
-    Share conversion behavior across binding, folding and simulation.
-    Physical wire encoding and decoding belong to sublanguage lowering.
-[ ] Audit gates for assumptions that unconstrained inputs are constants.
-[ ] Keep unconstrained runtime intermediates mathematical until conversion.
-    Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before binding.
+    duplicated producer and unchanged results. Cover inverse rounding.
+    Decline rewrites when safety cannot be established.
 
-4.3 Intrinsic operators and aggregates
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Evaluation refactoring
+----------------------
 
-[ ] Migrate the multi-output Bundle grouping in ../flow/flow/synthesize.cpp.
-    Operation::ARRAY now requires an explicit element type. See SEMANTICS.
+See proposals/evaluation.md. Keep behavior and diagnostics stable.
 
-4.4 Templates and call resolution
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[ ] Share operator behavior in evaluate.cpp where constant and runtime
+    semantics agree. Preserve writable references, constant eligibility
+    checks and separate caller dispatch.
 
-See docs/decisions.md and proposals/registry.md. Arithmetic supports
-[simultaneous unpacking](docs/actions.md#unpacking). Host integration remains.
+Documentation tests
+-------------------
 
-Production host batches (separate from arithmetic changes)
-----------------------------------------------------------
+[ ] Add a documentation test target. Compile and run standalone C++
+    examples in README.md and docs/ against the rebuilt library with
+    assertions enabled. Report the source location of each failure.
 
-[ ] H1. Bind supplied arguments to declaration-local UIDs in order.
-    Check arity, types and precision. Evaluate dependent defaults only
-    when omitted. Reject missing or circular bindings without caching a
-    partial result. Repeat the fixed-point specialization and warning
-    checks from HierarchicalRegistry against the production registry.
+Deferred work
+=============
 
-[ ] H2. Verify aliases, overload rejection, defaults, receivers and stable
-    IDs through constant and runtime callers. Audit declaration consumers
-    before removing legacy APIs.
-
-Deferred
---------
-
-[ ] Defer term-valued template arguments until signatures include input types.
-
-4.5 Statement-level checking
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-[ ] Integrate checkWritable and checkRoot in sublanguage statement
-    checking before cleanup. See docs/type-checker.md for the order and
-    tests/check_integration.cpp for arithmetic-only examples.
-[ ] Test channel send and recv in the sublanguage independently of
-    assignment writability. See docs/call-resolution.md, Argument access.
-[ ] Validate assignments, writable destinations, guards, return values
-    and unpacking in the sublanguage. Cover wire assignments from vdd
-    and gnd and fixed<8> x assigned flag ? 1 : 2.
-
-4.6 Evaluation, migration and physical lowering
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-[ ] Update ../flow/flow/synthesize.cpp for checked CAST targets and
-    constructor dispatch. It expects a label and source at index 1.
-    Respect numParams on unresolved casts and use the last operand for
-    the source. Migrate Boolean cast rewrite patterns.
-[ ] Audit sibling INDEX importers. Translate exclusive endpoints to
-    lengths where required. See SEMANTICS.
-[ ] Compare inferred signatures, folded values and runtime behavior for
-    each supported operation. Run the arithmetic suite and verify a real
-    sublanguage assignment from substitution through checking, cleanup,
-    dispatch and lowering. Include invalid inputs and shared roots.
-    Compare division and remainder by zero against the lowered circuit.
-    Arithmetic diagnoses both and returns X.
-
-Deferred precision and physical representation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Numeric precision and conversion
+---------------------------------
 
 See proposals/numeric-lowering.md for conversion and precision analysis.
 
@@ -170,17 +83,23 @@ See proposals/numeric-lowering.md for conversion and precision analysis.
     regrouping the real sum in BUGS R04 preserves its value. No multiprecision
     dependency has been selected.
 [ ] Implement top-down precision analysis as a separate function for
-    lowering. Test with and without bottom-up narrowing (4.2). Combine all
+    lowering. Test with and without bottom-up narrowing. Combine all
     uses and compare against the full-width graph. Preserve the carry
     for (a + b) / 2 even when another use needs only the low bits.
-[ ] Lower empty payloads to synchronization wires. Decide synchronization
-    granularity for nested empty arrays.
+[ ] Add an Encoder interface for numeric conversion by resolved type ID.
+    Share conversion behavior across binding, folding and simulation.
+    Physical wire encoding and decoding belong to sublanguage lowering.
 
-4.7 Evaluation refactoring
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+Template arguments
+------------------
 
-See proposals/evaluation.md. Keep behavior and diagnostics stable.
+[ ] Support term-valued template arguments once signatures include input types.
+    See proposals/registry.md.
 
-[ ] Share operator behavior in evaluate.cpp where constant and runtime
-    semantics agree. Preserve writable references, constant eligibility
-    checks and separate caller dispatch.
+Operand grouping
+----------------
+
+See docs/rewriting.md and proposals/operator-properties.md.
+
+[ ] Support contiguous groups in input order before registering an
+    associative-only operator. Test full and partial matches.

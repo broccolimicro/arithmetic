@@ -229,8 +229,8 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 ### Arrays and slices
 
 - Every array has one homogeneous element type.
-- The first typed-array operand declares the concrete element type and contributes no element.
-- The legacy untyped `ARRAY` constructor is deprecated.
+- `Operation::ARRAY` is the only array constructor.
+- Operand zero declares the concrete element type and contributes no element.
 - Ordered bounds survive resolution even when the element encoding is still open.
 - An empty array retains its element type and zero-length dimension.
 - **Pending** Physical lowering represents an empty payload with a synchronization wire.

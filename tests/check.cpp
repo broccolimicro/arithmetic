@@ -442,7 +442,7 @@ TEST_F(RuntimeBinding, ConvertsSharedCallOnlyAtConsumers) {
 		Operand a = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
 		Operand b = ops.pushExpr(Operation(Operation::NOT_EQUAL, {Operand::varOf(1), source}));
 		Operand both = ops.pushExpr(Operation(Operation::BOOLEAN_AND, {a, b}));
-		Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow), source, source}));
+		Operand array = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("fixed", narrow), source, source}));
 		vector<Operand> roots = reverse ? vector<Operand>{array, source, both} : vector<Operand>{both, source, array};
 		vector<Signature> vars = {narrow, wide};
 		auto results = checkTypes(ops, roots, vars, *this);
@@ -491,7 +491,7 @@ TEST_F(RuntimeBinding, RejectsIncompatibleUseWithoutInsertingCast) {
 	Operand source = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("sample", 81)}));
 	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
 	Signature narrow = fixedSignature(8).evaluate({}, *this);
-	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY,
+	Operand array = ops.pushExpr(Operation(Operation::ARRAY,
 		{Value::typeOf("fixed", narrow), source, Operand::varOf(0)}));
 	for (Operand consumer : {comparison, array}) {
 		vector<Operand> roots = {consumer};
@@ -506,7 +506,7 @@ TEST_F(BooleanTyping, SharesFoldedValueAcrossArrayAndComparison) {
 	Signature wide = fixedSignature(16).evaluate({}, *this);
 	SimpleOperationSet ops;
 	Operand sum = ops.pushExpr(Operation(Operation::ADD, {Operand::intOf(1), Operand::intOf(2)}));
-	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", narrow), sum}));
+	Operand array = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("fixed", narrow), sum}));
 	Operand comparison = ops.pushExpr(Operation(Operation::NOT_EQUAL, {sum, Operand::varOf(0)}));
 	vector<Operand> roots = {array, comparison, sum};
 	auto results = arithmetic::checkTypes(ops, roots, {wide}, *this);
@@ -678,8 +678,8 @@ TEST_F(TernaryTyping, SharesRuntimeSelectionAcrossRootEncodings) {
 	for (int i : {0, 1}) {
 		EXPECT_TRUE(ops.getExpr(roots[i].index)->operands.back() == roots[2]);
 	}
-	Operand both = ops.pushExpr(Operation(Operation::LEGACY_ARRAY, {roots[0], roots[1], roots[2]}));
-	EXPECT_TRUE(sameData(evaluate(ops, both, State(), TypeSet(), *this).val, Value::arrOf({-56, 200, 200})));
+	Operand both = ops.pushExpr(Operation(Operation::STRUCT, {Value::typeOf("Results", 50), roots[0], roots[1], roots[2]}));
+	EXPECT_TRUE(sameData(evaluate(ops, both, State(), TypeSet(), *this).val, Value::structOf("Results", {-56, 200, 200}, 50)));
 	EXPECT_EQ(executions, 1);
 	EXPECT_TRUE(is_clean());
 }

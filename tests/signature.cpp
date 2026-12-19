@@ -168,14 +168,12 @@ TEST(Identity, SkipsUnresolvedAndAnonymousDuplicates) {
 		expr.push(Operation::INVOKE, {Value::typeOf("T", 0), Operand::varOf(0)});
 		Operand resolved = expr.top;
 		Operand alias = expr.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("alias", 0), Operand::varOf(0)}));
-		expr.push(Operation::LEGACY_ARRAY, {first, second, resolved, alias});
-		expr.tidy();
-		ASSERT_TRUE(expr.top.isExpr());
-		auto root = expr.getExpr(expr.top.index);
-		ASSERT_EQ(root->operands.size(), 4u);
-		EXPECT_NE(root->operands[0].index, root->operands[1].index);
-		EXPECT_EQ(root->operands[2].index, root->operands[3].index);
-		EXPECT_EQ(expr.exprIndex().size(), 4u);
+		vector<Operand> roots = {first, second, resolved, alias};
+		roots = arithmetic::tidy(expr, roots).map(roots);
+		ASSERT_EQ(roots.size(), 4u);
+		EXPECT_NE(roots[0].index, roots[1].index);
+		EXPECT_EQ(roots[2].index, roots[3].index);
+		EXPECT_EQ(expr.exprIndex().size(), 3u);
 		EXPECT_TRUE(is_clean());
 	}
 }

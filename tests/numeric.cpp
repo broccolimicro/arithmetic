@@ -379,7 +379,7 @@ TEST_F(BooleanTyping, WarnsOnceWhenBindingSharedConstantAtLossyUse) {
 	Signature half = fixedSignature(8, -1).evaluate({}, *this);
 	SimpleOperationSet ops;
 	Operand source = ops.pushExpr(Operation(Operation::ADD, {Operand::realOf(1.0), Operand::realOf(0.5)}));
-	Operand array = ops.pushExpr(Operation(Operation::TYPED_ARRAY, {Value::typeOf("fixed", half), source}));
+	Operand array = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("fixed", half), source}));
 	Operand comparison = ops.pushExpr(Operation(Operation::EQUAL, {source, Operand::varOf(0)}));
 	vector<Operand> roots = {array, comparison, source};
 	testing::internal::CaptureStdout();

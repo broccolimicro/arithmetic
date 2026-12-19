@@ -553,7 +553,7 @@ Expression mult(Expression e0)       { return e0.push(Operation::MULTIPLY,    {e
 
 Expression array(Expression elementType, vector<Expression> elements) {
 	elements.insert(elements.begin(), elementType);
-	return Expression(Operation::TYPED_ARRAY, elements);
+	return Expression(Operation::ARRAY, elements);
 }
 
 Expression array(vector<Expression> args) {
@@ -561,7 +561,7 @@ Expression array(vector<Expression> args) {
 		error("", "array construction requires an element type", __FILE__, __LINE__);
 		return Expression::undef();
 	}
-	return Expression(Operation::TYPED_ARRAY, args);
+	return Expression(Operation::ARRAY, args);
 }
 
 Expression booleanOr(vector<Expression> e0)  { Expression e; return e.push(Operation::BOOLEAN_OR,  e.append(e0)); }

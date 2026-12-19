@@ -813,7 +813,7 @@ Mapping<Operand> tidy(OperationSet expr, vector<Operand> top, TypeSet types, boo
 		// Only resolved operations may participate on either side of a comparison.
 		bool comparable = not curr.hasUnresolvedIdentity();
 		bool unary = not curr.isCall()
-			and curr.func != Operation::INVOKE and curr.func != Operation::TYPED_ARRAY
+			and curr.func != Operation::INVOKE and curr.func != Operation::ARRAY
 			and curr.operands.size() == 1u;
 		if (curr.func == Operation::INVOKE and not types.empty() and curr.canFoldInvocation()) {
 			Value resolved = curr.evaluateConstExpr({}, types);

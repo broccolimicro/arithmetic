@@ -157,8 +157,8 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
     endpoints. Cover one-bit signed binary and odd and decimal radices.
     Compare folding and runtime rounding, including negative fractions.
 [ ] Define scalar bit selection separately from array indexing and slicing.
-[ ] Decide how to handle LEGACY_ARRAY at the checker boundary. Migrate
-    raw Flow groupings where the element type is known.
+[ ] Migrate the multi-output Bundle grouping in ../flow/flow/synthesize.cpp.
+    Operation::ARRAY now requires an explicit element type. See SEMANTICS.
 
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

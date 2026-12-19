@@ -53,6 +53,7 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Joining identical values preserves that value.
 - Every value is a subset of itself.
 - The join of distinct concrete scalar states is U.
+- Joining scalars of the same kind preserves that kind.
 - Intersecting V with U yields V.
 - Joining V with U yields U.
 - A physical AND of V and U yields U.

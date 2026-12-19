@@ -138,6 +138,8 @@ integer. It does not make the expression constant.
 ## Constants and runtime ranges
 
 Mixing concrete and unconstrained operands in addition, subtraction and multiplication remains planned.
+The [numeric folding plan](../proposals/numeric-folding.md) covers both
+source literals and constants produced by partial arithmetic folds.
 In arithmetic, include the literal's mathematical value when computing
 the output range. Converting it to the peer's encoding first could lose
 data. For `uint<8> x`, these are sufficient results.

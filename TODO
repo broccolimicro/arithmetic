@@ -165,6 +165,14 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+[ ] Enforce read-only function results (T17). Test free calls, methods
+    and selection from returned aggregates. Cover a host returning a
+    location alongside the result value.
+[ ] Add checkWritable for required locations before optimization. Follow
+    identity and selections to storage. Reject x * 1 as a destination even
+    when the same expression can reduce to x as a source. Test shared uses.
+[ ] Test channel send and recv in the sublanguage independently of
+    assignment writability. See docs/call-resolution.md, Argument access.
 [ ] Validate assignments, writable destinations, guards, return values
     and unpacking in the sublanguage. Cover wire assignments from vdd
     and gnd and fixed<8> x assigned flag ? 1 : 2. When sync is available,

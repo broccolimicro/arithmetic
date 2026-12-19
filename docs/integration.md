@@ -182,8 +182,10 @@ int main() {
 }
 ```
 
-Returning a computed `Value` leaves the reference undefined. Returning an
-argument's entire `ValRef` preserves its location. For a member call built
+Read an ordinary argument through `.val`, even if it has a location.
+Return the computed `Value` or the selected argument's `.val`. Returning
+the entire argument currently leaks its location through a
+[read-only function result](decisions.md#term-selection). For a member call built
 with an explicit receiver, the receiver is the first argument. Arguments
 are evaluated eagerly, so a host callback can run even when another input
 already determines a Boolean result.

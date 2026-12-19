@@ -8,6 +8,17 @@ See the [registry interface](types.md#provide-a-typeset) for the required
 methods and [integration example](integration.md#execute-a-host-function)
 for a working caller.
 
+## Argument access
+
+For a compatible input type, `f(3)`, `f(x + 1)` and `f(buffer[i])` all
+pass values. No argument needs a writable location. The same rule applies
+to a method receiver. A function returns its non-channel outputs as
+[read-only results](decisions.md#term-selection).
+
+Only channel arguments can carry outputs back to the caller. A process
+runs indefinitely and communicates through `send` and `recv`. Neither
+operation grants permission to assign to the caller's variable.
+
 ## Keep declarations in the host
 
 Arithmetic needs to know which circuit a call selects and what signatures

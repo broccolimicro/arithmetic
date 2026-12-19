@@ -253,9 +253,10 @@ struct RecordingCaller {
 	ValRef evaluateCall(int id, vector<ValRef> args) {
 		if (id == 33 and args.size() == 2) {
 			calls.push_back(id);
-			EXPECT_EQ(args[0].ref.uid, 0u);
-			EXPECT_EQ(args[1].ref.uid, 1u);
-			return args[1];
+			expectInteger(args[0].val, 9);
+			expectInteger(args[1].val, 4);
+			// Even a host-supplied location must not escape through a return.
+			return ValRef(args[1].val, Reference(1));
 		}
 		vector<Value> values;
 		for (const ValRef &arg : args) {

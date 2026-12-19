@@ -7,8 +7,7 @@ current rules and the linked proposals for implementation plans.
 ## 1. Writable references and simplification
 
 [Unary cleanup](../docs/rewriting.md#sorting-and-regrouping) must preserve
-both payload and location. A payload test alone misses a Boolean gate
-that exposes its input's writable location.
+the selected storage wherever the consumer requires a reference.
 
 **1.1 Which operations may return a writable location?** Should a
 computed result ever expose an input location unless the operation
@@ -28,10 +27,9 @@ separate from ordinary expressions.
 **1.3 Should a unary Boolean gate survive cleanup when forwarding its
 input would introduce a writable location?**
 
-**Decided.** Keep the gate in that case. Folding a complete constant
-expression produces a literal with no location, but callers can also
-build `booleanAnd(x)` directly on a variable. The transformed graph must
-preserve the absence of a reference in that case.
+**Revised.** A validated value-only use may forward the input when the
+encoding allows it. Validate the original expression before optimization.
+See [argument access](../docs/call-resolution.md#argument-access) for calls.
 
 ## 2. Rechecking resolved casts and calls
 

@@ -791,14 +791,65 @@ TEST_F(TermRegistry, EvaluatesReceiverBeforeMemberCall) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(TermRegistry, RuntimeMemberDispatchPreservesReferences) {
+TEST_F(TermRegistry, RuntimeFreeCallReadsIndexedValueAfterCleanup) {
+	RecordingCaller caller;
+	Signature flags = flag;
+	flags.bounds = {3};
+	Expression data = Expression::varOf(0);
+	Expression index = Expression::varOf(1);
+	Expression expr = call("foo", {ident(data(index))}, {Expression::intOf(16)});
+	ASSERT_TRUE(checkTypes(expr, {flags, sample(UnsignedInteger)}, *this) == flag);
+	expr.minimize();
+	ASSERT_TRUE(checkTypes(expr, {flags, sample(UnsignedInteger)}, *this) == flag);
+
+	State inputs(0, Value::arrOf({10,20,30}));
+	inputs.push_back(Value::intOf(1));
+	ValRef result = evaluate(expr, expr.top, inputs, TypeSet(), caller);
+	expectInteger(result.val, 20);
+	EXPECT_TRUE(result.ref.isUndef());
+	EXPECT_EQ(caller.calls, vector<int>({24}));
+	EXPECT_TRUE(sameData(inputs.get(0), Value::arrOf({10,20,30})));
+	EXPECT_TRUE(is_clean());
+}
+
+struct ValueArgument : ArithmeticRegistry {
+	Signature input = resolveNumeric(7, numeric(Signature::INTEGER, 9));
+
+	vector<Signature> termInputs(int) const { return {input}; }
+	vector<Signature> termOutputs(int) const { return {input}; }
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		EXPECT_EQ(id, 83);
+		EXPECT_EQ(args.size(), 1u);
+		EXPECT_TRUE(args.at(0).val.signature == input);
+		return args[0].val;
+	}
+};
+
+TEST_F(ValueArgument, RuntimeCallAcceptsComputedAndLiteralInputs) {
+	Expression x = Expression::varOf(0);
+	Expression f(Value::termOf("f", 83));
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 7);
+	for (Expression arg : {x+Expression::intOf(1), Expression::intOf(3)}) {
+		SCOPED_TRACE(arg.to_string());
+		Expression expr(Operation::CALL, vector<Expression>{f,arg});
+		ASSERT_TRUE(checkTypes(expr, {byte}, *this) == input);
+		State state(0, Value::intOf(2));
+		ValRef result = evaluate(expr, expr.top, state, TypeSet(), *this);
+		expectInteger(result.val, 3);
+		EXPECT_TRUE(result.ref.isUndef());
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TermRegistry, RuntimeMemberDispatchReturnsOnlyValue) {
 	RecordingCaller caller;
 	Expression expr = memberCall(Expression::varOf(0), "select", {Expression::varOf(1)}, {Expression::intOf(8)});
 	ASSERT_TRUE(checkTypes(expr, {port, word}, *this) == word);
 	State inputs(0, Value::intOf(9));
 	inputs.push_back(Value::intOf(4));
 	ValRef result = evaluate(expr, expr.top, inputs, TypeSet(), caller);
-	EXPECT_EQ(result.ref.uid, 1u);
+	EXPECT_TRUE(result.ref.isUndef());
 	expectInteger(result.val, 4);
 	EXPECT_EQ(caller.calls, vector<int>({33}));
 	EXPECT_TRUE(is_clean());

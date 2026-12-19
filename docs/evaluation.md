@@ -262,9 +262,8 @@ receive that term's ID and only the runtime arguments.
 - `Caller::evaluateCall(int termId, vector<ValRef> args)` receives values
   and any incidental locations. A location in an argument grants no write
   access. Use channel operations for communication. Return a value without
-  a location. The evaluator currently
-  forwards a reference if a host returns a complete `ValRef`, contrary to
-  the [read-only result rule](decisions.md#term-selection) (T17 in BUGS).
+  a location. The evaluator discards any location returned by the host
+  to keep [function results read-only](decisions.md#term-selection).
 - `CallerConstExpr::evaluateCallConstExpr(int termId, vector<Value> args)`
   receives plain values and returns a `Value`.
 

@@ -146,10 +146,6 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 [ ] Exercise TypeSet with a production host. Verify aliases, overload
     rejection, defaults, receiver handling and stable IDs through both
     evaluators. Audit declaration consumers before removing legacy APIs.
-[ ] Require concrete signatures from the registry for resolved function
-    inputs and outputs (T15). Update RuntimeBinding tests to use a choice
-    among constants for open results. Retain single-execution coverage
-    with a concrete call, for example a Boolean call selecting the branch.
 [ ] Use registry-owned anonymous layouts for multiple outputs. Preserve
     positional signatures, bounds and anonymous equality semantics.
 [ ] Add multi-root evaluation with shared intermediates. Test reordered
@@ -165,9 +161,6 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 4.5 Statement-level checking
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Enforce read-only function results (T17). Test free calls, methods
-    and selection from returned aggregates. Cover a host returning a
-    location alongside the result value.
 [ ] Add checkWritable for required locations before optimization. Follow
     identity and selections to storage. Reject x * 1 as a destination even
     when the same expression can reduce to x as a source. Test shared uses.

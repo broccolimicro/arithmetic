@@ -348,7 +348,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		}
 		int termId = target->signature.id;
 		args.erase(args.begin());
-		return caller.evaluateCall(termId, std::move(args));
+		return caller.evaluateCall(termId, std::move(args)).val;
 	} else if (func == Operation::CAST) {
 		const Value *target = args.empty() ? nullptr : &args.front().val;
 		if (not validCastTarget(target, args.size())) {

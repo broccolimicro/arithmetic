@@ -232,8 +232,8 @@ static Signature callOutput(TypeSet types, int id, const string &name, Signature
 		error("", "multiple call outputs are not yet supported", __FILE__, __LINE__);
 		return failed;
 	}
-	if (outputs.front().empty()) {
-		internal("", "missing output signature for " + name, __FILE__, __LINE__);
+	if (not outputs.front().isConcrete()) {
+		internal("", "expected concrete output signature for " + name, __FILE__, __LINE__);
 		return failed;
 	}
 	if (not constructor.empty() and outputs.front() != constructor) {
@@ -387,12 +387,12 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 			return failed;
 		}
 		for (size_t i = 0; i < inputs.size(); ++i) {
-			if (inputs[i].empty()) {
-				internal("", "missing input signature for " + to_string(), __FILE__, __LINE__);
+			if (not inputs[i].isConcrete()) {
+				internal("", "expected concrete input signature for " + to_string(), __FILE__, __LINE__);
 				return failed;
 			}
 			Signature source = original.operands[originalFirst + i].getSignature(variables, expressions);
-			if (source.isUnconstrained() and inputs[i].isConcrete()) {
+			if (source.isUnconstrained()) {
 				source = bindOperand(*this, first + i, source, inputs[i], types, casts);
 			}
 			if (source.empty()) {

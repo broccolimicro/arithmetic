@@ -126,24 +126,6 @@ R09  Duplicate comparisons after tidy
      remain distinct, but the commutative comparisons can share one node.
      See Simplification.TidySharesCommutedComparisonsOfOrderedChildren.
 
-Type inference and evaluation
------------------------------
-
-T15  arithmetic/check.cpp, resolved function input and output signatures
-     callOutput rejects empty signatures but accepts an unconstrained
-     INTEGER result. RuntimeBinding in tests/check.cpp supplies exactly
-     this for term 81. Input checking also accepts an unconstrained
-     termInputs entry when the argument has the same open signature.
-     Specialized inputs and outputs must be concrete. Keep open literal arguments distinct from declared inputs
-     and outputs. See docs/decisions.md and TODO 4.4.
-     Both cases are covered by SpecializedCall in tests/check_integration.cpp.
-
-T17  Runtime function results can expose argument storage
-     RuntimeMemberDispatchReturnsOnlyValue in tests/call.cpp supplies
-     a host result with a reference to variable 1. The evaluator exposes
-     that reference even though function results are read-only.
-     See docs/decisions.md, Term selection.
-
 Open questions and incomplete features
 ---------------------------------------
 

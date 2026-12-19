@@ -174,10 +174,17 @@ refines its first input's location. Identity, indexing (including slices)
 and member selection have this property. Cleanup follows selections to
 their base and treats host calls as potentially writable.
 
-For example, `add(x)` must stay when `x` is a variable. Removing the
+Current cleanup keeps `add(x)` when `x` is a variable. Removing the
 addition would expose storage. In `add(x * y)`, the product already
 returns only a value, so cleanup can remove the addition when signatures
 agree. Eligible constants still fold.
+
+The [writability contract](decisions.md#writable-references) allows more
+simplification once the caller has validated each use. For example,
+`y := x * 1` may reduce to `y := x` if the encoding permits it. Reject
+`x * 1 := y` before optimization. A reference exposed by rewriting a read
+cannot establish that the original expression was writable. The checker
+does not yet provide this validation.
 
 Rule cleanup keeps associative patterns such as `add(x)` and `wireOr(x)`
 so that `x` can capture a group. Both modes remove `identity(x)`.

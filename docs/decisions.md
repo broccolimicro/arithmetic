@@ -290,7 +290,17 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - `termOutputs(id)` gives the output signatures in declaration order.
 - Specialized term inputs have concrete signatures.
 - **Pending** Specialized term outputs must have concrete signatures.
-- A zero-input term can be called in an expression.
+- Term arguments connect wires or buses and may participate in communication protocols.
+- Non-channel arguments and receivers are input values and require no writable storage.
+- Only channels may carry outputs through term arguments.
+- Channels communicate values through `send` and `recv`.
+- Channel communication does not require a writable argument reference.
+- Functions return all non-channel outputs through their return values.
+- Template parameters are compile-time values outside the runtime access model.
+- Only functions return values.
+- Processes run indefinitely and return no values.
+- **Pending** Every function result is read-only, including each member of a multiple-output result.
+- A zero-input function with outputs can be called in an expression.
 - A zero-output term cannot be used as an expression.
 - A single output supplies the call's result signature.
 
@@ -478,13 +488,16 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 
 ## Writable references
 
-- A writable location is an observable part of an expression's result.
-- Every transformation must preserve whether a location exists and which location it selects.
+- **Pending** Validate writability at each use requiring a location before optimization.
+- **Pending** Optimization must never make an invalid source program legal.
+- Every transformation must preserve the selected storage wherever a reference is required.
+- **Pending** Optimization may expose an incidental reference at a validated value-only use.
+- An incidental reference cannot authorize a write.
 - A variable identifies its storage.
 - Identity forwards its operand's location.
 - Indexing, slicing and member selection refine a stored location.
 - Selecting from a computed value cannot create storage.
-- A host call returns a location only with explicit host support.
+- **Pending** A function call never forwards an argument’s writable location to its caller.
 - Arithmetic, Boolean and wire computations return values without writable locations.
 - Casts, ternary selection and synchronization return values without writable locations.
 - A folded literal has no writable location.
@@ -493,7 +506,7 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 - **Pending** An anonymous structure is writable as a whole only when every member is writable.
 - **Pending** Writable members remain addressable when other anonymous members are computed values.
 - Normalize unary wire AND, OR and XOR to `isValid(x)`.
-- Retain a unary Boolean gate when removing it would expose a writable location.
+- Keep a unary Boolean gate if forwarding its input could change an observable reference.
 
 See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references-during-unpacking) and [unary cleanup](rewriting.md#sorting-and-regrouping).
 
@@ -527,7 +540,7 @@ See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references
 - Reflexivity describes the result of a unary operation after implicit input conversion.
 - Reference preservation describes forwarding or refining the first input's location.
 - Reflexivity and reference preservation are independent operator properties.
-- Remove a reflexive wrapper only when the input preserves the result signature and location.
+- Remove a reflexive wrapper only when forwarding preserves the required encoding and reference semantics.
 - Rule cleanup preserves single-input patterns that capture an associative group.
 - An elastic replacement root expands its body once per combination of captured group elements.
 - Repeated uses of a captured variable select the same element within each copy.

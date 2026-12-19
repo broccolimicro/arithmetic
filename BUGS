@@ -115,6 +115,17 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
      before cancellation. Exact arithmetic gives 1 in both groupings.
 
+R08  Minimization of Boolean tautologies
+     (a || !a) && (true && true) becomes true with rewriteSimple().
+     A neutral or unstable input no longer propagates to the result.
+     See Simplification.MinimizePreservesValidityOfBooleanTautology.
+
+R09  Duplicate comparisons after tidy
+     For p = a-b and q = b-a, (p == q) && (q == p) retains two
+     comparisons even after two passes. The ordered differences must
+     remain distinct, but the commutative comparisons can share one node.
+     See Simplification.TidySharesCommutedComparisonsOfOrderedChildren.
+
 Type inference and evaluation
 -----------------------------
 
@@ -125,6 +136,13 @@ T15  arithmetic/check.cpp, resolved function input and output signatures
      termInputs entry when the argument has the same open signature.
      Specialized inputs and outputs must be concrete. Keep open literal arguments distinct from declared inputs
      and outputs. See docs/decisions.md and TODO 4.4.
+     Both cases are covered by SpecializedCall in tests/check_integration.cpp.
+
+T17  Runtime function results can expose argument storage
+     RuntimeMemberDispatchReturnsOnlyValue in tests/call.cpp supplies
+     a host result with a reference to variable 1. The evaluator exposes
+     that reference even though function results are read-only.
+     See docs/decisions.md, Term selection.
 
 Open questions and incomplete features
 ---------------------------------------

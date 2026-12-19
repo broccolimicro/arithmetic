@@ -260,7 +260,11 @@ template parameters. Both [caller interfaces](../arithmetic/value.h)
 receive that term's ID and only the runtime arguments.
 
 - `Caller::evaluateCall(int termId, vector<ValRef> args)` receives values
-  and locations. It can return a reference by returning a complete `ValRef`.
+  and any incidental locations. A location in an argument grants no write
+  access. Use channel operations for communication. Return a value without
+  a location. The evaluator currently
+  forwards a reference if a host returns a complete `ValRef`, contrary to
+  the [read-only result rule](decisions.md#term-selection) (T17 in BUGS).
 - `CallerConstExpr::evaluateCallConstExpr(int termId, vector<Value> args)`
   receives plain values and returns a `Value`.
 

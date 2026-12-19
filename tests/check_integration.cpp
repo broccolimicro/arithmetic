@@ -1,0 +1,365 @@
+#include "type_fixtures.h"
+
+namespace arithmetic_test {
+
+struct TypeChecking : ArithmeticRegistry {
+	Expression x = Expression::varOf(0), y = Expression::varOf(1);
+	Expression one = Expression::intOf(1), two = Expression::intOf(2), three = Expression::intOf(3);
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 7);
+	Signature flag{Signature::BOOL, boolId};
+
+	Expression choice(Expression condition, Expression yes, Expression no) {
+		return Expression(Operation::TERNARY, vector<Expression>{condition, yes, no});
+	}
+
+	// Supply the expected root type independently of the checker.
+	Expression typed(Expression expr, Signature type) {
+		if (expr.top.isExpr()) {
+			Operation op = *expr.getExpr(expr.top.index);
+			op.signature = type;
+			expr.setExpr(op);
+		} else {
+			expr.top.cnst.signature = type;
+		}
+		return expr;
+	}
+
+	void expectChecked(Expression input, vector<Signature> variables, Expression expected, Signature result) {
+		SCOPED_TRACE(input.to_string());
+		for (int pass = 0; pass < 2; ++pass) {
+			SCOPED_TRACE(pass);
+			Signature actual = checkTypes(input, variables, *this);
+			ASSERT_FALSE(actual.empty());
+			EXPECT_TRUE(actual == result);
+			EXPECT_EQ(actual.width, result.width);
+			EXPECT_EQ(actual.offset, result.offset);
+			EXPECT_EQ(actual.radix, result.radix);
+			EXPECT_EQ(actual.isSigned, result.isSigned);
+			EXPECT_TRUE(areSame(input, expected)) << input << " expected " << expected;
+			EXPECT_TRUE(is_clean());
+		}
+	}
+};
+
+TEST_F(TypeChecking, NestedFoldFeedsCarryAcrossByteBoundary) {
+	Expression input = x+((three*three)-(two*two*two));
+	Signature result = resolveNumeric(byte.id, numeric(Signature::INTEGER, 9));
+	expectChecked(input, {byte}, typed(x+one, result), result);
+}
+
+TEST_F(TypeChecking, NegativeLiteralBelowUnsignedRangePromotesToSigned) {
+	Expression input = (one-(two*two))+x;
+	Signature result = resolveNumeric(byte.id, numeric(Signature::INTEGER, 9, 0, 2, true));
+	expectChecked(input, {byte}, typed(Expression::intOf(-3)+x, result), result);
+}
+
+TEST_F(TypeChecking, DecimalFractionNeedsOneMoreDigitThanWholeInput) {
+	Signature decimal = numeric(Signature::REAL, 2, 0, 10, false, 9);
+	Expression tenth = Expression::realOf(0.1);
+	Expression input = x+(tenth*Expression::realOf(1.0));
+	Signature result = resolveNumeric(decimal.id, numeric(Signature::REAL, 3, -1, 10));
+	expectChecked(input, {decimal}, typed(x+tenth, result), result);
+}
+
+TEST_F(TypeChecking, BinaryFractionExtendsGridWithoutAddingCarry) {
+	Signature fixed = numeric(Signature::REAL, 8, -2, 2, false, 8);
+	Expression input = x+(Expression::realOf(0.5)*Expression::realOf(0.25));
+	Signature result = resolveNumeric(fixed.id, numeric(Signature::REAL, 9, -3));
+	expectChecked(input, {fixed}, typed(x+Expression::realOf(0.125), result), result);
+}
+
+TEST_F(TypeChecking, OddRadixNegationPreservesSymmetricRange) {
+	Signature trit = numeric(Signature::REAL, 3, -1, 3, true, 10);
+	Expression input = -choice(one < (three-one), x, y);
+	expectChecked(input, {trit,trit}, typed(-typed(choice(Expression::boolOf(true), x, y), trit), trit), trit);
+}
+
+TEST_F(TypeChecking, SignedBinaryNegationNeedsExtraDigitForMinimum) {
+	Signature inputType = numeric(Signature::INTEGER, 8, 0, 2, true, 8);
+	Signature result = resolveNumeric(inputType.id, numeric(Signature::INTEGER, 9, 0, 2, true));
+	Expression input = -(x << (two-one));
+	expectChecked(input, {inputType}, typed(-typed(x<<one, inputType), result), result);
+}
+
+TEST_F(TypeChecking, NestedSliceAtEndKeepsInnerZeroDimension) {
+	Signature matrix = byte;
+	matrix.bounds = {5,0,3};
+	Signature empty = byte;
+	empty.bounds = {0,0,3};
+	Expression input(Operation::INDEX, vector<Expression>{x, two+three, three-three});
+	Expression expected(Operation::INDEX, vector<Expression>{x, Expression::intOf(5), Expression::intOf(0)});
+	expectChecked(input, {matrix}, typed(expected, empty), empty);
+}
+
+TEST_F(TypeChecking, DynamicSliceStartDoesNotContributeToResultEncoding) {
+	Signature matrix = byte;
+	matrix.bounds = {5,3};
+	Signature slice = byte;
+	slice.bounds = {2,3};
+	Expression input(Operation::INDEX, vector<Expression>{x,y,three-one});
+	Expression expected(Operation::INDEX, vector<Expression>{x,y,two});
+	expectChecked(input, {matrix,sample(SignedInteger)}, typed(expected, slice), slice);
+}
+
+TEST_F(TypeChecking, ConcreteFlagDoesNotConstrainFoldedBranches) {
+	Expression input = choice(x, (three*three)-two, two-three);
+	Signature open(Signature::INTEGER);
+	Expression expected = choice(x, Expression::intOf(7), Expression::intOf(-1));
+	expectChecked(input, {flag}, typed(expected, open), open);
+}
+
+TEST_F(TypeChecking, ComparisonDoesNotWrapFoldedOutOfRangeLiteral) {
+	Expression limit = Expression::intOf(16);
+	Expression input = x < (limit*limit);
+	Expression expected = x < Expression::intOf(256);
+	expectChecked(input, {byte}, typed(expected, flag), flag);
+}
+
+TEST_F(TypeChecking, EqualityBindsFoldedLiteralToPeer) {
+	Expression input = x == ((three*three)-one);
+	Expression expected = x == typed(Expression::intOf(8), byte);
+	expectChecked(input, {byte}, typed(expected, flag), flag);
+}
+
+TEST_F(TypeChecking, ChecksDeadBranchAfterFoldingCondition) {
+	Expression input = choice((one+one)==two, x, three+Expression::realOf(1.0));
+	expectFailure(checkTypes(input, {byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsIntegralRealHiddenBehindFoldedChoice) {
+	Expression input = x == choice(one<two, Expression::realOf(2.0), Expression::realOf(3.0));
+	expectFailure(checkTypes(input, {byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsNegativeCountComputedFromConstants) {
+	Expression input = x >> (two-(one+two));
+	expectFailure(checkTypes(input, {byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsFoldedZeroDivisorWithRuntimeDividend) {
+	Expression input = x/(three-(two+one));
+	expectFailure(checkTypes(input, {byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsFoldedZeroModulusWithRuntimeDividend) {
+	Expression input = x%(three-(two+one));
+	expectFailure(checkTypes(input, {byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsOversizedSliceEvenWithUnknownStart) {
+	Signature matrix = byte;
+	matrix.bounds = {4,6};
+	Expression input(Operation::INDEX, vector<Expression>{x,y,two+three});
+	expectFailure(checkTypes(input, {matrix,byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsIndexIntoEmptySliceDespiteNonemptySource) {
+	Signature matrix = byte;
+	matrix.bounds = {5,4};
+	Expression empty(Operation::INDEX, vector<Expression>{x,two+three,one-one});
+	Expression input(Operation::INDEX, vector<Expression>{empty,one-one});
+	expectFailure(checkTypes(input, {matrix}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsWideIndexThatWouldWrapToZeroIn32Bits) {
+	Signature matrix = byte;
+	matrix.bounds = {3,4};
+	Expression big = Expression::intOf(65536);
+	Expression input(Operation::INDEX, vector<Expression>{x,big*big});
+	expectFailure(checkTypes(input, {matrix}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsWideSliceLengthThatWouldWrapToOneIn32Bits) {
+	Signature matrix = byte;
+	matrix.bounds = {3,4};
+	Expression big = Expression::intOf(65536);
+	Expression input(Operation::INDEX, vector<Expression>{x,one,(big*big)+one});
+	expectFailure(checkTypes(input, {matrix}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsBooleanVectorAsConditionEvenForEqualBranches) {
+	Signature flags = flag;
+	flags.bounds = {1};
+	Expression input = choice(x,one+two,three);
+	expectFailure(checkTypes(input, {flags}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsEqualWidthDifferentFamiliesAfterConstantCondition) {
+	Signature other = byte;
+	other.id = 8;
+	Expression input = choice((two-one)==one, x, y);
+	expectFailure(checkTypes(input, {byte,other}, *this), true);
+}
+
+struct SpecializedCall : BooleanTyping {
+	vector<Signature> termInputs(int id) const {
+		if (id == 81) return {Signature(Signature::INTEGER)};
+		return {};
+	}
+
+	vector<Signature> termOutputs(int id) const {
+		if (id == 82) return {Signature(Signature::INTEGER)};
+		return {Signature(Signature::BOOL, boolId)};
+	}
+};
+
+TEST_F(SpecializedCall, RejectsOpenDeclaredInputAfterFoldingArgument) {
+	Expression term(Value::termOf("accept", 81));
+	Expression input(Operation::CALL, vector<Expression>{term, Expression::intOf(2)+Expression::intOf(3)});
+	Signature result = checkTypes(input, {}, *this);
+	ASSERT_TRUE(result.empty());
+	expectFailure(result, false);
+}
+
+TEST_F(SpecializedCall, RejectsOpenDeclaredOutputBeforeBindingToPeer) {
+	Expression source(Operation::CALL, vector<Operand>{Value::termOf("sample", 82)});
+	Expression input = source == Expression::varOf(0);
+	Signature result = checkTypes(input, {sample(UnsignedInteger)}, *this);
+	ASSERT_TRUE(result.empty());
+	expectFailure(result, false);
+}
+
+TEST_F(TypeChecking, ExplicitDecimalCastPreservesExactHundredths) {
+	Signature target = numeric(Signature::REAL, 4, -2, 10, true, 0);
+	Expression input = cast("fixed", Expression::realOf(0.29), {two+two,one-three,Expression::intOf(10)});
+	expectChecked(input, {}, typed(Expression::realOf(0.29), target), target);
+}
+
+TEST_F(TypeChecking, ExplicitDecimalCastFloorsNegativeBetweenSteps) {
+	Signature target = numeric(Signature::REAL, 4, -2, 10, true, 0);
+	Expression input = cast("fixed", Expression::realOf(-0.071), {two+two,one-three,Expression::intOf(10)});
+	expectChecked(input, {}, typed(Expression::realOf(-0.08), target), target);
+}
+
+TEST_F(TypeChecking, ExplicitCastWrapsLargeOddIntegerWithoutLosingLowBit) {
+	Signature target = numeric(Signature::REAL, 8, 0, 2, false, 0);
+	Expression input = cast("ufixed", Expression::intOf(9007199254740992LL)+one, {two*two*two});
+	expectChecked(input, {}, typed(one, target), target);
+}
+
+TEST_F(TypeChecking, ExplicitCastToOddRadixWrapsFirstPositiveOverflow) {
+	Signature target = numeric(Signature::REAL, 2, 0, 3, true, 0);
+	Expression input = cast("fixed", two+three, {two,one-one,three});
+	expectChecked(input, {}, typed(Expression::intOf(-4), target), target);
+}
+
+TEST_F(TypeChecking, SignedRightShiftPastWidthKeepsSignAfterConstantCast) {
+	Signature target = numeric(Signature::REAL, 8, 0, 2, true, 0);
+	Expression input = cast("fixed", one-three, {two*two*two}) >> (three*three);
+	expectChecked(input, {}, typed(Expression::intOf(-1), target), target);
+}
+
+TEST_F(TypeChecking, HugeShiftCountMustNotWrapBackToZero) {
+	Signature target = numeric(Signature::REAL, 8, 0, 2, false, 0);
+	Expression big = Expression::intOf(65536);
+	Expression input = cast("ufixed", three, {two*two*two}) << (big*big);
+	expectChecked(input, {}, typed(Expression::intOf(0), target), target);
+}
+
+TEST_F(TypeChecking, ImplicitBindingWarnsOnlyOnceAcrossRecheck) {
+	Expression input = x == (Expression::intOf(255)+two);
+	Expression expected = typed(x == typed(one, byte), flag);
+	testing::internal::CaptureStdout();
+	expectChecked(input, {byte}, expected, flag);
+	string messages = testing::internal::GetCapturedStdout();
+	size_t count = 0;
+	for (size_t pos = messages.find("warning:"); pos != string::npos; pos = messages.find("warning:", pos+1)) ++count;
+	flag_warnings(-int(count));
+	EXPECT_EQ(count, 1u) << messages;
+}
+
+TEST_F(TypeChecking, EmptyRowsKeepDeclaredInnerAndOuterBounds) {
+	Signature row = byte;
+	row.bounds = {0};
+	Signature matrix = row;
+	matrix.bounds = {2,0};
+	Expression empty = arithmetic::array(Expression(Value::typeOf("byte", byte)), {});
+	Expression input = arithmetic::array(Expression(Value::typeOf("row", row)), {empty,empty});
+	Value element = Value::arrOf({});
+	element.signature = row;
+	Expression expected(Value::arrOf({element,element}));
+	expectChecked(input, {}, typed(expected, matrix), matrix);
+}
+
+TEST_F(TypeChecking, SliceOfTypedEmptyArrayRetainsElementType) {
+	Signature empty = byte;
+	empty.bounds = {0};
+	Expression source = arithmetic::array(Expression(Value::typeOf("byte", byte)), {});
+	Expression input(Operation::INDEX, vector<Expression>{source,one-one,two-two});
+	expectChecked(input, {}, typed(Expression(Value::arrOf({})), empty), empty);
+}
+
+TEST_F(TypeChecking, NestedArrayProjectionRetainsBoundElementAfterFolding) {
+	Expression row = arithmetic::array(Expression(Value::typeOf("byte", byte)), {two+three,three*three});
+	Signature pair = byte;
+	pair.bounds = {2};
+	Expression matrix = arithmetic::array(Expression(Value::typeOf("pair", pair)), {row,row});
+	Expression selected(Operation::INDEX, vector<Expression>{matrix,three-two});
+	Expression input(Operation::INDEX, vector<Expression>{selected,one-one});
+	expectChecked(input, {}, typed(Expression::intOf(5), byte), byte);
+}
+
+TEST_F(TypeChecking, RuntimeIntermediateStaysWideUntilAssignment) {
+	Expression input = (choice(x, Expression::intOf(200), Expression::intOf(100))*two)/two;
+	Signature inferred = checkTypes(input, {flag}, *this);
+	ASSERT_TRUE(inferred == Signature(Signature::INTEGER));
+	ASSERT_TRUE(checkRoot(input, input.top, inferred, byte, *this) == byte);
+	ASSERT_TRUE(checkTypes(input, {flag}, *this) == byte);
+	for (bool condition : {false,true}) {
+		State state(0, Value::boolOf(condition));
+		Value result = evaluate(input, input.top, state).val;
+		EXPECT_TRUE(result.signature == byte);
+		expectInteger(result, condition ? 200 : 100);
+	}
+}
+
+TEST_F(TypeChecking, MixedSignedRangeIncludesBothExtremesOfNestedChoice) {
+	Expression z = Expression::varOf(2);
+	Expression branch = choice(z, one-three, Expression::intOf(256));
+	Expression input = x+choice(y, branch, Expression::intOf(-512));
+	Signature open(Signature::INTEGER);
+	Expression inner = typed(choice(z, Expression::intOf(-2), Expression::intOf(256)), open);
+	Expression outer = typed(choice(y,inner,Expression::intOf(-512)), open);
+	Signature result = resolveNumeric(byte.id, numeric(Signature::INTEGER, 10, 0, 2, true));
+	expectChecked(input, {byte,flag,flag}, typed(x+outer,result), result);
+}
+
+TEST_F(TypeChecking, RejectsZeroAfterExplicitNarrowingBeforeDivision) {
+	Expression divisor = cast("ufixed", two*two, {two});
+	Expression input = x/divisor;
+	expectFailure(checkTypes(input, {byte}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsZeroWithEntirelyOpenIntegerDivision) {
+	Expression input = (three+two)/(three-(one+two));
+	expectFailure(checkTypes(input, {}, *this), true);
+}
+
+TEST_F(TypeChecking, RejectsZeroWithEntirelyOpenRealDivision) {
+	Expression half = Expression::realOf(0.5);
+	Expression input = (half+half)/(half-half);
+	expectFailure(checkTypes(input, {}, *this), true);
+}
+
+TEST_F(TypeChecking, SignedMinimumDividedByNegativeOneWidensBeforeEvaluation) {
+	Signature signedByte = numeric(Signature::INTEGER, 8, 0, 2, true, 8);
+	Signature result = resolveNumeric(signedByte.id, numeric(Signature::INTEGER, 9, 0, 2, true));
+	Expression input = x/(one-two);
+	expectChecked(input, {signedByte}, typed(x/Expression::intOf(-1), result), result);
+	ASSERT_TRUE(checkTypes(input, {signedByte}, *this) == result);
+	State state(0, Value::intOf(-128));
+	expectInteger(evaluate(input, input.top, state).val, 128);
+}
+
+TEST_F(TypeChecking, CoarseGridDetectsLostLowBitAboveDoublePrecision) {
+	Signature coarse = numeric(Signature::REAL, 54, 1, 2, false, 12);
+	Expression even = Expression::intOf(9007199254740992LL);
+	Expression input = x == (even+one);
+	Expression expected = typed(x == typed(even, coarse), flag);
+	testing::internal::CaptureStdout();
+	expectChecked(input, {coarse}, expected, flag);
+	string messages = testing::internal::GetCapturedStdout();
+	if (messages.find("warning:") != string::npos) flag_warnings(-1);
+	EXPECT_NE(messages.find("loses precision"), string::npos) << messages;
+}
+}

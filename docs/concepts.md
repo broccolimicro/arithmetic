@@ -5,7 +5,7 @@ has arrived” from “the bus is ready for the next transfer.” That
 distinction affects how we represent a value, when a guard passes and
 which algebraic simplifications are safe.
 
-This guide explains the physical model behind the library. Compare
+This guide explains the physical model behind the [design decisions](decisions.md). Compare
 [implemented value operations](values.md) with [known discrepancies](../BUGS).
 [Proposals](../proposals/README.md) cover extensions to the model and
 agreed behaviors awaiting implementation.
@@ -589,8 +589,10 @@ U and X. This checks snapshots only. It cannot prove glitch freedom.
 An expression-level `CAST` requires a [resolved target](type-checker.md#casts)
 before evaluation. The simplifier does not apply this replacement.
 
-See the [synchronization proposal](../proposals/synchronization.md)
-for preserving a payload while keeping the write destination separate.
+The pending [sync operation](decisions.md#synchronization--pending) gates
+only the source validity. A wire guard gives `x := sync(y, g)`. A Boolean
+predicate needs `x := sync(y, isTrue(p))` because valid false has asserted
+validity. See the [implementation plan](../proposals/synchronization.md).
 
 ### Mathematical model and optimization goals
 

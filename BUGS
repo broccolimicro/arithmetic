@@ -3,7 +3,7 @@ Known issues in arithmetic
 
 The entries below describe open issues. Paths are relative to this repo.
 V = asserted wire, N = neutral, U = unknown, X = unstable.
-See docs/concepts.md for the intended semantics.
+Use docs/decisions.md for the governing rules and docs/concepts.md for context.
 
 Wire and value semantics
 ------------------------
@@ -124,7 +124,14 @@ R05  arithmetic/algorithm.cpp, tidy removing unary gates
      With BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR on a registered
      Boolean variable holding true, type and payload survive but the
      result also acquires the variable's writable reference.
-     See proposals/operator-properties.md for the identity question.
+     See "Writable references" in docs/decisions.md for the agreed fix.
+
+R06  arithmetic/evaluate.cpp and arithmetic/check.cpp, writable results
+     For one argument, ADD, SUBTRACT and MULTIPLY return args[0] with
+     its reference. A same-type CAST becomes IDENTITY during checking,
+     which also forwards the source reference. With a variable or stored
+     member as input, these computations can expose writable storage.
+     Only IDENTITY should forward the location in these examples.
 
 Type inference and evaluation
 -----------------------------
@@ -136,12 +143,19 @@ T13  arithmetic/operation.cpp, partial folds of checked arithmetic
      unconstrained 16, 0 and 64 respectively. Rechecking rejects all three
      mixed operations in numericInputs. See proposals/numeric-folding.md.
 
-T15  arithmetic/check.cpp, resolved function output signatures
+T15  arithmetic/check.cpp, resolved function input and output signatures
      callOutput rejects empty signatures but accepts an unconstrained
      INTEGER result. RuntimeBinding in tests/check.cpp supplies exactly
-     this for term 81. The registry contract requires concrete function
-     results. Keep open literal arguments distinct from declared inputs
+     this for term 81. Input checking also accepts an unconstrained
+     termInputs entry when the argument has the same open signature.
+     Specialized inputs and outputs must be concrete. Keep open literal arguments distinct from declared inputs
      and outputs. See docs/decisions.md and TODO 4.4.
+
+T16  arithmetic/check.cpp and arithmetic/operation.cpp, known zero divisor
+     Check (flag ? 1 : 2) / 0 or (flag ? 1 : 2) % 0 with runtime Boolean
+     flag. Both inputs have unconstrained INTEGER signatures. The type
+     check tests kinds and arity, and folding needs two constants. The
+     known zero thus escapes the diagnostic required during checking.
 
 Open questions and incomplete features
 ---------------------------------------

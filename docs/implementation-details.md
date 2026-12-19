@@ -152,7 +152,7 @@ layout to identify the source and any constructor.
 | --- | --- |
 | Intrinsic conversion | `CAST [TYPE, source]` |
 | Constructor conversion | `CAST [TYPE, TERM, source]` |
-| Identical source and target | The source operand replaces the cast |
+| Identical source and target | Currently becomes identity, which can leak a reference (R06 in [BUGS](../BUGS)) |
 | Folded conversion | A constant carrying the target signature replaces the cast |
 
 Constructor folding requires a constant source, an eligible term ID and

@@ -171,8 +171,10 @@ in the graph so the checker can validate the operand.
 **Known exception (R05).** A unary wire gate on an integer computes
 its validity and returns no location. The current shortcut exposes the
 integer and its writable reference. Unary Boolean gates also acquire a
-writable reference even when the signature and payload agree. See [BUGS](../BUGS) and the
-[unary identity question](../proposals/operator-properties.md).
+writable reference even when the signature and payload agree. The [agreed cleanup rules](decisions.md#writable-references)
+normalize unary wire gates to `isValid(x)` and retain unary Boolean gates
+when removal would expose storage. See [BUGS](../BUGS) for R05 and the
+related arithmetic and cast cases in R06.
 
 The matcher uses `CombinatoricIterator(n, n)` for non-associative
 operators, advancing with `nextPerm()` for commutative ones. Associative

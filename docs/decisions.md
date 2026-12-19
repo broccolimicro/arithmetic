@@ -1,6 +1,9 @@
 # Design decisions and invariants
 
-Each bullet states one design rule. **Pending** marks agreed work that remains incomplete.
+This file is the single source of truth for arithmetic design decisions and invariants.
+Record each accepted decision or invariant here as one simple line.
+Guides explain the rules and describe current behavior. Proposals track implementation plans and open questions.
+ **Pending** marks agreed work that remains incomplete.
 A pending heading applies to every rule beneath it until the next heading.
 See [BUGS](../BUGS) for known violations, [TODO](../TODO) for implementation order and [proposals](../proposals/README.md) for open choices.
 

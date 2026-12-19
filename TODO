@@ -4,8 +4,8 @@ Arithmetic development tasks
 1. Add a first-class synchronization operator
 ---------------------------------------------
 
-Design agreed. Implementation pending. See proposals/synchronization.md for the
-synchronization contract and BUGS R02 for rewrites that lose dependencies.
+See docs/decisions.md for all design rules, including pending work.
+See proposals/synchronization.md for the plan and BUGS R02 for unsafe rewrites.
 
     sync(data, dependency)
 
@@ -28,7 +28,9 @@ right operand. No phase storage or execution context is required.
 2. Fold guards into assignment sources
 --------------------------------------
 
-Lower [g]; x := y to x := sync(y, g). Keep the destination unchanged.
+Lower a wire guard [g]; x := y to x := sync(y, g).
+For a Boolean predicate p, use x := sync(y, isTrue(p)).
+Keep the destination unchanged.
 See proposals/synchronization.md for Boolean predicates and examples.
 
 [ ] Trace guard scope through sequences, parallel groups and choices.
@@ -93,10 +95,12 @@ semantic fixes and new operator support.
 
 [ ] R05. Implement the unary gate decisions in docs/decisions.md.
     Update RuleCleanupKeepsSingleInputPatterns for ordinary cleanup.
-    Audit unary arithmetic and identical-type casts for reference leaks.
     Check unary wire and Boolean gates, including nested writable
     selections. Compare signatures, references and V/N/U/X before and
     after cleanup and rechecking. Preserve rule capture behavior.
+[ ] R06. Preserve value-only results for unary ADD, SUBTRACT, MULTIPLY
+    and same-type casts. Test a writable source before and after checking
+    and cleanup. Verify that IDENTITY still forwards the location.
 [ ] Add a documentation test target. Compile and run standalone C++
     examples in README.md and docs/ against the rebuilt library with
     assertions enabled. Report the source location of each failure.
@@ -104,7 +108,8 @@ semantic fixes and new operator support.
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See "Signature ownership" in docs/type-checker.md for the agreed design.
+See "Graph ownership and checking" in docs/decisions.md and the
+implementation notes under "Signature ownership" in docs/type-checker.md.
 
 [ ] Guard partial numeric folds until each operator supports rechecking
     the exact unconstrained literal (T13). Verify all roots, retained
@@ -142,6 +147,8 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     explicit cast when mixed arithmetic cannot establish finite bounds.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
+[ ] T16. Reject a known zero divisor even when the dividend is dynamic.
+    Cover division and remainder with literal and folded zeros.
 [ ] Implement concrete division and remainder inference and encoded
     evaluation. Verify runtime zero-divisor behavior. Keep the existing
     unconstrained cases covered. See proposals/numeric-operators.md.

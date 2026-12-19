@@ -11,7 +11,7 @@ After each change, suggest a very short Git commit message. The maintainer revie
 All six sections of [the review](proposals/questions.md) have answers.
 Read [decisions](docs/decisions.md) for the accepted rules. Check **Pending**
 items against the code before assuming implementation. For synchronization
-use the [latest proposal](proposals/synchronization.md) and review W01 and
+consult the [implementation plan](proposals/synchronization.md) and review W01 and
 W04 in [BUGS](BUGS) before enabling rewrites.
 
 Follow [TODO](TODO) section 4.1 for the current order.
@@ -40,13 +40,17 @@ understand each caller without opening the implementation.
 
 ## Start with the relevant contract
 
-- Start with [design decisions](docs/decisions.md) for cross-component
-  invariants. Keep [review questions](proposals/questions.md) separate
-  from accepted decisions. Update the decision summary when a question
-  is resolved and link to the detailed guide or pending proposal.
-- [Design concepts](docs/concepts.md) records the intended semantics and
-  their physical motivation. [Architecture](docs/architecture.md) maps
-  the modules. [Documentation index](docs/README.md) links the task guides.
+[docs/decisions.md](docs/decisions.md) is the single source of truth for
+all arithmetic design decisions and invariants. Read the relevant section
+first. Record every new or revised decision there as one simple line per
+rule, including agreed work awaiting implementation. Then update the
+guides, plans and trackers that depend on it. If code disagrees, record
+the discrepancy in BUGS. If the rule is missing, ask before deciding.
+Keep accepted rules in place when retiring a proposal.
+
+[Design concepts](docs/concepts.md) explains the physical motivation.
+[Architecture](docs/architecture.md) maps the modules.
+
 - Keep [SEMANTICS](SEMANTICS) current with observable changes since
   `develop`, including migration examples for incompatible changes.
 - [BUGS](BUGS) tracks observed discrepancies and open investigations.

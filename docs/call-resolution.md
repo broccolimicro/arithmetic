@@ -57,6 +57,11 @@ return the same ID. Match concrete signatures exactly, including ordered
 bounds. The host validates unconstrained arguments against the selected
 parameters. Report missing or ambiguous matches once.
 
+The [registry contract](decisions.md#term-selection) requires concrete
+input and output signatures for a specialized term. A caller can supply
+an unconstrained literal or a runtime choice between literals. The checker
+still accepts some open registry signatures (T15 in [BUGS](../BUGS)).
+
 After a successful lookup, `termInputs(id)` returns the selected parameter
 signatures in the order the caller receives values. For the examples above,
 term 17 returns `[bool]`, term 23 returns `[fixed<8>]`, and term 31 returns

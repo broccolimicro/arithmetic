@@ -1,9 +1,8 @@
 # Architecture review questions
 
-Review one section at a time. The recommendations below are starting
-points for discussion. Record accepted answers in [design decisions](../docs/decisions.md)
-and keep implementation plans in the linked proposals. The numbers
-identify the questions across reviews.
+All six sections have been answered. The numbered questions preserve the
+review context. Follow [design decisions](../docs/decisions.md) for the
+current rules and the linked proposals for implementation plans.
 
 ## 1. Writable references and simplification
 

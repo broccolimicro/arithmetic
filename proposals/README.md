@@ -1,13 +1,12 @@
 # Open proposals
 
-Start with the [guides](../docs/README.md) for implemented behavior and its
-physical motivation. These proposals contain agreed designs awaiting
-implementation and open questions. An agreed rule stays here until its
-implementation is verified.
-[TODO](../TODO) tracks the work and [BUGS](../BUGS) records observed failures.
+[Design decisions and invariants](../docs/decisions.md) governs every proposal.
+Record accepted rules there immediately, even while implementation is pending.
+Use this directory for open questions and implementation plans. Retire completed
+plans after documenting verified behavior in the [guides](../docs/README.md).
+[TODO](../TODO) tracks the work and [BUGS](../BUGS) records discrepancies.
 
-Start with the [six review sections](questions.md). Compare recommendations
-with [established decisions](../docs/decisions.md) before changing a contract.
+The [six review sections](questions.md) give context for accepted decisions.
 
 | Question | Proposal |
 | --- | --- |

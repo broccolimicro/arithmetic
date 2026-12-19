@@ -43,10 +43,11 @@ understand each caller without opening the implementation.
 
 ## Where to look before making a decision
 
-The guides in [docs](docs/README.md) are the single source of truth for
-design decisions. Read the relevant guide before answering a design
-question, proposing a change or implementing it. Record agreed decisions
-in the owning guide and link to it from here. Keep this file focused on
+Use [docs](docs/README.md) for implemented behavior and
+[proposals](proposals/README.md) for pending designs. Read both relevant
+sections before answering a design question or changing code. Distinguish
+agreed rules from open questions. Move verified behavior into its guide
+and remove the corresponding proposal text. Keep this file focused on
 workflow, navigation and verification. If the docs are silent or conflict
 with the code, flag the gap and distinguish proposals from agreed behavior.
 
@@ -73,8 +74,10 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
   with [the current interface](arithmetic/type.h).
 - For numeric operators, operand storage, evaluation or rewriting, reread
   [numeric inference](docs/numeric-inference.md) and
-  [contextual inference](docs/contextual-inference.md). Check the specific
-  operator section before generalizing from another operation.
+  [contextual inference](docs/contextual-inference.md). For pending work,
+  check [numeric folding](proposals/numeric-folding.md),
+  [numeric operators](proposals/numeric-operators.md) and
+  [lowering](proposals/numeric-lowering.md) before generalizing from another operation.
 - For transformations, also read [rewriting](docs/rewriting.md) and
   [symbolic equivalence and synchronization](docs/concepts.md#symbolic-equivalence-and-synchronization).
 

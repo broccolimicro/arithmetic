@@ -2,8 +2,7 @@
 
 This proposal applies to [checked expressions](../docs/rewriting.md#when-to-check-types).
 Start with `checkTypes()`, then compare all live results before and after
-cleanup and rechecking. The earlier T12 example ran cleanup before
-checking and falls outside this contract.
+cleanup and rechecking.
 T13 in [BUGS](../BUGS) tracks the remaining partial folding failure.
 
 ## Which result owns the encoding?
@@ -11,10 +10,10 @@ T13 in [BUGS](../BUGS) tracks the remaining partial folding failure.
 Suppose `a` and `b` are unsigned eight-bit constants with value 8 and
 `x` is an unsigned eight-bit variable.
 
-| Input to cleanup | Intended result | Reason |
-| --- | --- | --- |
-| Checked `a + b` | Concrete nine-bit 16 | The literal replaces the entire checked result. |
-| Checked flat `ADD(a, b, x)` | Unconstrained 16 plus `x`, retaining the ten-bit sum | The pair has no separate producer. Its exact value suffices for rechecking. |
+Use [whole-result folding](../docs/rewriting.md) as the baseline.
+For a checked flat `ADD(a, b, x)`, the pair has no separate producer.
+Keep an exact unconstrained 16 plus `x` only once the checker can validate
+that combination and retain the ten-bit sum.
 
 The ten-bit encoding belongs to the full sum. Giving it to 16 would
 make rechecking consider every ten-bit value as a possible input.
@@ -22,6 +21,32 @@ Looking up a nine-bit specialization for the pair would also introduce
 a registry dependency into cleanup. Keep the exact intermediate literal
 instead. A separate live root for `a + b` still needs its own concrete
 result. Remap and verify both roots.
+
+## Constants and runtime ranges
+
+Use the first concrete operand’s family for both `1 + x` and `x + 1`.
+In arithmetic, include the literal's mathematical value when computing
+the output range. Converting it to the peer's encoding first could lose
+data. For `uint<8> x`, these are sufficient results.
+
+| Expression | Range | Result |
+| --- | --- | --- |
+| `x + 0` | 0 to 255 | `uint<8>` |
+| `x + 1` | 1 to 256 | `uint<9>` |
+| `x + 1000` | 1000 to 1255 | `uint<11>` |
+| `x - 1` | −1 to 254 | `int<9>` |
+
+For a fixed-point operand, include the literal's required resolution.
+Adding `0.25` to a binary value with unit spacing requires at least two
+fractional bits. If no finite representation exists, as for decimal
+`0.1` in binary, require an explicit conversion unless the operation
+defines a rounding policy. Exact literal analysis awaits precision beyond
+the current `int64_t` and `double` payloads.
+
+For `x + (flag ? 1000 : 2000)`, the branch values bound the sum even
+though the choice is only known at runtime. If no finite bound can be
+established, require an explicit encoding before physical lowering.
+Keep a shared runtime computation intact across uses.
 
 ## Implementation order
 
@@ -48,7 +73,7 @@ result. Remap and verify both roots.
 4. **Handle runtime ranges separately.** In `x + (flag ? 1000 : 2000)`
    the second operand has no single known value. Decide how to track
    possible values separately from signature identity. Exact real literal
-   analysis also needs the [precision policy](../docs/numeric-inference.md#constants-and-runtime-ranges).
+   analysis also needs the [precision policy](#constants-and-runtime-ranges).
 
 For each supported partial fold, check the graph, run cleanup, remap all
 roots and check again. Repeat to verify stability. Compare registry IDs,

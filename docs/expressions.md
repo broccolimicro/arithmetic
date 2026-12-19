@@ -23,14 +23,14 @@ int main() {
 
     State small(0, Value::intOf(3));
     State large(0, Value::intOf(10));
-    assert(areSame(evaluate(bytes, bytes.top, small).val, Value::intOf(10)));
-    assert(areSame(evaluate(bytes, bytes.top, large).val, Value::intOf(24)));
+    assert(sameData(evaluate(bytes, bytes.top, small).val, Value::intOf(10)));
+    assert(sameData(evaluate(bytes, bytes.top, large).val, Value::intOf(24)));
 
     // Specialize a copy for a fixed record count.
     Expression fixed = bytes;
     fixed.substitute({0}, {Expression::intOf(3)});
     if (checkTypes(fixed, {}).empty()) return 1;
-    assert(areSame(evaluateConstExpr(fixed, fixed.top), Value::intOf(10)));
+    assert(sameData(evaluateConstExpr(fixed, fixed.top), Value::intOf(10)));
 }
 ```
 
@@ -125,10 +125,10 @@ int main() {
     State input(0, Value::arrOf({10, 20, 30, 40}));
 
     ValRef selected = evaluate(middle, middle.top, input);
-    assert(areSame(selected.val, Value::arrOf({20, 30})));
+    assert(sameData(selected.val, Value::arrOf({20, 30})));
     assert(!selected.ref.isUndef());
     input.set(selected.ref, Value::arrOf({21, 31}));
-    assert(areSame(input.get(0), Value::arrOf({10, 21, 31, 40})));
+    assert(sameData(input.get(0), Value::arrOf({10, 21, 31, 40})));
 }
 ```
 
@@ -222,7 +222,7 @@ int main() {
     square.push(Operation::MULTIPLY, {shared, shared});
 
     assert(square.size() == 2);
-    assert(areSame(evaluate(square, square.top, State(0, 3)).val,
+    assert(sameData(evaluate(square, square.top, State(0, 3)).val,
                    Value::intOf(16)));
 }
 ```

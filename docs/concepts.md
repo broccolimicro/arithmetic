@@ -5,8 +5,10 @@ has arrived” from “the bus is ready for the next transfer.” That
 distinction affects how we represent a value, when a guard passes and
 which algebraic simplifications are safe.
 
-This guide explains the intended behavior. For the C++ operations and
-their current limits, see [Values and signal states](values.md).
+This guide explains the physical model behind the library. Compare
+[implemented value operations](values.md) with [known discrepancies](../BUGS).
+[Proposals](../proposals/README.md) cover extensions to the model and
+agreed behaviors awaiting implementation.
 
 | Question | Start here |
 | --- | --- |
@@ -176,7 +178,7 @@ operation waits for all required inputs to become valid before producing
 valid data. This conservative default lets a specification omit the
 circuit decisions needed to produce a result early.
 
-For addition, the intended results for a snapshot of the inputs are
+For addition, the results for a snapshot of the inputs are
 symmetric in the two operands.
 
 | Left | Right | Result |
@@ -299,51 +301,10 @@ asserts the validity wire while leaving the truth wire neutral.
 
 ### Aggregate completion
 
-The intended completion signal for an aggregate follows a Muller
-C-element. When every component is valid, the output asserts. When
-every component is neutral, the output returns to neutral. While concrete
-inputs disagree, it holds its previous output.
-
-| Phase | First component | Second component | Completion |
-| --- | --- | --- | --- |
-| Spacer | N | N | N |
-| First datum arrives | V | N | N |
-| Both data present | V | V | V |
-| Second datum returns to neutral | V | N | V |
-| Spacer restored | N | N | N |
-
-The same pair (V, N) occurs twice with different outputs. The components
-determine the aggregate data. The surrounding simulator owns the
-completion detector's history and advances it as events occur. Treat
-aggregate validity supplied to the arithmetic library as the **previous
-completion state**. A read of the aggregate should not advance time.
-
-### Uncertainty and instability at a C-element
-
-For two inputs, agreement between one concrete input and the previous
-output holds that output even when the other input is unknown or
-unstable. If the concrete input opposes the previous output, the other
-input can determine whether the output changes. The two inputs are
-interchangeable.
-
-| First | Second | Previous | Next |
-| --- | --- | --- | --- |
-| V | U | N | U |
-| V | U | V | V |
-| N | U | V | U |
-| N | X | N | N |
-| V | X | V | V |
-| U | U | V | U |
-| N | X | V | X |
-| V | X | N | X |
-
-For example, with N and X as inputs, a previous N cannot be driven to V
-because one input is already N. A previous V could fall to N, so the
-unstable input affects the result. These are completion rules for the
-simulator, separate from wire constraint intersection and union.
-
 The current `wireOf` implementation folds wire AND over the elements.
-That calculation loses the previous completion state. See [BUGS](../BUGS).
+That calculation loses the previous completion state (W04 in [BUGS](../BUGS)).
+See the [completion proposal](../proposals/synchronization.md#aggregate-completion)
+for the agreed phase trace and handling of U and X.
 
 ## Local and remote assignment
 
@@ -527,33 +488,10 @@ for an open question about CHP observations.
 
 ### Enabling a data transfer
 
-For concrete inputs in the single-spacer encoding, let G mean that the
-preceding guards hold. Let D and S be the validity bits of the destination
-and source. An ordinary transfer is enabled by
-
-```text
-G AND ((NOT D AND S) OR (D AND NOT S))
-```
-
-The phase test is exclusive OR. It identifies the normal transitions
-between spacer and data. When G holds, the payloads also matter.
-
-| Destination | Source | Interpretation |
-| --- | --- | --- |
-| N | N | Vacuous |
-| N | Valid | Write data |
-| Valid | N | Return to spacer |
-| Valid | Same valid data | Vacuous |
-| Valid | Different valid data | Instability risk from bypassing the spacer. Model the attempted change as X. |
-
-For example, replacing a valid dual-rail false with true changes two
-rails. The transition can pass through a transient codeword and glitch.
-The phase test alone cannot distinguish this case from rewriting the
-same data. The rule applies to the single-spacer model described here.
-
 The current [action guard builder](actions.md#guards-and-selection)
 combines nonconstant source expressions. A simulator needs the destination
-state and the preceding guards as well to make the full decision.
+state and the preceding guards as well to make the full decision. See
+[the transfer proposal](../proposals/guards.md#enabling-a-data-transfer).
 
 ### What an OR guard tells the observer
 
@@ -563,10 +501,8 @@ combines the constraints from both passing terms. It returns both x and
 y asserted in the guard action. HSE applies that information at a stable,
 nonvacuous firing.
 
-Whether the observation justifies learning both inputs remains open.
-The guard's truth establishes that at least one input arrived. Recording
-both can add a causal dependency on an input that was unnecessary for
-the firing.
+The [guard proposal](../proposals/guards.md#guard-observations)
+discusses the extra dependency this can introduce.
 
 ### Passive, vacuous, and infeasible
 
@@ -628,61 +564,33 @@ though every valid integer input produces the right number.
 
 ### Representing a synchronized zero today
 
-For an integer x, the existing [conversion rules](values.md#conversions)
-give a compact way to express this particular result.
+Compare the integer payload and state directly using the
+[value conversions](values.md#conversions). This example evaluates
+snapshots without building an expression graph.
 
 ```cpp
-#include <arithmetic/algorithm.h>
-#include <arithmetic/expression.h>
+#include <arithmetic/value.h>
 #include <cassert>
 
 int main() {
     using namespace arithmetic;
-    Expression x = Expression::varOf(0);
-    Expression original = x * Expression::intOf(0);
-    Expression replacement = cast("int", isValid(x)).minimized();
-    for (Value input : {Value::intOf(7), Value::intOf(0),
-                        Value::gnd(Value::INT), Value::U(Value::INT),
-                        Value::X(Value::INT)}) {
-        State state(0, input);
-        Value a = evaluate(original, original.top, state).val;
-        Value b = evaluate(replacement, replacement.top, state).val;
-        assert(a.type == b.type && areSame(a, b));
+    for (Value x : {Value::intOf(7), Value::intOf(0),
+                    Value::gnd(Value::INT), Value::U(Value::INT),
+                    Value::X(Value::INT)}) {
+        Value product = x * Value::intOf(0);
+        Value zero = intOf(isValid(x));
+        assert(product.type == zero.type && sameData(product, zero));
     }
 }
 ```
 
-An asserted wire converts to integer zero. For N, U, and X, the cast
-preserves the state and gives the result integer kind. The corresponding
-real conversion produces real zero. This example assumes the result kind
-is known. It illustrates a possible replacement, not a built-in rule.
-Comparing snapshots checks data and encoding states. It cannot prove
-that a circuit introduces no glitches.
+An asserted wire converts to integer zero. The conversion preserves N,
+U and X. This checks snapshots only. It cannot prove glitch freedom.
+An expression-level `CAST` requires a [resolved target](type-checker.md#casts)
+before evaluation. The simplifier does not apply this replacement.
 
-### Generalizing beyond zero
-
-Consider simplifying `(a * b) / a` to b where cancellation is valid.
-The output must still wait for a. A wire expression such as
-`isValid(a) & isValid(b)` describes a condition but returns a wire and
-loses b's payload. Pairing that condition with b as separate roots works
-only if every consumer knows to use both. A nested expression normally
-consumes one operand.
-
-The planned first-class operator `sync(data, dependency)` takes exactly
-two operands. It carries the first operand's payload and synchronizes
-with the second operand's validity. Thus `sync(b, a)` and
-`sync(b, isValid(a))` mean the same thing. Operand order matters because
-the first operand supplies the payload and, when addressable, the location.
-
-The validity signal follows Muller C-element semantics. Wire inversion
-obeys `~sync(a, b) = sync(~a, ~b)`.
-
-### Folding guards into destinations
-
-The [guard proposal](../proposals/synchronization.md) explores carrying
-a preceding guard on the destination of an assignment. The library
-does not implement `sync` yet. See [TODO](../TODO) sections 1–3 for
-the implementation and trace checks.
+See the [synchronization proposal](../proposals/synchronization.md)
+for preserving an arbitrary payload or a writable destination.
 
 ### Mathematical model and optimization goals
 

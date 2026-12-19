@@ -38,12 +38,13 @@ registry and caller. Follow a specific decision through the compiler below.
 | Where did the checker store IDs, conversions and cached signatures? | [Implementation details](implementation-details.md) |
 
 The [coverage table](type-checker.md#operation-coverage) describes what
-works today. Some agreed rules, including fixed-point inverse, still
-await implementation.
+works today. [Proposals](../proposals/README.md) collect agreed designs awaiting
+implementation, including [fixed-point inverse](../proposals/numeric-operators.md#fixed-point-inverse),
+and questions still under discussion.
 
 ## Maintain the library
 
 Use [Development](development.md) to build, test and trace an operator.
 For changes since `develop`, read [SEMANTICS](../SEMANTICS). Check
 [BUGS](../BUGS) for observed discrepancies, [TODO](../TODO) for remaining
-work and [proposals](../proposals/README.md) for open design questions.
+work and [proposals](../proposals/README.md) for pending designs and open questions.

@@ -88,7 +88,7 @@ For example, two checked copies of `x + x` for an unsigned eight-bit
 products preserves their families on recheck, so `x + y` and `y + x`
 remain distinct if their original families differ. Rechecking a flattened
 sum retains its existing width when it still covers every required value.
-See [narrowing a checked expression](numeric-inference.md#narrowing-a-checked-expression)
+See [narrowing a checked expression](../proposals/numeric-lowering.md#narrowing-a-checked-expression)
 for when a smaller intermediate is safe and where to preserve the original encoding.
 
 Within a node, [`Operation::tidy`](../arithmetic/operation.cpp) sorts
@@ -102,10 +102,8 @@ member evaluator restores the operation's signature on that constant.
 For example, a checked sum of two unsigned eight-bit constants with
 value 8 produces 16 with the registered nine-bit result type.
 
-A partial arithmetic fold may produce an exact unconstrained literal
-only if the surviving operation retains its family and sufficient encoding
-and rechecking preserves behavior. Currently, rechecking can reject such
-a fold (T13 in [BUGS](../BUGS)). See the [numeric folding plan](../proposals/numeric-folding.md).
+Partial arithmetic folding can replace two concrete operands with an
+unconstrained literal that the checker rejects on the next pass (T13 in [BUGS](../BUGS)). See the [numeric folding plan](../proposals/numeric-folding.md).
 
 Cleanup leaves mixed unconstrained integer and real operands for the
 checker. For example, `1 + 2.5` stays intact in a template argument,
@@ -162,7 +160,7 @@ checked result signature. Matching tries both input orders and requires
 exact arity. Nested comparisons stay binary. A literal can move to the
 first position without losing the encoding bound at that use.
 
-`REFLEXIVE` means that ordinary cleanup can replace `f(x)` with `x`
+`REFLEXIVE` tells ordinary cleanup to replace `f(x)` with `x`
 for a single nonconstant input. Addition, multiplication, the six gates
 above and `IDENTITY` have this property. Rule cleanup keeps associative
 patterns such as `add(x)` so that `x` can capture a group. It removes
@@ -170,12 +168,20 @@ patterns such as `add(x)` so that `x` can capture a group. It removes
 only when eligible for folding. If cleanup defers it, the operator stays
 in the graph so the checker can validate the operand.
 
-The [implementation plan](../proposals/operator-properties.md) covers
-ordered grouping for future associative-only operators.
+**Known exception (R05).** A unary wire gate on an integer computes
+its validity and returns no location. The current shortcut exposes the
+integer and its writable reference. Unary Boolean gates also acquire a
+writable reference even when the signature and payload agree. See [BUGS](../BUGS) and the
+[unary identity question](../proposals/operator-properties.md).
+
+The matcher uses `CombinatoricIterator(n, n)` for non-associative
+operators, advancing with `nextPerm()` for commutative ones. Associative
+matching uses `PartitionIterator`. All currently associative operators
+are also commutative.
 
 The properties describe algebraic permissions. A rewrite must also preserve
 [synchronization](concepts.md#what-a-rewrite-must-preserve) and respect
-[checked encodings](numeric-inference.md#narrowing-a-checked-expression).
+[checked encodings](numeric-inference.md#retaining-a-checked-encoding).
 Finite precision can make even addition sensitive to regrouping (R04).
 
 ## Write a directed rule
@@ -337,7 +343,7 @@ keeps its index. Both operations and every downstream consumer lose
 their result signatures. Recheck all live roots before using their types.
 
 Extraction edits the graph. The rewrite engine must separately enforce
-the [numeric rewrite rules](numeric-inference.md#narrowing-a-checked-expression).
+the [numeric rewrite rules](../proposals/numeric-lowering.md#narrowing-a-checked-expression).
 For example, a flat sum of four unsigned eight-bit inputs needs ten bits.
 Grouping three inputs first gives a ten-bit intermediate and an eleven-bit
 outer sum. A rewrite that requires this extra bit is ineligible even though

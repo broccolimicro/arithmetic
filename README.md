@@ -50,12 +50,12 @@ int main() {
 
     State current(0, Value::intOf(5));
     ValRef result = evaluate(simplified, simplified.top, current);
-    assert(areSame(result.val, Value::intOf(10)));
+    assert(sameData(result.val, Value::intOf(10)));
 
     // Evaluate y = x * 2 into a separate set of assignments.
     State assignments;
     Action(y, simplified).evaluate(assignments, current);
-    assert(areSame(assignments.get(1), Value::intOf(10)));
+    assert(sameData(assignments.get(1), Value::intOf(10)));
 }
 ```
 
@@ -83,7 +83,7 @@ c++ -std=c++17 -I. -I../common example.cpp -L. -L../common -larithmetic -lcommon
 
 The simplifier can still drop the dependency in `x * 0`. See the
 [synchronized zero example](docs/concepts.md#representing-a-synchronized-zero-today)
-for a workaround. [BUGS](BUGS) tracks known discrepancies and [TODO](TODO)
+for a value-level comparison. [BUGS](BUGS) tracks known discrepancies and [TODO](TODO)
 lists remaining work. See [proposals](proposals/README.md) for open design questions.
 
 ## License

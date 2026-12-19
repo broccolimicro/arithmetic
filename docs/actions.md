@@ -27,9 +27,9 @@ int main() {
     assert(writes.size() == 2);
 
     State next = localAssign(current, writes, true);
-    assert(areSame(next.get(0), Value::intOf(7)));
-    assert(areSame(next.get(1), Value::intOf(2)));
-    assert(areSame(next.get(2), Value::intOf(40)));
+    assert(sameData(next.get(0), Value::intOf(7)));
+    assert(sameData(next.get(1), Value::intOf(2)));
+    assert(sameData(next.get(2), Value::intOf(40)));
 }
 ```
 
@@ -89,8 +89,8 @@ int main() {
 
     Region alternatives = (one | two).evaluate(current);
     assert(alternatives.states.size() == 2);
-    assert(areSame(alternatives[0].get(0), Value::intOf(1)));
-    assert(areSame(alternatives[1].get(0), Value::intOf(2)));
+    assert(sameData(alternatives[0].get(0), Value::intOf(1)));
+    assert(sameData(alternatives[1].get(0), Value::intOf(2)));
 }
 ```
 
@@ -135,6 +135,10 @@ from writes. Neither evaluator checks a guard before collecting writes.
 - `Choice::guard()` combines term guards using wire OR. The empty choice
   has a special case described below.
 
+The guard example below uses unchecked runtime evaluation.
+`TRUTHINESS` has [value semantics](values.md#validity-and-truthiness)
+but lacks a [checker rule](../proposals/guards.md).
+
 Wire logic tests validity. A valid Boolean false can therefore assert a
 guard. Wrap the Boolean expression in `isTrue` when the data bit should
 control the guard. See [validity and truthiness](values.md#validity-and-truthiness).
@@ -162,7 +166,7 @@ int main() {
     assert(evaluate(second, second.top, current).val.isValid());
 
     State next = localAssign(current, writes[1], true);
-    assert(areSame(next.get(1), Value::intOf(0)));
+    assert(sameData(next.get(1), Value::intOf(0)));
 }
 ```
 

@@ -1,21 +1,25 @@
-# Ordered grouping for associative-only operators
+# Safe operator transformations
 
-The [rewrite guide](../docs/rewriting.md#sorting-and-regrouping) defines
-the properties. No current operator is associative without also being
-commutative. Before introducing one, extend `search()` to preserve order
-when grouping inputs. The current `PartitionIterator` permits arbitrary
-assignments of positions to groups even when every input is required.
+## When is a unary operation an identity?
 
-| Commutative | Associative | Candidate bindings | Example |
-| --- | --- | --- | --- |
-| No | No | One input per position in order, exact arity | Subtraction |
-| Yes | No | Permutations of individual inputs, exact arity | Binary equality |
-| No | Yes | Contiguous groups in original order | Possible future concatenation |
-| Yes | Yes | Arbitrary groups and permutations | Addition |
+The [current cleanup shortcut](../docs/rewriting.md#sorting-and-regrouping)
+can expose a data operand where a wire is required (R05 in [BUGS](../BUGS)).
+Check the unary operation’s payload, state, signature and writable location.
+Matching signatures alone cannot establish that replacing the operation
+with its operand preserves the location.
 
-Non-associative matching uses `CombinatoricIterator(n, n)` and advances
-with `nextPerm()` only for commutative operators. For associative-only
-operators, consider `Composition` for group lengths and `nextShift()` for
+One option is to keep unary wire gates intact. Another is to normalize
+them to `isValid(x)` if the result preserves all four observations.
+Unary Boolean gates have the same reference problem even when the data
+type is correct. Decide whether an operation producing only a value may
+ever become a writable expression. Keep group capture in rewrite patterns
+independent.
+
+## Ordered grouping for associative-only operators
+
+Before registering an associative-only operator, restrict captures to
+contiguous groups in input order. The current partition iterator permits
+arbitrary groups even with complete coverage. Consider `Composition` for group lengths and `nextShift()` for
 contiguous partial spans. Preserve the unmatched prefix and suffix.
 Nested and structured matches still
 require full coverage. Keep repeated variable bindings consistent and

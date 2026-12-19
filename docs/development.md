@@ -120,7 +120,7 @@ Start with two signed eight-bit inputs. The product of −128 and −128 is
    inputs it retains the operation. Both [evaluation paths](../arithmetic/evaluate.cpp)
    use [value multiplication](../arithmetic/value.cpp).
 5. Review [cleanup](../arithmetic/algorithm.cpp) and [rewrite rules](../arithmetic/rewrite.cpp).
-   Swapping factors can change the selected family. Replacing `x * 0`
+   Swapping factors before checking can change the selected family. Replacing `x * 0`
    with zero can lose the dependency on the arrival of `x`.
 
 Run `./test --gtest_filter='ArithmeticRegistry.Multiplication*'` to exercise
@@ -189,7 +189,9 @@ Choose an observable result that distinguishes the intended behavior from
 the failure. For example, a slice test can check both the selected data and
 the surrounding elements after writing through the returned reference.
 
-- Use `areSame` to compare concrete values or expression structure. Overloaded
+- Use `sameData` for simulator payloads and `areSame` for typed values
+  or expression structure. Check width, offset, radix and signedness
+  separately when testing an encoding. Overloaded
   `==` on expressions constructs another expression. Assert the value kind
   separately when nonvalid results must preserve it.
 - For a graph transformation, check the new root and the evaluated result.

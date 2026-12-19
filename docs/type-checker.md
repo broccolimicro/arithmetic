@@ -113,7 +113,10 @@ References still compare by kind and index.
 
 ### Rechecking and invalidation
 
-These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
+These rules cover the graph edits listed below. Two known gaps affect
+rechecking. A resolved intrinsic cast can skip source validation (T14),
+and partial numeric folds can produce unsupported inputs (T13).
+See [BUGS](../BUGS).
 
 - On first inference select the [numeric family](numeric-inference.md#choosing-a-type-family)
   before sorting. A type-preserving rewrite retains that selection.
@@ -135,8 +138,8 @@ These rules guide ongoing rewrite work in [TODO](../TODO) section 4.2.
   dependent results for full and partial matches, including expression
   replacements. The [checked overload](rewriting.md#verify-a-replacement-during-development)
   rechecks all affected results and diagnoses incompatible changes.
-- Follow the [narrowing rules](numeric-inference.md#narrowing-a-checked-expression)
-  for shared consumers, existing casts and observable outputs.
+- Ordinary rechecking retains a [sufficient encoding](numeric-inference.md#retaining-a-checked-encoding).
+  Deliberate [narrowing](../proposals/numeric-lowering.md) is pending.
 
 ### Current implementation
 
@@ -150,7 +153,7 @@ even when a producer folds away. See [storage and writeback](implementation-deta
 
 When a direct variable changes type ID or an expression input changes
 type during the current traversal, the checker selects the numeric result
-afresh. General invalidation across graph edits remains open. Folding and
+afresh. Folding and
 runtime evaluation [copy checked signatures](evaluation.md#input-encodings)
 onto each temporary argument before dispatch.
 
@@ -166,13 +169,13 @@ onto each temporary argument before dispatch.
 | [Named structure](types.md#construct-a-named-structure) | Resolve the type, check arity and bind fields in declaration order. |
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |
 | [Index](types.md#index-an-array-signature) or [slice](types.md#slice-an-array-signature) | Check integer indices and known bounds. A slice requires a constant length. |
-| [Cast](#casts-today-and-planned-work) | Resolve the target and select an intrinsic conversion or a constructor. |
+| [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
 **Limits.** Graph checking still lacks concrete division and remainder, truthiness,
 inverse and tuple results. Unsupported operations
-report internal failures. See [numeric inference](numeric-inference.md) for
-the planned arithmetic rules and [TODO](../TODO) for remaining work.
+report internal failures. See [numeric extensions](../proposals/numeric-operators.md) for
+the agreed division and inverse rules and [TODO](../TODO) for remaining work.
 
 ## Inferring one operation
 
@@ -221,7 +224,7 @@ An incorrect operand count produces an internal failure. A failed
 operand propagates an empty signature without another diagnostic.
 This checks one operation independently of graph traversal.
 
-## Casts today and planned work
+## Casts
 
 See [cast operand layouts](implementation-details.md#casts-before-and-after-checking) for a worked example with both registry IDs.
 
@@ -297,7 +300,7 @@ Missing signatures or an unconstrained target indicate a compiler bug.
 
 ## Constant arithmetic and precision
 
-Checked arithmetic requires numeric operands of the same kind. The
+Unconstrained arithmetic requires numeric operands of the same kind. The
 checker rejects `1 + 2.5` and `1 == 1.0` before folding. Mixing these
 literal kinds requires an explicit cast. A concrete fixed-point target can accept either literal
 independently under the [binding rules](contextual-inference.md#numeric-compatibility-and-diagnostics).

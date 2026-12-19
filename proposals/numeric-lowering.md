@@ -29,25 +29,6 @@ Neither function belongs inside the cleanup loop. For example,
 after each cleanup. A caller can wait until rewriting finishes to analyze
 all uses together. A later graph edit invalidates any affected analysis.
 
-## Structural cleanup and rechecking
-
-Allow `tidy()` to flatten a checked operation without a numeric registry
-when the existing result signature still represents every possible result
-and the rewrite preserves [observable behavior](../docs/concepts.md#what-a-rewrite-must-preserve).
-Keep that signature on the surviving operation. If safety cannot be
-established, skip the transformation. Sorting and duplicate elimination
-remain subject to their own checks.
-
-For example, flattening `(((x + x) + x) + x)` for unsigned eight-bit
-`x` reduces the required width from eleven bits to ten. Keeping eleven
-bits is safe and lets a following shift keep its original behavior.
-A wider signature alone does not prove regrouping safe under finite
-precision (R04 in [BUGS](../BUGS)).
-
-[Ordinary rechecking](../docs/type-checker.md#rechecking-and-invalidation)
-retains a sufficient encoding. Only the proposed bottom-up optimization
-would deliberately narrow the eleven-bit result to ten bits.
-
 ## Bottom-up function — `narrowTypes()`
 
 Start with the operation set, every live root and a registry for resolving
@@ -57,12 +38,35 @@ smaller encoding in the original family and propagate the candidate through
 all affected uses before committing it. Keep the original encoding if a
 specialization is unavailable or any use cannot be preserved.
 
-Follow the [checked narrowing rules](../docs/numeric-inference.md#narrowing-a-checked-expression).
-In the flattened sum example, the maximum is 1020. Ten bits suffice even
-if there is no assignment target. If a shift also consumes the sum, restore
-eleven bits at that use. A shift through an existing cast already has an
-encoding boundary. Verify the cast and avoid stacking another one.
-Preserve observable root types and keep shared producers shared.
+### Narrowing a checked expression
+
+A rewrite may reduce an intermediate's width or precision if every
+reachable value remains exactly representable. No affected computation
+may require more width or precision than it did before the rewrite.
+Preserve [synchronization](../docs/concepts.md#what-a-rewrite-must-preserve),
+rounding behavior, resolved overloads and externally visible type identities.
+Keep the original [type family](../docs/numeric-inference.md#choosing-a-type-family) even when two
+families have identical encodings. A narrower specialization within that
+family can have a different registry ID.
+
+Use the [eleven-bit sum](../docs/numeric-inference.md#retaining-a-checked-encoding)
+to check that a shift still observes the original width.
+Propagate the new signature through every affected consumer and live
+root. Consider each use of a shared result independently.
+
+| Original use | Required treatment after narrowing |
+| --- | --- |
+| `sum + y` | Infer the addition again and propagate any safe change. |
+| `sum << 1` | Widen the input losslessly to the original eleven bits before shifting. |
+| `cast<uint<16>>(sum) << 1` | Keep the existing widening cast. The shift still uses sixteen bits. |
+| `cast<uint<8>>(sum) << 1` | Keep the existing narrowing cast. It still discards the same high bits. |
+
+At an existing implicit or explicit cast, verify that the conversion
+remains equivalent and stop propagation there. Never insert a second
+cast before it. If equivalence cannot be established, decline the
+rewrite. Otherwise, where a consumer directly observes the old encoding,
+restore it with a lossless cast on that input alone. For `INVERSE`, this
+preserves the input grid that determines rounding inside the operator.
 
 ## Top-down function — `requiredPrecision()`
 
@@ -96,9 +100,15 @@ order, and that the top-down analysis leaves checked signatures unchanged.
 
 ## Where to convert a value
 
-Today [numeric.cpp](../arithmetic/numeric.cpp) converts known encodings
-using the grid recorded in a signature. If user-defined numeric encodings
+If user-defined numeric encodings
 need different conversions, consider a separate encoder selected by
 resolved type ID. Binding, folding and runtime evaluation should agree
 on the numerical result. The sublanguage still chooses the physical
 representation on wires.
+
+## Physical lowering
+
+A constant shift may use an offset adjustment if it preserves discarded
+bits, output encoding and value. Compare against [bitwise shifts](../docs/numeric-inference.md#shifts).
+Lower an empty payload to a synchronization wire. Decide whether nested
+empty arrays need one wire per element or one for the entire aggregate.

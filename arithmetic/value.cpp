@@ -1698,7 +1698,7 @@ void localAssign(Value &s0, Value s1, bool stable) {
 		return;
 	}
 
-	if (not s1.isUndef() and not s1.isUnknown()) {
+	if (not s1.isUndef() and not s1.isUnknown() and not sameData(s0, s1)) {
 		s0 = stable ? s1 : Value::X();
 	}
 }
@@ -1736,7 +1736,7 @@ bool vacuousAssign(Value v0, Value v1, bool stable) {
 		}
 		return true;
 	}
-	return sameData(v0, v1) or (stable and v0.isUnstable());
+	return sameData(v0, v1);
 }
 
 }

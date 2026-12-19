@@ -131,17 +131,16 @@ The table describes a scalar write of 7 to a slot currently holding 2.
 | `localAssign` | Valid integer 7 | Unstable wire |
 | `remoteAssign` | Unknown wire | Unstable wire |
 
-Undefined and unknown scalar writes leave the slot alone. A remote write
-equal to the current value also leaves it alone, even when unstable. An
-unstable local assignment of the same known value still produces an
-unstable wire. See [value-level assignment](values.md#applying-assignments).
+Undefined and unknown scalar writes leave the slot alone. Both local and
+remote assignments preserve an unchanged slot even when another slot in
+the same write becomes unstable. See [value-level assignment](values.md#applying-assignments).
 
 ### Vacuity
 
 `vacuousAssign(current, writes, stable)` checks only UIDs present in both
 vectors. Every overlapping pair must pass the value-level test. An absent
-or unknown scalar write passes, as do equal values and a stable write to
-an unstable current value.
+or unknown scalar write passes, as do equal values. A stable drive from
+X to V or N must fire to restore the slot. Repeating that drive is vacuous.
 
 Consequently, vacuity alone cannot predict whether applying a write will
 change the stored vector. A write beyond the end of `current` can pass the

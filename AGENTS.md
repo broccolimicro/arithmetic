@@ -24,6 +24,10 @@ understand each caller without opening the implementation.
 
 ## Start with the relevant contract
 
+- Start with [design decisions](docs/decisions.md) for cross-component
+  invariants. Keep [review questions](proposals/questions.md) separate
+  from accepted decisions. Update the decision summary when a question
+  is resolved and link to the detailed guide or pending proposal.
 - [Design concepts](docs/concepts.md) records the intended semantics and
   their physical motivation. [Architecture](docs/architecture.md) maps
   the modules. [Documentation index](docs/README.md) links the task guides.

@@ -590,7 +590,7 @@ An expression-level `CAST` requires a [resolved target](type-checker.md#casts)
 before evaluation. The simplifier does not apply this replacement.
 
 See the [synchronization proposal](../proposals/synchronization.md)
-for preserving an arbitrary payload or a writable destination.
+for preserving a payload while keeping the write destination separate.
 
 ### Mathematical model and optimization goals
 

@@ -27,42 +27,32 @@ The working design adds no simulator state per sync node. Check this
 assumption over complete data and spacer cycles. The inversion identity
 relates complementary phases but cannot by itself select the held output
 when the inputs disagree. Identify where the previous phase is available
-for both assignment destinations and nested expressions.
+for both guarded assignments and nested expressions.
 
 [ ] Add Operation::SYNC, operator metadata, formatting, and a binary
     Expression builder. Preserve operand order and nesting during tidy.
-    Exchanging inputs changes which payload and location are retained.
+    Exchanging inputs changes which payload and signature are retained.
 [ ] Define runtime and constant evaluation, including N, U, X and mixed
-    phases. Preserve the first operand's reference when it has one,
+    phases. Return no writable reference even for addressable inputs,
     including array indices, bit slices and member paths.
 [ ] Teach guard propagation and rewriting about both dependencies.
     Test inversion in both phases, implicit validity conversion, and
     valid false versus neutral. Avoid inverse rules that rewrite forever.
 
-2. Carry preceding guards on assignment destinations
-----------------------------------------------------
+2. Fold guards into assignment sources
+--------------------------------------
 
-See proposals/synchronization.md.
-
-Explore replacing separate guard handling with synchronization on the
-left-hand side of each subsequent assignment the guard controls.
-
-    [g]; x := y                 becomes    sync(x, g) := y
-    [g]; buffer[i] := y         becomes    sync(buffer[i], g) := y
-
-Here g is a guard wire. The write still targets x or buffer[i]. The
-dependency must participate in deciding when that write can fire, even
-when the source is constant. Keep the guard on the destination.
+Lower [g]; x := y to x := sync(y, g). Keep the destination unchanged.
+See proposals/synchronization.md for Boolean predicates and examples.
 
 [ ] Trace guard scope through sequences, parallel groups and choices.
-    Attach every applicable dependency to each affected destination.
+    Track every applicable dependency for each affected assignment.
     Preserve branch-local guards and mutual exclusion or arbitration.
     Verify guard-only paths and skip alternatives before removing any
     separate guard representation.
-[ ] Update the enabling path. Parallel::guard currently inspects only
-    right-hand expressions. Action::evaluate reads only the reference
-    from the left-hand result. Wrapping the destination alone would
-    therefore leave the synchronization condition unobserved.
+[ ] Trace the synchronized source through Parallel::guard, enabling
+    and firing. Verify that sync(7, g) retains the dependency on g.
+    Distinguish blocked writes from writes that return to spacer.
 [ ] Check lvalueBase, dynamic indexing, variable remapping and guard
     propagation. A blocked assignment must not write or commit guard
     knowledge. Test loss of a guard between enabling and firing.
@@ -119,7 +109,9 @@ semantic fixes and new operator support.
     Compare fresh and substituted graphs for valid scalars, terms, arrays
     and user types. Cover explicit and inserted casts. Decide when a
     changed source requires fresh constructor lookup (proposals/registry.md).
-[ ] R05. Review unary identity in proposals/operator-properties.md.
+[ ] R05. Implement the unary gate decisions in docs/decisions.md.
+    Update RuleCleanupKeepsSingleInputPatterns for ordinary cleanup.
+    Audit unary arithmetic and identical-type casts for reference leaks.
     Check unary wire and Boolean gates, including nested writable
     selections. Compare signatures, references and V/N/U/X before and
     after cleanup and rechecking. Preserve rule capture behavior.
@@ -202,7 +194,7 @@ HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 [ ] Validate assignments, writable destinations, guards, return values
     and unpacking in the sublanguage. Cover wire assignments from vdd
     and gnd and fixed<8> x assigned flag ? 1 : 2. When sync is available,
-    verify that it preserves its first operand's signature and location.
+    verify that it retains the first input's signature without a location.
 
 4.6 Evaluation, migration and physical lowering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

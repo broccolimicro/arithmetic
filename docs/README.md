@@ -6,6 +6,10 @@ that answer is valid, which storage it updates and whether a rewrite
 changes when the circuit can proceed. The [architecture guide](architecture.md)
 walks through the example and maps each step to the source.
 
+Read [design decisions and invariants](decisions.md) for the rules shared
+across components. [Architecture review questions](../proposals/questions.md)
+collect the choices that still need a decision.
+
 ## Follow the computation
 
 1. **Build the graph.** [Expressions](expressions.md) explains how a root

@@ -6,6 +6,9 @@ implementation and open questions. An agreed rule stays here until its
 implementation is verified.
 [TODO](../TODO) tracks the work and [BUGS](../BUGS) records observed failures.
 
+Start with the [six review sections](questions.md). Compare recommendations
+with [established decisions](../docs/decisions.md) before changing a contract.
+
 | Question | Proposal |
 | --- | --- |
 | How should concrete division and inverse round? | [Numeric operators](numeric-operators.md) |

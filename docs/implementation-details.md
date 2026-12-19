@@ -37,8 +37,15 @@ indices as `expressions`. Read [numeric bounds](numeric-inference.md#temporary-n
 with `Range::get` on a remapped operand. A folded producer is now
 a literal, while a live expression reads its entry in the vector.
 `Range::infer` uses the checked operation after remapping.
-An inverted interval represents unknown bounds. The vector expires when
+An inverted interval represents unknown bounds. `Range::inRadix` converts
+a decimal range at its use without modifying the producer. For example,
+0.125 is 125 decimal steps at offset −3 or one binary step at offset −3. The vector expires when
 checking returns.
+
+`NumericContext` pairs remapped operands with these ranges during graph
+inference. Numeric helpers use local signature copies for sizing. They
+leave literal payloads, producer signatures and registry IDs untouched.
+Signature-only callers omit this context.
 
 Both forms of `Operation::getSignature` share the same inference code. The
 static form starts with an unchecked operation. The member form can reuse

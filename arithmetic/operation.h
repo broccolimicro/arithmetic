@@ -147,7 +147,7 @@ struct Operation {
 	// Check a remapped copy against the original edges. Only commit staged
 	// (operand index, target signature) casts after the whole operation succeeds.
 	Signature checkOperands(const Operation &original, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts);
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges={});
 	void cacheInputs(const vector<Signature> &variables);
 
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller());
@@ -172,7 +172,7 @@ struct Operation {
 	std::string to_string(bool debug=false, ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
 
 private:
-	Signature inferSignature(vector<Signature> args, TypeSet types) const;
+	Signature inferSignature(vector<Signature> args, TypeSet types, const NumericContext *context=nullptr) const;
 	Signature resolveNumeric(Signature encoding, const vector<Signature> &args, TypeSet types) const;
 	Signature resolveCall(const Operation &original, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types);

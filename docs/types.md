@@ -237,8 +237,8 @@ invocations in one walk. No intervening `tidy` is needed. See the
 Resolve an invocation only when all
 relevant template parameters are concrete. For `chan<fixed<W + 1>>`,
 binding `W` to 7 allows the compiler to fold the width to 8, resolve
-`fixed<8>`, then resolve the enclosing channel. With a concrete integer
-binding, give `1` an explicit integer encoding too. See the
+`fixed<8>`, then resolve the enclosing channel. The checker uses the
+[integer literal](numeric-inference.md#mixed-arithmetic) directly. See the
 [nested specialization test](../tests/template.cpp) for an example that
 checks fresh copies of the same graph with widths 7, 15 and 7.
 
@@ -780,7 +780,7 @@ Within a scope, template parameters and runtime variables share one UID
 namespace. Both use `Operand::VAR`. A parameter binding supplies a concrete
 `Value` with its signature. A runtime variable gets its signature from its
 declaration and remains in the graph. For example, with `W = 8`, checking
-`x + (W * 2)` with a typed multiplier leaves `x + 16`. The folded constant keeps the inferred
+`x + (W * 2)` with a literal multiplier leaves `x + 16`. The folded constant keeps the inferred
 encoding of the product. Only explicit compile-time bindings can be folded.
 
 The library evaluates declarations with supplied bindings.

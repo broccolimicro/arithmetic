@@ -26,7 +26,7 @@ See [specialization with bound parameters](types.md#specialization-with-bound-pa
 
 Checking changes the graph in place. Use a fresh copy for each specialization.
 Normal numeric rules apply. For example, adding a concrete integer parameter
-to an unconstrained literal still requires an explicit encoding for the literal.
+to a literal uses the full parameter encoding and the literal value.
 
 **Pass every live root together and read the updated roots afterward.**
 The return value gives their signatures in the same order. The checker
@@ -170,8 +170,8 @@ onto each temporary argument before dispatch.
 | [Cast](#casts) | Resolve the target and select an intrinsic conversion or a constructor. |
 | [Invocation or call](#graph-resolution) | Specialize a type or select a term with one output. |
 
-**Limits.** Graph checking still lacks tuple results. Mixed concrete and
-unconstrained arithmetic requires explicit casts. See [TODO](../TODO) for
+**Limits.** Graph checking still lacks tuple results. Mixed arithmetic needs
+[known bounds and spacing](numeric-inference.md#mixed-arithmetic). See [TODO](../TODO) for
 remaining work.
 
 ## Inferring one operation
@@ -196,11 +196,11 @@ because a bare `{}` can select the static overload's integer parameter.
 | `NEGATIVE` (sign test) | One integer or real scalar | Unconstrained `BOOL` for an unconstrained input, registered `bool` otherwise |
 | `INVERSE` | One concrete fixed-point scalar | [Reflected grid](numeric-inference.md#fixed-point-inverse) with one extra digit |
 | `NEGATION` | One numeric scalar | Preserve the unconstrained kind or infer a [signed encoding](numeric-inference.md#negation) |
-| `ADD` | One or more numeric scalars, all concrete with one radix or all unconstrained with one kind | [Width for the whole sum](numeric-inference.md#addition) or the common unconstrained kind |
-| `SUBTRACT` | Same inputs as `ADD` | [Signed difference](numeric-inference.md#subtraction) for multiple concrete inputs, input signature for one input, or the common unconstrained kind |
+| `ADD` | One or more compatible numeric scalars | [Width for the whole sum](numeric-inference.md#addition) or the common unconstrained kind |
+| `SUBTRACT` | Same inputs as `ADD` | [Signed difference](numeric-inference.md#subtraction) for multiple inputs with a concrete operand, input signature for one input, or the common unconstrained kind |
 | `MULTIPLY` | Same inputs as `ADD` | [Summed widths and offsets](numeric-inference.md#multiplication) or the common unconstrained kind |
-| `INTDIV` | Two concrete numeric scalars of one radix or two unconstrained scalars of one numeric kind | [Integer or fixed-point quotient](numeric-inference.md#division-and-remainder), ordinary real division for unconstrained reals |
-| `INTMOD` | Two concrete integers of one radix or two unconstrained integers | Integer remainder with the dividend's sign |
+| `INTDIV` | Two compatible numeric scalars | [Integer or fixed-point quotient](numeric-inference.md#division-and-remainder), ordinary real division for unconstrained reals |
+| `INTMOD` | Two compatible integers | Integer remainder with the dividend's sign |
 
 Ordering compares values directly. For an eight-bit unsigned `x`,
 `x < 1000` keeps the full literal and still waits for `x` to become valid.

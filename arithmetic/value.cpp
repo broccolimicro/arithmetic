@@ -1142,17 +1142,34 @@ static Value fixedQuotient(const Value &a, const Value &b) {
 		return Value::X(Value::REAL);
 	}
 
-	// Divide step indices so exact decimal quotients stay on their grid.
-	long double radix = a.signature.radix;
-	int i = a.signature.offset, j = b.signature.offset, offset = std::min(i, j);
-	long double spacing = std::pow(radix, offset);
-	long double numerator = std::round(x / std::pow(radix, i));
-	long double denominator = std::round(y / std::pow(radix, j));
+	// Use the same exact literal step count as inference. Reconstructing
+	// it from a double can change which way the quotient rounds.
+	int radix = a.signature.isConcrete() ? a.signature.radix : b.signature.radix;
+	auto steps = [radix](const Value &value, long double payload, int &offset, long double &count) {
+		if (value.signature.isConcrete()) {
+			offset = value.signature.offset;
+			count = std::round(payload / std::pow((long double)radix, offset));
+		} else if (value.type == Value::REAL) {
+			Range range = Range::decimal(value.rval).inRadix(radix);
+			if (not range.known()) return false;
+			offset = range.offset;
+			count = range.lower;
+		} else {
+			offset = 0;
+			count = value.ival;
+		}
+		return true;
+	};
+	int i, j;
+	long double numerator, denominator;
+	if (not steps(a, x, i, numerator) or not steps(b, y, j, denominator)) return Value::X(Value::REAL);
+	int offset = std::min(i, j);
+	long double spacing = std::pow((long double)radix, offset);
 	int64_t shift = int64_t(i) - j - offset;
 	if (shift >= 0) {
-		numerator *= std::pow(radix, shift);
+		numerator *= std::pow((long double)radix, shift);
 	} else {
-		denominator *= std::pow(radix, -shift);
+		denominator *= std::pow((long double)radix, -shift);
 	}
 	long double units = numerator / denominator;
 	if (not std::isfinite(numerator) or not std::isfinite(denominator) or not std::isfinite(units)) {
@@ -1162,9 +1179,8 @@ static Value fixedQuotient(const Value &a, const Value &b) {
 }
 
 Value operator/(Value v0, Value v1) {
-	bool fixed = v0.signature.isConcrete() and v1.signature.isConcrete()
-		and v0.signature.hasNumericEncoding() and v1.signature.hasNumericEncoding()
-		and (v0.signature.kind == Signature::REAL or v1.signature.kind == Signature::REAL);
+	bool fixed = (v0.signature.hasNumericEncoding() and v0.signature.kind == Signature::REAL)
+		or (v1.signature.hasNumericEncoding() and v1.signature.kind == Signature::REAL);
 	if (fixed and v0.isValid() and v1.isValid()) {
 		return fixedQuotient(v0, v1);
 	}

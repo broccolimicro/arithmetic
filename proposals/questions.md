@@ -75,7 +75,7 @@ or come from an independent analysis pass?**
 
 **Decided.** Compute temporary ranges alongside signatures during
 bottom-up checking. Keep range information out of signature identity.
-See [numeric folding](numeric-folding.md#constants-and-runtime-ranges).
+See [mixed arithmetic](../docs/numeric-inference.md#mixed-arithmetic).
 
 **4.2 When no finite bound can be inferred, should combining a concrete
 operand with an unconstrained runtime result require an explicit cast?**

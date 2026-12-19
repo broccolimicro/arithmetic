@@ -8,54 +8,6 @@
 
 namespace arithmetic {
 
-bool Range::known() const {
-	return lower <= upper;
-}
-
-Range Range::get(const Operand &arg, const std::vector<Range> &expressions) {
-	if (arg.isExpr() and arg.index < expressions.size()) {
-		return expressions[arg.index];
-	}
-	if (not arg.isConst() or not arg.cnst.isValid() or not arg.signature().isUnconstrained()) {
-		return {};
-	}
-	if (arg.cnst.type == Value::REAL and std::isfinite(arg.cnst.rval)) {
-		return {arg.cnst.rval, arg.cnst.rval};
-	}
-	if (arg.cnst.type == Value::INT) {
-		int64_t value = arg.cnst.ival;
-		double bound = static_cast<double>(value);
-		// Enclose inexact integers. Rounding INT64_MAX up to 2^63
-		// puts it outside the domain of the conversion back to int64_t.
-		if (bound >= 0x1p63 or static_cast<int64_t>(bound) > value) {
-			return {std::nextafter(bound, -INFINITY), bound};
-		}
-		if (static_cast<int64_t>(bound) < value) {
-			return {bound, std::nextafter(bound, INFINITY)};
-		}
-		return {bound, bound};
-	}
-	return {};
-}
-
-Range Range::infer(const Operation &op, const std::vector<Range> &expressions) {
-	if (not op.signature.isNumeric() or not op.signature.isUnconstrained()
-			or not op.signature.isScalar()) {
-		return {};
-	}
-	if (op.func == Operation::IDENTITY and op.operands.size() == 1) {
-		return get(op.operands[0], expressions);
-	}
-	if (op.func == Operation::TERNARY and op.operands.size() == 3) {
-		auto a = get(op.operands[1], expressions);
-		auto b = get(op.operands[2], expressions);
-		if (a.known() and b.known()) {
-			return {std::min(a.lower, b.lower), std::max(a.upper, b.upper)};
-		}
-	}
-	return {};
-}
-
 static void eraseFoldedOperations(OperationSet operations, Mapping<Operand> &replacements) {
 	if (replacements.fwd.empty()) {
 		return;
@@ -419,7 +371,7 @@ void Operation::cacheInputs(const vector<Signature> &variables) {
 }
 
 Signature Operation::checkOperands(const Operation &original, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts) {
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges) {
 	if (func != original.func or operands.size() != original.operands.size()) {
 		internal("", "expected a remapped copy of the original operation", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -541,7 +493,12 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 			return failed;
 		}
 	}
-	Signature result = original.getSignature(variables, expressions, types);
+	vector<Signature> args;
+	for (const Operand &arg : original.operands) {
+		args.push_back(arg.getSignature(variables, expressions));
+	}
+	NumericContext context{operands, ranges};
+	Signature result = original.inferSignature(std::move(args), types, &context);
 	if (not result.empty() and (func == SHIFT_LEFT or func == SHIFT_RIGHT) and operands[1].isConst()) {
 		const Value &count = operands[1].cnst;
 		if (count.isValid() and count.type != Value::INT) {
@@ -598,7 +555,7 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 
 static Signature checkOperation(OperationSet operations, Operation &curr, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
-		TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
+		const vector<Range> &ranges, TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
 	curr.remapOperands(replacements);
 	bool call = curr.isCall() or curr.func == Operation::CAST;
 	if (call or curr.func == Operation::INVOKE) {
@@ -619,7 +576,7 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 	}
 
 	vector<pair<size_t, Signature>> casts;
-	Signature result = curr.checkOperands(original, variables, expressions, types, casts);
+	Signature result = curr.checkOperands(original, variables, expressions, types, casts, ranges);
 	if (result.empty()) {
 		// Retain remapped call inputs and cleared member positions on failure.
 		bool member = curr.func == Operation::MEMBER and curr.operands.size() == 2 and curr.operands[1].isConst();
@@ -705,9 +662,9 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 					// Keep the original edges for lookup but discard the previous family.
 					Operation fresh = curr;
 					fresh.signature = Signature(Signature::UNKNOWN);
-					expressions[index] = checkOperation(operations, curr, fresh, variables, expressions, types, caller, replacements);
+					expressions[index] = checkOperation(operations, curr, fresh, variables, expressions, ranges, types, caller, replacements);
 				} else {
-					expressions[index] = checkOperation(operations, curr, *op, variables, expressions, types, caller, replacements);
+					expressions[index] = checkOperation(operations, curr, *op, variables, expressions, ranges, types, caller, replacements);
 				}
 			}
 			if (previous.empty() or expressions[index].empty() or previous != expressions[index]) {

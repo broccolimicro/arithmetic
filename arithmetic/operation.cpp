@@ -423,7 +423,8 @@ bool Operation::isUndef() const {
 }
 
 Signature Operation::resolveNumeric(Signature encoding, const vector<Signature> &args, TypeSet types) const {
-	if (encoding.empty() or encoding.isConcrete() or args.front().isUnconstrained()) {
+	auto first = find_if(args.begin(), args.end(), [](const Signature &arg) { return arg.isConcrete(); });
+	if (encoding.empty() or encoding.isConcrete() or first == args.end()) {
 		return encoding;
 	}
 
@@ -439,7 +440,7 @@ Signature Operation::resolveNumeric(Signature encoding, const vector<Signature> 
 	}
 
 	// Sorting may have moved the operand that originally selected the family.
-	int family = reuse and isCommutative() ? signature.id : args.front().id;
+	int family = reuse and isCommutative() ? signature.id : first->id;
 	if (types.empty()) {
 		internal("", "cannot resolve numeric result without a type registry", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -463,7 +464,7 @@ Signature Operation::getSignature(int func, vector<Signature> args, TypeSet type
 	return Operation(func, vector<Operand>{}).inferSignature(std::move(args), types);
 }
 
-Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const {
+Signature Operation::inferSignature(vector<Signature> args, TypeSet types, const NumericContext *context) const {
 	string name;
 	switch (func) {
 	case IDENTITY: name = "identity"; break;
@@ -538,11 +539,11 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const
 	case NEGATION:
 		return resolveNumeric(arithmetic::negation(args.front()), args, types);
 	case ADD:
-		return resolveNumeric(arithmetic::add(args), args, types);
+		return resolveNumeric(arithmetic::add(args, context), args, types);
 	case SUBTRACT:
-		return resolveNumeric(arithmetic::subtract(args), args, types);
+		return resolveNumeric(arithmetic::subtract(args, context), args, types);
 	case MULTIPLY:
-		return resolveNumeric(arithmetic::multiply(args), args, types);
+		return resolveNumeric(arithmetic::multiply(args, context), args, types);
 	case SHIFT_LEFT:
 	case SHIFT_RIGHT:
 		if (args.size() != 2) {
@@ -557,9 +558,9 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const
 		}
 		return Signature(Signature::UNKNOWN);
 	case INTDIV:
-		return resolveNumeric(arithmetic::divide(args), args, types);
+		return resolveNumeric(arithmetic::divide(args, context), args, types);
 	case INTMOD:
-		return resolveNumeric(arithmetic::remainder(args), args, types);
+		return resolveNumeric(arithmetic::remainder(args, context), args, types);
 	default: break;
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);
@@ -718,8 +719,8 @@ void Operation::tidy() {
 		return;
 	}
 
-	// A partial result has no encoding of its own. Rechecking would mix
-	// an unconstrained literal with the remaining concrete operands.
+	// A partial result has no encoding of its own. Keep the original
+	// input encodings until the replacement is proven safe to recheck.
 	if (signature.isNumeric() and signature.isConcrete()
 			and any_of(operands.begin(), operands.end(), [](const Operand &arg) { return not arg.isConst(); })) {
 		return;

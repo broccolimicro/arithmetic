@@ -10,6 +10,7 @@ returns just a `Value`.
 | Inputs available | Entry point | Result |
 | --- | --- | --- |
 | Graph, root, and variable values | `evaluate(ops, top, state, types, caller)` | `ValRef` |
+| Graph, ordered roots and variable values | `evaluate(ops, roots, state, types, caller)` | `vector<ValRef>` |
 | Folded value, identity chain or resolved constant call | `evaluateConstExpr(ops, top, types, caller)` | `Value` |
 | One operation and its evaluated arguments | `Operation::evaluate(func, args, types, caller)` | `ValRef` |
 | One operation and constant arguments | `Operation::evaluateConstExpr(func, args, types, caller)` | `Value` |
@@ -22,6 +23,25 @@ operator when the caller already has its arguments.
 
 The `types` and `caller` arguments are optional where shown. Pass a
 `TypeSet` to `checkTypes` to resolve template invocations.
+
+## Evaluate several roots together
+
+If `total` and `remaining` depend on one call, request both operands from
+the same graph in one evaluation. The call runs once, even if you also
+request its result directly.
+
+```cpp
+vector<Operand> roots = {remaining, total, remaining};
+vector<ValRef> results = evaluate(ops, roots, inputs, types, caller);
+```
+
+Results follow request order. Positions 0 and 2 hold the same snapshot
+and retain the same location when `remaining` selects storage. A literal
+or variable can appear alongside operation roots. An empty request
+executes nothing. Each new evaluation starts with fresh intermediates.
+
+If a call, cast, structure or array construction returns UNDEF, evaluation
+stops and returns UNDEF for every requested root.
 
 ## Input encodings
 

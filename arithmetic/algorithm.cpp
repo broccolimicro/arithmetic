@@ -96,7 +96,7 @@ bool operator!=(const UpIterator &i0, const UpIterator &i1) {
 
 ConstUpIterator::ConstUpIterator(ConstOperationSet root, vector<Operand> start) : root(root) {
 	for (auto i = start.begin(); i != start.end(); i++) {
-		if (i->isExpr()) {
+		if (i->isExpr() and not getSeen(i->index)) {
 			stack.push_back(i->index);
 			setSeen(i->index);
 		}

@@ -39,7 +39,7 @@ struct Operand {
 	bool isExpr() const;
 	bool isVar() const;
 
-	ValRef get(State values=State(), vector<ValRef> expressions=vector<ValRef>()) const;
+	ValRef get(const State &values=State(), const vector<ValRef> &expressions=vector<ValRef>()) const;
 	Value getConst(vector<Value> expressions=vector<Value>()) const;
 	// EXPR requires the containing graph. Constants and variables can be read directly.
 	Signature signature(ConstOperationSet operations) const;

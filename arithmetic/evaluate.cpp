@@ -423,7 +423,7 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 	return Value::X();
 }
 
-ValRef Operation::evaluate(State values, vector<ValRef> expressions, TypeSet types, Caller caller) const {
+ValRef Operation::evaluate(const State &values, const vector<ValRef> &expressions, TypeSet types, Caller caller) const {
 	if (numParams != 0) {
 		internal("", "call still has template parameters during evaluation", __FILE__, __LINE__);
 		return Value::undef();
@@ -819,9 +819,12 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 		return top.get(values, vector<ValRef>());
 	}
 
-	size_t prev = 0;
+	return evaluate(ops, vector<Operand>{top}, std::move(values), types, caller).front();
+}
+
+vector<ValRef> evaluate(ConstOperationSet ops, const vector<Operand> &roots, State values, TypeSet types, Caller caller) {
 	vector<ValRef> exprs;
-	for (auto i = ConstUpIterator(ops, {top}); not i.done(); ++i) {
+	for (auto i = ConstUpIterator(ops, roots); not i.done(); ++i) {
 		if (i->exprIndex >= exprs.size()) {
 			exprs.resize(i->exprIndex+1, Value::X());
 		}
@@ -829,16 +832,16 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 		if ((i->isCall() or i->func == Operation::CAST or i->func == Operation::STRUCT
 				or i->func == Operation::ARRAY)
 			and exprs[i->exprIndex].val.isUndef()) {
-			return Value::undef();
+			return vector<ValRef>(roots.size(), Value::undef());
 		}
-		prev = i->exprIndex;
 	}
 
-	if (prev >= exprs.size()) {
-		printf("internal:%s:%d: malformed expression structure\n", __FILE__, __LINE__);
-		return Value::X();
+	vector<ValRef> results;
+	results.reserve(roots.size());
+	for (const Operand &root : roots) {
+		results.push_back(root.get(values, exprs));
 	}
-	return exprs[prev];
+	return results;
 }
 
 Value evaluateConstExpr(ConstOperationSet ops, Operand top, TypeSet types, CallerConstExpr caller) {

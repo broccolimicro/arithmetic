@@ -143,6 +143,8 @@ See [concepts](concepts.md), [values](values.md), [state](state.md), [actions](a
 - An expression consists of an acyclic operation graph and a root operand.
 - A literal or variable can be a root without an operation.
 - Multiple roots can share one producer.
+- Multi-root evaluation executes a shared producer once for all requested outputs.
+- Runtime evaluation returns one result per requested root, including repeated roots.
 - Supply all live roots together and preserve their order.
 - Remap every external root after graph transformations.
 - A bound constant stores its signature in `Value::signature`.
@@ -311,7 +313,6 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - The registry owns the anonymous layout and its ID.
 - A layout ID does not grant nominal equality to anonymous values.
 - Unpacked outputs share one call producer.
-- Multi-root evaluation executes a shared producer once for all requested outputs.
 
 ### Conversion and execution
 

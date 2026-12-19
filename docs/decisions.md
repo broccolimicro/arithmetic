@@ -496,7 +496,7 @@ See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references
 - Graph-level `evaluateConstExpr` can follow identity chains to names before checking.
 - A computation still requiring type checking in `evaluateConstExpr` is an internal failure.
 - An unbound folded scalar stores its kind implicitly like a direct literal.
-- **Pending** A partial fold must remain checkable without borrowing the full result's encoding.
+- A partial fold must remain checkable without borrowing the full result's encoding.
 
 ### Canonicalization and matching
 

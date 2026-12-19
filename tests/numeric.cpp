@@ -524,6 +524,55 @@ TEST_F(ArithmeticRegistry, TidyPreservesWholeCheckedNumericResult) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, TidyKeepsConcreteInputsForPartialNumericFolds) {
+	SimpleOperationSet ops;
+	Signature byte = numeric(Signature::INTEGER, 8);
+	Value eight = Value::intOf(8);
+	eight.signature = byte;
+	Operand x = Operand::varOf(0);
+	vector<Operand> roots = {
+		ops.pushExpr(Operation(Operation::ADD, {eight, eight, x})),
+		ops.pushExpr(Operation(Operation::SUBTRACT, {eight, eight, x})),
+		ops.pushExpr(Operation(Operation::MULTIPLY, {x, eight, eight})),
+		ops.pushExpr(Operation(Operation::ADD, {eight, eight}))};
+	auto expected = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_TRUE(roots.back().isConst());
+	vector<int> widths = {10, 10, 24, 9};
+	vector<Value> inputs = {Value::intOf(3), Value::gnd(Value::INT), Value::U(Value::INT), Value::X(Value::INT)};
+	vector<Value> before;
+	for (auto input : inputs) {
+		for (auto root : roots) {
+			before.push_back(evaluate(ops, root, State(0, input)).val);
+		}
+	}
+
+	for (int pass = 0; pass < 2; ++pass) {
+		roots = tidy(ops, roots).map(roots);
+		for (size_t i = 0; i < 3; ++i) {
+			ASSERT_TRUE(roots[i].isExpr());
+			auto op = ops.getExpr(roots[i].index);
+			ASSERT_EQ(op->operands.size(), 3u);
+			EXPECT_TRUE(op->operands[0].signature() == byte);
+			EXPECT_TRUE(op->operands[1].signature() == byte);
+		}
+		auto results = checkTypes(ops, roots, {byte}, *this);
+		ASSERT_TRUE(results == expected);
+		for (size_t i = 0; i < results.size(); ++i) {
+			EXPECT_EQ(results[i].width, widths[i]);
+			EXPECT_EQ(results[i].offset, 0);
+			EXPECT_EQ(results[i].radix, 2);
+			EXPECT_EQ(results[i].isSigned, i == 1);
+		}
+		size_t index = 0;
+		for (auto input : inputs) {
+			for (auto root : roots) {
+				EXPECT_TRUE(areSame(evaluate(ops, root, State(0, input)).val, before[index++]));
+			}
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, SizesAllOperandsBeforeResolvingOnce) {
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	Signature word = numeric(Signature::INTEGER, 16, 0, 2, false, 2);

@@ -3,7 +3,6 @@
 This proposal applies to [checked expressions](../docs/rewriting.md#when-to-check-types).
 Start with `checkTypes()`, then compare all live results before and after
 cleanup and rechecking.
-T13 in [BUGS](../BUGS) tracks the remaining partial folding failure.
 
 ## Which result owns the encoding?
 
@@ -56,14 +55,13 @@ function already has a concrete result signature.
 
 ## Implementation order
 
-1. **Guard partial folds.** Keep the original inputs whenever the checker
-   cannot validate the replacement. Enable an exact unconstrained partial
-   result only as support for that operator lands. Respect operand order,
-   associativity and [synchronization](../docs/concepts.md#what-a-rewrite-must-preserve).
-   Skip a fold if it would lose precision, change diagnostics or erase
-   information needed to recover the result family. R04 remains a separate
-   finite-precision issue.
-2. **Support integer literals in addition.** Use the [existing checker
+[Cleanup](../docs/rewriting.md) already keeps concrete numeric inputs
+separate when runtime operands remain. Enable partial folding for each
+operator only once the checker accepts the exact replacement. Preserve
+operand order where required, synchronization, precision, diagnostics
+and the result family. R04 remains a separate finite-precision issue.
+
+1. **Support integer literals in addition.** Use the [existing checker
    traversal](../docs/implementation-details.md#updating-a-graph-during-checking).
    Read signatures from original edges and known values from the remapped
    operands. Extend the numeric range calculation with each literal's exact
@@ -72,11 +70,11 @@ function already has a concrete result signature.
    the [family rules](../docs/numeric-inference.md#choosing-a-type-family).
    Test both operand orders, `x + 0`, `x + 1`, `x + 1000`, folded
    subexpressions and a bound template parameter in `W + 1`.
-3. **Extend to subtraction and multiplication.** Preserve the left fold
+2. **Extend to subtraction and multiplication.** Preserve the left fold
    for subtraction. Test `SUBTRACT(a, b, x)` and `SUBTRACT(x, a, b)`
    separately. Cover `W * 2` in a dependent template default and verify
    that multiplying by zero still waits for the runtime input.
-4. **Propagate temporary ranges.** Test runtime choices among constants,
+3. **Propagate temporary ranges.** Test runtime choices among constants,
    shared producers and repeated checking. Exact real literal
    analysis also needs the [precision policy](#constants-and-runtime-ranges).
 

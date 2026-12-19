@@ -136,13 +136,6 @@ R06  arithmetic/evaluate.cpp and arithmetic/check.cpp, writable results
 Type inference and evaluation
 -----------------------------
 
-T13  arithmetic/operation.cpp, partial folds of checked arithmetic
-     With unsigned eight-bit constants a = b = 8 and a uint<8> variable x,
-     check flat ADD(a,b,x), SUBTRACT(a,b,x) and MULTIPLY(a,b,x). Result
-     widths are 10, 10 and 24. After tidy the first two operands become an
-     unconstrained 16, 0 and 64 respectively. Rechecking rejects all three
-     mixed operations in numericInputs. See proposals/numeric-folding.md.
-
 T15  arithmetic/check.cpp, resolved function input and output signatures
      callOutput rejects empty signatures but accepts an unconstrained
      INTEGER result. RuntimeBinding in tests/check.cpp supplies exactly

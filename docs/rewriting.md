@@ -102,8 +102,12 @@ member evaluator restores the operation's signature on that constant.
 For example, a checked sum of two unsigned eight-bit constants with
 value 8 produces 16 with the registered nine-bit result type.
 
-Partial arithmetic folding can replace two concrete operands with an
-unconstrained literal that the checker rejects on the next pass (T13 in [BUGS](../BUGS)). See the [numeric folding plan](../proposals/numeric-folding.md).
+When a checked operation has a concrete numeric result and any input
+still needs evaluation, cleanup keeps the constants separate. For example,
+in `ADD(8, 8, x)` with three unsigned eight-bit inputs, the ten-bit
+signature belongs to the whole sum. Folding the pair to an untyped
+`16` would make rechecking fail. The [numeric folding plan](../proposals/numeric-folding.md)
+describes how literal ranges could make that optimization safe.
 
 Cleanup leaves mixed unconstrained integer and real operands for the
 checker. For example, `1 + 2.5` stays intact in a template argument,

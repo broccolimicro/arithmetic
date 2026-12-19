@@ -88,8 +88,7 @@ semantic fixes and new operator support.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 1. Fix unary cleanup (R05).
-2. Guard partial folds (T13) and extend literal inference in the order
-   described in proposals/numeric-folding.md.
+2. Extend literal inference in the order described in proposals/numeric-folding.md.
 3. Verify a complete host assignment (4.5). Extend operator coverage,
    integrate specialization and tuple results, then run the checks in 4.6.
 
@@ -111,9 +110,6 @@ semantic fixes and new operator support.
 See "Graph ownership and checking" in docs/decisions.md and the
 implementation notes under "Signature ownership" in docs/type-checker.md.
 
-[ ] Guard partial numeric folds until each operator supports rechecking
-    the exact unconstrained literal (T13). Verify all roots, retained
-    families, encodings and runtime behavior after repeated cleanup.
 [ ] Implement optional bottom-up narrowing separately from tidy. Propagate
     safe narrowing through all consumers and live roots.
     Follow "Narrowing a checked expression" in proposals/numeric-lowering.md.

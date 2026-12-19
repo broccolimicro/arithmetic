@@ -113,8 +113,8 @@ References still compare by kind and index.
 
 ### Rechecking and invalidation
 
-These rules cover the graph edits listed below. Partial numeric folds
-can still produce unsupported inputs (T13 in [BUGS](../BUGS)).
+[Cleanup](rewriting.md) keeps concrete numeric operands separate when
+folding only part of the operation would introduce a bare literal.
 
 - On first inference select the [numeric family](numeric-inference.md#choosing-a-type-family)
   before sorting. A type-preserving rewrite retains that selection.

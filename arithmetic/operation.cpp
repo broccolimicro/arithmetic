@@ -467,6 +467,8 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const
 	string name;
 	switch (func) {
 	case IDENTITY: name = "identity"; break;
+	case TRUTHINESS: name = "truthiness"; break;
+	case INVERSE: name = "inverse"; break;
 	case VALIDITY: name = "validity"; break;
 	case WIRE_NOT: name = "wire NOT"; break;
 	case BOOLEAN_NOT: name = "Boolean NOT"; break;
@@ -487,6 +489,10 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const
 	switch (func) {
 	case IDENTITY:
 		return ident(args.front());
+	case TRUTHINESS:
+		return isTrue(args.front(), types);
+	case INVERSE:
+		return resolveNumeric(arithmetic::inv(args.front()), args, types);
 	case VALIDITY:
 		return isValid(args.front(), types);
 	case WIRE_NOT:

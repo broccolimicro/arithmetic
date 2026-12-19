@@ -136,8 +136,8 @@ from writes. Neither evaluator checks a guard before collecting writes.
   has a special case described below.
 
 The guard example below uses unchecked runtime evaluation.
-`TRUTHINESS` has [value semantics](values.md#validity-and-truthiness)
-but lacks a [checker rule](../proposals/guards.md).
+[Checked truthiness](type-checker.md#inferring-one-operation) accepts only
+scalar Boolean and wire inputs. Use an explicit comparison for numeric data.
 
 Wire logic tests validity. A valid Boolean false can therefore assert a
 guard. Wrap the Boolean expression in `isTrue` when the data bit should

@@ -89,7 +89,7 @@ semantic fixes and new operator support.
 
 1. Fix unary cleanup (R05).
 2. Guard partial folds (T13) and extend literal inference in the order
-   described in proposals/numeric-folding.md. Implement truthiness inference (4.3).
+   described in proposals/numeric-folding.md.
 3. Verify a complete host assignment (4.5). Extend operator coverage,
    integrate specialization and tuple results, then run the checks in 4.6.
 
@@ -134,8 +134,6 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Implement truthiness inference per proposals/guards.md. Test scalar
-    Boolean and wire inputs, invalid types and both output encodings.
 [ ] Infer addition with known integer literals before binding. Test x + 1000,
     W + 1 and both operand orders with the same concrete family.
 [ ] Extend literal inference to subtraction and multiplication. Exercise
@@ -147,12 +145,10 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
     explicit cast when mixed arithmetic cannot establish finite bounds.
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
-[ ] T16. Reject a known zero divisor even when the dividend is dynamic.
-    Cover division and remainder with literal and folded zeros.
 [ ] Implement concrete division and remainder inference and encoded
     evaluation. Verify runtime zero-divisor behavior. Keep the existing
     unconstrained cases covered. See proposals/numeric-operators.md.
-[ ] Implement widened fixed-point inverse per proposals/numeric-operators.md.
+[ ] Implement fixed-point inverse rounding in both evaluators per proposals/numeric-operators.md.
     Check both signs at the smallest nonzero magnitude and both range
     endpoints. Cover one-bit signed binary and odd and decimal radices.
     Compare folding and runtime rounding, including negative fractions.

@@ -303,8 +303,8 @@ the [encoding state](values.md#validity-and-truthiness).
 | Did evaluation identify a location? | `!result.ref.isUndef()` |
 | Should unknown or unstable truth propagate? | Use `isTrue(result.val)` to obtain a wire. |
 
-The value helper runs directly. The graph operator `TRUTHINESS` runs in
-both evaluators but [lacks signature inference](../proposals/guards.md).
+The value helper accepts numeric inputs. [Checked `TRUTHINESS`](type-checker.md#inferring-one-operation)
+requires a scalar Boolean or wire and returns a wire.
 
 For simultaneous writes, see [assignments and alternatives](architecture.md#assignments-and-alternatives).
 An action evaluates its destination and source against the same input state

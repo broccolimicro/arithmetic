@@ -483,6 +483,16 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 		}
 		return Operation::getSignature(func, args, types);
 	}
+	if (((func == INTDIV or func == INTMOD) and operands.size() == 2)
+			or (func == INVERSE and operands.size() == 1)) {
+		const Operand &divisor = operands.back();
+		if (divisor.isConst() and divisor.cnst.isValid()
+				and ((divisor.cnst.type == Value::INT and divisor.cnst.ival == 0)
+					or (divisor.cnst.type == Value::REAL and divisor.cnst.rval == 0.0))) {
+			error("", func == INTMOD ? "remainder by zero" : "division by zero", __FILE__, __LINE__);
+			return failed;
+		}
+	}
 	Signature result = original.getSignature(variables, expressions, types);
 	if (not result.empty() and (func == SHIFT_LEFT or func == SHIFT_RIGHT) and operands[1].isConst()) {
 		const Value &count = operands[1].cnst;

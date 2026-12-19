@@ -73,6 +73,14 @@ Signature isValid(Signature receiver, TypeSet types) {
 	return receiver.isUnconstrained() ? Signature(Signature::WIRE) : scalarWire(types);
 }
 
+Signature isTrue(Signature receiver, TypeSet types) {
+	if (not receiver.isScalar() or (receiver.kind != Signature::BOOL and receiver.kind != Signature::WIRE)) {
+		error("", "truthiness requires a scalar Boolean or wire", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	return isValid(receiver, types);
+}
+
 Signature wireNot(Signature receiver, TypeSet types) {
 	return isValid(receiver, types);
 }

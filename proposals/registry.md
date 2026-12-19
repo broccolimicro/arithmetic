@@ -37,4 +37,4 @@ for a separate operator registry. Keep user-defined conversions explicit.
 For structures, a custom `operator==` term will override
 [intrinsic equality](../docs/types.md#infer-equality-and-inequality). Resolve it through the same host interface as other terms.
 
-See [TODO](../TODO) sections 4.3 and 4.4 for implementation and host tests.
+See [SEMANTICS](../SEMANTICS) for production registry tests and [TODO](../TODO) for deferred template arguments.

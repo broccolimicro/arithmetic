@@ -94,4 +94,4 @@ input to bypass a dependency. See the [signal model](../docs/concepts.md).
 One possible way to reason about equivalent CHP guard conditions uses
 quantifier elimination. This remains unimplemented. Account for the
 possibility of state insertion before applying HSE assumptions to CHP.
-See [TODO](../TODO) sections 1–3 for the guard and rewrite checks.
+See [SEMANTICS](../SEMANTICS) for simulator and guard checks and [TODO](../TODO) for rewrite checks.

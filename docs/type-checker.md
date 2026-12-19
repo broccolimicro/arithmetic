@@ -351,7 +351,7 @@ expression from folding. Finite real operations and conversion of large
 integers to `double` can silently round. For example, adding one to the
 real value 2⁵³ and subtracting 2⁵³ can yield zero. The intended exact
 result is one. Unlimited precision from literal input through registry
-arguments remains deferred (see [TODO](../TODO) section 4.6).
+arguments remains deferred (see [TODO](../TODO) under Deferred work).
 
 ## Graph resolution
 

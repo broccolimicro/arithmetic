@@ -14,7 +14,7 @@ items against the code before assuming implementation. For synchronization
 consult the [implementation plan](proposals/synchronization.md) and review W01 and
 W04 in [BUGS](BUGS) before enabling rewrites.
 
-Follow [TODO](TODO) section 4.1 for the current order.
+Follow [TODO](TODO) under Active work for the current order.
 
 The review baseline was 361 passing unit tests and 26 standalone examples
 compiled and run separately. The documentation test target is still pending.
@@ -88,12 +88,12 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
   [checker guide](docs/type-checker.md) and
   [implementation details](docs/implementation-details.md).
   Check [operation coverage](docs/type-checker.md#operation-coverage)
-  against the current dispatch and TODO section 4.
+  against the current dispatch and the operator checks in [TODO](TODO).
 - For signature ownership, review the
   [ownership and invalidation](docs/type-checker.md#signature-ownership),
   [storage and writeback](docs/implementation-details.md#operand-cache-storage) and
   [input encodings](docs/evaluation.md#input-encodings).
-  Check implementation progress in [TODO](TODO) sections 4.2 and 4.3.
+  See [TODO](TODO) for bottom-up narrowing and regression checks.
 - For registry and call changes, compare the [call resolution guide](docs/call-resolution.md)
   with [the current interface](arithmetic/type.h).
 - For numeric operators, operand storage, evaluation or rewriting, reread

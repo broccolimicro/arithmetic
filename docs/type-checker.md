@@ -173,7 +173,7 @@ onto each temporary argument before dispatch.
 **Limits.** Graph checking still lacks concrete division, concrete remainder
 and tuple results. Unsupported operations
 report internal failures. See [numeric extensions](../proposals/numeric-operators.md) for
-the agreed division and inverse rules and [TODO](../TODO) for remaining work.
+the agreed division and remainder rules and [TODO](../TODO) for remaining work.
 
 ## Inferring one operation
 

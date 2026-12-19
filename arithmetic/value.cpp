@@ -650,7 +650,7 @@ bool Value::isUnresolvedIdentity() const {
 }
 
 bool Value::hasUnresolvedIdentity() const {
-	if (type == STRUCT and signature.empty()) {
+	if (type == STRUCT and (signature.empty() or signature.kind == Signature::ANONYMOUS)) {
 		return true;
 	}
 	if (type == ARRAY or type == STRUCT) {
@@ -697,7 +697,7 @@ static bool sameValue(const Value &v0, const Value &v1, bool typed) {
 		}
 	}
 	if (v0.type == Value::STRUCT or v1.type == Value::STRUCT) {
-		if (v0.type != v1.type or (typed and v0.signature.empty()) or v0.state != v1.state) {
+		if (v0.type != v1.type or (typed and (v0.signature.empty() or v0.signature.kind == Signature::ANONYMOUS)) or v0.state != v1.state) {
 			return false;
 		}
 	} else if ((v0.type == Value::LABEL and v1.type == Value::LABEL and v0.sval == v1.sval)
@@ -742,14 +742,18 @@ static int compareValues(const Value &v0, const Value &v1, bool typed) {
 		return v0.type < v1.type ? -1 : 1;
 	}
 	if (typed) {
+		if (v0.type == Value::STRUCT) {
+			bool a = v0.signature.empty() or v0.signature.kind == Signature::ANONYMOUS;
+			bool b = v1.signature.empty() or v1.signature.kind == Signature::ANONYMOUS;
+			if (a or b) return a == b ? 0 : (a ? -1 : 1);
+		}
 		if (v0.signature.empty() != v1.signature.empty()) {
 			return v0.signature.empty() ? -1 : 1;
 		}
 		if (not v0.signature.empty() and v0.signature != v1.signature) {
 			return v0.signature < v1.signature ? -1 : 1;
 		}
-		if (v0.type == Value::TYPE or v0.type == Value::TERM or
-				(v0.type == Value::STRUCT and v0.signature.empty())) {
+		if (v0.type == Value::TYPE or v0.type == Value::TERM) {
 			return 0;
 		}
 	}

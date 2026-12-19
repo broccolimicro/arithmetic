@@ -182,7 +182,7 @@ Choose the comparison that matches the question.
 - `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
   label names, or type and term identities. It distinguishes bound and
   unbound constants. [Signature identity](types.md#compare-signatures)
-  includes kind, ID and bounds. Encoding fields are checked separately.
+  includes kind, ID, bounds and anonymous members. Encoding fields are checked separately.
   It compares valid arrays and
   structures recursively by kind, length, and contents. Named structures
   must also have the same resolved type ID. Anonymous structures always

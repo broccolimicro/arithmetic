@@ -124,6 +124,43 @@ TEST(Identity, DistinguishesRecursiveIdentityFromParameterReadiness) {
 	EXPECT_TRUE(nested.containsTerm());
 }
 
+TEST(SignatureIdentity, AnonymousLayoutsSurviveRecheckingWithoutARegistry) {
+	Signature row(Signature::INTEGER, 7, {2, 3});
+	Signature flag(Signature::BOOL, 8);
+	Signature inner(Signature::ANONYMOUS);
+	inner.members = {row, flag};
+	Signature outer(Signature::ANONYMOUS);
+	outer.members = {flag, inner};
+	EXPECT_TRUE(outer.isType());
+	EXPECT_TRUE(outer.isConcrete());
+	EXPECT_FALSE(outer.isUnconstrained());
+	EXPECT_EQ(outer.id, -1);
+
+	Expression expr = ident(Expression::varOf(0));
+	for (int pass = 0; pass < 2; ++pass) {
+		Signature checked = checkTypes(expr, {outer});
+		ASSERT_TRUE(checked == outer);
+		EXPECT_EQ(checked.memberCount(TypeSet()), 2);
+		EXPECT_TRUE(checked.memberType(0, TypeSet()) == flag);
+		Signature nested = checked.memberType(1, TypeSet());
+		ASSERT_TRUE(nested == inner);
+		EXPECT_TRUE(nested.memberType(0, TypeSet()) == row);
+		EXPECT_TRUE(nested.memberType(-1, TypeSet()).empty());
+		EXPECT_TRUE(nested.memberType(2, TypeSet()).empty());
+	}
+
+	Signature other = outer;
+	other.members[1].members = {flag, row};
+	EXPECT_TRUE(other != outer);
+	EXPECT_NE(other < outer, outer < other);
+	other.members[1].members = {Signature(Signature::INTEGER, 7, {3, 2}), flag};
+	EXPECT_FALSE(other == outer);
+	EXPECT_NE(other < outer, outer < other);
+	other.members[1].members[0] = Signature(Signature::INTEGER);
+	EXPECT_FALSE(other.isConcrete());
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(Identity, AnonymousStructuresShareOnlySortPosition) {
 	Value anonymous = Value::structOf("", {1, 2});
 	Value named = Value::structOf("Point", {1, 2}, 0);
@@ -133,6 +170,15 @@ TEST(Identity, AnonymousStructuresShareOnlySortPosition) {
 	EXPECT_EQ(order(anonymous, Value::structOf("", {3})), 0);
 	EXPECT_LT(order(anonymous, named), 0);
 	EXPECT_GT(order(named, anonymous), 0);
+
+	Value checked = anonymous;
+	checked.signature = Signature(Signature::ANONYMOUS);
+	checked.signature.members = {Signature(Signature::INTEGER, 1), Signature(Signature::INTEGER, 1)};
+	EXPECT_FALSE(areSame(checked, checked));
+	EXPECT_TRUE((checked != checked).isTrue());
+	EXPECT_TRUE(sameData(checked, anonymous));
+	EXPECT_EQ(order(checked, anonymous), 0);
+	EXPECT_LT(order(checked, named), 0);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -157,8 +203,12 @@ TEST(Identity, ReportsUnresolvedComparisons) {
 }
 
 TEST(Identity, SkipsUnresolvedAndAnonymousDuplicates) {
+	Value checked = Value::structOf("", {1});
+	checked.signature = Signature(Signature::ANONYMOUS);
+	checked.signature.members = {Signature(Signature::INTEGER, 1)};
 	for (Value pending : {Value::typeOf("T"), Value::termOf("f"), Value::arrOf({Value::typeOf("T")}),
-			Value::structOf("T", {1}), Value::structOf("", {1}), Value::arrOf({Value::structOf("T", {1})})}) {
+			Value::structOf("T", {1}), Value::structOf("", {1}), checked, Value::arrOf({checked}),
+			Value::arrOf({Value::structOf("T", {1})})}) {
 		Expression expr;
 		expr.push(Operation::INVOKE, {pending, Operand::varOf(0)});
 		Operand first = expr.top;

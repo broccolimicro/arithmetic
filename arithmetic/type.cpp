@@ -424,7 +424,7 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 		if (index < 0) {
 			error("", "type " + std::to_string(receiver.id) + " has no member '" + label.sval + "'", __FILE__, __LINE__);
 		} else {
-			Signature member = types.memberType(receiver.id, index);
+			Signature member = receiver.memberType(index, types);
 			if (not member.empty()) {
 				label.memberIndex = index;
 				return member;

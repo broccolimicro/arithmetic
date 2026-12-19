@@ -14,7 +14,7 @@ See [BUGS](../BUGS) for known violations, [TODO](../TODO) for implementation ord
 - CHP, Flow and GC share one data-level expression and rewrite model.
 - HSE and PRS use the Boolean library for wire-level behavior.
 - Arithmetic implements intrinsic operations.
-- The host registry owns declarations, specializations, layouts and overload selection.
+- The host registry owns declarations, specializations, named layouts and overload selection.
 - Arithmetic asks the registry for signatures and IDs without reading host declarations.
 - The host executes selected terms through caller interfaces.
 - The sublanguage checks statements, guards and assignment destinations.
@@ -181,7 +181,7 @@ See [concepts](concepts.md), [values](values.md), [state](state.md), [actions](a
 - Type-preserving renumbering retains checked signatures.
 - Substitution checks the replaced operand even when its consumer accepts both types.
 - The same substitution rule applies to bare roots and nested inputs.
-- A checked input requires a checked replacement with identical kind, ID and bounds.
+- A checked input requires a checked replacement with an identical signature.
 - An unchecked or incompatible replacement for a typed input is an internal failure.
 - A rejected substitution leaves that input in place.
 - Unchecked inputs permit symbolic substitution.
@@ -205,7 +205,7 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - Terms describe circuits that implement behavior.
 - Identity preserves the complete input signature, including a term signature.
 - Terms have no data validity.
-- Compare nonempty signatures by kind, registry ID and ordered bounds.
+- Compare signatures by kind, ID, ordered bounds and recursive anonymous members.
 - Numeric encoding fields do not participate in signature identity.
 - Each specialization has a stable registry ID.
 - Aliases of a specialization share its ID.
@@ -220,6 +220,9 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - Prefer named structures for ordinary data.
 - Named structure identity is nominal.
 - Equal fields cannot make different named types equal.
+- Anonymous signatures store their ordered member signatures directly without a registry ID.
+- An anonymous signature is concrete when all its members are concrete.
+- Matching anonymous signatures establish layout equivalence only.
 - Anonymous structure values compare unequal to every structure, including themselves.
 - A member label compares by name.
 - Resolve the containing type before looking up a member.
@@ -310,8 +313,6 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 ### Multiple outputs · Pending
 
 - Multiple outputs form one ordered anonymous structure.
-- The registry owns the anonymous layout and its ID.
-- A layout ID does not grant nominal equality to anonymous values.
 - Unpacked outputs share one call producer.
 
 ### Conversion and execution

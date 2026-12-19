@@ -43,10 +43,16 @@ fractional bits. If no finite representation exists, as for decimal
 defines a rounding policy. Exact literal analysis awaits precision beyond
 the current `int64_t` and `double` payloads.
 
-For `x + (flag ? 1000 : 2000)`, the branch values bound the sum even
-though the choice is only known at runtime. If no finite bound can be
-established, require an explicit encoding before physical lowering.
-Keep a shared runtime computation intact across uses.
+Compute a temporary range for each producer alongside its signature
+during checking. For `uint<8> x`, the selection in `x + (flag ? 1000 : 2000)`
+has bounds 1000 and 2000. The sum ranges from 1000 to 2255 and needs
+twelve unsigned bits. The condition controls which constant arrives.
+It supplies no numeric width.
+
+If mixed arithmetic needs a finite encoding and a sufficient range cannot
+be established, require an explicit cast. Do not guess a width. This is a
+fallback. Unconstrained inputs originate in constants and a resolved
+function already has a concrete result signature.
 
 ## Implementation order
 
@@ -70,9 +76,8 @@ Keep a shared runtime computation intact across uses.
    for subtraction. Test `SUBTRACT(a, b, x)` and `SUBTRACT(x, a, b)`
    separately. Cover `W * 2` in a dependent template default and verify
    that multiplying by zero still waits for the runtime input.
-4. **Handle runtime ranges separately.** In `x + (flag ? 1000 : 2000)`
-   the second operand has no single known value. Decide how to track
-   possible values separately from signature identity. Exact real literal
+4. **Propagate temporary ranges.** Test runtime choices among constants,
+   shared producers and repeated checking. Exact real literal
    analysis also needs the [precision policy](#constants-and-runtime-ranges).
 
 For each supported partial fold, check the graph, run cleanup, remap all

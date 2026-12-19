@@ -155,9 +155,11 @@ See [call resolution](call-resolution.md), [operand layouts](implementation-deta
 
 ## Context, encodings and numeric results
 
-- Unconstrained describes an open encoding. Constancy describes when
-  the value is known. For example, `flag ? 1 : 2` has an unconstrained
-  integer result even with a runtime condition. Check both branches.
+- Unconstrained encodings originate in constants. Variables and
+  specialized function inputs and outputs have predefined concrete
+  signatures. A runtime choice among constants can inherit their open
+  encoding. For example, `flag ? 1 : 2` has an unconstrained integer
+  result even with a runtime condition. Check both branches.
 - Literal kinds require no registry lookup. Concrete built-ins retain
   their kind and a valid registry ID. Boolean, wire and numeric literals
   are distinct. Boolean operators and ternary conditions require scalar
@@ -198,8 +200,10 @@ See [call resolution](call-resolution.md), [operand layouts](implementation-deta
 **Pending.** Preserve mathematical precision through unconstrained
 intermediates until conversion. Native payloads can overflow or round.
 Known mixed arithmetic literals must contribute their exact values to
-range inference before conversion. Keep runtime range facts separate
-from signature identity.
+range inference before conversion. Compute temporary ranges alongside signatures
+during checking. Keep them out of signature identity. If mixed arithmetic
+needs a finite encoding and the checker cannot establish a sufficient
+range, require an explicit cast.
 
 See [numeric inference](numeric-inference.md), [binding](contextual-inference.md),
 [partial folds](../proposals/numeric-folding.md) and

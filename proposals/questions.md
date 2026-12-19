@@ -75,20 +75,18 @@ its truth wire is neutral while its validity wire is asserted.
 **4.1 Should possible ranges travel alongside signatures during checking
 or come from an independent analysis pass?**
 
-Recommend temporary per-producer ranges in the checker initially. For
-`x + (flag ? 1000 : 2000)`, both endpoints are available when checking
-the sum. Recording them separately keeps range facts out of nominal
-identity. An independent analysis becomes useful if additional passes
-need the same facts. See [numeric folding](numeric-folding.md).
+**Decided.** Compute temporary ranges alongside signatures during
+bottom-up checking. Keep range information out of signature identity.
+See [numeric folding](numeric-folding.md#constants-and-runtime-ranges).
 
 **4.2 When no finite bound can be inferred, should combining a concrete
 operand with an unconstrained runtime result require an explicit cast?**
 
-Recommend requiring a cast at the first use that needs a finite encoding.
-This avoids guessing a width or silently truncating the open input.
-An entirely unconstrained computation can remain mathematical until
-a use requires an encoding. Decide whether a host may defer that
-diagnostic until lowering.
+**Decided.** Require an explicit cast if mixed arithmetic needs a
+finite encoding and cannot establish a sufficient bound. Unconstrained
+values originate in constants. A runtime choice can select among them.
+Functions have predefined concrete signatures, so an unbounded runtime
+function result is outside the contract.
 
 ## 5. Multiple-output terms
 

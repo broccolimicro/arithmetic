@@ -18,14 +18,14 @@ representations of the same number.
 ## Explicit conversions at each use
 
 If the producer is a constant expression, the checker folds it once and
-binds a separate copy at each use. If it is a runtime call, duplicating
-the call could duplicate behavior. The checker keeps one producer and
-inserts a `CAST` on each edge that needs a concrete encoding.
+binds a separate copy at each use. A runtime choice among constants
+can retain their open encoding. Keep one producer and insert a `CAST`
+on each edge that needs a concrete encoding.
 
 ```text
-read() ──┬── original root
-         ├── CAST fixed<8>  ── comparison with narrow
-         └── CAST fixed<16> ── comparison with wide
+flag ? 200 : 100 ──┬── original root
+                   ├── CAST fixed<8>  ── comparison with narrow
+                   └── CAST fixed<16> ── comparison with wide
 ```
 
 This works for equality, inequality, ternary branches, typed array elements

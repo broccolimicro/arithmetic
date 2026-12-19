@@ -52,23 +52,19 @@ When evaluating individual operations, store each member evaluator's
 result in the expression vector at its operation index. The static
 value-only entry points use the signatures supplied by their caller.
 
-Shifts use the checked left operand in both the constant and runtime
-evaluators. Division and inverse will also need input encodings.
+Both evaluators use the left operand’s width, offset and signedness for
+[bitwise shifts](numeric-inference.md#shifts). The checker supports
+division and remainder on [unconstrained inputs](type-checker.md#inferring-one-operation).
+See [encoded division and inverse](../proposals/numeric-operators.md)
+for the remaining work.
 
-| Operation | What the evaluator needs |
-| --- | --- |
-| [Bitwise shifts](numeric-inference.md#shifts) | The left input's width, offset and signedness determine truncation and fill bits. |
-| [Division](numeric-inference.md#division-and-inverse) | The input kinds distinguish integer and fixed-point division. Fixed-point division uses the finer input spacing. |
-| [Fixed-point inverse](numeric-inference.md#fixed-point-inverse) | The input encoding determines the reflected, widened output grid. Floor within `INVERSE` itself, without an extra cast. |
-
-Scalar bit selection may also need the input encoding once its semantics
-are defined. Checked casts already carry their target explicitly. Ordinary
+Checked casts already carry their target explicitly. Ordinary
 addition, subtraction and multiplication can operate on payloads directly.
 Their inferred widths matter when a later operation observes the encoding.
 
 ## Follow a runtime evaluation
 
-Consider a buffer whose length is stored at UID 0 and whose used space is
+This example evaluates an unchecked graph directly. Consider a buffer whose length is stored at UID 0 and whose used space is
 stored at UID 1. The expression below computes how much space remains after
 reserving another two units.
 
@@ -87,7 +83,7 @@ int main() {
     inputs.push_back(Value::intOf(5));
     ValRef result = evaluate(remaining, remaining.top, inputs);
 
-    assert(areSame(result.val, Value::intOf(13)));
+    assert(sameData(result.val, Value::intOf(13)));
     assert(result.ref.isUndef());
 }
 ```
@@ -145,12 +141,12 @@ int main() {
     State inputs(0, Value::arrOf({10, 20, 30}));
     inputs.push_back(Value::intOf(1));
     ValRef selected = evaluate(item, item.top, inputs);
-    assert(areSame(selected.val, Value::intOf(20)));
+    assert(sameData(selected.val, Value::intOf(20)));
     assert(!selected.ref.isUndef());
 
     inputs.set(selected.ref, Value::intOf(99));
-    assert(areSame(inputs.get(0), Value::arrOf({10, 99, 30})));
-    assert(areSame(selected.val, Value::intOf(20)));
+    assert(sameData(inputs.get(0), Value::arrOf({10, 99, 30})));
+    assert(sameData(selected.val, Value::intOf(20)));
 }
 ```
 
@@ -211,7 +207,7 @@ int main() {
     ValRef point(Value::structOf("Point", {3, 7}), Reference(0));
     Value label = Value::labelOf("y", 1);
     ValRef y = Operation::evaluate(Operation::MEMBER, {point, label});
-    assert(areSame(y.val, Value::intOf(7)));
+    assert(sameData(y.val, Value::intOf(7)));
     assert(y.ref.uid == 0);
     assert(y.ref.slice.idx.at(0) == 1);
 }
@@ -243,7 +239,7 @@ int main() {
     bits.substitute({0}, {Expression::intOf(4)});
     if (checkTypes(bits, {}).empty()) return 1;
     Value result = evaluateConstExpr(bits, bits.top);
-    assert(areSame(result, Value::intOf(32)));
+    assert(sameData(result, Value::intOf(32)));
 }
 ```
 
@@ -286,7 +282,7 @@ Both forms of `CAST` require a concrete `TYPE` target. An unresolved
 label or missing type ID reports an internal failure and returns `UNDEF`
 before conversion or dispatch. Generated casts can omit the type name.
 Intrinsic casts select the [value conversion](values.md#conversions)
-from the target signature. A [constructor cast](type-checker.md#casts-today-and-planned-work)
+from the target signature. A [constructor cast](type-checker.md#casts)
 dispatches the selected term by ID with just the source value. Constant
 dispatch requires the same eligibility check as a function call.
 
@@ -302,8 +298,11 @@ the [encoding state](values.md#validity-and-truthiness).
 | Was a value supplied? | `!result.val.isUndef()` |
 | Is a scalar payload ready to read? | Check `result.val.type` and `result.val.isValid()`. |
 | Does a condition hold in C++? | `result.val.isTrue()` |
-| Should unknown or unstable truth propagate? | Use `isTrue(result.val)` to obtain a wire. |
 | Did evaluation identify a location? | `!result.ref.isUndef()` |
+| Should unknown or unstable truth propagate? | Use `isTrue(result.val)` to obtain a wire. |
+
+The value helper runs directly. The graph operator `TRUTHINESS` runs in
+both evaluators but [lacks signature inference](../proposals/guards.md).
 
 For simultaneous writes, see [assignments and alternatives](architecture.md#assignments-and-alternatives).
 An action evaluates its destination and source against the same input state

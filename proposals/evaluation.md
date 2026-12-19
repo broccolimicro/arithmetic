@@ -19,5 +19,5 @@ they express different responsibilities.
 - Compare both paths for valid values, N, U, X and UNDEF. Check error
   diagnostics and operand order before moving another case.
 
-Keep this refactoring separate from adding [input encodings](../docs/evaluation.md#input-encodings)
-to the evaluators. See [TODO](../TODO) sections 4.2 and 4.7.
+Use the [existing input encodings](../docs/evaluation.md#input-encodings)
+when comparing paths. See [TODO](../TODO) section 4.7.

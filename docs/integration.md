@@ -64,7 +64,10 @@ layout across components.
 
 A host can keep a `SimpleOperationSet` alongside its own list of output
 operands. The example imports two independently built graphs, cleans them
-up together, and evaluates both results against one state.
+up together, and evaluates both results against one state. This is an
+unchecked graph exercise. For typed inputs, [check all roots before
+cleanup](rewriting.md#when-to-check-types). Concrete numeric variables
+currently require explicitly typed arithmetic operands here.
 
 ```cpp
 #include <arithmetic/algorithm.h>
@@ -89,8 +92,8 @@ int main() {
     auto changes = tidy(graph, outputs);
     outputs = changes.map(outputs);
     State inputs(0, Value::intOf(5));
-    assert(areSame(evaluate(graph, outputs[0], inputs).val, Value::intOf(6)));
-    assert(areSame(evaluate(graph, outputs[1], inputs).val, Value::intOf(10)));
+    assert(sameData(evaluate(graph, outputs[0], inputs).val, Value::intOf(6)));
+    assert(sameData(evaluate(graph, outputs[1], inputs).val, Value::intOf(10)));
 }
 ```
 

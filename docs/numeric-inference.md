@@ -3,36 +3,33 @@
 The checker infers intermediate widths before it knows the destination.
 It implements negation, addition, subtraction and multiplication on
 concrete operands of one radix. It also handles [unconstrained arithmetic](type-checker.md#inferring-one-operation).
-The sections on mixed literal ranges, concrete division and
-inverse describe agreed rules awaiting implementation.
+For inputs the checker cannot yet handle, see [mixed literal ranges](../proposals/numeric-folding.md)
+and [concrete division and inverse](../proposals/numeric-operators.md).
 
 ## Why the carry matters
 
 Suppose `a`, `b` and `result` are unsigned eight-bit integers.
 
 ```text
-result = (a + b) / 2
+result = (a + b) >> 1
 ```
 
 For `a = b = 200`, the sum is 400 and the answer is 200. Computing the
 sum in eight bits would give 144 and an answer of 72. Infer the sum
 bottom-up with nine bits, even though the destination needs only eight.
 
-The checker should infer a sufficient representation for each operation.
 The enclosing language supplies the destination at [root checking](type-checker.md#checking-a-root-in-the-sublanguage).
-A later optimization can work backward from observable outputs and prove
-which bits can safely be omitted.
+See [precision analysis](../proposals/numeric-lowering.md) for possible optimizations.
 
 ## Inferring a result
 
 A concrete numeric signature identifies a registered type. Its encoding
 fields describe the grid of representable values when available. An expression may produce only
-a subset of that range. Keep facts about possible values separate from
-type identity. The storage and traversal for range analysis are still open.
+a subset of that range. The checker uses the encoding range for concrete operands.
 
 For radix `r` and offset `o`, adjacent values differ by `r^o`. Start
 with the [representable endpoints](contextual-inference.md#numeric-compatibility-and-diagnostics)
-or tighter bounds when known. Choose the resolution, then a width and
+for each concrete operand. Choose the resolution, then a width and
 signedness that can represent both output endpoints. The examples below
 use binary encodings.
 
@@ -120,8 +117,7 @@ failure. The inferred width can exceed the evaluator's storage. Negating
 ### Choosing a type family
 
 On initial inference, use the ID of the **leftmost concrete numeric operand** to ask the host
-for a specialization supporting the inferred encoding. When mixed inputs are supported, both
-`1 + x` and `x + 1` will use the ID of `x`. The registry can distinguish families with
+for a specialization supporting the inferred encoding. The registry can distinguish families with
 identical encodings and select a signed counterpart for subtraction.
 For a checked operation, the [agreed ownership rules](type-checker.md#signature-ownership)
 retain the family through sorting. If a checked commutative operation
@@ -134,34 +130,6 @@ When all operands are unconstrained, retain their common unconstrained
 kind. Mixing unconstrained integers and reals requires an explicit cast.
 A runtime condition in `flag ? 1 : 2` leaves the result an unconstrained
 integer. It does not make the expression constant.
-
-## Constants and runtime ranges
-
-Mixing concrete and unconstrained operands in addition, subtraction and multiplication remains planned.
-The [numeric folding plan](../proposals/numeric-folding.md) covers both
-source literals and constants produced by partial arithmetic folds.
-In arithmetic, include the literal's mathematical value when computing
-the output range. Converting it to the peer's encoding first could lose
-data. For `uint<8> x`, these are sufficient results.
-
-| Expression | Range | Result |
-| --- | --- | --- |
-| `x + 0` | 0 to 255 | `uint<8>` |
-| `x + 1` | 1 to 256 | `uint<9>` |
-| `x + 1000` | 1000 to 1255 | `uint<11>` |
-| `x - 1` | −1 to 254 | `int<9>` |
-
-For a fixed-point operand, include the literal's required resolution.
-Adding `0.25` to a binary value with unit spacing requires at least two
-fractional bits. If no finite representation exists, as for decimal
-`0.1` in binary, require an explicit conversion unless the operation
-defines a rounding policy. Exact literal analysis awaits precision beyond
-the current `int64_t` and `double` payloads.
-
-For `x + (flag ? 1000 : 2000)`, the branch values bound the sum even
-though the choice is only known at runtime. If no finite bound can be
-established, require an explicit encoding before physical lowering.
-Keep a shared runtime computation intact across uses.
 
 ## Shifts
 
@@ -186,71 +154,9 @@ Constant and variable counts must agree. For `uint<8> x = 200` and `n = 1`:
 | `cast<uint<9>>(x << 1)` | 144 |
 
 **Widen before shifting** to retain the high bit. A later cast cannot
-recover it. Lowering may implement a constant shift by adjusting an
-offset only when the observable encoding, discarded bits and value are
-preserved. Constant folding must never change the shift's meaning.
+recover it.
 
-## Division and inverse
-
-Integer division produces an integer quotient. For fixed-point division,
-use the finer input resolution and bound the quotient over nonzero
-divisors. Apply the numeric conversion rounding policy where approximation
-is necessary. Integer remainder magnitude is less than the divisor's
-magnitude. Diagnose a known zero divisor. Verify runtime zero handling
-against circuit semantics before adopting instability as the result.
-
-### Fixed-point inverse
-
-Widen the result by one radix digit. Keep the input radix and signedness.
-Choose the finest output spacing that accommodates the largest reciprocal
-magnitude on both sides of zero. Floor inexact reciprocals to that grid.
-Every representable nonzero input then has a nonzero result.
-
-The input encoding determines the output grid. Flooring is part of
-`INVERSE` itself. Do not insert a separate `CAST` for this rounding.
-Folding, evaluation and rewriting must preserve the point where it occurs.
-For `fixed<8,-2> x = 3`, `inverse(x)` yields 10/32 in `fixed<9,-5>`,
-so `inverse(x) * 3` yields 30/32. Simplifying the product to 1 would
-discard the rounding step.
-
-| Input with width `w` and offset `o` | Output width | Output offset |
-| --- | --- | --- |
-| Unsigned, any radix | `w + 1` | `-w - o` |
-| Signed, binary | `w + 1` | `1 - w - o` |
-| Signed, radix 3 or greater | `w + 1` | `-w - o` |
-
-For example, `ufixed<8,-2>` becomes `ufixed<9,-6>`. The reciprocal of
-0.25 fits exactly at 4. The reciprocal of 63.75 rounds down to 1/64.
-
-**Why signed binary shifts the offset by one.** A signed binary input
-has spacing `2^o` and maximum magnitude `2^(w-1+o)`, attained at the
-negative endpoint. Its nonzero reciprocals therefore have magnitudes
-from `2^(1-w-o)` through `2^(-o)`. Use the lower bound as the output
-spacing. The upper bound then needs `2^(w-1)` steps. A signed output
-of width `w + 1` has step indices from `-2^w` through `2^w - 1`.
-One finer binary position would require positive index `2^w`, just
-outside that range. The same rule works for a one-bit signed input,
-whose only nonzero value is negative.
-
-For `fixed<8,-2>`, the result is `fixed<9,-5>` with spacing 1/32.
-
-| Input | Exact reciprocal | After flooring |
-| --- | --- | --- |
-| −32 | −1/32 | −1/32 |
-| −0.25 | −4 | −4 |
-| 0.25 | 4 | 4 |
-| 31.75 | 4/127 | 1/32 |
-
-**Other radices.** With spacing `r^(-w-o)`, the largest reciprocal
-requires `r^w` steps. Unsigned outputs have room for this. For signed
-radix complement with `r >= 3`, the positive limit
-`ceil(r^(w+1) / 2) - 1` also reaches that index. The negative side
-has at least as much room. Every input magnitude is less than
-`r^(w+o)`, so the reciprocal magnitude exceeds one output step.
-For example, `fixed<3,0,10>` becomes `fixed<4,-3,10>`. Using the
-binary offset adjustment here would round the reciprocal of 499 to zero.
-
-## Assignment, rewriting and lowering
+## Assignment conversions
 
 At assignment, `checkRoot` converts concrete numeric scalars of the same
 radix, including narrowing and conversion to unsigned. It issues [loss diagnostics](contextual-inference.md#numeric-compatibility-and-diagnostics)
@@ -261,16 +167,7 @@ matching or turn Boolean and wire values into numeric operands.
 
 Materialize each required runtime conversion as a cast at its use.
 
-### Narrowing a checked expression
-
-A rewrite may reduce an intermediate's width or precision if every
-reachable value remains exactly representable. No affected computation
-may require more width or precision than it did before the rewrite.
-Preserve [synchronization](concepts.md#what-a-rewrite-must-preserve),
-rounding behavior, resolved overloads and externally visible type identities.
-Keep the original [type family](#choosing-a-type-family) even when two
-families have identical encodings. A narrower specialization within that
-family can have a different registry ID.
+## Retaining a checked encoding
 
 For unsigned eight-bit `x`, `(((x + x) + x) + x)` initially needs eleven
 bits under nested inference. Cleanup and rechecking retain those eleven
@@ -278,26 +175,6 @@ bits. Fresh inference on the flat sum requires only ten. The largest sum is 1020
 which fits in ten bits. But shifting 1020 left by one gives 2040 in
 eleven bits and 1016 in ten. The shift observes the original width.
 
-Propagate the new signature through every affected consumer and live
-root. Consider each use of a shared result independently.
-
-| Original use | Required treatment after narrowing |
-| --- | --- |
-| `sum + y` | Infer the addition again and propagate any safe change. |
-| `sum << 1` | Widen the input losslessly to the original eleven bits before shifting. |
-| `cast<uint<16>>(sum) << 1` | Keep the existing widening cast. The shift still uses sixteen bits. |
-| `cast<uint<8>>(sum) << 1` | Keep the existing narrowing cast. It still discards the same high bits. |
-
-At an existing implicit or explicit cast, verify that the conversion
-remains equivalent and stop propagation there. Never insert a second
-cast before it. If equivalence cannot be established, decline the
-rewrite. Otherwise, where a consumer directly observes the old encoding,
-restore it with a lossless cast on that input alone. For `INVERSE`, this
-preserves the input grid that determines rounding inside the operator.
-
-These rules apply when an optimization deliberately narrows a result.
-Ordinary rechecking retains a sufficient encoding.
-
-The [numeric narrowing proposal](../proposals/numeric-lowering.md) separates
-lossless bottom-up narrowing from top-down analysis of which digits
-consumers observe during lowering.
+[The regression test](../tests/cache.cpp) checks the retained width
+without consulting a registry. The [narrowing proposal](../proposals/numeric-lowering.md)
+covers deliberate changes to intermediate encodings.

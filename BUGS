@@ -41,7 +41,7 @@ W04  arithmetic/value.cpp, wireOf for ARRAY and STRUCT
      Folding wire AND from V discards the previous completion state.
      With one V and one N the fold yields N even when completion was V.
      Arithmetic should read the prior aggregate validity. The simulator
-     should advance the Muller C-element. See docs/concepts.md for the
+     should advance the Muller C-element. See proposals/synchronization.md for the
      phase trace and controlling cases involving U and X.
 
 W05  arithmetic/value.cpp, Boolean && and ||
@@ -104,7 +104,8 @@ R02  arithmetic/rewrite.cpp, rewriteSimple()
      With x neutral, x * 0 is neutral but the minimized literal is valid.
      The same dependency loss affects x + (-x) and cancellation of a in
      (a * b) / a. Retain synchronization when removing data dependencies.
-     For integers, cast("int", isValid(x)) preserves the zero example.
+     At value level intOf(isValid(x)) preserves the integer example.
+     A graph CAST requires a resolved target before evaluation.
      Parallel::guard() still folds from V, exposing W01 for unknown x.
 
 R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
@@ -114,15 +115,34 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
      before cancellation. Exact arithmetic gives 1 in both groupings.
 
+R05  arithmetic/algorithm.cpp, tidy removing unary gates
+     Build WIRE_AND(x), WIRE_OR(x) or WIRE_XOR(x) with a single VAR
+     of type uint<8>. Check with a wire registry and evaluate with x = 7.
+     Each returns V with no reference. Run tidy, remap the root and
+     recheck. Each now returns integer 7 and a writable reference to x.
+     The REFLEXIVE shortcut forwards the operand, bypassing wireOf.
+     With BOOLEAN_AND, BOOLEAN_OR and BOOLEAN_XOR on a registered
+     Boolean variable holding true, type and payload survive but the
+     result also acquires the variable's writable reference.
+     See proposals/operator-properties.md for the identity question.
+
 Type inference and evaluation
 -----------------------------
 
 T13  arithmetic/operation.cpp, partial folds of checked arithmetic
-     With the same constants a and b and an unsigned eight-bit variable x,
+     With unsigned eight-bit constants a = b = 8 and a uint<8> variable x,
      check flat ADD(a,b,x), SUBTRACT(a,b,x) and MULTIPLY(a,b,x). Result
      widths are 10, 10 and 24. After tidy the first two operands become an
      unconstrained 16, 0 and 64 respectively. Rechecking rejects all three
      mixed operations in numericInputs. See proposals/numeric-folding.md.
+
+T14  arithmetic/check.cpp, rechecking a resolved intrinsic cast
+     Check cast("bool", x) for an integer variable. Substitute a variable
+     with a TERM signature for x and recheck with both declarations.
+     The checker returns BOOL without a diagnostic. A fresh cast of that
+     term reports "cast requires one data source". resolveCall returns
+     the cached target for an intrinsic cast before validating its source.
+     See proposals/registry.md for the boundary with constructor selection.
 
 Open questions and incomplete features
 ---------------------------------------

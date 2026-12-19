@@ -4,7 +4,7 @@ Arithmetic development tasks
 1. Add a first-class synchronization operator
 ---------------------------------------------
 
-Design agreed. Implementation pending. See docs/concepts.md for the
+Design agreed. Implementation pending. See proposals/synchronization.md for the
 synchronization contract and BUGS R02 for rewrites that lose dependencies.
 
     sync(data, dependency)
@@ -106,15 +106,26 @@ The section numbers group related work. Synchronization work in sections
 See 4.7 for evaluator refactoring. Keep these changes separate from
 semantic fixes and new operator support.
 
-Recommended order
-~~~~~~~~~~~~~~~~~
+4.1 Recommended order and regression checks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Guard partial numeric folds (4.2) and extend literal inference (4.3)
-   in the order described in proposals/numeric-folding.md.
-2. Test a complete assignment with a real host (4.5). Check cleanup and
-   declaration paths in parallel.
-3. Extend operator and aggregate coverage (4.3). Integrate specialization
-   and multiple outputs (4.4). Run the checks in 4.6.
+1. Fix intrinsic cast rechecking (T14), then unary cleanup (R05).
+2. Guard partial folds (T13) and extend literal inference in the order
+   described in proposals/numeric-folding.md. Resolve truthiness (4.3).
+3. Verify a complete host assignment (4.5). Extend operator coverage,
+   integrate specialization and tuple results, then run the checks in 4.6.
+
+[ ] T14. Validate the current source even with a retained cast target.
+    Compare fresh and substituted graphs for valid scalars, terms, arrays
+    and user types. Cover explicit and inserted casts. Decide when a
+    changed source requires fresh constructor lookup (proposals/registry.md).
+[ ] R05. Review unary identity in proposals/operator-properties.md.
+    Check unary wire and Boolean gates, including nested writable
+    selections. Compare signatures, references and V/N/U/X before and
+    after cleanup and rechecking. Preserve rule capture behavior.
+[ ] Add a documentation test target. Compile and run standalone C++
+    examples in README.md and docs/ against the rebuilt library with
+    assertions enabled. Report the source location of each failure.
 
 4.2 Expression inference and conversions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -126,7 +137,7 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
     families, encodings and runtime behavior after repeated cleanup.
 [ ] Implement optional bottom-up narrowing separately from tidy. Propagate
     safe narrowing through all consumers and live roots.
-    Follow "Narrowing a checked expression" in docs/numeric-inference.md.
+    Follow "Narrowing a checked expression" in proposals/numeric-lowering.md.
     Test the eleven-bit nested sum and ten-bit flat sum. After narrowing,
     compare producer IDs and encodings with fresh inference in the same family.
 [ ] Restore the original encoding only at uses that need it. Test one
@@ -144,19 +155,21 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 4.3 Intrinsic operators and aggregates
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-[ ] Specify truthiness and implement its signature rule.
+[ ] Decide the truthiness domain (proposals/guards.md) and implement inference.
 [ ] Infer addition with known integer literals before binding. Test x + 1000,
     W + 1 and both operand orders with the same concrete family.
 [ ] Extend literal inference to subtraction and multiplication. Exercise
     ordered subtraction and the dependent default W * 2.
 [ ] Extend mixed arithmetic to real literals under the precision rules
-    in docs/numeric-inference.md.
+    in proposals/numeric-folding.md.
 [ ] Decide how to represent runtime bounds separately from Signature.
     Test x + (flag ? 1000 : 2000).
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
-[ ] Implement division and remainder. Verify runtime zero-divisor behavior.
-[ ] Implement widened fixed-point inverse per docs/numeric-inference.md.
+[ ] Implement concrete division and remainder inference and encoded
+    evaluation. Verify runtime zero-divisor behavior. Keep the existing
+    unconstrained cases covered. See proposals/numeric-operators.md.
+[ ] Implement widened fixed-point inverse per proposals/numeric-operators.md.
     Check both signs at the smallest nonzero magnitude and both range
     endpoints. Cover one-bit signed binary and odd and decimal radices.
     Compare folding and runtime rounding, including negative fractions.
@@ -167,9 +180,8 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 4.4 Templates and call resolution
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See docs/types.md for the host binding model, HierarchicalRegistry in
-tests/template.cpp for a working example and proposals/registry.md for
-the remaining host interface extensions.
+See proposals/registry.md for production binding and registry extensions.
+HierarchicalRegistry in tests/template.cpp demonstrates nested bindings.
 
 [ ] Implement host parameter binding. Check arity and types, bind UIDs,
     evaluate dependent defaults in order and diagnose missing or circular

@@ -70,9 +70,7 @@ can accept both `1` and `2.0` as elements.
 
 `fixed` and `ufixed` are registered concrete types with width, offset
 (default 0) and radix (default 2). Their signatures use `REAL` and a registry ID.
-There is no unconstrained fixed-point kind. Floating point is not a
-built-in type. An integer literal cannot bind implicitly to a future
-floating-point target.
+There is no unconstrained fixed-point kind. There is no built-in floating-point type.
 
 Explicit numeric casts suppress precision and overflow warnings.
 For implicit binding of data and template parameters, warn when the constant

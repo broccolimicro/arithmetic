@@ -24,9 +24,9 @@ int main() {
     writes.svIntersect(1, current.get(0));
 
     State next = localAssign(current, writes, true);
-    assert(areSame(next.get(0), Value::intOf(7)));
-    assert(areSame(next.get(1), Value::intOf(2)));
-    assert(areSame(current.get(0), Value::intOf(2)));
+    assert(sameData(next.get(0), Value::intOf(7)));
+    assert(sameData(next.get(1), Value::intOf(2)));
+    assert(sameData(current.get(0), Value::intOf(2)));
 }
 ```
 
@@ -97,7 +97,7 @@ int main() {
     writes.set(middle, Value::intOf(99), true);
     assert(writes.get(0).isUnknown());
     State next = localAssign(current, writes, true);
-    assert(areSame(next.get(0), Value::arrOf({10, 99, 30})));
+    assert(sameData(next.get(0), Value::arrOf({10, 99, 30})));
 }
 ```
 
@@ -224,8 +224,8 @@ int main() {
     Region results = localAssign(current, choices, true);
 
     assert(results.states.size() == 2);
-    assert(areSame(results[0].get(0), Value::intOf(3)));
-    assert(areSame(results[1].get(0), Value::intOf(9)));
+    assert(sameData(results[0].get(0), Value::intOf(3)));
+    assert(sameData(results[1].get(0), Value::intOf(9)));
     assert(vacuousAssign(current, choices, true));
 }
 ```

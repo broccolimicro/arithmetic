@@ -1,11 +1,15 @@
 # Open proposals
 
-Start with the [guides](../docs/README.md) for current behavior and agreed
-semantics. These proposals explore how to close the remaining gaps.
+Start with the [guides](../docs/README.md) for implemented behavior and its
+physical motivation. These proposals contain agreed designs awaiting
+implementation and open questions. An agreed rule stays here until its
+implementation is verified.
 [TODO](../TODO) tracks the work and [BUGS](../BUGS) records observed failures.
 
 | Question | Proposal |
 | --- | --- |
+| How should concrete division and inverse round? | [Numeric operators](numeric-operators.md) |
+| Which predicates and transfers can fire? | [Guards](guards.md) |
 | When may cleanup and matching reorder or regroup operands? | [Operator properties](operator-properties.md) |
 | How can folding and simulation share operator behavior? | [Evaluation](evaluation.md) |
 | When can cleanup replace typed arithmetic inputs with a literal? | [Numeric constant folding](numeric-folding.md) |

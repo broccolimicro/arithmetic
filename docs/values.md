@@ -97,7 +97,9 @@ int main() {
 
 `Value::intOf(3)` constructs an integer from a C++ number.
 `arithmetic::intOf(v)` converts an existing `Value`. The free functions
-also back `cast` for the names `wire`, `bool`, `int`, and `real`.
+also back the value overload `cast(string, Value)` for the names `wire`,
+`bool`, `int`, and `real`. An [expression cast](type-checker.md#casts)
+requires a resolved target before evaluation.
 
 | Valid input | `wireOf` | `boolOf` | `intOf` | `realOf` |
 | --- | --- | --- | --- | --- |
@@ -140,7 +142,7 @@ and N, leaving U and X unchanged. Read each table by row and column.
 Currently V AND U gives V, while the Boolean reference gives U. This matters for aggregates because
 `wireOf` combines their element wires using AND, starting with V.
 This implementation has no memory of the previous output. See
-[Aggregate completion](concepts.md#aggregate-completion) for the intended
+[Aggregate completion](../proposals/synchronization.md#aggregate-completion) for the intended
 Muller C-element behavior.
 
 Boolean operators first call `boolOf`. Boolean NOT (`!`) flips the data
@@ -179,7 +181,9 @@ Choose the comparison that matches the question.
   can compare unequal to `0.3`. See [equality inference](types.md#infer-equality-and-inequality).
 - `areSame(a, b)` returns a C++ **bool**. It compares valid scalar data,
   label names, or type and term identities. It distinguishes bound and
-  unbound constants and compares complete signatures, including bounds. It compares valid arrays and
+  unbound constants. [Signature identity](types.md#compare-signatures)
+  includes kind, ID and bounds. Encoding fields are checked separately.
+  It compares valid arrays and
   structures recursively by kind, length, and contents. Named structures
   must also have the same resolved type ID. Anonymous structures always
   compare unequal. Nonvalid scalars with the same state can match across kinds.

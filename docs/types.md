@@ -181,9 +181,9 @@ see the contextual inference guide.
 
 ## Identity and resolution
 
-This section describes the **intended compiler contract**. The current
-implementation only partially enforces it. The examples and API notes
-below describe what callers can do today.
+The host assigns IDs. Arithmetic uses those IDs for compile-time identity
+and checks for unresolved identifiers during comparison. Runtime state
+comparisons use [data equality](values.md) and ignore signatures.
 
 ### Types and terms
 
@@ -540,7 +540,7 @@ The graph checker routes explicit conversions involving user-defined
 types through the [target constructor](call-resolution.md) before
 considering intrinsic rules. This includes conversions to wire.
 Use `isValid` to read data validity without invoking a constructor.
-See [cast implementation status](type-checker.md#casts-today-and-planned-work).
+See [cast implementation status](type-checker.md#casts).
 
 ### Infer a ternary result
 
@@ -633,8 +633,8 @@ Construction prepends the number of payload elements to the declared
 bounds. A mismatch produces a compiler error. An unresolved signature
 indicates an internal failure. Both return an empty signature.
 An array of length zero still has a resolved signature and retains its
-element type. The synchronization wire for an empty payload belongs to
-physical lowering. Type inference preserves all dimensions.
+element type. Type inference preserves all dimensions. See the
+[physical lowering proposal](../proposals/numeric-lowering.md#physical-lowering).
 
 In an expression, the first operand must resolve to a type identifier.
 A variable of the same type cannot serve as the declaration. The checker
@@ -783,22 +783,9 @@ declaration and remains in the graph. For example, with `W = 8`, checking
 `x + (W * 2)` with a typed multiplier leaves `x + 16`. The folded constant keeps the inferred
 encoding of the product. Only explicit compile-time bindings can be folded.
 
-The host specializes one declaration at a time. Consider
-`Buffer<W, D = W * 2, initial: fixed<W> = 0>` with a member
-`fixed<W> data[D]`. For `Buffer<8>` the host:
-
-1. Checks the supplied width against its declaration and binds 8 to W's UID.
-2. Checks and evaluates the omitted depth's default using that binding,
-   then binds 16 to D's UID.
-3. Requests `fixed<8>` from the registry, binds the default 0 to that
-   concrete signature and records the typed value for `initial`.
-4. Evaluates the members with the completed bindings. The member `data`
-   has the ID of `fixed<8>` and bounds `{16}`.
-
-Each nested lookup receives evaluated arguments. The host binds them to
-the nested declaration's own UIDs. It can reuse an existing specialization
-or register the completed result under a stable ID. The original template
-remains available for other bindings.
+The library evaluates declarations with supplied bindings.
+[Production host binding](../proposals/registry.md#bind-template-parameters)
+remains open. The following example uses a test registry.
 
 The [HierarchicalRegistry test](../tests/template.cpp) uses a smaller
 `Buffer<W, D = W * 2>` inside `Device<N>`. UID 1 holds `N` in the outer

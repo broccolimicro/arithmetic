@@ -63,6 +63,14 @@ ordered by UID. Structured operations skip constant folding in this pass.
 For other operators, cleanup folds a leading run of constants from left
 to right. Folding a later pair independently requires associativity.
 
+When a literal replaces a whole checked operation, it inherits that
+operation's signature. A partial arithmetic fold may produce an exact
+unconstrained literal if the surviving operation retains its family and
+sufficient encoding and rechecking preserves behavior. Cleanup must also
+preserve type errors in unchecked inputs. Current limitations T12 and T13
+in [BUGS](../BUGS) affect both pass orders. See the [numeric folding
+plan](../proposals/numeric-folding.md) for examples and verification.
+
 Cleanup leaves mixed unconstrained integer and real operands for the
 checker. For example, `1 + 2.5` stays intact in a template argument,
 while `1.0 + 2.5` folds to `3.5`. The decision uses signatures because

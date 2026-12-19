@@ -109,9 +109,11 @@ semantic fixes and new operator support.
 Recommended order
 ~~~~~~~~~~~~~~~~~
 
-1. Test a complete assignment with a real host (4.5). Check cleanup and
+1. Protect numeric folds (4.2) and extend literal inference (4.3) in
+   the order described in proposals/numeric-folding.md.
+2. Test a complete assignment with a real host (4.5). Check cleanup and
    declaration paths in parallel.
-2. Extend operator and aggregate coverage (4.3). Integrate specialization
+3. Extend operator and aggregate coverage (4.3). Integrate specialization
    and multiple outputs (4.4). Run the checks in 4.6.
 
 4.2 Expression inference and conversions
@@ -119,6 +121,11 @@ Recommended order
 
 See "Signature ownership" in docs/type-checker.md for the agreed design.
 
+[ ] Cover whole checked folds and defer unchecked numeric folds that lose
+    type information or hide diagnostics (T12). Compare both pass orders.
+[ ] Guard partial numeric folds until each operator supports rechecking
+    the exact unconstrained literal (T13). Verify all roots, retained
+    families, encodings and runtime behavior after repeated cleanup.
 [ ] Implement optional bottom-up narrowing separately from tidy. Propagate
     safe narrowing through all consumers and live roots.
     Follow "Narrowing a checked expression" in docs/numeric-inference.md.
@@ -140,11 +147,14 @@ See "Signature ownership" in docs/type-checker.md for the agreed design.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 [ ] Specify truthiness and implement its signature rule.
-[ ] Support mixed concrete and unconstrained addition, subtraction and
-    multiplication. Pass the leftmost concrete operand's ID to
-    resolveNumeric in 1 + x and x + 1.
-[ ] Infer literal ranges before binding. Decide how to represent runtime
-    bounds separately from Signature. Test x + 1000 and x + (flag ? 1000 : 2000).
+[ ] Infer addition with known integer literals before binding. Test x + 1000,
+    W + 1 and both operand orders with the same concrete family.
+[ ] Extend literal inference to subtraction and multiplication. Exercise
+    ordered subtraction and the dependent default W * 2.
+[ ] Extend mixed arithmetic to real literals under the precision rules
+    in docs/numeric-inference.md.
+[ ] Decide how to represent runtime bounds separately from Signature.
+    Test x + (flag ? 1000 : 2000).
 [ ] Revisit shifts for nonbinary encodings and consider reversing the
     direction for negative counts.
 [ ] Implement division and remainder. Verify runtime zero-divisor behavior.

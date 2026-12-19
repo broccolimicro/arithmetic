@@ -117,6 +117,21 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
 Type inference and evaluation
 -----------------------------
 
+T12  arithmetic/operation.cpp, Operation::tidy before checking
+     Give two integer constants with value 8 the same unsigned eight-bit
+     signature. Checking their sum directly produces a concrete nine-bit
+     16. Running tidy first produces an unconstrained 16. Replacing the
+     second operand with the real literal 1.5 also hides the type error.
+     A whole sum with an existing checked signature retains it during
+     graph cleanup. See proposals/numeric-folding.md.
+
+T13  arithmetic/operation.cpp, partial folds of checked arithmetic
+     With the same constants a and b and an unsigned eight-bit variable x,
+     check flat ADD(a,b,x), SUBTRACT(a,b,x) and MULTIPLY(a,b,x). Result
+     widths are 10, 10 and 24. After tidy the first two operands become an
+     unconstrained 16, 0 and 64 respectively. Rechecking rejects all three
+     mixed operations in numericInputs. See proposals/numeric-folding.md.
+
 Open questions and incomplete features
 ---------------------------------------
 

@@ -227,6 +227,130 @@ TEST_F(BooleanTyping, TidyStillFoldsBooleanLiteralsAndWireValidity) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(BooleanTyping, BooleanGateFoldingMatchesRuntimeAcrossAllStates) {
+	Signature flag(Signature::BOOL, boolId), wire(Signature::WIRE, wireId);
+	Value f = Value::boolOf(false), t = Value::boolOf(true);
+	Value n = Value::gnd(Value::BOOL), u = Value::U(Value::BOOL), x = Value::X(Value::BOOL);
+	vector<Value> inputs = {f, t, n, u, x};
+	vector<Value> inverted = {t, f, n, u, x};
+	vector<Value> valid = {Value::vdd(), Value::vdd(), Value::gnd(), Value::U(), Value::X()};
+	vector<Value> truth = {Value::gnd(), Value::vdd(), Value::gnd(), Value::U(), Value::X()};
+	vector<Signature> expected = {flag, flag, flag, flag, wire, wire, wire};
+
+	for (size_t i = 0; i < inputs.size(); ++i) {
+		for (size_t j = 0; j < inputs.size(); ++j) {
+			SCOPED_TRACE(testing::Message() << "Boolean pair " << i << ", " << j);
+			SimpleOperationSet ops;
+			auto gates = [&](Operand a, Operand b) {
+				Operand sum = ops.pushExpr(Operation(Operation::BOOLEAN_XOR, {a, b}));
+				return vector<Operand>{
+					ops.pushExpr(Operation(Operation::BOOLEAN_AND, {a, b})),
+					ops.pushExpr(Operation(Operation::BOOLEAN_OR, {a, b})),
+					sum, ops.pushExpr(Operation(Operation::BOOLEAN_NOT, {a})),
+					ops.pushExpr(Operation(Operation::VALIDITY, {a})),
+					ops.pushExpr(Operation(Operation::TRUTHINESS, {a})),
+					ops.pushExpr(Operation(Operation::VALIDITY, {sum}))};
+			};
+			Value a = inputs[i], b = inputs[j];
+			a.signature = b.signature = flag;
+			auto folded = gates(a, b);
+			auto runtime = gates(Operand::varOf(0), Operand::varOf(1));
+			ASSERT_TRUE(checkTypes(ops, runtime, {flag, flag}, *this) == expected);
+			ASSERT_TRUE(checkTypes(ops, folded, {flag, flag}, *this) == expected);
+			State state(0, inputs[i]);
+			state.push_back(inputs[j]);
+			auto results = evaluate(ops, runtime, state);
+			ASSERT_EQ(results.size(), expected.size());
+			for (size_t k = 0; k < results.size(); ++k) {
+				SCOPED_TRACE(k);
+				ASSERT_TRUE(folded[k].isConst());
+				EXPECT_TRUE(folded[k].signature() == expected[k]);
+				EXPECT_TRUE(results[k].val.signature == expected[k]);
+				EXPECT_TRUE(areSame(folded[k].cnst, results[k].val));
+				EXPECT_TRUE(results[k].ref.isUndef());
+			}
+			// W05 leaves early output open for controlling Boolean inputs.
+			if (i < 2 and j < 2) {
+				EXPECT_TRUE(sameData(results[0].val, Value::boolOf(i and j)));
+				EXPECT_TRUE(sameData(results[1].val, Value::boolOf(i or j)));
+				EXPECT_TRUE(sameData(results[2].val, Value::boolOf(i != j)));
+			}
+			EXPECT_TRUE(sameData(results[3].val, inverted[i]));
+			EXPECT_TRUE(sameData(results[4].val, valid[i]));
+			EXPECT_TRUE(sameData(results[5].val, truth[i]));
+			EXPECT_EQ(results[6].val.state, results[2].val.state);
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, WireGateFoldingMatchesRuntimeAcrossAllStates) {
+	Signature wire(Signature::WIRE, wireId);
+	Value v = Value::vdd(), n = Value::gnd(), u = Value::U(), x = Value::X();
+	vector<Value> inputs = {v, n, u, x};
+	vector<Value> inverted = {n, v, u, x};
+	// W01 leaves controlling inputs paired with X open. Check parity there.
+	Value conjunction[4][4] = {{v, n, u, x}, {n, n, n, {}}, {u, n, u, x}, {x, {}, x, x}};
+	Value disjunction[4][4] = {{v, v, v, {}}, {v, n, u, x}, {v, u, u, x}, {{}, x, x, x}};
+	Value parity[4][4] = {{n, v, u, x}, {v, n, u, x}, {u, u, u, x}, {x, x, x, x}};
+	vector<Signature> expected(5, wire);
+
+	for (size_t i = 0; i < inputs.size(); ++i) {
+		for (size_t j = 0; j < inputs.size(); ++j) {
+			SCOPED_TRACE(testing::Message() << "wire pair " << i << ", " << j);
+			SimpleOperationSet ops;
+			auto gates = [&](Operand a, Operand b) {
+				return vector<Operand>{
+					ops.pushExpr(Operation(Operation::WIRE_AND, {a, b})),
+					ops.pushExpr(Operation(Operation::WIRE_OR, {a, b})),
+					ops.pushExpr(Operation(Operation::WIRE_XOR, {a, b})),
+					ops.pushExpr(Operation(Operation::WIRE_NOT, {a})),
+					ops.pushExpr(Operation(Operation::TRUTHINESS, {a}))};
+			};
+			Value a = inputs[i], b = inputs[j];
+			a.signature = b.signature = wire;
+			auto folded = gates(a, b);
+			auto runtime = gates(Operand::varOf(0), Operand::varOf(1));
+			ASSERT_TRUE(checkTypes(ops, runtime, {wire, wire}, *this) == expected);
+			ASSERT_TRUE(checkTypes(ops, folded, {wire, wire}, *this) == expected);
+			State state(0, inputs[i]);
+			state.push_back(inputs[j]);
+			auto results = evaluate(ops, runtime, state);
+			vector<Value> values = {conjunction[i][j], disjunction[i][j], parity[i][j], inverted[i], inputs[i]};
+			ASSERT_EQ(results.size(), values.size());
+			for (size_t k = 0; k < results.size(); ++k) {
+				SCOPED_TRACE(k);
+				ASSERT_TRUE(folded[k].isConst());
+				EXPECT_TRUE(folded[k].signature() == wire);
+				EXPECT_TRUE(results[k].val.signature == wire);
+				EXPECT_TRUE(areSame(folded[k].cnst, results[k].val));
+				EXPECT_TRUE(results[k].ref.isUndef());
+				if (not values[k].isUndef()) {
+					EXPECT_TRUE(sameData(results[k].val, values[k]));
+				}
+			}
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(BooleanTyping, BooleanGatesRejectWireInputsBeforeFoldingOrExecution) {
+	Signature flag(Signature::BOOL, boolId), wire(Signature::WIRE, wireId);
+	for (int gate : {Operation::BOOLEAN_AND, Operation::BOOLEAN_OR, Operation::BOOLEAN_XOR}) {
+		SCOPED_TRACE(gate);
+		SimpleOperationSet ops;
+		vector<Operand> roots = {
+			ops.pushExpr(Operation(gate, {Value::boolOf(false), Value::vdd()})),
+			ops.pushExpr(Operation(gate, {Operand::varOf(0), Operand::varOf(1)}))};
+		for (auto root : roots) {
+			vector<Operand> single = {root};
+			auto result = checkTypes(ops, single, {flag, wire}, *this);
+			ASSERT_EQ(result.size(), 1u);
+			expectFailure(result.front(), true);
+		}
+	}
+}
+
 TEST_F(BooleanTyping, TraversesBooleanGatesWithMixedAndConstantInputs) {
 	SimpleOperationSet ops;
 	Operand literal = Operand::boolOf(true);

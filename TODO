@@ -148,10 +148,6 @@ implementation notes under "Signature ownership" in docs/type-checker.md.
 [ ] Implement concrete division and remainder inference and encoded
     evaluation. Verify runtime zero-divisor behavior. Keep the existing
     unconstrained cases covered. See proposals/numeric-operators.md.
-[ ] Implement fixed-point inverse rounding in both evaluators per proposals/numeric-operators.md.
-    Check both signs at the smallest nonzero magnitude and both range
-    endpoints. Cover one-bit signed binary and odd and decimal radices.
-    Compare folding and runtime rounding, including negative fractions.
 [ ] Define scalar bit selection separately from array indexing and slicing.
 [ ] Migrate the multi-output Bundle grouping in ../flow/flow/synthesize.cpp.
     Operation::ARRAY now requires an explicit element type. See SEMANTICS.

@@ -53,9 +53,10 @@ result in the expression vector at its operation index. The static
 value-only entry points use the signatures supplied by their caller.
 
 Both evaluators use the left operand’s width, offset and signedness for
-[bitwise shifts](numeric-inference.md#shifts). The checker supports
+[bitwise shifts](numeric-inference.md#shifts). Both floor a [fixed-point inverse](numeric-inference.md#fixed-point-inverse)
+on the grid derived from its input. The checker supports
 division and remainder on [unconstrained inputs](type-checker.md#inferring-one-operation).
-See [encoded division and inverse](../proposals/numeric-operators.md)
+See [encoded division and remainder](../proposals/numeric-operators.md)
 for the remaining work.
 
 Checked casts already carry their target explicitly. Ordinary

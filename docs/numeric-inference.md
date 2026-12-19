@@ -13,8 +13,72 @@ in the input family, preserving radix and signedness. The offset is
 `1 - w - o` for signed binary and `-w - o` otherwise. For example,
 signed binary `fixed<8,-2>` yields `fixed<9,-5>`.
 
-Only the result encoding is inferred. Folding and runtime evaluation
-still compute a floating-point reciprocal without [flooring it to the grid](../proposals/numeric-operators.md#fixed-point-inverse).
+Folding and runtime evaluation both use `inv(Value)`. For an input
+of `k` steps with offset `i` and output offset `o`, the result in output
+steps is `floor(radix^(-i-o) / k)`. Recovering the integer step count
+before division avoids flooring an exact decimal reciprocal one step
+too low. The calculation still uses host floating-point precision.
+
+The input encoding determines the output grid. Flooring is part of
+`INVERSE` itself. Do not insert a separate `CAST` for this rounding.
+Folding, evaluation and rewriting must preserve the point where it occurs.
+For `fixed<8,-2> x = 3`, `inverse(x)` yields 10/32 in `fixed<9,-5>`,
+so `inverse(x) * 3` yields 30/32. Simplifying the product to 1 would
+discard the rounding step.
+
+| Input with width `w` and offset `o` | Output width | Output offset |
+| --- | --- | --- |
+| Unsigned, any radix | `w + 1` | `-w - o` |
+| Signed, binary | `w + 1` | `1 - w - o` |
+| Signed, radix 3 or greater | `w + 1` | `-w - o` |
+
+For example, `ufixed<8,-2>` becomes `ufixed<9,-6>`. The reciprocal of
+0.25 fits exactly at 4. The reciprocal of 63.75 rounds down to 1/64.
+
+**Why signed binary shifts the offset by one.** A signed binary input
+has spacing `2^o` and maximum magnitude `2^(w-1+o)`, attained at the
+negative endpoint. Its nonzero reciprocals therefore have magnitudes
+from `2^(1-w-o)` through `2^(-o)`. Use the lower bound as the output
+spacing. The upper bound then needs `2^(w-1)` steps. A signed output
+of width `w + 1` has step indices from `-2^w` through `2^w - 1`.
+One finer binary position would require positive index `2^w`, just
+outside that range. The same rule works for a one-bit signed input,
+whose only nonzero value is negative.
+
+For `fixed<8,-2>`, the result is `fixed<9,-5>` with spacing 1/32.
+
+| Input | Exact reciprocal | After flooring |
+| --- | --- | --- |
+| −32 | −1/32 | −1/32 |
+| −0.25 | −4 | −4 |
+| 0.25 | 4 | 4 |
+| 31.75 | 4/127 | 1/32 |
+
+**Other radices.** With spacing `r^(-w-o)`, the largest reciprocal
+requires `r^w` steps. Unsigned outputs have room for this. For signed
+radix complement with `r >= 3`, the positive limit
+`ceil(r^(w+1) / 2) - 1` also reaches that index. The negative side
+has at least as much room. Every input magnitude is less than
+`r^(w+o)`, so the reciprocal magnitude exceeds one output step.
+For example, `fixed<3,0,10>` becomes `fixed<4,-3,10>`. Using the
+binary offset adjustment here would round the reciprocal of 499 to zero.
+
+### Zero input
+
+The checker rejects a known zero. At runtime, zero produces the maximum
+of the reflected encoding. For signed binary `fixed<8,-2>`, this is
+255/32. The largest positive reciprocal from a nonzero input is 4.
+
+In output steps, the maximum is strictly above every positive reciprocal.
+
+| Input | Largest positive reciprocal in steps | Maximum output index |
+| --- | --- | --- |
+| Unsigned | `r^w` | `r^(w+1) - 1` |
+| Signed binary, width at least two | `2^(w-1)` | `2^w - 1` |
+| Signed, radix at least three | `r^w` | `ceil(r^(w+1) / 2) - 1` |
+
+A one-bit signed binary input has no positive value. Its only nonzero
+input produces a negative reciprocal, leaving the positive maximum free.
 
 ## Why the carry matters
 

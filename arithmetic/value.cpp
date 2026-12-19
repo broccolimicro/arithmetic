@@ -1,6 +1,7 @@
 #include "value.h"
 
 #include "expression.h"
+#include "numeric.h"
 
 #include <common/message.h>
 #include <algorithm>
@@ -889,11 +890,43 @@ Value operator-(Value v) {
 
 // Inverse
 Value inv(Value v) {
-	v = realOf(v);
-	if (v.isValid()) {
-		v.rval = 1.0/v.rval;
+	const Signature &input = v.signature;
+	if (not v.isValid() or input.kind != Signature::REAL or not input.isConcrete()
+			or not input.hasNumericEncoding() or (v.type != Value::REAL and v.type != Value::INT)) {
+		v = realOf(v);
+		if (v.isValid()) {
+			v.rval = 1.0/v.rval;
+		}
+		return v;
 	}
-	return v;
+
+	long double number = v.type == Value::INT ? (long double)v.ival : v.rval;
+	if (not std::isfinite(number)) {
+		return Value::realOf(1.0/number);
+	}
+	Signature output = inv(input);
+	if (output.empty()) {
+		return Value::X(Value::REAL);
+	}
+
+	// For x = index * r^i, the reciprocal in output steps is r^(-i-o) / index.
+	// Recover the integer index first so decimal inputs such as 0.1 stay exact.
+	long double radix = input.radix;
+	long double spacing = std::pow(radix, output.offset);
+	if (number == 0) {
+		// Combine exponents before scaling so a wide fractional grid can have a finite maximum.
+		long double span = std::pow(radix, (long double)output.width + output.offset);
+		long double limit = output.isSigned ? span / 2 : span;
+		return Value::realOf(limit - (output.isSigned and output.radix % 2 ? spacing / 2 : spacing));
+	}
+	long double index = std::round(number / std::pow(radix, input.offset));
+	long double scale = std::pow(radix, -(long double)input.offset - output.offset);
+	if (index != 0 and std::isfinite(index) and std::isfinite(scale)) {
+		return Value::realOf(std::floor(scale / index) * spacing);
+	}
+	// Very wide encodings can overflow the step counts even for small values.
+	long double units = (1 / number) / spacing;
+	return Value::realOf(std::isfinite(units) ? std::floor(units) * spacing : 1 / number);
 }
 
 // Boolean OR

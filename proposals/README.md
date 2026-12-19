@@ -10,7 +10,7 @@ The [six review sections](questions.md) give context for accepted decisions.
 
 | Question | Proposal |
 | --- | --- |
-| How should concrete division and inverse round? | [Numeric operators](numeric-operators.md) |
+| How should concrete division and remainder work? | [Numeric operators](numeric-operators.md) |
 | Which predicates and transfers can fire? | [Guards](guards.md) |
 | When may cleanup and matching reorder or regroup operands? | [Operator properties](operator-properties.md) |
 | How can folding and simulation share operator behavior? | [Evaluation](evaluation.md) |

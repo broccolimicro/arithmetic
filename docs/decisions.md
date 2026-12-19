@@ -432,12 +432,13 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 ### Fixed-point inverse
 
 - The input encoding alone determines the reciprocal grid.
+- A runtime zero input to fixed-point `INVERSE` produces the maximum value of the reflected output encoding.
 - Preserve the input radix and signedness.
 - Increase the width by one radix digit.
 - For signed binary inputs use output offset `1 − width − offset`.
 - For all other fixed-point inputs use output offset `−width − offset`.
-- **Pending** Floor an inexact reciprocal inside `INVERSE` without inserting a cast.
-- **Pending** Every representable nonzero input must yield a nonzero reciprocal.
+- Floor an inexact reciprocal inside `INVERSE` without inserting a cast.
+- Every representable nonzero input must yield a nonzero reciprocal.
 - **Pending** Rewrites must preserve the reciprocal's rounding point.
 
 ### Bitwise shifts
@@ -453,7 +454,7 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - A known negative count is a compiler error.
 - A negative runtime count produces X.
 
-See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [ranges](../proposals/numeric-folding.md) and [division and inverse](../proposals/numeric-operators.md).
+See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [ranges](../proposals/numeric-folding.md) and [division and remainder](../proposals/numeric-operators.md).
 
 ## Writable references
 

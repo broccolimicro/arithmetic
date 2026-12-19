@@ -742,6 +742,57 @@ TEST_F(ArithmeticRegistry, InverseReflectsFixedPointGrid) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticRegistry, InverseFloorsOnTheInputDerivedGrid) {
+	auto check = [&](Signature input, Value x, double expected) {
+		x.signature = input;
+		SimpleOperationSet ops;
+		vector<Operand> roots = {ops.pushExpr(Operation(Operation::INVERSE, {x})),
+			ops.pushExpr(Operation(Operation::INVERSE, {Operand::varOf(0)}))};
+		auto results = checkTypes(ops, roots, {input}, *this);
+		ASSERT_TRUE(roots[0].isConst());
+		ASSERT_TRUE(roots[1].isExpr());
+		Value runtime = evaluate(ops, roots[1], State(0, x)).val;
+		for (const Value &result : {roots[0].cnst, runtime}) {
+			ASSERT_TRUE(result.signature == results[0]);
+			ASSERT_TRUE(result.type == Value::REAL and result.isValid());
+			EXPECT_DOUBLE_EQ(result.rval, expected);
+		}
+	};
+	Signature binary = numeric(Signature::REAL, 8, -2, 2, true, 17);
+	check(binary, Value::intOf(3), 10.0/32);
+	check(binary, Value::realOf(-3), -11.0/32);
+	check(binary, Value::realOf(-32), -1.0/32);
+	check(binary, Value::realOf(31.75), 1.0/32);
+	check(binary, Value::realOf(-0.25), -4);
+	check(binary, Value::realOf(0.25), 4);
+	check(numeric(Signature::REAL, 1, 0, 2, true, 18), Value::intOf(-1), -1);
+	check(numeric(Signature::REAL, 8, -2, 2, false, 19), Value::realOf(63.75), 1.0/64);
+	check(numeric(Signature::REAL, 3, 0, 10, true, 20), Value::intOf(499), 0.002);
+	check(numeric(Signature::REAL, 3, -1, 10, true, 21), Value::realOf(0.1), 10);
+	check(numeric(Signature::REAL, 2, 0, 3, true, 22), Value::intOf(-4), -3.0/9);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, InverseRuntimeZeroReturnsOutputMaximum) {
+	auto check = [&](Signature input, double maximum) {
+		Expression expr = inv(Expression::varOf(0));
+		Signature output = checkTypes(expr, {input}, *this);
+		ASSERT_TRUE(output.isConcrete());
+		for (Value zero : {Value::intOf(0), Value::realOf(-0.0)}) {
+			Value result = evaluate(expr, expr.top, State(0, zero)).val;
+			ASSERT_TRUE(result.signature == output);
+			ASSERT_TRUE(result.isValid() and result.type == Value::REAL);
+			EXPECT_DOUBLE_EQ(result.rval, maximum);
+		}
+	};
+	check(numeric(Signature::REAL, 8, -2, 2, true, 17), 255.0/32);
+	check(numeric(Signature::REAL, 8, -2, 2, false, 18), 511.0/64);
+	check(numeric(Signature::REAL, 1, 0, 2, true, 19), 1);
+	check(numeric(Signature::REAL, 1, 0, 3, true, 20), 4.0/3);
+	check(numeric(Signature::REAL, 3, 0, 10, true, 21), 4.999);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, InverseRejectsInvalidEncodingsAndZero) {
 	for (Signature bad : {Signature(Signature::REAL), numeric(Signature::INTEGER, 8), Signature(Signature::BOOL, 1),
 			Signature(Signature::REAL, 1, {2}), numeric(Signature::REAL, std::numeric_limits<int>::max()),

@@ -263,8 +263,17 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		if (name == "Width") return widthType;
 		if (name == "Depth") return resolveNumeric(widthType.id, numeric(Signature::INTEGER, 10));
 		if (name == "fixed") {
-			int width = args.at(0).ival;
-			return numeric(Signature::REAL, width, 0, 2, true, 200 + width);
+			// This host binds literal widths on a unit-spaced fixed-point grid.
+			Value width = args.at(0);
+			if (width.signature.empty() or width.signature.isUnconstrained()) {
+				bindConstant(width, numeric(Signature::REAL, 16, 0, 2, true, 2), *this);
+			} else if (width.signature != widthType) {
+				return Signature(Signature::UNKNOWN);
+			}
+			int w = width.type == Value::REAL ? int(width.rval) : width.ival;
+			int offset = args.size() > 1 ? args[1].ival : 0;
+			int radix = args.size() > 2 ? args[2].ival : 2;
+			return resolveNumeric(2, numeric(Signature::REAL, w, offset, radix, true));
 		}
 		if (name != "Device" and name != "Buffer") return BooleanTyping::resolveType(name, args);
 
@@ -298,6 +307,53 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		return Signature(Signature::TYPE, id);
 	}
 };
+
+TEST_F(HierarchicalRegistry, GraphAndDeclarationShareFixedSpecializations) {
+	Signature expected = SignatureTemplate("fixed", {Expression::intOf(8)}).evaluate({}, *this);
+	ASSERT_TRUE(expected.isConcrete());
+	EXPECT_EQ(expected.kind, Signature::REAL);
+	EXPECT_EQ(expected.width, 8);
+	EXPECT_EQ(expected.offset, 0);
+	EXPECT_EQ(expected.radix, 2);
+	EXPECT_TRUE(expected.isSigned);
+
+	for (Expression width : {Expression::intOf(8), Expression::realOf(8.0), Expression::realOf(8.5)}) {
+		vector<Expression> args{width, Expression::intOf(0), Expression::intOf(2)};
+		while (not args.empty()) {
+			SCOPED_TRACE(args.size());
+			for (bool graph : {false, true}) {
+				SCOPED_TRACE(graph);
+				testing::internal::CaptureStdout();
+				Signature result(Signature::UNKNOWN);
+				if (graph) {
+					Expression expr = invoke(Expression(Value::typeOf("fixed")), args);
+					result = checkTypes(expr, {}, *this);
+					EXPECT_TRUE(expr.top.isConst());
+					EXPECT_EQ(expr.top.cnst.type, Value::TYPE);
+					EXPECT_EQ(expr.top.cnst.signature.id, expected.id);
+				} else {
+					result = SignatureTemplate("fixed", args).evaluate({}, *this);
+				}
+				string messages = testing::internal::GetCapturedStdout();
+				int warnings = 0;
+				for (size_t pos = messages.find("warning:"); pos != string::npos; pos = messages.find("warning:", pos+1)) ++warnings;
+				flag_warnings(-warnings);
+				bool lossy = width.top.cnst.type == Value::REAL and width.top.cnst.rval == 8.5;
+				EXPECT_EQ(warnings, lossy ? 1 : 0) << messages;
+				if (lossy) { EXPECT_NE(messages.find("loses precision"), string::npos) << messages; }
+				EXPECT_EQ(result.id, expected.id);
+			}
+			args.pop_back();
+		}
+	}
+	EXPECT_EQ(specializations.size(), 1u);
+	Signature shifted = fixedSignature(8, -1, 2).evaluate({}, *this);
+	Signature decimal = fixedSignature(8, 0, 10).evaluate({}, *this);
+	EXPECT_NE(shifted.id, expected.id);
+	EXPECT_NE(decimal.id, expected.id);
+	EXPECT_NE(shifted.id, decimal.id);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(HierarchicalRegistry, SpecializesNestedDeclarationsInLocalScopes) {
 	TypeSet types(*this);

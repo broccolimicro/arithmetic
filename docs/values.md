@@ -234,11 +234,10 @@ structures it extends the shorter input with undefined slots as needed.
 Union combines corresponding elements only for equal lengths and matching
 aggregate kinds, with matching names for structures.
 
-One implementation detail affects mixed states. After handling instability,
-`unionOf` compares Boolean, integer, and real payloads without checking
-whether their states match. Equal payloads retain the first operand. For
-example, `Value::U(Value::INT)` initializes its payload to zero, so combining
-it with a valid zero can give different results in different argument orders.
+Scalar joins compare states before payloads. Joining a valid zero with
+a neutral or unknown integer yields an unknown integer in either order.
+Joining two neutral integers preserves neutral. On wires, joining two
+asserted levels preserves V and joining V with N gives U.
 
 ## Applying assignments
 

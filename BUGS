@@ -24,19 +24,6 @@ W01  arithmetic/value.cpp, operator& and operator|
      inputs should mask X before changing the last two cases. Boolean
      gate operations propagate X, while arithmetic masks it in those cases.
 
-W02  arithmetic/value.cpp, unionOf and Value::isSubsetOf
-     unionOf(V,V) and unionOf(N,N) return U. Each should preserve its
-     input. intersect matches cube::sv_intersect for all 16 wire pairs.
-     V.isSubsetOf(V) and X.isSubsetOf(X) return false, violating
-     reflexivity. Exercise the four wire values against the membership
-     bits in ../boolean/boolean/cube.h.
-
-W03  arithmetic/value.cpp, unionOf
-     Equal scalar payloads can bypass state checks. For example, a valid
-     integer zero and U(INT) have equal stored payloads. Whichever input
-     comes first wins. The join should be U in both orders. Test neutral
-     versus valid zero as well as unknown versus valid zero.
-
 W04  arithmetic/value.cpp, wireOf for ARRAY and STRUCT
      Folding wire AND from V discards the previous completion state.
      With one V and one N the fold yields N even when completion was V.

@@ -363,14 +363,8 @@ Value Value::termOf(std::string name, int id, vector<int> bounds) {
 //       v   v     .
 //      unknown    .
 bool Value::isSubsetOf(Value v) const {
-	if (v.isUnknown() or (isNeutral() and v.isNeutral())
-		or (isValid() and v.isValid()
-			and ((type == ValType::INT and v.type == ValType::INT and ival == v.ival)
-				or (type == ValType::REAL and v.type == ValType::REAL and rval == v.rval)
-				or (type == ValType::BOOL and v.type == ValType::BOOL and bval == v.bval)
-				or (type == ValType::LABEL and v.type == ValType::LABEL and sval == v.sval)
-			)
-		) or (isUnstable() and not v.isUnstable())) {
+	if (isUnstable() or v.isUnknown() or (isNeutral() and v.isNeutral())
+		or (isValid() and type != ARRAY and type != STRUCT and sameData(*this, v))) {
 		return true;
 	}
 
@@ -1680,10 +1674,9 @@ Value unionOf(Value v0, Value v1) {
 		return v1;
 	} else if (v1.isUnstable()) {
 		return v0;
-	} else if ((v0.type == Value::BOOL and v1.type == Value::BOOL and v0.bval == v1.bval)
-		or (v0.type == Value::INT and v1.type == Value::INT and v0.ival == v1.ival)
-		or (v0.type == Value::REAL and v1.type == Value::REAL and v0.rval == v1.rval)) {
-		return v0;
+	} else if (v0.type == v1.type and (v0.type == Value::WIRE or v0.type == Value::BOOL
+		or v0.type == Value::INT or v0.type == Value::REAL or v0.type == Value::STRING)) {
+		return sameData(v0, v1) ? v0 : Value::U(v0.type);
 	} else if (((v0.type == Value::ARRAY and v1.type == Value::ARRAY)
 		or (v0.type == Value::STRUCT and v1.type == Value::STRUCT and v0.sval == v1.sval))
 		and v0.arr.size() == v1.arr.size()) {

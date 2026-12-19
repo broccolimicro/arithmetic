@@ -221,6 +221,47 @@ TEST(Expression, OperatorsValidateOperandCounts) {
 	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::TERNARY, {true, 2}), Value(2)));
 }
 
+TEST(ValueLattice, WireConstraintsMatchMembershipBits) {
+	// Bit 0 admits neutral, bit 1 admits asserted.
+	const Value wires[] = {Value::X(), Value::gnd(), Value::vdd(), Value::U()};
+	for (int a = 0; a < 4; ++a) {
+		for (int b = 0; b < 4; ++b) {
+			SCOPED_TRACE(a);
+			SCOPED_TRACE(b);
+			EXPECT_TRUE(areSame(unionOf(wires[a], wires[b]), wires[a | b]));
+			EXPECT_TRUE(areSame(intersect(wires[a], wires[b]), wires[a & b]));
+			EXPECT_EQ(wires[a].isSubsetOf(wires[b]), (a & b) == a);
+		}
+	}
+}
+
+TEST(ValueLattice, ScalarStatesDistinguishNeutralAndUnknownFromZero) {
+	// Rows and columns are X, neutral, first payload, second payload, U.
+	const int expected[5][5] = {
+		{0, 1, 2, 3, 4},
+		{1, 1, 4, 4, 4},
+		{2, 4, 2, 4, 4},
+		{3, 4, 4, 3, 4},
+		{4, 4, 4, 4, 4},
+	};
+	for (const vector<Value> &payloads : {vector<Value>{false, true}, vector<Value>{0, 1},
+			vector<Value>{0.0, 1.0}, vector<Value>{string(""), string("a")}}) {
+		Value::ValType type = payloads[0].type;
+		const Value states[] = {Value::X(type), Value::gnd(type), payloads[0], payloads[1], Value::U(type)};
+		for (int a = 0; a < 5; ++a) {
+			for (int b = 0; b < 5; ++b) {
+				SCOPED_TRACE(type);
+				SCOPED_TRACE(a);
+				SCOPED_TRACE(b);
+				EXPECT_EQ(states[a].isSubsetOf(states[b]), a == 0 or a == b or b == 4);
+				Value joined = unionOf(states[a], states[b]);
+				EXPECT_EQ(joined.type, type);
+				EXPECT_TRUE(sameData(joined, states[expected[a][b]]));
+			}
+		}
+	}
+}
+
 TEST(Expression, ArrayUnionUsesElementUnions) {
 	Value merged = unionOf(Value::arrOf({Value::X(Value::INT), 2}), Value::arrOf({1, 3}));
 	ASSERT_EQ(merged.arr.size(), 2u);

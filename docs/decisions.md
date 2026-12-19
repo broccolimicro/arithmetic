@@ -1,273 +1,561 @@
 # Design decisions and invariants
 
-This is a reference for reviewing changes across the library. The linked
-guides explain the implementation and examples. **Pending** marks agreed
-behavior whose implementation is incomplete. [BUGS](../BUGS) records
-known violations. [Review questions](../proposals/questions.md) separates
-unresolved choices from these decisions.
+Each bullet states one design rule. **Pending** marks agreed work that remains incomplete.
+A pending heading applies to every rule beneath it until the next heading.
+See [BUGS](../BUGS) for known violations, [TODO](../TODO) for implementation order and [proposals](../proposals/README.md) for open choices.
+
+[Scope](#scope-and-ownership) · [Simulation](#physical-values-and-simulation) · [Graphs](#graph-ownership-and-checking) · [Types](#type-identity-and-aggregates) · [Calls](#specialization-calls-and-conversions) · [Numbers](#context-encodings-and-numeric-results) · [References](#writable-references) · [Rewriting](#evaluation-and-transformation)
 
 ## Scope and ownership
 
-- Arithmetic represents data-level expressions for CHP, Flow and GC.
-  HSE and PRS use the Boolean library for wire-level behavior. Arithmetic
-  uses the same expression semantics across its host languages.
-- The host owns declarations, specialization IDs, overload selection and
-  physical lowering. Arithmetic checks intrinsic operations. The host
-  executes selected terms through the caller interfaces.
-- The sublanguage validates statements, destinations and guards.
-  `checkTypes` infers root signatures without destination expectations.
-  `checkRoot` applies a destination constraint to one use.
-- Runtime execution consumes checked information. The simulator need
-  not maintain type metadata in stored data or perform dynamic type
-  checking. Checked evaluation can still use encodings for computation.
+- CHP, Flow and GC share one data-level expression and rewrite model.
+- HSE and PRS use the Boolean library for wire-level behavior.
+- Arithmetic implements intrinsic operations.
+- The host registry owns declarations, specializations, layouts and overload selection.
+- Arithmetic asks the registry for signatures and IDs without reading host declarations.
+- The host executes selected terms through caller interfaces.
+- The sublanguage checks statements, guards and assignment destinations.
+- The sublanguage chooses the physical encoding and lowers the circuit.
+- A future numeric encoder would handle value conversion separately from physical lowering.
+- Runtime execution uses checked encodings without dynamic type checking.
 
-See [architecture](architecture.md), [integration](integration.md) and
-[host responsibilities](call-resolution.md).
+See [architecture](architecture.md) and [integration](integration.md).
 
 ## Physical values and simulation
 
-- Payload kind, encoding state and type signature answer separate
-  questions. Check the state before reading data. Valid zero and valid
-  false both carry data. Neutral is a known spacer.
-- The scalar lattice orders possible states by inclusion. U includes
-  neutral and valid states. A guard can resolve uncertainty. X represents
-  instability or an illegal encoding. A guard cannot repair it. `UNDEF`
-  lies outside the lattice and represents a missing value.
-- Wire gates and constraint operations serve different purposes.
-  `&` and `|` on wires model physical gates. Intersection combines
-  constraints. Join covers alternatives. Data and wires have different
-  lattices. Validity tests presence, while truthiness tests the payload.
-- Strong indication is the default data-level model. Wire gates have
-  their own controlling-input behavior. Do not infer arrival order from
-  a snapshot. See W01–W05 in [BUGS](../BUGS).
-- Aggregate elements retain independent states. **Pending.** Aggregate
-  completion follows a Muller C-element. The simulator advances the
-  previous phase. Reading a value must not advance time.
-- A net can have ends in multiple isochronic regions. A local change can
-  leave remote ends unknown until a passing guard resolves them. U and
-  `UNDEF` are not physical writes. Incompatible concurrent writes
-  interfere even within one region. A vacuous write cannot introduce
-  instability. A stable write can recover an unstable location. See
-  W06 and S02–S04 for implementation gaps.
-- Parallel actions read one snapshot and accumulate pending writes.
-  Choice returns alternatives. The simulator selects and commits them.
-  Deterministic selection requires mutual exclusion. Arbitration handles
-  nondeterministic selection. CHP precedes state insertion and HSE
-  follows it, so guard observations need different interpretations.
+### Values and uncertainty
 
-See [concepts](concepts.md), [values](values.md), [state](state.md),
-[actions](actions.md), [completion](../proposals/synchronization.md)
-and [transfer conditions](../proposals/guards.md).
+- Payload kind, physical state and type signature describe separate properties.
+- Inspect the physical state before interpreting the payload.
+- Valid zero and valid false both represent transmitted data.
+- N represents one known spacer in the current encoding model.
+- Legal codeword transitions depend on the encoding and may use several spacers or none.
+- The scalar lattice orders sets of possible concrete states by inclusion.
+- U includes the spacer and every valid payload.
+- U can represent an in-flight transition whose arrival time is unknown.
+- X is the empty set of legal states.
+- A glitch, short or illegal codeword can produce X.
+- Individually stable wires can form an illegal codeword.
+- `UNDEF` lies outside the lattice and denotes a missing value.
+- An unassigned variable reaching simulation usually indicates a compiler failure.
+- Aggregate elements retain independent physical states.
+
+### Gates and indication
+
+- Wire and encoded-data lattices have different concrete states.
+- Arithmetic and Boolean wire operations must agree on physical behavior.
+- Wire `&` and `|` model physical AND and OR gates.
+- Intersection combines simultaneous constraints.
+- Join covers alternative possibilities.
+- Joining identical values preserves that value.
+- Every value is a subset of itself.
+- The join of distinct concrete scalar states is U.
+- Intersecting V with U yields V.
+- Joining V with U yields U.
+- A physical AND of V and U yields U.
+- A physical OR of V and U yields V.
+- Strong indication is the default for encoded data arrival.
+- A strongly indicating operation waits for every required input to become valid.
+- Ordinary arithmetic propagates X before N and N before U.
+- Multiplication by zero still depends on the other input.
+- Wire gates follow their own controlling-input rules.
+- A snapshot cannot establish the order in which inputs arrived.
+- Validity observes the presence of data.
+- Truthiness observes whether the payload asserts a predicate.
+- Valid false has asserted validity and neutral truthiness.
+
+### Aggregate completion · Pending
+
+- Aggregate data comes from the constituent elements.
+- Aggregate completion can lag the states of the elements.
+- A Muller C-element asserts completion when all elements are valid.
+- The C-element resets completion when all elements are neutral.
+- Mixed concrete phases retain the previous completion state.
+- A concrete input matching the previous output masks U or X on the other input.
+- A concrete input opposing the previous output lets U or X on the other input propagate.
+- Two unknown inputs yield unknown completion.
+- Arithmetic treats the supplied aggregate validity as the previous completion state.
+- The simulator advances completion history on events.
+- Reading a value never advances time.
+
+### Net ends and guards
+
+- Each simulated operation belongs to one isochronic region.
+- A net has an electrically connected end in each participating region.
+- Delay between regions is arbitrary.
+- Global state records the assigned value of a net.
+- Each net end records its region's knowledge of that value.
+- A local assignment updates the end in the assigning region.
+- A write that leaves a net unchanged preserves remote knowledge.
+- An ordinary change makes remote observations of that net unknown.
+- Neither U nor `UNDEF` can be physically driven.
+- A remote group identifies ends of one net.
+- Intersecting end constraints can recover the global value.
+- A passing local guard resolves an observed U to the actual assigned value.
+- A failed guard leaves the observation unresolved.
+- Resolving one end does not acknowledge the transition in other regions.
+- A guard cannot repair X.
+- A stable drive can restore an unstable location.
+- A controlling input can mask instability without repairing its source.
+- Arithmetic's `Region` represents alternative states, independently of circuit locality.
+
+### Transfers and interference
+
+- An ordinary transfer requires satisfied guards and opposite source and destination phases.
+- A neutral destination receives valid data.
+- A valid destination returns to neutral when the source supplies the spacer.
+- Firing an assignment updates the local and global states.
+- Losing enablement before a nonvacuous assignment fires can produce a glitch.
+- A vacuous assignment changes nothing and cannot introduce instability.
+- **Pending** Driving different valid data without an intervening spacer produces X.
+- Incompatible concurrent writes to the same net interfere within or across regions.
+- Compatible writes to the same net do not interfere.
+- Detected interference drives all ends of the net to X in the same simulated update.
+- Instability and interference affect physical state as well as diagnostics.
+
+### Actions and selection
+
+- Parallel actions read one snapshot and accumulate writes separately.
+- An assignment reads its destination and source from the same snapshot.
+- A choice supplies alternatives for the simulator to select and commit.
+- A passive observation drives no net.
+- An infeasible guard cannot pass in any admissible state.
+- A temporarily blocked guard may pass later.
+- Deterministic guards must be mutually exclusive.
+- Simultaneous deterministic grants are a simulation error.
+- Nondeterministic requests may overlap because an arbiter grants one winner.
+- An empty choice represents deadlock.
+- One empty parallel alternative represents skip.
+- CHP precedes state insertion, so a guard may represent a future stored transition.
+- HSE follows state insertion, so a guard alone cannot record a transition.
+- An HSE guard must hold through the dependent firing to count as passed.
+
+See [concepts](concepts.md), [values](values.md), [state](state.md), [actions](actions.md), [completion](../proposals/synchronization.md) and [guards](../proposals/guards.md).
 
 ## Graph ownership and checking
 
-- An expression is an acyclic operation graph plus a root operand.
-  A root may be a literal or variable. Several roots can share a producer.
-  Supply all live roots together, preserve their order and remap each
-  external root after transformations.
-- A constant carries its binding in `Value::signature` or derives its
-  scalar literal kind. A variable gets its declaration by UID and may
-  cache it. A computed operand references its producer by index.
-  `Operation::signature` is the sole stored result signature for that node.
-- Check dependencies before consumers. Resolve and fold constants inline
-  so a parent invocation can use a child result immediately. Read types
-  from the original edges and values from remapped operands. Edit a copy
-  and write it back because graph insertion can invalidate references.
-- In a typed workflow, bind or substitute first and run `checkTypes`
-  before `tidy` or `minimize`. Cleanup alone cannot validate a graph.
-  Unchecked symbolic manipulation and rule patterns have distinct uses.
-- Substitution must preserve type compatibility at the replaced operand,
-  including a bare root. An incompatible substitution is an **internal
-  failure** even if the consumer happens to accept both types. Preserve
-  resolved cast targets and selected term IDs. Substitution cannot change
-  an intrinsic cast into a constructor or select a different overload.
-  A checked input requires a checked replacement with the same kind, ID
-  and bounds. See [substitution](expressions.md#transform-an-expression).
-- Type-preserving renumbering retains signatures. Substitution, extraction
-  and rule replacement invalidate affected results through their consumers.
-  Recheck all live roots. Use a fresh unresolved graph for a different
-  specialization.
-- An invalid expression can fail without preventing independent roots
-  from being checked. Report the original cause before propagating
-  failure. Empty signatures indicate missing or failed inference.
+### Roots and signatures
 
-See [expressions](expressions.md), [checker](type-checker.md),
-[implementation details](implementation-details.md) and
-[rechecking limitations](type-checker.md#rechecking-and-invalidation).
+- An expression consists of an acyclic operation graph and a root operand.
+- A literal or variable can be a root without an operation.
+- Multiple roots can share one producer.
+- Supply all live roots together and preserve their order.
+- Remap every external root after graph transformations.
+- A bound constant stores its signature in `Value::signature`.
+- An unbound scalar literal derives its kind from its payload.
+- A variable reads its declaration from the signature vector by UID.
+- Runtime data variables have concrete declarations.
+- A checked variable operand caches its declaration in `cnst.signature`.
+- An expression operand references its producer by index.
+- `Operation::signature` is the sole stored result signature of a producer.
+- Operation identity includes the result signature and template parameter count.
+- A checked operation differs from an otherwise identical unchecked operation.
+- Variable and expression references compare by operand kind and index.
+
+### Checking order
+
+- Bind parameters or substitute inputs before checking a specialization.
+- `checkTypes` infers root signatures without expected destination types.
+- Check producers before consumers in one bottom-up traversal.
+- Resolve and fold constant children immediately so enclosing invocations can use them.
+- Read input signatures from original edges and values from remapped operands.
+- Edit an operation copy and write it back because insertion can invalidate references.
+- Write back refreshed caches even when operand identity is unchanged.
+- Erase a producer only after all surviving uses have been remapped.
+- `checkRoot` applies the sublanguage's destination constraint to one use.
+- Check typed graphs before calling `tidy` or `minimize`.
+- Unchecked symbolic cleanup does not guarantee later type-checking equivalence.
+- Preserve the original symbolic graph when later specialization needs it.
+- An empty signature indicates missing or failed inference.
+- Diagnose the original error before propagating failure.
+- A failed root must not prevent checking independent roots.
+
+### Graph edits
+
+- Type-preserving renumbering retains checked signatures.
+- Substitution checks the replaced operand even when its consumer accepts both types.
+- The same substitution rule applies to bare roots and nested inputs.
+- A checked input requires a checked replacement with identical kind, ID and bounds.
+- An unchecked or incompatible replacement for a typed input is an internal failure.
+- A rejected substitution leaves that input in place.
+- Unchecked inputs permit symbolic substitution.
+- A mapping from a reference to itself preserves cached information.
+- UID substitution invalidates every matched consumer even for a same-type replacement.
+- Substitution tests original signatures before invalidating affected producers.
+- Substitution leaves newly imported expressions outside the current replacement pass.
+- Substitution preserves resolved cast targets, conversion mechanisms and selected term IDs.
+- Substitution, extraction and rule replacement invalidate changed results and their dependents.
+- Unaffected producers retain their signatures.
+- Recheck every live root after a semantic edit.
+- Start from an unresolved graph to choose a new specialization or overload.
+
+See [expressions](expressions.md), [type checking](type-checker.md) and [implementation details](implementation-details.md).
 
 ## Type identity and aggregates
 
-- Compare nonempty signatures by kind, registry ID and ordered bounds.
-  A specialization has a stable ID. Aliases of that specialization share
-  it. Numeric encoding metadata is excluded from identity. Verify each
-  encoding field separately when testing numeric results.
-- An unresolved type or term comparison, or comparison involving an
-  empty signature, indicates an internal failure. A user selecting a
-  missing member or an out-of-bounds constant index gets a compiler error.
-- Data types describe storage or buses. Terms describe behavior and
-  have distinct IDs for overloads. Identity preserves a term signature.
-  Terms have no data validity.
-- Named structures have nominal identity. Anonymous structures never
-  compare equal, even to themselves. Check field count, declaration order
-  and field types. A member label compares by name. Its position is a
-  cache specific to the resolved containing layout.
-- Arrays are homogeneous. Supply an explicit element type before the
-  payload. Preserve every dimension, including zero, independently of
-  whether the element encoding is concrete. Construction requires a
-  concrete element type. **Pending.** Empty payloads lower to synchronization
-  wires in the host.
-- Array indices accept scalar integers. Slices use start and constant
-  length. The start may vary at runtime. A known slice must fit and a
-  zero-length slice may start exactly at the end.
+### Identity
 
-See [types and templates](types.md), [comparison semantics](values.md)
-and [physical lowering](../proposals/numeric-lowering.md#physical-lowering).
+- Data types describe storage and buses.
+- Terms describe circuits that implement behavior.
+- Identity preserves the complete input signature, including a term signature.
+- Terms have no data validity.
+- Compare nonempty signatures by kind, registry ID and ordered bounds.
+- Numeric encoding fields do not participate in signature identity.
+- Each specialization has a stable registry ID.
+- Aliases of a specialization share its ID.
+- Distinct overloads have distinct term IDs.
+- Comparing an empty signature is an internal failure.
+- Comparing unresolved types, terms or named structures is an internal failure.
+- `areSame` compares typed identity, including constant bindings.
+- `sameData` compares simulation data independently of signature metadata.
+
+### Structures
+
+- Prefer named structures for ordinary data.
+- Named structure identity is nominal.
+- Equal fields cannot make different named types equal.
+- Anonymous structure values compare unequal to every structure, including themselves.
+- A member label compares by name.
+- Resolve the containing type before looking up a member.
+- A cached member position belongs to one resolved layout.
+- A failed member lookup clears any cached position.
+- Selecting a missing member is a user-facing compiler error.
+- Structure construction checks field count and binds fields in declaration order.
+- Folding and runtime construction preserve the resolved structure signature.
+
+### Arrays and slices
+
+- Every array has one homogeneous element type.
+- The first typed-array operand declares the concrete element type and contributes no element.
+- The legacy untyped `ARRAY` constructor is deprecated.
+- Ordered bounds survive resolution even when the element encoding is still open.
+- An empty array retains its element type and zero-length dimension.
+- **Pending** Physical lowering represents an empty payload with a synchronization wire.
+- Array indices accept any scalar integer type.
+- Indexing removes the outermost array dimension.
+- A slice takes a start index and a constant nonnegative length.
+- A slice start may vary at runtime.
+- Evaluation checks runtime indices against the actual array.
+- Slicing replaces the outermost bound with the slice length.
+- A zero-length slice may start exactly at the end of the array.
+- A known out-of-bounds index or slice is a user-facing compiler error.
+
+See [types](types.md), [value comparison](values.md) and [physical lowering](../proposals/numeric-lowering.md#physical-lowering).
 
 ## Specialization, calls and conversions
 
-- A template remains reusable. Evaluate declaration expressions on fresh
-  copies with concrete, typed bindings. Within a scope, parameters and
-  runtime variables share the UID namespace. Only a bound parameter
-  supplies a compile-time value. Nested declarations have their own scope.
-- Resolve an invocation once its arguments are concrete. Partial symbolic
-  cleanup retains unresolved invocations. Required resolution diagnoses
-  a failure before replacing the invocation with `UNDEF`.
-- `INVOKE` specializes types. Calls keep template parameters and runtime
-  arguments together until resolution. Builders take optional template
-  parameters last. `numParams` records the boundary in the operation.
-- Resolve a member call using its receiver separately from the remaining
-  input signatures. Include the receiver exactly once as the first runtime
-  argument. The selected term ID captures template parameters. Query
-  input and output signatures by ID. Execute by ID.
-- Zero inputs are legal. Zero outputs cannot form an expression. One
-  output supplies the result signature. **Pending.** Multiple outputs
-  form an ordered anonymous structure with a registry-owned layout ID.
-  Layout lookup does not grant anonymous values nominal equality.
-  Multi-root evaluation shares intermediate results so one call producer
-  executes once for all requested outputs.
-- User-defined conversions require explicit casts, including conversions
-  between built-in and user-defined types. Resolve a constructor using
-  the target specialization, name and template parameters. It takes
-  the source alone and returns the target. Retain `CAST` with both target
-  and term IDs. Intrinsic casts use the resolved target signature.
-- Constant calls require constant inputs, explicit registry eligibility
-  and a constant caller. A runtime caller is separate. An unresolved
-  label cannot be executed as a checked call or cast.
+### Templates
 
-See [call resolution](call-resolution.md), [operand layouts](implementation-details.md),
-[evaluation](evaluation.md) and [registry extensions](../proposals/registry.md).
+- Specialize hierarchical declarations one scope at a time.
+- Evaluate declaration expressions on fresh copies to keep the original template reusable.
+- Parameters and runtime variables share a UID namespace within each scope.
+- A bound parameter supplies a typed compile-time value.
+- A runtime variable declaration supplies a signature without a compile-time value.
+- Bind earlier parameters before evaluating dependent defaults, bounds and members.
+- A missing optional default does not make a declaration nonconstant.
+- Supplied parameters, bounds and defaults must evaluate to compile-time values.
+- Array bounds must be integers from zero through `INT_MAX`.
+- A failed parameter prevents the enclosing lookup.
+- A failed type lookup prevents evaluation of dependent bounds and defaults.
+- Resolve an invocation only when all relevant arguments are concrete.
+- Partial symbolic cleanup retains invocations that still depend on parameters.
+- Symbolic cleanup defaults to partial resolution.
+- `requireConcrete` requires every reachable invocation to resolve while allowing runtime variables.
+- A failed concrete lookup during symbolic cleanup is an internal failure even in a partial pass.
+- Diagnose an invocation failure before replacing it with `UNDEF`.
+- Preserve known array dimensions when resolving a type identifier.
+- Graph invocation and declaration evaluation must agree on specialization identity.
+
+### Term selection
+
+- `INVOKE` specializes types only.
+- Each call keeps template parameters and runtime arguments together until resolution.
+- Call builders take optional template parameters last.
+- Omitting call template parameters supplies an empty list.
+- `Operation::numParams` counts template operands immediately following the target.
+- `resolveTerm` selects one term ID using the receiver, name, template values and input signatures.
+- A free call supplies an empty receiver.
+- Member lookup passes the receiver separately from the remaining argument signatures.
+- Concrete overload arguments must match exactly, including ordered bounds.
+- Report a missing or ambiguous overload once.
+- The selected term ID captures the template parameters.
+- Resolution removes template operands and resets `numParams` to zero.
+- `termInputs(id)` gives the parameter signatures in runtime argument order.
+- A method receives its receiver exactly once as its first runtime argument.
+- Bind compatible unconstrained arguments to the selected parameters at their uses.
+- Rechecking validates arguments against the selected term ID.
+- `termOutputs(id)` gives the output signatures in declaration order.
+- Specialized term inputs have concrete signatures.
+- **Pending** Specialized term outputs must have concrete signatures.
+- A zero-input term can be called in an expression.
+- A zero-output term cannot be used as an expression.
+- A single output supplies the call's result signature.
+
+### Multiple outputs · Pending
+
+- Multiple outputs form one ordered anonymous structure.
+- The registry owns the anonymous layout and its ID.
+- A layout ID does not grant nominal equality to anonymous values.
+- Unpacked outputs share one call producer.
+- Multi-root evaluation executes a shared producer once for all requested outputs.
+
+### Conversion and execution
+
+- User-defined conversions require an explicit cast in either direction.
+- A conversion involving a user type resolves a constructor of the target type.
+- The constructor uses the target specialization's name and template parameters.
+- The constructor takes only the source value and returns the target type.
+- An identity conversion needs no constructor.
+- A checked constructor conversion remains a `CAST` with target and term IDs.
+- An intrinsic cast retains its resolved target signature.
+- Explicit intrinsic casts can convert among numeric, Boolean and wire scalars.
+- `isValid` reads data validity without selecting a constructor.
+- A user-written invalid cast or call produces a compiler error.
+- Executing a checked call or cast with an unresolved target is an internal failure.
+- Calls and constructors execute by term ID.
+- Compile-time and runtime execution use separate caller interfaces.
+- Folding a call requires constant inputs, explicit registry eligibility and a constant caller.
+- **Pending** Custom operators use ordinary terms with reserved names such as `operator+`.
+- **Pending** Custom operators use the same registry and overload selection as other terms.
+- **Pending** A structure's custom equality term overrides intrinsic field comparison.
+
+See [templates](types.md), [calls](call-resolution.md), [operand layouts](implementation-details.md) and [registry extensions](../proposals/registry.md).
 
 ## Context, encodings and numeric results
 
-- Unconstrained encodings originate in constants. Variables and
-  specialized function inputs and outputs have predefined concrete
-  signatures. A runtime choice among constants can inherit their open
-  encoding. For example, `flag ? 1 : 2` has an unconstrained integer
-  result even with a runtime condition. Check both branches.
-- Literal kinds require no registry lookup. Concrete built-ins retain
-  their kind and a valid registry ID. Boolean, wire and numeric literals
-  are distinct. Boolean operators and ternary conditions require scalar
-  Booleans. Equality binds compatible operands. Ordering preserves the
-  compared numeric values without first narrowing a literal to its peer.
-- **Pending checker rule.** `isTrue(x)` accepts only scalar Boolean and
-  wire inputs. As with `isValid(x)`, an unconstrained input yields
-  unconstrained `WIRE` and a concrete input yields the registered scalar
-  wire. Valid false produces a neutral truth wire and an asserted validity
-  wire. See [truthiness](../proposals/guards.md#truthiness).
-- Unconstrained integers and reals require an explicit cast to mix.
-  Concrete fixed and unsigned fixed point use `REAL`. Both literal
-  kinds can bind to fixed point. A real literal cannot implicitly bind
-  to an integer. Numeric classification follows signatures, not aliases.
-- Bind a constant copy at each use. Insert a cast on the consuming edge
-  for runtime conversions. Keep shared producers and bare roots intact.
-  Assignment permits same-radix concrete numeric conversions. Keep
-  cross-radix conversions explicit.
-- A numeric grid has spacing `radix^offset`. Check loss where information
-  permits. Warn once per implicit binding for precision loss or overflow.
-  Explicit numeric casts suppress those warnings. Floor to the target
-  grid and wrap in radix complement.
-- Infer concrete results bottom-up. The leftmost concrete numeric operand
-  selects the family before sorting. A checked commutative operation
-  retains that choice. Rechecking keeps a sufficient encoding. A different
-  family with identical metadata still has a different identity.
+### Literal kinds and predicates
 
-| Operation | Encoding decision |
-| --- | --- |
-| Addition | Align to the finest spacing and size the entire operand list together, including carry. |
-| Subtraction | Subtract later operands from the first in order. Allow negative results. |
-| Negation | Preserve spacing and widen when the negated range requires it. |
-| Multiplication | Sum widths and offsets. No additional carry digit is required. |
-| Shifts | Preserve the binary left operand's encoding. Widen before shifting to keep high bits. |
-| Concrete division, pending | Keep the finer fixed-point spacing and account for nonzero divisor bounds. |
-| Fixed-point inverse, pending | Reflect the input grid, widen one digit and floor inside the operation. Apply the signed radix rule without an extra cast. |
+- Unconstrained encodings originate in constants.
+- Unconstrained `INTEGER`, `REAL`, `BOOL` and `WIRE` use ID −1 without registry lookup.
+- Concrete built-ins retain their kind and a nonnegative registry ID.
+- Classify built-ins by signature kind independently of their names.
+- An unconstrained result can depend on runtime behavior.
+- Boolean, wire and numeric operands are implicitly incompatible with one another.
+- Mixing unconstrained integers and reals requires an explicit cast.
+- Both integer and real literals can bind to a concrete fixed-point type.
+- A real literal cannot implicitly bind to an integer even when its value is integral.
+- Fixed-point template arguments need not be unconstrained integers.
+- A target parameter encoding determines whether a known template argument loses precision.
+- Boolean operators and ternary conditions require scalar Booleans.
+- Wire gates consume the validity of each data operand.
+- Wire NOT on data means `~isValid(x)`.
+- Gates and comparisons return an unconstrained result when all inputs are unconstrained.
+- A concrete input gives a gate or comparison its registered scalar result type.
+- **Pending** Checked `isTrue` accepts only scalar Boolean and wire inputs.
+- **Pending** Checked `isTrue` uses the same wire result rule as `isValid`.
 
-**Pending.** Preserve mathematical precision through unconstrained
-intermediates until conversion. Native payloads can overflow or round.
-Known mixed arithmetic literals must contribute their exact values to
-range inference before conversion. Compute temporary ranges alongside signatures
-during checking. Keep them out of signature identity. If mixed arithmetic
-needs a finite encoding and the checker cannot establish a sufficient
-range, require an explicit cast.
+### Equality, ordering and selection
 
-See [numeric inference](numeric-inference.md), [binding](contextual-inference.md),
-[partial folds](../proposals/numeric-folding.md) and
-[inverse formulas](../proposals/numeric-operators.md#fixed-point-inverse).
+- Equality and inequality are intrinsic for compatible data operands.
+- Numeric equality is exact after binding.
+- Equality binds a compatible literal to its concrete peer before comparison.
+- Two concrete equality operands must have identical signatures.
+- Aggregate equality compares corresponding fields or elements recursively.
+- An aggregate payload mismatch cannot hide X, N or U in another member.
+- Inequality inverts only a valid Boolean comparison result.
+- Ordering compares numeric values without first narrowing a literal to its peer.
+- `NEGATIVE` tests the sign of a numeric scalar and returns a Boolean.
+- `NEGATION` computes the additive inverse.
+- Check both ternary branches even when the condition is constant.
+- Only the two branches determine the ternary result encoding.
+- Two concrete branches require identical signatures.
+- A compatible unconstrained branch adopts the other branch's concrete signature.
+- Matching unconstrained branches retain their common kind, as in `flag ? 1 : 2`.
+- A ternary propagates an N, U or X condition even when both branches agree.
+
+### Binding and loss
+
+- Bind a separate copy of a constant at each use.
+- Materialize a required runtime conversion as a `CAST` on the consuming edge.
+- Converting one use leaves the shared producer and other roots unchanged.
+- Assignment permits same-radix concrete numeric conversions, including narrowing.
+- Changing radix requires an explicit cast.
+- Numeric conversion floors to the target grid and wraps in radix complement.
+- Check the scaled value for overflow before rounding.
+- Warn once per implicit binding when available information establishes precision loss or overflow.
+- Apply the same warning policy to data and template arguments.
+- Explicit numeric casts suppress precision and overflow warnings.
+- Folding and runtime execution must agree on conversion results.
+
+### Numeric representation
+
+- A numeric encoding records width, offset, radix and signedness.
+- Width zero means numeric encoding details are unavailable.
+- A usable numeric grid requires positive width and radix at least two.
+- Grid spacing is `radix^offset`.
+- For `N = radix^width`, unsigned digit indices span zero through `N − 1`.
+- Signed digit indices span `−floor(N/2)` through `ceil(N/2) − 1`.
+- `fixed` and `ufixed` are concrete `REAL` specializations.
+- Fixed-point offset defaults to zero and radix defaults to two.
+- There is no unconstrained fixed-point kind or built-in floating-point type.
+- `accommodates` checks exact same-radix scalar representability independently of family.
+- Equal numeric grids can belong to distinct type families.
+
+### Inference and range
+
+- Infer sufficient intermediate encodings bottom-up before considering the destination.
+- Preserve information except at conversions and operations with defined loss.
+- The leftmost concrete numeric operand selects the initial result family.
+- `resolveNumeric` receives the family selector ID and the requested encoding.
+- A checked commutative operation retains its selected family through sorting.
+- Rechecking keeps an existing sufficient encoding of the required numeric kind.
+- **Pending** Preserve mathematical precision through unconstrained intermediates until binding.
+- **Pending** Compute temporary ranges alongside signatures during checking.
+- Range information is separate from type identity and implementation precision.
+- **Pending** Mixed arithmetic includes each literal's exact value and resolution before conversion.
+- **Pending** Require a cast if mixed arithmetic cannot infer a sufficient finite encoding.
+
+### Arithmetic
+
+- Concrete addition, subtraction and multiplication require one common radix.
+- A fixed-point input makes a sum, difference or product fixed point.
+- Mixed signed and unsigned sums, differences and products need a sufficient signed range.
+- Size each variadic sum or difference across all operands simultaneously.
+- Addition aligns to the finest input spacing and covers both endpoint sums including carry.
+- Subtraction subtracts every later operand from the first in order.
+- A multi-input difference uses the finest input spacing.
+- Subtracting unsigned values can produce a signed result.
+- Negation preserves the input spacing and widens the signed result when needed.
+- Multiplication sums all input widths without an extra carry digit.
+- Multiplication sums all input offsets.
+- A product is signed if any factor is signed.
+- A single input to addition, subtraction or multiplication retains its type.
+- Integer division yields an integer quotient.
+- **Pending** Fixed-point division keeps the finer input spacing.
+- **Pending** Size a quotient over the possible nonzero divisors.
+- **Pending** Integer remainder magnitude is less than the divisor magnitude.
+- A known zero divisor is a compiler error.
+
+### Fixed-point inverse · Pending
+
+- The input encoding alone determines the reciprocal grid.
+- Preserve the input radix and signedness.
+- Increase the width by one radix digit.
+- For signed binary inputs use output offset `1 − width − offset`.
+- For all other fixed-point inputs use output offset `−width − offset`.
+- Floor an inexact reciprocal inside `INVERSE` without inserting a cast.
+- Every representable nonzero input must yield a nonzero reciprocal.
+- Rewrites must preserve the reciprocal's rounding point.
+
+### Bitwise shifts
+
+- The left operand must be a concrete binary integer or fixed-point scalar.
+- A shift preserves the left operand's encoding and discards bits outside its width.
+- Widen before shifting to retain high bits.
+- A shift count must be a scalar integer.
+- Constant and runtime counts use the same bitwise semantics.
+- Signed right shifts fill with the sign bit.
+- All other shifts fill with zeros.
+- A count at least as large as the width fills the entire result.
+- A known negative count is a compiler error.
+- A negative runtime count produces X.
+
+See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [ranges](../proposals/numeric-folding.md) and [division and inverse](../proposals/numeric-operators.md).
 
 ## Writable references
 
-A writable location is observable through `ValRef::ref`. A transformation
-must preserve both the presence of a location and the location selected.
-Checking destinations before optimization does not waive this requirement.
+- A writable location is an observable part of an expression's result.
+- Every transformation must preserve whether a location exists and which location it selects.
+- A variable identifies its storage.
+- Identity forwards its operand's location.
+- Indexing, slicing and member selection refine a stored location.
+- Selecting from a computed value cannot create storage.
+- A host call returns a location only with explicit host support.
+- Arithmetic, Boolean and wire computations return values without writable locations.
+- Casts, ternary selection and synchronization return values without writable locations.
+- A folded literal has no writable location.
+- Named structure and array constructors discard member references.
+- **Pending** Anonymous constructors collect member references recursively in declaration order.
+- **Pending** An anonymous structure is writable as a whole only when every member is writable.
+- **Pending** Writable members remain addressable when other anonymous members are computed values.
+- **Pending** Normalize unary wire AND, OR and XOR to `isValid(x)`.
+- **Pending** Retain a unary Boolean gate when removing it would expose a writable location.
 
-| Expression | Location contract |
-| --- | --- |
-| Variable | Identifies its storage. |
-| Identity | Preserves the operand's location, if any. |
-| Index, slice or member selection | Refines the location of an addressable base. Selecting from a temporary does not create storage. |
-| Host call | May provide a location only when explicitly supported. |
-| Arithmetic, Boolean and wire operations, conversions, ternary selection and synchronization | Produce a value without a writable location. |
-
-**Pending aggregate references.** Only anonymous structure construction
-collects references recursively, in member order. The whole structure is
-writable only when every member is writable. In `{x, y + 1}`, selecting
-the first member still yields the location of `x`. Named structure and
-array constructors do not forward references. Members of stored structures
-and elements of stored arrays retain ordinary selection semantics.
-See [unpacking](../proposals/registry.md#references-during-unpacking).
-
-**Pending enforcement.** Normalize a unary wire AND, OR or XOR to
-`isValid(x)`. Keep a unary Boolean gate if forwarding its operand could
-expose a writable location. A fully folded literal has no reference.
-Direct builders also accept a single variable, so a one-input gate need
-not be the result of folding. See [R05](../BUGS) and the
-[cleanup plan](../proposals/operator-properties.md). Unary arithmetic
-currently forwards its argument in the runtime evaluator and needs review.
+See [evaluation](evaluation.md), [unpacking](../proposals/registry.md#references-during-unpacking) and [unary cleanup](../proposals/operator-properties.md).
 
 ## Evaluation and transformation
 
-- `Operand::get` and `getConst` supply temporary values with input signatures.
-  Runtime evaluation returns a value snapshot and any selected location.
-  Verify both when testing writable paths. Use `sameData` for simulation
-  data and `areSame` for typed identity.
-- Sorting requires commutativity. Regrouping requires associativity.
-  Neither establishes unary identity. Preserve ordered operand roles,
-  template boundaries and checked result identity during matching and
-  duplicate elimination. See R05 for the unary gate exception.
-- A local rewrite preserves payload, synchronization and defined-domain
-  behavior. It may remove a glitch and must never introduce one. Changing
-  synchronization requires wider program analysis. Check arrival and
-  return to spacer, including dependencies lost by cancellation.
-- **Pending.** `sync(a, b)` preserves the payload and signature of `a`
-  without a writable location. Only its validity changes. Compute
-  `isValid(a) & wireOf(b)` using wire AND and an implicit wire conversion
-  of `b`. No previous phase is needed, even for nested operations.
-  Fold a preceding guard into the source as `[g]; x := y` → `x := sync(y, g)`.
-- **Pending.** Lossless bottom-up narrowing and top-down precision analysis
-  are separate from cleanup. Propagate narrowing through all affected
-  uses. Restore an observable encoding where necessary, respecting
-  existing casts. Combine all consumers' needs before physical lowering.
+### Evaluation
 
-See [rewriting](rewriting.md), [evaluation](evaluation.md),
-[operator properties](../proposals/operator-properties.md),
-[synchronization](../proposals/synchronization.md) and
-[numeric lowering](../proposals/numeric-lowering.md).
+- Runtime evaluation returns a value snapshot and any selected location.
+- `Operand::get` and `getConst` supply input signatures on temporary values.
+- A checked variable read overrides stale simulator metadata with the cached declaration.
+- A computed value receives its producer's checked signature.
+- Evaluation obtains encodings from values without a separate signature vector.
+- A resolved member uses its cached position during evaluation.
+- Checked structure and array constructors require resolved type operands.
+- A complete constant fold preserves the producer's result signature.
+- Graph-level `evaluateConstExpr` can follow identity chains to names before checking.
+- A computation still requiring type checking in `evaluateConstExpr` is an internal failure.
+- An unbound folded scalar stores its kind implicitly like a direct literal.
+- **Pending** A partial fold must remain checkable without borrowing the full result's encoding.
+
+### Canonicalization and matching
+
+- Canonicalization gives equivalent expressions a comparable representation.
+- The caller chooses the minimization objective.
+- Sorting and permuting inputs require commutativity.
+- Use operator properties to decide which transformations are legal.
+- Canonical sorting groups constants first for folding.
+- Flattening and regrouping require associativity.
+- Grouping an arbitrary subset requires both associativity and commutativity.
+- Equality and inequality commute but remain binary.
+- Unary identity requires a separate justification from commutativity or associativity.
+- Rule cleanup preserves single-input patterns that capture an associative group.
+- Preserve ordered operand roles and template boundaries when matching.
+- Non-associative matches require the full operand count.
+- Repeated pattern variables must agree with their earlier bindings.
+- Respect the allowed search direction of each rule.
+- A partial replacement preserves unmatched inputs.
+- An identity node can keep an operation index stable until cleanup.
+- Duplicate elimination preserves checked result identity.
+- Skip duplicate elimination for unresolved identifiers and anonymous structure constants.
+- Read the surviving producer's signature after remapping a duplicate.
+
+### Rewrite safety
+
+- A local rewrite preserves the mathematical result throughout its defined domain.
+- Cancellation must retain domain preconditions such as a nonzero divisor.
+- Preserve synchronization during both data arrival and return to spacer.
+- Keep a validity dependency when simplification removes a required payload dependency.
+- Only analysis of the wider program can justify a synchronization change.
+- A rewrite may remove glitches and must never introduce one.
+- A rewrite must preserve observable rounding, conversion and overload selection.
+- Optional checked replacement verifies every affected downstream operation.
+- A changed concrete numeric scalar must fit its old encoding within the same family.
+- Checked replacement requires exact signature identity for all other results.
+- Failed replacement verification reports an internal failure.
+- Keep the edited graph available for inspection after verification fails.
+
+### Synchronization · Pending
+
+- `sync(a, b)` is a first-class operation with two ordered operands.
+- `sync(a, b)` preserves the payload and signature of `a`.
+- The second operand converts implicitly to a wire through validity.
+- `isValid(sync(a, b)) = isValid(a) & wireOf(b)` uses physical wire AND.
+- A valid false second operand supplies V unless explicitly converted with `isTrue`.
+- Synchronization needs no previous phase, even when nested.
+- Inversion cannot distribute over both inputs of `sync`.
+- A preceding guard gates the assignment source as `x := sync(y, g)`.
+- A Boolean guard gates the source through `sync(y, isTrue(p))`.
+- Synchronization leaves the assignment destination unchanged.
+- A blocked transfer leaves the destination untouched.
+
+### Narrowing and lowering · Pending
+
+- Bottom-up narrowing and top-down precision analysis are separate optional passes.
+- Neither pass belongs inside cleanup.
+- The full-width checked graph must be correct without either optimization.
+- Narrow an intermediate only when every reachable value remains exactly representable.
+- Keep the original numeric family when narrowing.
+- No affected computation may require additional width or precision after a rewrite.
+- Propagate candidate changes through every affected consumer and live root.
+- Restore an observed encoding with a lossless cast at the use that needs it.
+- At an existing cast, verify equivalence and stop without inserting another cast.
+- Retain the original encoding when any use cannot be preserved.
+- Top-down analysis combines all consumers' requirements before narrowing a shared implementation.
+- Unknown requirements demand the full checked encoding.
+- Physical precision requirements leave checked signatures unchanged.
+- Graph edits invalidate affected precision analyses.
+
+See [rewriting](rewriting.md), [synchronization](../proposals/synchronization.md) and [numeric lowering](../proposals/numeric-lowering.md).

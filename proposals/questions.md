@@ -130,13 +130,10 @@ In `x := sync(y, g)`, the synchronized source has no writable reference.
 
 **6.1 Where should a nested `sync` obtain its previous phase?**
 
-Recommend first testing whether existing destination or aggregate state
-supplies the correct phase. Keep observation side-effect free. If a
-nested expression has no such owner, compare an explicit simulator-owned
-phase with restricting where the operation can appear. Per-operation
-storage would need stable identity across graph changes.
-
-The [completion trace](synchronization.md#aggregate-completion) visits
-(V, N) once during arrival and again during reset with different outputs.
-Any solution must distinguish both visits, including for constant payloads
-and nested expressions without a writable destination.
+**Decided.** No phase is needed. Each node computes wire AND of the
+left operand's validity and the implicitly wire-converted right operand.
+Only the result validity changes. A valid constant needs no special
+rule. For example, `sync(0, g)` carries zero and returns to neutral
+when `g` goes neutral. Nested nodes evaluate independently from their
+current inputs. [Aggregate completion](synchronization.md#aggregate-completion)
+has its own history requirements.

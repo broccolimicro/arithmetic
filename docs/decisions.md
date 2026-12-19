@@ -256,13 +256,11 @@ currently forwards its argument in the runtime evaluator and needs review.
   behavior. It may remove a glitch and must never introduce one. Changing
   synchronization requires wider program analysis. Check arrival and
   return to spacer, including dependencies lost by cancellation.
-- **Pending.** Binary `sync(data, dependency)` carries the first operand's
-  payload and signature without a location. The other operand contributes validity.
-  Completion follows a Muller C-element. Wire inversion distributes over
-  both inputs. Fold a preceding wire guard into the right-hand side
-  as `[g]; x := y` → `x := sync(y, g)`. The destination remains writable.
-  [Phase ownership](../proposals/questions.md#6-synchronization-and-state)
-  remains open.
+- **Pending.** `sync(a, b)` preserves the payload and signature of `a`
+  without a writable location. Only its validity changes. Compute
+  `isValid(a) & wireOf(b)` using wire AND and an implicit wire conversion
+  of `b`. No previous phase is needed, even for nested operations.
+  Fold a preceding guard into the source as `[g]; x := y` → `x := sync(y, g)`.
 - **Pending.** Lossless bottom-up narrowing and top-down precision analysis
   are separate from cleanup. Propagate narrowing through all affected
   uses. Restore an observable encoding where necessary, respecting

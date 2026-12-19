@@ -16,6 +16,8 @@ Value convertNumeric(Value value, const Signature &target);
 Signature add(const std::vector<Signature> &args);
 Signature subtract(const std::vector<Signature> &args);
 Signature multiply(const std::vector<Signature> &args);
+Signature divide(const std::vector<Signature> &args);
+Signature remainder(const std::vector<Signature> &args);
 Signature negation(Signature receiver);
 Signature inv(Signature receiver);
 

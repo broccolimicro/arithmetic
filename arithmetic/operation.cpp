@@ -557,27 +557,9 @@ Signature Operation::inferSignature(vector<Signature> args, TypeSet types) const
 		}
 		return Signature(Signature::UNKNOWN);
 	case INTDIV:
-	case INTMOD: {
-		if (args.size() != 2) {
-			internal("", "invalid operand count for constant arithmetic", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		for (const Signature &arg : args) {
-			if (not arg.isUnconstrained() or not arg.isNumeric() or not arg.isScalar()) {
-				error("", "constant arithmetic requires numeric scalar constants", __FILE__, __LINE__);
-				return Signature(Signature::UNKNOWN);
-			}
-			if (arg.kind != args.front().kind) {
-				error("", "mixing integer and real operands requires an explicit cast", __FILE__, __LINE__);
-				return Signature(Signature::UNKNOWN);
-			}
-		}
-		if (func == INTMOD and args.front().kind != Signature::INTEGER) {
-			error("", "modulo requires integer constants", __FILE__, __LINE__);
-			return Signature(Signature::UNKNOWN);
-		}
-		return args.front();
-	}
+		return resolveNumeric(arithmetic::divide(args), args, types);
+	case INTMOD:
+		return resolveNumeric(arithmetic::remainder(args), args, types);
 	default: break;
 	}
 	internal("", "signature inference is not implemented for operation " + std::to_string(func), __FILE__, __LINE__);

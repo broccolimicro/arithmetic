@@ -423,10 +423,14 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - Multiplication sums all input offsets.
 - A product is signed if any factor is signed.
 - A single input to addition, subtraction or multiplication retains its type.
-- Integer division yields an integer quotient.
-- **Pending** Fixed-point division keeps the finer input spacing.
-- **Pending** Size a quotient over the possible nonzero divisors.
-- **Pending** Integer remainder magnitude is less than the divisor magnitude.
+- Integer division truncates toward zero.
+- A nonzero integer remainder has the dividend's sign.
+- Concrete division and remainder require one common radix.
+- A fixed-point operand makes a concrete quotient fixed point.
+- Fixed-point division floors to the result grid.
+- Fixed-point division keeps the finer input spacing.
+- Size a quotient over the possible nonzero divisors.
+- Integer remainder magnitude is less than the divisor magnitude.
 - A known zero divisor is a compiler error.
 
 ### Fixed-point inverse
@@ -454,7 +458,7 @@ See [templates](types.md), [calls](call-resolution.md), [operand layouts](implem
 - A known negative count is a compiler error.
 - A negative runtime count produces X.
 
-See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [ranges](../proposals/numeric-folding.md) and [division and remainder](../proposals/numeric-operators.md).
+See [numeric inference](numeric-inference.md), [binding](contextual-inference.md), [ranges](../proposals/numeric-folding.md) and [division and remainder](numeric-inference.md#division-and-remainder).
 
 ## Writable references
 

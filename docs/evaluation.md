@@ -54,10 +54,9 @@ value-only entry points use the signatures supplied by their caller.
 
 Both evaluators use the left operand’s width, offset and signedness for
 [bitwise shifts](numeric-inference.md#shifts). Both floor a [fixed-point inverse](numeric-inference.md#fixed-point-inverse)
-on the grid derived from its input. The checker supports
-division and remainder on [unconstrained inputs](type-checker.md#inferring-one-operation).
-See [encoded division and remainder](../proposals/numeric-operators.md)
-for the remaining work.
+on the grid derived from its input. [Fixed-point division](numeric-inference.md#division-and-remainder)
+uses the finer input spacing. Integer division and remainder use the
+ordinary integer payload operations.
 
 Checked casts already carry their target explicitly. Ordinary
 addition, subtraction and multiplication can operate on payloads directly.

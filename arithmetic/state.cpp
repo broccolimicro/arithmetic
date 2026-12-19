@@ -46,7 +46,7 @@ void State::push_back(Value v) {
 }
 
 Value State::get(Reference lhs) const {
-	if (lhs.isUndef()) {
+	if (not lhs.isDirect()) {
 		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
 		return Value::X();
 	} else if (lhs.uid >= values.size()) {
@@ -57,7 +57,7 @@ Value State::get(Reference lhs) const {
 }
 
 void State::set(Reference lhs, Value rhs, bool define) {
-	if (lhs.isUndef()) {
+	if (not lhs.isDirect()) {
 		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
 		return;
 	}
@@ -68,7 +68,7 @@ void State::set(Reference lhs, Value rhs, bool define) {
 }
 
 void State::setUndef(Reference lhs) {
-	if (lhs.isUndef()) {
+	if (not lhs.isDirect()) {
 		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
 		return;
 	}
@@ -80,7 +80,7 @@ void State::setUndef(Reference lhs) {
 }
 
 void State::setU(Reference lhs, bool define) {
-	if (lhs.isUndef()) {
+	if (not lhs.isDirect()) {
 		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
 		return;
 	}
@@ -92,7 +92,7 @@ void State::setU(Reference lhs, bool define) {
 }
 
 void State::setX(Reference lhs, bool define) {
-	if (lhs.isUndef()) {
+	if (not lhs.isDirect()) {
 		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
 		return;
 	}
@@ -104,7 +104,7 @@ void State::setX(Reference lhs, bool define) {
 }
 
 void State::svIntersect(Reference lhs, Value rhs) {
-	if (lhs.isUndef()) {
+	if (not lhs.isDirect()) {
 		cout << "State::svIntersect(): undef lhs" << endl;
 		return;
 	}

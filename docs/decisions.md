@@ -520,9 +520,10 @@ See [numeric inference](numeric-inference.md), [binding](contextual-inference.md
 - Casts, ternary selection and synchronization return values without writable locations.
 - A folded literal has no writable location.
 - Named structure and array constructors discard member references.
-- **Pending** Anonymous constructors collect member references recursively in declaration order.
-- **Pending** An anonymous structure is writable as a whole only when every member is writable.
-- **Pending** Writable members remain addressable when other anonymous members are computed values.
+- Anonymous constructors infer their layout from concrete field signatures.
+- Anonymous constructors collect member references recursively in declaration order.
+- An anonymous structure is writable as a whole only when every member is writable.
+- Writable members remain addressable when other anonymous members are computed values.
 - Normalize unary wire AND, OR and XOR to `isValid(x)`.
 - Keep a unary Boolean gate if forwarding its input could change an observable reference.
 

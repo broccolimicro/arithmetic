@@ -29,23 +29,14 @@ Check unpacking arity and each destination signature against the
 
 ### References during unpacking
 
-**Agreed.** Extend `Reference` recursively for anonymous structure
-construction. Keep locations in `ValRef::ref` alongside the value snapshot.
-Retain a slot for every member, including computed values with no
-reference. Named structure and array construction produce values only.
-A stored structure or array still has its usual direct reference.
+Use the [references collected by anonymous constructors](../docs/evaluation.md#structure-construction)
+to implement simultaneous assignment.
 
 For `{buffer[i], ready} := foo(x)`, evaluate the destination against one
 snapshot. Capture the selected index and the reference to `ready`. Match
 the ordered outputs to those references. Check the complete shape,
 types and writability before accumulating any writes. Test repeated
 and overlapping destinations through the existing intersection path.
-
-Member selection must distinguish a direct reference, where it extends
-the path, from an aggregate reference, where it selects a child.
-A missing reference and a partially writable aggregate are different.
-For `{{x, y}, z + 1}`, the first pair and its leaves remain writable,
-but the outer structure cannot receive a whole assignment.
 
 Audit [state access](../arithmetic/state.cpp) before passing aggregate
 references to it. The current implementation uses one UID and slice.

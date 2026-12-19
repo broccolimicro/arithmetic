@@ -165,6 +165,7 @@ onto each temporary argument before dispatch.
 | [Shifts](numeric-inference.md#shifts) | Preserve the concrete numeric input encoding. Require a scalar integer count and reject known negative counts after folding. |
 | [Ternary selection](types.md#infer-a-ternary-result) | Require a scalar Boolean condition and check both branches before folding. |
 | [Member](types.md#resolve-a-member-of-a-known-type) | Cache a named field’s position or check a constant anonymous position. |
+| [Anonymous structure](evaluation.md#structure-construction) | Infer the ordered layout from concrete fields. |
 | [Named structure](types.md#construct-a-named-structure) | Resolve the type, check arity and bind fields in declaration order. |
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |
 | [Index](types.md#index-an-array-signature) or [slice](types.md#slice-an-array-signature) | Check integer indices and known bounds. A slice requires a constant length. |
@@ -276,7 +277,9 @@ return !checkRoot(operations, roots[1], inferred[1], inferred[0], types).empty()
 ```
 
 `checkWritable` follows identity, member and array selections back to a
-variable. It reports a compiler error for a computed destination, even
+variable. For an anonymous constructor it checks every required field
+recursively. A positional selection requires only the selected subtree.
+It reports a compiler error for a computed destination, even
 when the same root is a legal source. For example, `x * 1 := y` must fail
 before simplification can expose `x`. A bound template parameter has
 already become a constant. Dynamic bounds still need runtime checks.

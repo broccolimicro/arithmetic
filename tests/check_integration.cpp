@@ -41,6 +41,94 @@ struct TypeChecking : ArithmeticRegistry {
 	}
 };
 
+TEST_F(TypeChecking, NestedDestinationsRetainIndexedStorageAcrossCleanup) {
+	Signature row = byte, inner(Signature::ANONYMOUS), outer(Signature::ANONYMOUS);
+	row.bounds = {3};
+	inner.members = {byte, byte};
+	outer.members = {inner, row};
+	Expression dest = construct({construct({x(y), y}), x});
+	State state(0, Value::arrOf({3, 5, 7}));
+	state.push_back(Value::intOf(2));
+	for (int pass = 0; pass < 2; ++pass) {
+		ASSERT_TRUE(checkTypes(dest, {row, byte}) == outer);
+		ASSERT_TRUE(checkWritable(dest, dest.top));
+		ValRef result = evaluate(dest, dest.top, state);
+		EXPECT_TRUE(result.val.signature == outer);
+		EXPECT_TRUE(result.ref.isWritable());
+		EXPECT_FALSE(result.ref.isDirect());
+		ASSERT_EQ(result.ref.members.size(), 2u);
+		const Reference &pair = result.ref.members[0];
+		ASSERT_EQ(pair.members.size(), 2u);
+		EXPECT_EQ(pair.members[0].uid, 0u);
+		EXPECT_EQ(pair.members[0].slice.idx, vector<size_t>({2}));
+		expectInteger(state.get(pair.members[0]), 7);
+		EXPECT_EQ(pair.members[1].uid, 1u);
+		EXPECT_EQ(result.ref.members[1].uid, 0u);
+		EXPECT_TRUE(result.ref.members[1].slice.idx.empty());
+		if (pass == 0) dest.top = tidy(dest, {dest.top}).map(dest.top);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, OnlySelectedMembersNeedWritableStorage) {
+	Expression mixed = construct({!y, construct({x, !y})});
+	vector<Signature> vars = {byte, flag};
+	State state(0, Value::intOf(37));
+	state.push_back(Value::boolOf(false));
+	ASSERT_TRUE(checkTypes(mixed, vars, *this).isConcrete());
+	ValRef result = evaluate(mixed, mixed.top, state);
+	EXPECT_FALSE(result.ref.isWritable());
+	ASSERT_EQ(result.ref.members.size(), 2u);
+	EXPECT_TRUE(result.ref.members[0].isUndef());
+	ASSERT_EQ(result.ref.members[1].members.size(), 2u);
+	EXPECT_EQ(result.ref.members[1].members[0].uid, 0u);
+	EXPECT_TRUE(result.ref.members[1].members[1].isUndef());
+
+	Expression selected = member(ident(member(mixed, 1)), 0);
+	ASSERT_TRUE(checkTypes(selected, vars, *this) == byte);
+	ASSERT_TRUE(checkWritable(selected, selected.top));
+	ValRef item = evaluate(selected, selected.top, state);
+	expectInteger(item.val, 37);
+	EXPECT_EQ(item.ref.uid, 0u);
+	EXPECT_TRUE(item.ref.slice.idx.empty());
+	for (Expression expr : {mixed, member(mixed, 1), member(member(mixed, 1), 1)}) {
+		ASSERT_TRUE(checkTypes(expr, vars, *this).isConcrete());
+		EXPECT_FALSE(checkWritable(expr, expr.top));
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		EXPECT_TRUE(is_clean());
+	}
+}
+
+TEST_F(TypeChecking, FoldedAnonymousFieldsAndConstructedArraysHaveNoStorage) {
+	Value value = Value::intOf(5);
+	value.signature = byte;
+	Expression folded = construct({Expression(value)});
+	Signature layout(Signature::ANONYMOUS);
+	layout.members = {byte};
+	ASSERT_TRUE(checkTypes(folded, {}) == layout);
+	ASSERT_TRUE(folded.top.isConst());
+	EXPECT_TRUE(checkTypes(folded, {}) == layout);
+	EXPECT_TRUE(evaluate(folded, folded.top, State()).ref.isUndef());
+
+	Expression row = arithmetic::array(Expression(Value::typeOf("byte", byte)), {x});
+	Expression expr = construct({row, x});
+	ASSERT_TRUE(checkTypes(expr, {byte}).isConcrete());
+	ValRef result = evaluate(expr, expr.top, State(0, value));
+	ASSERT_EQ(result.ref.members.size(), 2u);
+	EXPECT_TRUE(result.ref.members[0].isUndef());
+	EXPECT_EQ(result.ref.members[1].uid, 0u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, AnonymousFieldsRequireAConcreteLayout) {
+	Expression unbound = construct({x, one});
+	EXPECT_TRUE(checkTypes(unbound, {byte}).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TypeChecking, SharedProductCanSupplyAValueButCannotReceiveOne) {
 	Expression graph = x*one;
 	vector<Operand> roots = {graph.top, graph.top, y.top};

@@ -38,9 +38,11 @@ static Value intrinsicCast(const Signature &sig, Value source) {
 	return Value::undef();
 }
 
-static bool validStructTarget(const Value *target) {
-	if (target == nullptr or target->type != Value::TYPE or target->sval.empty()
-		or target->signature.kind != Signature::TYPE or not target->signature.isConcrete()
+static bool validStructTarget(const Value *target, size_t arity) {
+	if (target == nullptr or target->type != Value::TYPE
+		or target->signature.kind != (target->sval.empty() ? Signature::ANONYMOUS : Signature::TYPE)
+		or (target->sval.empty() and target->signature.members.size() + 1 != arity)
+		or not target->signature.isConcrete()
 		or not target->signature.isScalar()) {
 		internal("", "expected a resolved structure type before evaluation", __FILE__, __LINE__);
 		return false;
@@ -406,14 +408,18 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 		return Value::X();
 	} else if (func == Operation::STRUCT) {
 		const Value *target = args.empty() ? nullptr : &args.front().val;
-		if (not validStructTarget(target)) {
+		if (not validStructTarget(target, args.size())) {
 			return Value::undef();
 		}
-		vector<Value> arr;
+		ValRef result(Value::structOf(target->sval, {}));
+		result.val.signature = target->signature;
 		for (size_t i = 1; i < args.size(); i++) {
-			arr.push_back(args[i].val);
+			result.val.arr.push_back(args[i].val);
+			if (target->signature.kind == Signature::ANONYMOUS) {
+				result.ref.members.push_back(args[i].ref);
+			}
 		}
-		return Value::structOf(target->sval, arr, target->signature.id);
+		return result;
 	} else if (func == Operation::MEMBER) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());
@@ -779,14 +785,13 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 		return Value::X();
 	} else if (func == Operation::STRUCT) {
 		const Value *target = args.empty() ? nullptr : &args.front();
-		if (not validStructTarget(target)) {
+		if (not validStructTarget(target, args.size())) {
 			return Value::undef();
 		}
-		vector<Value> arr;
-		for (size_t i = 1; i < args.size(); i++) {
-			arr.push_back(args[i]);
-		}
-		return Value::structOf(target->sval, arr, target->signature.id);
+		Value result = Value::structOf(target->sval, {});
+		result.signature = target->signature;
+		result.arr.assign(args.begin() + 1, args.end());
+		return result;
 	} else if (func == Operation::MEMBER) {
 		if (args.size() != 2u) {
 			printf("internal:%s:%d: '.' operator expects 2 arguments, found %zu\n", __FILE__, __LINE__, args.size());

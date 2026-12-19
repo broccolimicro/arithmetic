@@ -110,16 +110,32 @@ static Operand insertCast(OperationSet operations, Operand source, Signature tar
 }
 
 bool checkWritable(ConstOperationSet operations, Operand root) {
+	// Walk selections backwards. Each anonymous constructor consumes its own position.
+	vector<size_t> positions;
 	while (root.isExpr()) {
 		const Operation *op = operations.getExpr(root.index);
 		if (op == nullptr) {
 			internal("", "missing destination operation " + std::to_string(root.index), __FILE__, __LINE__);
 			return false;
 		}
+		if (op->func == Operation::STRUCT and op->signature.kind == Signature::ANONYMOUS) {
+			if (positions.empty()) {
+				for (size_t i = 1; i < op->operands.size(); ++i) {
+					if (not checkWritable(operations, op->operands[i])) return false;
+				}
+				return true;
+			}
+			root = op->operands[1 + positions.back()];
+			positions.pop_back();
+			continue;
+		}
 		if (not op->preservesReference()) break;
 		if (op->operands.empty()) {
 			internal("", "missing destination base operand", __FILE__, __LINE__);
 			return false;
+		}
+		if (op->func == Operation::MEMBER and op->operands[1].cnst.type == Value::INT) {
+			positions.push_back(op->operands[1].cnst.ival);
 		}
 		root = op->operands.front();
 	}
@@ -205,6 +221,21 @@ static Signature checkStruct(const Operation &original, Operation &curr, const v
 		return failed;
 	}
 	Value &target = curr.operands.front().cnst;
+	if (target.sval.empty() and (target.type == Value::LABEL
+			or (target.type == Value::TYPE and target.signature.kind == Signature::ANONYMOUS))) {
+		Signature layout(Signature::ANONYMOUS);
+		for (size_t i = 1; i < original.operands.size(); ++i) {
+			Signature item = original.operands[i].getSignature(variables, expressions);
+			if (item.empty()) return failed;
+			if (not item.isConcrete()) {
+				error("", "anonymous fields require concrete data types", __FILE__, __LINE__);
+				return failed;
+			}
+			layout.members.push_back(item);
+		}
+		target = Value::typeOf("", layout);
+		return layout;
+	}
 	if (target.type == Value::LABEL) {
 		target = Value::typeOf(target.sval, types.resolveType(target.sval, {}));
 	}

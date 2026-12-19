@@ -759,7 +759,8 @@ static bool canForwardUnary(OperationSet ops, const Operation &curr) {
 	// Follow selections to distinguish stored data from computed values.
 	while (input.isExpr()) {
 		auto op = ops.getExpr(input.index);
-		if (op->isCall()) return false; // The host can supply a location.
+		if (op->isCall()) return false;
+		if (op->func == Operation::STRUCT and op->signature.kind == Signature::ANONYMOUS) return false;
 		if (not op->preservesReference()) return true;
 		if (op->operands.empty()) return false;
 		input = op->operands.front();

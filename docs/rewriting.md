@@ -458,5 +458,73 @@ Keep an original copy and evaluate both versions on representative inputs.
 Check the result kind, encoding state, and payload where valid. If the
 expression is an assignment destination, compare references as well.
 The [rewrite tests](../tests/rewrite.cpp) illustrate evaluating both sides
-of a rule and matching structure constructors. The rule checks use deterministic nonzero integers.
+of a rule and matching structure constructors. The payload checks use
+deterministic nonzero integers.
+
+## Boolean simplification
+
+A Boolean expression with a predictable payload can still be waiting
+for data. For example, `a || !a` produces true only when `a` is valid.
+The replacement `cast("bool", isValid(a))` preserves N, U and X.
+For `a && !a` and `false && a`, the replacement is
+`sync(cast("bool", false), a)`. The corresponding rule for `true || a`
+uses true. The cast gives the literal a concrete Boolean signature
+before `sync` forwards it. Recheck symbolic casts before evaluation.
+
+`(a && b) || a` still depends on `b`. Similarly, `isTrue(a || b)`
+waits for both inputs. Write `isTrue(a) | isTrue(b)` explicitly when
+either input may assert the output independently.
+
+### Absorption and factoring
+
+Both `(a && b) || a` and `(a || b) && a` reduce to
+`a && cast("bool", isValid(b))`. Boolean AND preserves X when one input
+is unstable and the other neutral. Using `sync(a, b)` here would mask X.
+
+Factoring `(a && b) || (a && c)` gives `a && (b || c)`. The dual rule
+exchanges AND and OR. When `c` is `!b`, simplifying the complementary
+pair gives the same result as absorption. These rules apply to Boolean
+gates. Wire distribution can expose a masked glitch (BUGS R11).
+
+Boolean XOR with false preserves the Boolean payload and XOR with true
+negates it. Two equal inputs yield synchronized false. Complementary
+inputs yield true when valid. Negating both inputs leaves XOR unchanged.
+
+Wire complements use XOR to retain U and X. For example, `a & ~a`
+becomes `a ^ a`, and `a | ~a` becomes `~(a ^ a)`.
+
+### Synchronization
+
+Nested gates combine their dependencies using physical wire AND.
+For example, `sync(sync(a, b), c)` becomes `sync(a, b & c)`.
+Repeated dependencies, explicit validity reads on the second input
+and always-asserted gates are redundant. Reading the validity of
+`sync(a, b)` gives `a & b`.
+
+Validate destinations before optimization. Both `sync(a, a)` and
+`sync(a, vdd)` can reduce to `a` in a read. The original expression
+remains illegal as an assignment destination.
+
+**Known limitation (BUGS R13).** A Boolean cast or expanded wire gate
+can give an unconstrained runtime result a concrete signature. Check
+the inferred result after minimization when its encoding matters.
+
+## Synchronization audit
+
+The rule tests compare both sides of every built-in pattern across
+all 64 combinations of N, U, V and X for three variables, using 2 for
+the valid integer. The grid includes both arrival and return to spacer.
+It checks individual states, without modeling gate delays. The Boolean
+integration tests also check both payloads, nested uses and result types.
+
+| Rule set | Findings |
+| --- | --- |
+| `rewriteCanonical()` | No state difference in the grid. |
+| `rewriteSimple()` | Four arithmetic cancellations lose dependencies (R02). Wire absorption can lose X (R10). Fourteen validity expansions can mask X (R12). |
+| `rewriteHuman()` | No state difference in the grid. |
+| `rewriteUndirected()` | Single-input patterns agree in the grid. Expanding wire distribution over two inputs can introduce X (R11). |
+
+See [BUGS](../BUGS) for counterexamples. A matching state grid does
+not prove equivalence for other payloads, concrete encodings, aggregate
+members, arbitrary group sizes or user-supplied rules.
 Zero divisors and nonvalid inputs require separate tests.

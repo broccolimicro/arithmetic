@@ -22,9 +22,31 @@ static void verifyRewrite(RuleSet rules) {
 			rules.sub.setExpr(op);
 		}
 	}
+	// Cover every combination of spacer, transition, valid and unstable
+	// inputs. A nonzero payload keeps direct divisors in their domain.
+	vector<State> states;
+	const vector<Value> phases{Value::gnd(Value::INT), Value::U(Value::INT),
+		Value::intOf(2), Value::X(Value::INT)};
+	for (const Value &a : phases) for (const Value &b : phases) for (const Value &c : phases) {
+		State state(0, a);
+		state.push_back(b);
+		state.push_back(c);
+		states.push_back(state);
+	}
+
 	// Keep divisors nonzero. Include both orderings, equal inputs and a = b + c.
 	for (const auto &rule : rules.rules) {
 		SCOPED_TRACE(to_string(rules.sub, rule.left, false) + " -> " + to_string(rules.sub, rule.right, false));
+		// Exercise the entire grid and report the first counterexample per rule.
+		bool reported = false;
+		for (const State &state : states) {
+			Value left = evaluate(rules.sub, rule.left, state).val;
+			Value right = evaluate(rules.sub, rule.right, state).val;
+			if (left.state != right.state and not reported) {
+				reported = true;
+				ADD_FAILURE() << state << " gave " << left << " and " << right;
+			}
+		}
 		for (auto inputs : {vector<int>{2, 5, 3}, {5, 2, 3}, {3, 3, 3}, {-4, 2, -1}, {2, -5, 3}}) {
 			State state;
 			for (int input : inputs) state.push_back(Value::intOf(input));
@@ -172,6 +194,23 @@ TEST(Rewrite, ElasticDistribution) {
 	Expression c = Expression::varOf(2), d = Expression::varOf(3);
 	verifyDistribution(RuleSet({(a & wireOr(b)) > wireOr(a & b)}),
 		wireOr({a & d, a & c, b & d, b & c}));
+}
+
+TEST(Rewrite, WireDistributionMustNotExposeMaskedInstability) {
+	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
+	Expression input = a & (b | c);
+	RuleSet rules = rewriteUndirected();
+
+	State state(0, Value::U());
+	state.push_back(Value::vdd());
+	state.push_back(Value::X());
+	ASSERT_TRUE(evaluate(input, input.top, state).val.isUnknown());
+	for (auto match : arithmetic::search(input, {input.top}, rules, 0, true, false)) {
+		Expression result = input;
+		arithmetic::replace(result, rules, match);
+		result.tidy();
+		EXPECT_TRUE(evaluate(result, result.top, state).val.isUnknown()) << result;
+	}
 }
 
 TEST(Rewrite, ElasticReplacementUsesEachGroupOncePerCombination) {

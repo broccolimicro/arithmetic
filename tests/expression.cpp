@@ -768,7 +768,7 @@ TEST(Expression, Minimize) {
 	dut.tidy();
 	EXPECT_TRUE(areSame(dut, isTrue(booleanAnd({a,b,c==d}))));
 	dut.minimize();
-	Expression expect = wireAnd({isTrue(a), isTrue(c==d), isTrue(b)});
+	Expression expect = isTrue(booleanAnd({a,b,c==d}));
 	EXPECT_TRUE(areSame(dut, expect)) << dut;
 }
 
@@ -918,11 +918,11 @@ TEST(Expression, ConstantFolding) {
 
 	Expression a = True || x;
 	a.minimize();
-	EXPECT_TRUE(areSame(a, True)) << a << " != " << True << endl;
+	EXPECT_TRUE(areSame(a, sync(cast("bool", True), x))) << a;
 
 	Expression b = False && x;
 	b.minimize();
-	EXPECT_TRUE(areSame(b, False)) << b << " != " << False << endl;
+	EXPECT_TRUE(areSame(b, sync(cast("bool", False), x))) << b;
 }
 
 TEST(Expression, Substitute) {

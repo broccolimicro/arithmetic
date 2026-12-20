@@ -50,14 +50,19 @@ TEST(Unpack, Structs) {
 	Expression z = construct("test", {Expression::varOf(4), Expression::varOf(5)});
 	Expression w = construct("test", {Expression::varOf(6), Expression::varOf(7)});
 
-	Expression dut = isTrue(x==y||z==w);
+	// Either valid comparison may assert the output independently.
+	Expression dut = isTrue(x==y) | isTrue(z==w);
 	dut.minimize(rules);
 	dut.minimize();
 	Expression left = wireAnd({a, c, isTrue(b == d)});
 	Expression right = wireAnd({Expression::varOf(4), Expression::varOf(6),
 		isTrue(Expression::varOf(5) == Expression::varOf(7))});
-	Expression expected = right | left;
+	Expression expected = left | right;
 	EXPECT_TRUE(areSame(dut, expected)) << dut;
+	// The Boolean OR waits for both comparisons, even if one is true.
+	Expression indicated = isTrue(x==y || z==w);
+	indicated.minimize(rules);
+	indicated.minimize();
 	for (int mask = 0; mask < 256; ++mask) {
 		State state;
 		bool valid[4], data[4];
@@ -71,6 +76,9 @@ TEST(Unpack, Structs) {
 		bool second = valid[2] and valid[3] and data[2] == data[3];
 		EXPECT_TRUE(sameData(evaluate(dut, dut.top, state).val,
 			first or second ? Value::vdd() : Value::gnd())) << mask;
+		bool ready = valid[0] and valid[1] and valid[2] and valid[3];
+		EXPECT_TRUE(sameData(evaluate(indicated, indicated.top, state).val,
+			ready and (first or second) ? Value::vdd() : Value::gnd())) << mask;
 	}
 }
 

@@ -324,6 +324,135 @@ TEST_F(Simplification, MinimizePreservesValidityOfBooleanTautology) {
 	}
 }
 
+TEST_F(Simplification, BooleanRewritesPreserveBothPhases) {
+	Expression high = Expression::boolOf(true), low = Expression::boolOf(false);
+	Signature flag(Signature::BOOL, boolId);
+	for (auto [input, expected] : vector<pair<Expression, Expression>>{
+			{a && !a, sync(cast("bool", low), a)},
+			{low && a, sync(cast("bool", low), a)},
+			{high || a, sync(cast("bool", high), a)},
+			{a || !a, cast("bool", isValid(a))}}) {
+		SCOPED_TRACE(input.to_string());
+		Expression result = input.minimized(rewriteSimple());
+		expectResult(result, expected);
+		ASSERT_TRUE(checkTypes(input, {flag}, *this) == flag);
+		ASSERT_TRUE(checkTypes(result, {flag}, *this) == flag);
+		for (Value x : {Value::gnd(Value::BOOL), Value::U(Value::BOOL), Value::boolOf(false),
+				Value::U(Value::BOOL), Value::gnd(Value::BOOL), Value::boolOf(true), Value::X(Value::BOOL)}) {
+			State state(0, x);
+			EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+				evaluate(result, result.top, state).val)) << state;
+		}
+	}
+}
+
+TEST_F(Simplification, BooleanRewritesWaitForBothInputs) {
+	Signature flag(Signature::BOOL, boolId);
+	for (Expression input : {isTrue(a && b), isTrue(a || b), (a && b) || a,
+			(a || !a) && b, (a || !a) || b, !(a || !a)}) {
+		SCOPED_TRACE(input.to_string());
+		Expression result = input.minimized(rewriteSimple());
+		Signature original = checkTypes(input, {flag, flag}, *this);
+		ASSERT_FALSE(original.empty());
+		ASSERT_TRUE(checkTypes(result, {flag, flag}, *this) == original);
+		vector<Value> values{Value::gnd(Value::BOOL), Value::U(Value::BOOL),
+			Value::boolOf(false), Value::boolOf(true), Value::X(Value::BOOL)};
+		for (Value x : values) for (Value y : values) {
+			State state(0, x);
+			state.push_back(y);
+			EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+				evaluate(result, result.top, state).val)) << state;
+		}
+	}
+}
+
+TEST_F(Simplification, MinimizeBooleanAndSyncRulesAcrossAllStates) {
+	Expression validB = cast("bool", isValid(b));
+	Expression low = Expression::boolOf(false), high = Expression::boolOf(true);
+	Signature flag(Signature::BOOL, boolId);
+	vector<Value> values{Value::gnd(Value::BOOL), Value::U(Value::BOOL),
+		Value::boolOf(false), Value::boolOf(true), Value::X(Value::BOOL)};
+	for (auto [input, expected] : vector<pair<Expression, Expression>>{
+			{(a && b) || a, a && validB},
+			{(a || b) && a, a && validB},
+			{(a && b) || (a && !b), a && validB},
+			{(a || b) && (a || !b), a && validB},
+			{(a && b) || (a && c), a && (b || c)},
+			{(a || b) && (a || c), a || (b && c)},
+			{booleanXor(a, low), cast("bool", a)},
+			{booleanXor(a, high), !a},
+			{booleanXor(a, a), sync(cast("bool", low), a)},
+			{booleanXor(a, !a), cast("bool", isValid(a))},
+			{booleanXor(!a, !b), booleanXor(a, b)},
+			{isValid(sync(a, b)), a & b},
+			{sync(sync(a, b), c), sync(a, b & c)},
+			{sync(a, isValid(b)), sync(a, b)},
+			{sync(a, Expression::vdd()), a},
+			{sync(a, a), a},
+			{sync(sync(a, b), b), sync(a, b)}}) {
+		SCOPED_TRACE(input.to_string());
+		Expression result = input.minimized();
+		expectResult(result, expected);
+		Signature original = checkTypes(input, {flag, flag, flag}, *this);
+		ASSERT_FALSE(original.empty());
+		ASSERT_TRUE(checkTypes(result, {flag, flag, flag}, *this) == original);
+		for (Value x : values) for (Value y : values) for (Value z : values) {
+			State state(0, x);
+			state.push_back(y);
+			state.push_back(z);
+			EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+				evaluate(result, result.top, state).val)) << state;
+		}
+	}
+}
+
+TEST_F(Simplification, MinimizeKeepsUnconstrainedRuntimeResults) {
+	Signature flag(Signature::BOOL, boolId);
+	Expression low = Expression::boolOf(false);
+	Expression x = sync(low, a), y = sync(low, b);
+	for (Expression input : {x && x, booleanXor(x, low), booleanXor(x, x),
+			(x && y) || x, isValid(x)}) {
+		SCOPED_TRACE(input.to_string());
+		Signature original = checkTypes(input, {flag, flag}, *this);
+		ASSERT_TRUE(original.isUnconstrained());
+		Expression result = input.minimized();
+		Signature after = checkTypes(result, {flag, flag}, *this);
+		ASSERT_FALSE(after.empty());
+		EXPECT_TRUE(after == original) << result << " changed ID from "
+			<< original.id << " to " << after.id;
+	}
+}
+
+TEST_F(Simplification, SyncIdentitiesOnlyForwardValidatedReads) {
+	Signature flag(Signature::BOOL, boolId);
+	for (Expression input : {sync(a, a), sync(a, Expression::vdd())}) {
+		ASSERT_TRUE(checkTypes(input, {flag}, *this) == flag);
+		EXPECT_FALSE(checkWritable(input, input.top));
+		flag_errors(-1);
+		EXPECT_TRUE(is_clean());
+
+		Expression result = input.minimized();
+		expectResult(result, a);
+		ASSERT_TRUE(checkTypes(result, {flag}, *this) == flag);
+	}
+}
+
+TEST_F(Simplification, MinimizeWireComplementsKeepsUnknownAndUnstableStates) {
+	Signature wire(Signature::WIRE, wireId);
+	for (auto [input, expected] : vector<pair<Expression, Expression>>{
+			{a & ~a, a ^ a}, {a | ~a, ~(a ^ a)}}) {
+		Expression result = input.minimized();
+		expectResult(result, expected);
+		ASSERT_TRUE(checkTypes(input, {wire}, *this) == wire);
+		ASSERT_TRUE(checkTypes(result, {wire}, *this) == wire);
+		for (Value x : {Value::vdd(), Value::gnd(), Value::U(), Value::X()}) {
+			State state(0, x);
+			EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+				evaluate(result, result.top, state).val)) << state;
+		}
+	}
+}
+
 TEST_F(Simplification, MinimizeArithmeticIdentitiesOnValueUses) {
 	for (Expression input : {one*a, a*one, zero+a, a+zero}) {
 		SCOPED_TRACE(input.to_string());

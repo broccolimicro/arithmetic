@@ -48,10 +48,35 @@ R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
      before cancellation. Exact arithmetic gives 1 in both groupings.
 
-R08  Minimization of Boolean tautologies
-     (a || !a) && (true && true) becomes true with rewriteSimple().
-     A neutral or unstable input no longer propagates to the result.
-     See Simplification.MinimizePreservesValidityOfBooleanTautology.
+R10  Wire absorption in rewriteSimple()
+     For a = U and b = X, (a & b) | a is X while isValid(a) is U.
+     See Rewrite.Basic.
+
+R11  Wire distribution in rewriteUndirected()
+     For a = U, b = V, c = X, a & (b | c) is U. Distribution exposes
+     the masked X in (a & b) | (a & c). The rule can introduce a glitch.
+     See Rewrite.WireDistributionMustNotExposeMaskedInstability.
+
+R12  Validity expansion in rewriteSimple() (investigation)
+     Fourteen rules replace validity of +, *, == and != with wire AND,
+     directly or under another gate. With N and X the data operation
+     produces X, while wire AND produces N. Negating that N produces V.
+     Rewrite.Basic reports these differences. Glitch removal is allowed,
+     but that alone does not establish synchronization equivalence.
+     Check both phases before accepting these transformations.
+
+R13  Minimization can bind an unconstrained runtime result
+     With registered Boolean variables a and b, let x = sync(false, a)
+     and y = sync(false, b). Both have unconstrained BOOL signatures.
+     Check, minimize and recheck x && x, booleanXor(x, false),
+     booleanXor(x, x) or (x && y) || x. A Boolean cast in the replacement
+     changes the result from ID -1 to the registered Boolean ID.
+     Similarly, isValid(x) starts as unconstrained WIRE. Expanding the
+     validity of sync exposes a concrete gate operand and rechecking
+     produces the registered wire ID. The states still agree.
+     See Simplification.MinimizeKeepsUnconstrainedRuntimeResults.
+     The default minimizer applies structural matches without verifying
+     their inferred signatures. See deferred conditional rewrites in TODO.
 
 Open questions and incomplete features
 ---------------------------------------

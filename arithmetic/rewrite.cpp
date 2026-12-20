@@ -138,7 +138,19 @@ RuleSet rewriteSimple() {
 	Expression gnd = Expression::gnd();
 	Expression vdd = Expression::vdd();
 
+	Expression validA = cast("bool", isValid(a));
+	Expression validB = cast("bool", isValid(b));
+	Expression falseWhenValid = sync(cast("bool", Expression::boolOf(false)), a);
+
 	return RuleSet({
+		// Synchronization gates validity only. Validate destinations before minimizing.
+		isValid(sync(a,b)) > (a & b),
+		sync(a,isValid(b)) > sync(a,b),
+		sync(a,vdd) > a,
+		sync(a,a) > a,
+		sync(sync(a,b),b) > sync(a,b),
+		sync(sync(a,b),c) > sync(a,b & c),
+
 		// Wire identity rules
 		(~(~a)) > (isValid(a)),
 		(isValid(~a)) > (~a),
@@ -152,10 +164,10 @@ RuleSet rewriteSimple() {
 		(isValid(a | b)) > (a | b),
 		
 		(a & a) > (isValid(a)),
-		(a & ~a) > (gnd),
+		(a & ~a) > (a ^ a),
 		
 		(a | a) > (isValid(a)),
-		(a | ~a) > (vdd),
+		(a | ~a) > (~(a ^ a)),
 
 		// Wire constant propagation
 		(vdd & a) > (isValid(a)),
@@ -216,34 +228,45 @@ RuleSet rewriteSimple() {
 		isTrue(cast("bool", a)) > isTrue(a),
 		isValid(cast("bool", a)) > isValid(a),
 
-		isTrue(a&&b) > (isTrue(a)&isTrue(b)),
-		isTrue(a||b) > (isTrue(a)|isTrue(b)),
+		// Distributing isTrue over a Boolean gate would allow early output.
 		isTrue(a&b) > (a&b),
 		isTrue(a|b) > (a|b),
 
-		// Simplify boolean expressions
+		// Keep casts on gate inputs. The converted operand may be a wire.
 		(!(!a)) > (cast("bool", a)),
 		(cast("bool", !a)) > (!a),
-		(!cast("bool", a)) > (!a),
 		(cast("bool", cast("bool", a))) > (cast("bool", a)),
 
-		(cast("bool", a) && b) > (a && b),
 		(cast("bool", a && b)) > (a && b),
-		(cast("bool", a) || b) > (a || b),
 		(cast("bool", a || b)) > (a || b),
 
 		(a && a) > cast("bool", a),
 		(a || a) > cast("bool", a),
 
-		(a && !a) > false,
-		(a || !a) > true,
+		// Keep a concrete Boolean result and wait for the eliminated input.
+		(a && !a) > falseWhenValid,
+		(a || !a) > validA,
+
+		// Boolean absorption waits for b even when a determines the payload.
+		(a && validA) > cast("bool", a),
+		(b || falseWhenValid) > (b && validA),
+		((a && b) || a) > (a && validB),
+		((a || b) && a) > (a && validB),
+		((a && b) || (a && c)) > (a && (b || c)),
+		((a || b) && (a || c)) > (a || (b && c)),
+
+		booleanXor(a, false) > cast("bool", a),
+		booleanXor(a, true) > (!a),
+		booleanXor(a, a) > falseWhenValid,
+		booleanXor(a, !a) > validA,
+		booleanXor(!a, !b) > booleanXor(a, b),
 
 		// Boolean constant propagation
 		(true && a) > (cast("bool", a)),
-		(false && a) > (false),
+		(false && a) > falseWhenValid,
 		//(U && a) > (isTrue(a)),
 		
-		(true || a) > (true),
+		(true || a) > sync(cast("bool", Expression::boolOf(true)), a),
 		(false || a) > (cast("bool", a)),
 		//(U || a) > (true),
 
@@ -261,7 +284,6 @@ RuleSet rewriteSimple() {
 		/*(a & (b | c)) > ((a & b) | (a & c)),
 		(a && (b || c)) > ((a && b) || (a && c)),*/
 		((a & b) | a) > (isValid(a)),
-		((a && b) || a) > (cast("bool", a)),
 
 		//(a & wireOr(b)) > wireOr(a & b),
 		//(a && booleanOr(b)) > booleanOr(a && b),

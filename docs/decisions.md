@@ -661,3 +661,11 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 - Graph edits invalidate affected precision analyses.
 
 See [rewriting](rewriting.md), [synchronization](../proposals/synchronization.md) and [numeric lowering](../proposals/numeric-lowering.md).
+
+## Continuous integration
+
+- Seed `main` from `develop`.
+- Require the Arithmetic regressions check before merging into `main`.
+- Every previously passing test must still pass.
+- Keep existing failing tests enabled and report new failures without blocking their introduction.
+- Use permanent tracker IDs to create and update GitHub issues from BUGS and TODO on `main`.

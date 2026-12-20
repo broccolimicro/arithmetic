@@ -1,0 +1,50 @@
+name: Arithmetic tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Arithmetic regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: baseline
+          ref: ${{ github.event.pull_request.base.sha || github.event.before }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: broccolimicro/common
+          ref: 9f052c411e7eaa6c5b284d6ddcb6d651c2ace331
+          path: common
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: google/googletest
+          ref: d8a8cd5ba501883131dfe41e39ee33759371b6e0
+          path: googletest
+          persist-credentials: false
+      - name: Validate trackers and CI scripts
+        run: |
+          python3 candidate/.github/scripts/test_ci.py
+          python3 candidate/.github/scripts/issues.py > /dev/null
+      - name: Build both revisions with the same dependencies
+        run: |
+          cmake -S googletest -B googletest/build -DBUILD_GMOCK=OFF
+          cmake --build googletest/build --target gtest -j 2
+          make -C common -j2
+          make -C baseline -j2 tests GTEST=../googletest
+          make -C candidate -j2 tests GTEST=../googletest
+      - name: Compare Google Test results
+        run: python3 candidate/.github/scripts/regressions.py baseline candidate

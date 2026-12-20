@@ -63,7 +63,8 @@ T14  arithmetic/type.cpp and check.cpp, anonymous scalar casts
      The checker accepts the anonymous tuple as a built-in scalar.
      Runtime boolOf reports an unsupported struct and returns X.
 
-A01  arithmetic/algorithm.h declares verifyRulesFormat but the library
+A01  Missing definition of verifyRulesFormat
+     arithmetic/algorithm.h declares verifyRulesFormat but the library
      only defines verifyRuleFormat. Calling the plural form fails to link.
 
 Deferred bugs and investigations
@@ -94,10 +95,13 @@ H01  Cross-repository observation, ../hse/hse/simulator.cpp
      helpers. Verify reachability in a full HSE simulation before changing
      the simulator. General Boolean cover minimization has set semantics.
 
-* A forced optimized build with GCC 13 reports -Warray-bounds while
-  copying Signature bounds in commonType (arithmetic/type.cpp). Check
-  with a reduced example before treating this as a runtime defect.
-  The isolated GCC 13.3 -O2 check did not reproduce this warning.
-* State::extendN appends valid Boolean false values. Confirm the intended
-  fill value before changing it. The sibling cube's extendN fills empty
-  masks, so the name alone does not establish neutrality.
+I01  Investigate GCC array bounds warning in commonType
+     A forced optimized build with GCC 13 reports -Warray-bounds while
+     copying Signature bounds in commonType (arithmetic/type.cpp). Check
+     with a reduced example before treating this as a runtime defect.
+     The isolated GCC 13.3 -O2 check did not reproduce this warning.
+
+I02  Confirm State::extendN fill value
+     State::extendN appends valid Boolean false values. Confirm the intended
+     fill value before changing it. The sibling cube's extendN fills empty
+     masks, so the name alone does not establish neutrality.

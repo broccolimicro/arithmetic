@@ -204,3 +204,50 @@ the surrounding elements after writing through the returned reference.
 - Update the relevant [guide](README.md) when behavior changes. Run its
   examples with the [documented link command](integration.md#build-and-ownership)
   against a rebuilt archive.
+
+## Regression checks on main
+
+Branch protection requires an up-to-date pull request with a passing
+**Arithmetic regressions** check, including for administrators.
+The check builds the base and proposed merge separately against identical
+pinned dependencies. On pushes to `main`, it compares the previous and
+new tips.
+
+The comparison uses Google Test suite and case names. A previously passing
+test must pass. Removing or skipping a previously executed test also blocks
+the change. A failing test may remain failing or start passing. Once it
+passes on main, the next comparison protects it. Build errors, crashes and
+incomplete results fail the check. Logs show new and existing failures.
+
+The first merge from feature/typecheck replaces six develop test names.
+Review the mappings in `.github/scripts/regressions.py` alongside the
+tests. Two array-bound tests now share a single table of invalid cases.
+Retire the mappings after the first merge. To compare two built trees locally,
+run `python3 .github/scripts/regressions.py path/to/base path/to/candidate`.
+
+## Tracker issues
+
+Give every entry a permanent ID followed by two spaces and a title.
+Indent continuation lines and keep blank lines between unrelated sections.
+
+```text
+R16  A short bug title
+     Describe the observed result and reproduction steps.
+```
+
+```text
+[ ] TASK013  A short task title
+    Describe the work and acceptance checks.
+```
+
+Use the same ID in both files when a task directly addresses a bug.
+Never recycle IDs. Run `python3 .github/scripts/issues.py` for a read-only
+preview and `python3 -B .github/scripts/test_ci.py` for the CI unit tests.
+
+The first workflow merge and subsequent tracker changes on main sync
+active and deferred entries. The workflow uses the built-in GitHub token.
+It recognizes issues created by github-actions[bot] using a hidden ID in
+the description. Keep that marker intact. Edit titles and descriptions
+in the trackers. Use issue comments for discussion. Sync reopens closed
+issues still listed. Remove completed entries from both files and close
+their issues manually. Removing an entry alone leaves the issue untouched.

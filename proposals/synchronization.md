@@ -60,6 +60,10 @@ See [guard checking and transfer conditions](guards.md) for enabling rules.
 
 ## Guards on assignments
 
+Arithmetic already supports [two-state source evaluation](../docs/evaluation.md#evaluate-a-synchronized-source)
+and [per-alternative observations](../docs/actions.md#evaluate-synchronized-assignments).
+The host still needs to lower guards and decide when to commit observations.
+
 Fold a preceding wire guard into the **right-hand side** of each assignment
 it controls. Leave the destination expression unchanged.
 

@@ -6,22 +6,6 @@ checkout, also consult `../../AGENTS.md` for project conventions.
 
 After each change, suggest a very short Git commit message. The maintainer reviews and commits the changes.
 
-## Resuming after the architecture review
-
-All six sections of [the review](proposals/questions.md) have answers.
-Read [decisions](docs/decisions.md) for the accepted rules. Check **Pending**
-items against the code before assuming implementation. For synchronization
-consult the [implementation plan](proposals/synchronization.md) and review W01 and
-W04 in [BUGS](BUGS) before enabling rewrites.
-
-Follow [TODO](TODO) under Active work for the current order.
-
-The review baseline was 361 passing unit tests and 26 standalone examples
-compiled and run separately. The documentation test target is still pending.
-For later work check R05 against `Rewrite.RuleCleanupKeepsSingleInputPatterns`
-and T15 against the `RuntimeBinding` fixture in [check.cpp](tests/check.cpp).
-Update or remove this checkpoint as the work lands.
-
 Keep library headers and implementations paired by basename in
 `arithmetic/`. Include the matching header first in each implementation.
 The `tests/` directory is exempt and may use shared headers.
@@ -88,7 +72,7 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
   [checker guide](docs/type-checker.md) and
   [implementation details](docs/implementation-details.md).
   Check [operation coverage](docs/type-checker.md#operation-coverage)
-  against the current dispatch and the operator checks in [TODO](TODO).
+  against the current dispatch and [operator tests](docs/development.md#find-a-type-system-test).
 - For signature ownership, review the
   [ownership and invalidation](docs/type-checker.md#signature-ownership),
   [storage and writeback](docs/implementation-details.md#operand-cache-storage) and

@@ -1,5 +1,12 @@
 # Guard checking and transfer conditions
 
+The simulator must decide whether a pending write can fire. Arithmetic
+already [evaluates synchronized sources](../docs/actions.md#evaluate-synchronized-assignments).
+A pending write alone does not establish that the guard passed. In
+particular, a blocked source and a genuine return to spacer can both
+appear neutral. Keep the guard condition available when testing enablement.
+See W06 in [BUGS](../BUGS) and the simulator checklist in [MIGRATION](../MIGRATION).
+
 ## Enabling a data transfer
 
 For concrete inputs in the single-spacer encoding, let G mean that the

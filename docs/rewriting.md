@@ -494,7 +494,7 @@ is unstable and the other neutral. Using `sync(a, b)` here would mask X.
 Factoring `(a && b) || (a && c)` gives `a && (b || c)`. The dual rule
 exchanges AND and OR. When `c` is `!b`, simplifying the complementary
 pair gives the same result as absorption. These rules apply to Boolean
-gates. Wire distribution needs a separate check for shared inputs (R11).
+gates. See the [synchronization audit](#synchronization-audit) for wire distribution.
 
 Boolean XOR with false preserves the Boolean payload and XOR with true
 negates it. Two equal inputs yield synchronized false. Complementary
@@ -541,9 +541,9 @@ integration tests also check both payloads, nested uses and result types.
 | Rule set | Findings |
 | --- | --- |
 | `rewriteCanonical()` | No state difference in the grid. |
-| `rewriteSimple()` | Arithmetic cancellations agree in the integer grid. Wire absorption can lose X (R10). Fourteen validity expansions safely mask X in the tested traces. |
+| `rewriteSimple()` | Arithmetic cancellations agree in the integer grid. Wire absorption changes a single-state X to U. The two-state guards agree in the cases below. Fourteen validity expansions safely mask X in the tested traces. |
 | `rewriteHuman()` | No state difference in the grid. |
-| `rewriteUndirected()` | Single-input patterns agree in the grid. The evaluator reports X after wire distribution for a shared unknown input (R11). |
+| `rewriteUndirected()` | Single-input patterns agree in the grid. Distribution can change a single-state U to X. The two-state guards agree in the cases below. |
 
 See the shared-input examples below. A matching state grid does
 not prove equivalence for other payloads, concrete encodings, aggregate
@@ -558,7 +558,7 @@ phase of b already gives N in the original. The negated form gives V
 at exactly the same point in the clean trace. Neither edge depends on
 waiting for b to recover.
 
-The R12 audit covers fourteen patterns for addition, multiplication,
+The validity audit covers fourteen patterns for addition, multiplication,
 equality and inequality. When an expansion masks X, `Rewrite.Basic`
 requires a neutral partner and compares the result with the original
 for all three replacements of X (N, U and V). Other state differences
@@ -580,7 +580,7 @@ Both occurrences of a refer to [one net end](decisions.md#net-ends-and-guards).
 | --- | --- | --- |
 | N | N | N |
 | V | V | V |
-| U in the current evaluator | U | X |
+| U in single-state evaluation | U | X |
 
 With a = U, the distributed graph computes U and X on its two branches.
 The final OR has lost the fact that the same a enables both. Resolving a

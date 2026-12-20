@@ -537,8 +537,10 @@ for an integer condition. The result follows the wire rule for isValid.
 Wire gates operate on physical states. N controls AND even with X and
 V controls OR even with X. Keep value constraints separate from gates.
 Use the same variable UID for repeated reads of one net end. Assign
-different UIDs to remote ends with independent arrival times. See BUGS
-R10 and R11 for limits of evaluating repeated unknown inputs.
+different UIDs to remote ends with independent arrival times. Use two-state
+evaluation to check guards with repeated unknown inputs. Single-state
+results can differ across equivalent wire expressions. See the shared
+input examples in docs/rewriting.md.
 
 Use sync(data, dependency) to gate validity without changing the payload
 or forwarding a writable reference. Use sync(data, isTrue(flag)) when
@@ -614,8 +616,8 @@ Expect sync(0, a) for 0 * a and a + (-a), and sync(1, a) for a / a.
 The simple rules leave (a * b) / a intact. Update structural expectations
 and recheck numeric types. The synchronized literals are integers.
 
-See BUGS R04 and R10 through R12 before enabling optimization in a
-new lowering path. Rechecking detects type problems but cannot restore a
+Review BUGS R04 and the synchronization audit in docs/rewriting.md
+before enabling optimization in a new lowering path. Rechecking detects type problems but cannot restore a
 lost synchronization dependency or reverse a rounding change.
 
 After checkTypes, tidy keeps constants separate in a concrete numeric

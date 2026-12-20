@@ -281,9 +281,11 @@ The table gives the Boolean library's results.
 | N, X | X | N | X | X |
 | V, X | X | V | X | X |
 
-The [current arithmetic gates](values.md#wire-and-boolean-logic) differ
-from this reference for two input pairs. See [BUGS](../BUGS) for the
-cases involving X. These gate conventions also apply to symbolic
+The [arithmetic wire gates](values.md#wire-and-boolean-logic) mask X
+when the other input controls the result. In either order, AND with N
+gives N and OR with V gives V. The Boolean library tracks the difference
+in its unused `sv_and` and `sv_or` methods as B01 in its BUGS file.
+These arithmetic gate conventions also apply to symbolic
 wire expressions. The [state operators](state.md#combining-states-and-detecting-interference)
 combine constraints across UIDs, and [action operators](actions.md#compose-alternatives)
 compose writes and choices.

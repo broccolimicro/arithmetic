@@ -63,7 +63,8 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Arithmetic and Boolean AND, OR and XOR propagate X before N and N before U.
 - Express early output explicitly with wire gates.
 - Multiplication by zero still depends on the other input.
-- Wire gates follow their own controlling-input rules.
+- A neutral wire input masks U or X on the other input of an AND gate.
+- An asserted wire input masks U or X on the other input of an OR gate.
 - A snapshot cannot establish the order in which inputs arrived.
 - Validity observes the presence of data.
 - Truthiness observes whether the payload asserts a predicate.

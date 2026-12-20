@@ -118,9 +118,8 @@ See [Early output and arrival order](concepts.md#early-output-and-arrival-order)
 
 For wire values, `&` and `|` model physical AND and OR gates. Use
 `intersect(a, b)` and `unionOf(a, b)` to combine constraints. The tables
-below show the current gate implementation. Compare the
-[Boolean reference](concepts.md#wire-constraints-and-gate-operations)
-and [known discrepancies](../BUGS).
+below show how controlling inputs mask instability. See the
+[comparison with Boolean](concepts.md#wire-constraints-and-gate-operations).
 
 Wire operators first call `wireOf`. Wire NOT (`operator~`) swaps V
 and N, leaving U and X unchanged. Read each table by row and column.

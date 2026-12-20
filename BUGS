@@ -5,19 +5,12 @@ The entries below describe open issues. Paths are relative to this repo.
 V = asserted wire, N = neutral, U = unknown, X = unstable.
 Use docs/decisions.md for the governing rules and docs/concepts.md for context.
 
-Wire and value semantics
-------------------------
+The batches give the review order before Bok integration. Some entries
+are investigations. A failing comparison identifies a difference, but
+does not by itself establish which behavior should change.
 
-W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
-     The guard builder only considers nonconstant sources. Stable local
-     assignment can directly replace one valid payload with another.
-     The single-spacer model requires the simulator to distinguish
-     equal valid data (vacuous) from different valid data (glitch).
-     Check the CHP enabling path with both cases and with a return to
-     neutral. Keep this policy separate from ordinary State::set writes.
-
-State and rewriting
--------------------
+Batch 1. Guard observations
+---------------------------
 
 G01  arithmetic/expression.cpp, passesGuard on a bare variable
      For guard [a], local U and global V, passesGuard returns 1 but
@@ -42,15 +35,8 @@ G03  Nonpassing branches resolve unobserved inputs
      [isValid(a)] leaves b unknown. In both examples the branch using b
      fails, so b should remain U. See proposals/guards.md.
 
-H01  Cross-repository observation, ../hse/hse/simulator.cpp
-     stripped_encoding() minimizes a cover before taking its supercube.
-     A single cube [X,V] is removed as null by boolean::cover::minimize.
-     With no ghost nets, the resulting empty cover gives [X,X] for these
-     slots. With global [X,V], a guard testing either wire high returns
-     1 on the original local cube and 0 after preprocessing (unstable).
-     This can lose a controlling input. Reproduced with the Boolean
-     helpers. Verify reachability in a full HSE simulation before changing
-     the simulator. General Boolean cover minimization has set semantics.
+Batch 2. Synchronization during arithmetic simplification
+---------------------------------------------------------
 
 R02  arithmetic/rewrite.cpp, rewriteSimple()
      Cancellation and zero rules discard synchronization dependencies.
@@ -63,6 +49,29 @@ R02  arithmetic/rewrite.cpp, rewriteSimple()
      (a * b) / a. Retain synchronization when removing data dependencies.
      At value level intOf(isValid(x)) preserves the integer example.
      A graph CAST requires a resolved target before evaluation.
+
+Batch 3. Type preservation and unconstrained runtime arithmetic
+---------------------------------------------------------------
+
+R13  Minimization can bind an unconstrained runtime result
+     With registered Boolean variables a and b, let x = sync(false, a)
+     and y = sync(false, b). Both have unconstrained BOOL signatures.
+     Check, minimize and recheck x && x, booleanXor(x, false),
+     booleanXor(x, x) or (x && y) || x. A Boolean cast in the replacement
+     changes the result from ID -1 to the registered Boolean ID.
+     Similarly, isValid(x) starts as unconstrained WIRE. Expanding the
+     validity of sync exposes a concrete gate operand and rechecking
+     produces the registered wire ID. The states still agree.
+     See Simplification.MinimizeKeepsUnconstrainedRuntimeResults.
+     The default minimizer applies structural matches without verifying
+     their inferred signatures. See deferred conditional rewrites in TODO.
+
+     Also check ((flag ? 200 : 100) * 2) / 2 before binding the result.
+     The intermediate must admit 400. This is a coverage item in TODO,
+     separate from the reproduced Boolean and wire failures above.
+
+Batch 4. Regrouping, shared inputs and validity expansion
+---------------------------------------------------------
 
 R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      Evaluate x + (y + z) with variable UIDs 0, 1, 2 and real values
@@ -91,21 +100,26 @@ R12  Validity expansion in rewriteSimple() (investigation)
      but that alone does not establish synchronization equivalence.
      Check both phases before accepting these transformations.
 
-R13  Minimization can bind an unconstrained runtime result
-     With registered Boolean variables a and b, let x = sync(false, a)
-     and y = sync(false, b). Both have unconstrained BOOL signatures.
-     Check, minimize and recheck x && x, booleanXor(x, false),
-     booleanXor(x, x) or (x && y) || x. A Boolean cast in the replacement
-     changes the result from ID -1 to the registered Boolean ID.
-     Similarly, isValid(x) starts as unconstrained WIRE. Expanding the
-     validity of sync exposes a concrete gate operand and rechecking
-     produces the registered wire ID. The states still agree.
-     See Simplification.MinimizeKeepsUnconstrainedRuntimeResults.
-     The default minimizer applies structural matches without verifying
-     their inferred signatures. See deferred conditional rewrites in TODO.
+Deferred bugs and investigations
+--------------------------------
 
-Open questions and incomplete features
----------------------------------------
+W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
+     The guard builder only considers nonconstant sources. Stable local
+     assignment can directly replace one valid payload with another.
+     The single-spacer model requires the simulator to distinguish
+     equal valid data (vacuous) from different valid data (glitch).
+     Check the CHP enabling path with both cases and with a return to
+     neutral. Keep this policy separate from ordinary State::set writes.
+
+H01  Cross-repository observation, ../hse/hse/simulator.cpp
+     stripped_encoding() minimizes a cover before taking its supercube.
+     A single cube [X,V] is removed as null by boolean::cover::minimize.
+     With no ghost nets, the resulting empty cover gives [X,X] for these
+     slots. With global [X,V], a guard testing either wire high returns
+     1 on the original local cube and 0 after preprocessing (unstable).
+     This can lose a controlling input. Reproduced with the Boolean
+     helpers. Verify reachability in a full HSE simulation before changing
+     the simulator. General Boolean cover minimization has set semantics.
 
 * A forced optimized build with GCC 13 reports -Warray-bounds while
   copying Signature bounds in commonType (arithmetic/type.cpp). Check

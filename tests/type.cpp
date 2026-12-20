@@ -269,11 +269,18 @@ TEST_F(BooleanTyping, BooleanGateFoldingMatchesRuntimeAcrossAllStates) {
 				EXPECT_TRUE(areSame(folded[k].cnst, results[k].val));
 				EXPECT_TRUE(results[k].ref.isUndef());
 			}
-			// W05 leaves early output open for controlling Boolean inputs.
+			// Default encoded gates require both inputs (W05).
 			if (i < 2 and j < 2) {
 				EXPECT_TRUE(sameData(results[0].val, Value::boolOf(i and j)));
 				EXPECT_TRUE(sameData(results[1].val, Value::boolOf(i or j)));
 				EXPECT_TRUE(sameData(results[2].val, Value::boolOf(i != j)));
+			} else {
+				Value phase = i == 4 or j == 4 ? x : (i == 2 or j == 2 ? n : u);
+				for (size_t k = 0; k < 3; ++k) {
+					SCOPED_TRACE(k);
+					EXPECT_EQ(results[k].val.state, phase.state);
+					EXPECT_EQ(folded[k].cnst.state, phase.state);
+				}
 			}
 			EXPECT_TRUE(sameData(results[3].val, inverted[i]));
 			EXPECT_TRUE(sameData(results[4].val, valid[i]));
@@ -289,9 +296,9 @@ TEST_F(BooleanTyping, WireGateFoldingMatchesRuntimeAcrossAllStates) {
 	Value v = Value::vdd(), n = Value::gnd(), u = Value::U(), x = Value::X();
 	vector<Value> inputs = {v, n, u, x};
 	vector<Value> inverted = {n, v, u, x};
-	// W01 leaves controlling inputs paired with X open. Check parity there.
-	Value conjunction[4][4] = {{v, n, u, x}, {n, n, n, {}}, {u, n, u, x}, {x, {}, x, x}};
-	Value disjunction[4][4] = {{v, v, v, {}}, {v, n, u, x}, {v, u, u, x}, {{}, x, x, x}};
+	// Use Boolean sv_and and sv_or as the comparison baseline for W01.
+	Value conjunction[4][4] = {{v, n, u, x}, {n, n, n, x}, {u, n, u, x}, {x, x, x, x}};
+	Value disjunction[4][4] = {{v, v, v, x}, {v, n, u, x}, {v, u, u, x}, {x, x, x, x}};
 	Value parity[4][4] = {{n, v, u, x}, {v, n, u, x}, {u, u, u, x}, {x, x, x, x}};
 	vector<Signature> expected(5, wire);
 
@@ -325,9 +332,8 @@ TEST_F(BooleanTyping, WireGateFoldingMatchesRuntimeAcrossAllStates) {
 				EXPECT_TRUE(results[k].val.signature == wire);
 				EXPECT_TRUE(areSame(folded[k].cnst, results[k].val));
 				EXPECT_TRUE(results[k].ref.isUndef());
-				if (not values[k].isUndef()) {
-					EXPECT_TRUE(sameData(results[k].val, values[k]));
-				}
+				EXPECT_TRUE(sameData(results[k].val, values[k]));
+				EXPECT_TRUE(sameData(folded[k].cnst, values[k]));
 			}
 		}
 	}

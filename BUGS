@@ -28,6 +28,10 @@ W05  arithmetic/value.cpp, Boolean && and ||
      are valid. For example, false && N yields valid false. This differs
      from the current strong-indication assumption for encoded data.
      Early-output specialization and timing policy remain open.
+     BooleanGateFoldingMatchesRuntimeAcrossAllStates also exposes a
+     phase mismatch. AND, OR and XOR give U for N paired with U in
+     either order, where strong indication expects N. Both folding
+     and runtime evaluation reproduce the discrepancy.
 
 W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
      The guard builder only considers nonconstant sources. Stable local

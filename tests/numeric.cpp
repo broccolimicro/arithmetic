@@ -2,6 +2,158 @@
 
 namespace arithmetic_test {
 
+TEST_F(ArithmeticRegistry, ArithmeticRequiresBothInputsEvenWithZero) {
+	Signature input = numeric(Signature::INTEGER, 4, 0, 2, false, 7);
+	Value zero = Value::intOf(0), n = Value::gnd(Value::INT);
+	Value u = Value::U(Value::INT), x = Value::X(Value::INT);
+	vector<Value> inputs = {zero, n, u, x};
+	Value expected[4][4] = {{zero, n, u, x}, {n, n, n, x}, {u, n, u, x}, {x, x, x, x}};
+	for (int op : {Operation::ADD, Operation::SUBTRACT, Operation::MULTIPLY}) {
+		for (size_t i = 0; i < inputs.size(); ++i) {
+			for (size_t j = 0; j < inputs.size(); ++j) {
+				SCOPED_TRACE(testing::Message() << op << " pair " << i << ", " << j);
+				SimpleOperationSet ops;
+				Value a = inputs[i], b = inputs[j];
+				a.signature = b.signature = input;
+				vector<Operand> roots = {ops.pushExpr(Operation(op, {a, b})),
+					ops.pushExpr(Operation(op, {Operand::varOf(0), Operand::varOf(1)}))};
+				auto types = checkTypes(ops, roots, {input, input}, *this);
+				ASSERT_EQ(types.size(), 2u);
+				ASSERT_TRUE(roots[0].isConst());
+				ASSERT_TRUE(roots[1].isExpr());
+				EXPECT_TRUE(types[0].isConcrete());
+				EXPECT_TRUE(types[0] == types[1]);
+				State state(0, inputs[i]);
+				state.push_back(inputs[j]);
+				auto runtime = evaluate(ops, roots[1], state);
+				EXPECT_TRUE(runtime.ref.isUndef());
+				EXPECT_TRUE(areSame(roots[0].cnst, runtime.val));
+				for (const auto &value : {roots[0].cnst, runtime.val}) {
+					EXPECT_TRUE(value.signature == types[0]);
+					EXPECT_TRUE(sameData(value, expected[i][j]));
+				}
+			}
+		}
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, DerivedInvalidCountsFailCheckingOrProduceTypedXAtRuntime) {
+	Signature input = numeric(Signature::INTEGER, 4, 0, 2, false, 7);
+	for (int op : {Operation::SHIFT_LEFT, Operation::SHIFT_RIGHT, Operation::DIGIT}) {
+		SCOPED_TRACE(op);
+		auto build = [&](Expression x) {
+			return Expression(op, vector<Expression>{x, x - Expression::intOf(1)});
+		};
+		Value zero = Value::intOf(0);
+		zero.signature = input;
+		auto folded = build(Expression(zero));
+		expectFailure(checkTypes(folded, {}, *this), true);
+
+		auto runtime = build(Expression::varOf(0));
+		auto type = checkTypes(runtime, {input}, *this);
+		ASSERT_TRUE(type.isConcrete());
+		auto result = evaluate(runtime, runtime.top, State(0, Value::intOf(0)));
+		EXPECT_TRUE(result.ref.isUndef());
+		EXPECT_TRUE(result.val.isUnstable());
+		EXPECT_TRUE(result.val.signature == type);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, SharedCarrySurvivesFoldingAndRuntimeEvaluation) {
+	Signature input = numeric(Signature::INTEGER, 4, 0, 2, false, 7);
+	for (int x = 0; x < 16; ++x) {
+		SCOPED_TRACE(x);
+		SimpleOperationSet ops;
+		Value literal = Value::intOf(x);
+		literal.signature = input;
+		vector<Operand> roots;
+		for (Operand arg : {Operand(literal), Operand::varOf(0)}) {
+			Operand sum = ops.pushExpr(Operation(Operation::ADD, {1, arg}));
+			roots.push_back(sum);
+			roots.push_back(ops.pushExpr(Operation(Operation::DIGIT, {sum, 4})));
+			roots.push_back(ops.pushExpr(Operation(Operation::SHIFT_LEFT, {sum, 1})));
+			roots.push_back(ops.pushExpr(Operation(Operation::SUBTRACT, {sum, 2})));
+			roots.push_back(ops.pushExpr(Operation(Operation::MULTIPLY, {sum, 2})));
+		}
+		auto types = checkTypes(ops, roots, {input}, *this);
+		auto results = evaluate(ops, roots, State(0, Value::intOf(x)));
+		int sum = x + 1;
+		vector<int> expected = {sum, sum / 16, (sum * 2) % 32, sum - 2, sum * 2};
+		// Subtraction sees the full five-bit sum range, including 0 and 31.
+		vector<int> widths = {5, 1, 5, 6, 7};
+		ASSERT_EQ(types.size(), roots.size());
+		ASSERT_EQ(results.size(), roots.size());
+		for (size_t i = 0; i < expected.size(); ++i) {
+			SCOPED_TRACE(i);
+			size_t j = i + expected.size();
+			ASSERT_TRUE(roots[i].isConst());
+			ASSERT_TRUE(roots[j].isExpr());
+			EXPECT_TRUE(types[i].isConcrete());
+			EXPECT_TRUE(types[i] == types[j]);
+			for (size_t k : {i, j}) {
+				EXPECT_EQ(types[k].kind, Signature::INTEGER);
+				EXPECT_EQ(types[k].width, widths[i]);
+				EXPECT_EQ(types[k].offset, 0);
+				EXPECT_EQ(types[k].radix, 2);
+				EXPECT_EQ(types[k].isSigned, i == 3);
+				EXPECT_TRUE(results[k].ref.isUndef());
+				EXPECT_TRUE(results[k].val.signature == types[k]);
+				EXPECT_TRUE(sameData(results[k].val, Value::intOf(expected[i])));
+			}
+			EXPECT_TRUE(areSame(roots[i].cnst, results[j].val));
+		}
+		EXPECT_TRUE(checkTypes(ops, roots, {input}, *this) == types);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ArithmeticRegistry, SharedFractionalSumUsesItsOwnGridAtEveryUse) {
+	Signature input = numeric(Signature::REAL, 4, -1, 2, true, 7);
+	for (int steps = -8; steps <= 7; ++steps) {
+		SCOPED_TRACE(steps);
+		SimpleOperationSet ops;
+		double x = steps * 0.5;
+		Value literal = Value::realOf(x);
+		literal.signature = input;
+		vector<Operand> roots;
+		for (Operand arg : {Operand(literal), Operand::varOf(0)}) {
+			Operand sum = ops.pushExpr(Operation(Operation::ADD, {arg, 0.25}));
+			roots.push_back(sum);
+			roots.push_back(ops.pushExpr(Operation(Operation::SHIFT_RIGHT, {sum, 1})));
+			roots.push_back(ops.pushExpr(Operation(Operation::MULTIPLY, {sum, 0.5})));
+		}
+		auto types = checkTypes(ops, roots, {input}, *this);
+		auto results = evaluate(ops, roots, State(0, Value::realOf(x)));
+		// The shift floors to quarters. Multiplication retains the eighth.
+		vector<double> expected = {x + 0.25, x / 2, x / 2 + 0.125};
+		ASSERT_EQ(types.size(), roots.size());
+		ASSERT_EQ(results.size(), roots.size());
+		for (size_t i = 0; i < expected.size(); ++i) {
+			SCOPED_TRACE(i);
+			size_t j = i + expected.size();
+			ASSERT_TRUE(roots[i].isConst());
+			ASSERT_TRUE(roots[j].isExpr());
+			EXPECT_TRUE(types[i].isConcrete());
+			EXPECT_TRUE(types[i] == types[j]);
+			for (size_t k : {i, j}) {
+				EXPECT_EQ(types[k].kind, Signature::REAL);
+				EXPECT_EQ(types[k].width, i == 2 ? 6 : 5);
+				EXPECT_EQ(types[k].offset, i == 2 ? -3 : -2);
+				EXPECT_EQ(types[k].radix, 2);
+				EXPECT_TRUE(types[k].isSigned);
+				EXPECT_TRUE(results[k].ref.isUndef());
+				EXPECT_TRUE(results[k].val.signature == types[k]);
+				EXPECT_TRUE(sameData(results[k].val, Value::realOf(expected[i])));
+			}
+			EXPECT_TRUE(areSame(roots[i].cnst, results[j].val));
+		}
+		EXPECT_TRUE(checkTypes(ops, roots, {input}, *this) == types);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(ArithmeticRegistry, DigitReadsStoredDigitsWithoutForwardingReferences) {
 	Signature count = numeric(Signature::INTEGER, 8, 0, 2, true, 9);
 	auto check = [&](Signature sig, Value data, int position, int expected) {

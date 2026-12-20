@@ -107,6 +107,8 @@ with the code, flag the gap and distinguish proposals from agreed behavior.
 
 ## Review checkpoints
 
+- Keep regression tests enabled even when a known bug or TODO causes a failure. Report the failure and retain the intended expectation.
+
 - For graph changes, verify all live roots after remapping and cleanup.
   Exercise nested writable references as well as evaluated payloads.
 - For numeric changes, compare folding with runtime evaluation and check

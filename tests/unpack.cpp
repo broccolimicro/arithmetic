@@ -53,11 +53,10 @@ TEST(Unpack, Structs) {
 	Expression dut = isTrue(x==y||z==w);
 	dut.minimize(rules);
 	dut.minimize();
-	Expression left = a & c & isTrue(b == d);
-	Expression right = Expression::varOf(4) & Expression::varOf(6)
-		& isTrue(Expression::varOf(5) == Expression::varOf(7));
-	Expression expected = left | right;
-	expected.tidy();
+	Expression left = wireAnd({a, c, isTrue(b == d)});
+	Expression right = wireAnd({Expression::varOf(4), Expression::varOf(6),
+		isTrue(Expression::varOf(5) == Expression::varOf(7))});
+	Expression expected = right | left;
 	EXPECT_TRUE(areSame(dut, expected)) << dut;
 	for (int mask = 0; mask < 256; ++mask) {
 		State state;

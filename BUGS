@@ -84,12 +84,6 @@ R08  Minimization of Boolean tautologies
      A neutral or unstable input no longer propagates to the result.
      See Simplification.MinimizePreservesValidityOfBooleanTautology.
 
-R09  Duplicate comparisons after tidy
-     For p = a-b and q = b-a, (p == q) && (q == p) retains two
-     comparisons even after two passes. The ordered differences must
-     remain distinct, but the commutative comparisons can share one node.
-     See Simplification.TidySharesCommutedComparisonsOfOrderedChildren.
-
 Open questions and incomplete features
 ---------------------------------------
 

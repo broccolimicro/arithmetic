@@ -557,6 +557,7 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 - Sorting and permuting inputs require commutativity.
 - Use operator properties to decide which transformations are legal.
 - Canonical sorting groups constants first for folding.
+- Sort variable operands by UID and expression operands by producer index within a commutative operation.
 - Flattening and regrouping require associativity.
 - Grouping an arbitrary subset requires both associativity and commutativity.
 - Equality and inequality commute but remain binary.

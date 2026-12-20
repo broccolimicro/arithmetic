@@ -280,12 +280,32 @@ TEST_F(Simplification, MinimizePreservesSharedProducerOutsideFactoredBranch) {
 
 TEST_F(Simplification, TidySharesCommutedComparisonsOfOrderedChildren) {
 	Expression input = ((ident(a)-b)==(b-ident(a))) && ((b-a)==(a-b));
-	Expression expected = (a-b)==(b-a);
+	Expression expected = (b-a)==(a-b);
 	expected.push(Operation::BOOLEAN_AND, {expected.top, expected.top});
-	input.tidy();
-	expectResult(input, expected);
-	input.tidy();
-	expectResult(input, expected);
+	for (int pass = 0; pass < 2; ++pass) {
+		input.tidy();
+		expectResult(input, expected);
+		ASSERT_TRUE(input.top.isExpr());
+		const Operation *root = input.getExpr(input.top.index);
+		ASSERT_NE(root, nullptr);
+		ASSERT_EQ(root->operands.size(), 2u);
+		EXPECT_TRUE(root->operands[0] == root->operands[1]);
+	}
+}
+
+TEST_F(Simplification, TidyCountsRepeatedOperandsWhenSharingPermutations) {
+	SimpleOperationSet ops;
+	Operand x = Operand::varOf(0), y = Operand::varOf(1);
+	Operand p = ops.pushExpr(Operation(Operation::SUBTRACT, {x, y}));
+	Operand q = ops.pushExpr(Operation(Operation::SUBTRACT, {y, x}));
+	vector<Operand> roots = {
+		ops.pushExpr(Operation(Operation::ADD, {p, p, q})),
+		ops.pushExpr(Operation(Operation::ADD, {q, p, p})),
+		ops.pushExpr(Operation(Operation::ADD, {q, p, q}))};
+	roots = tidy(ops, roots).map(roots);
+	EXPECT_TRUE(roots[0] == roots[1]);
+	EXPECT_TRUE(roots[0] != roots[2]);
+	EXPECT_EQ(ops.size(), 4u);
 }
 
 TEST_F(Simplification, MinimizePreservesValidityOfBooleanTautology) {

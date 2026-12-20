@@ -162,7 +162,8 @@ struct Operation {
 	static Value evaluateConstExpr(int func, vector<Value> args, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr(), const Signature &output=Signature(Signature::UNKNOWN));
 	Value evaluateConstExpr(vector<Value> expressions, TypeSet types=TypeSet(), CallerConstExpr caller=CallerConstExpr()) const;
 
-	void propagate(State &result, const State &global, vector<ValRef> &expressions, const vector<ValRef> gexpressions, Value v) const;
+	void propagate(State &result, vector<bool> &participating, const State &encoding, const State &global,
+		const vector<ValRef> &expressions, const vector<ValRef> &gexpressions) const;
 	Operation &renumberVars(const Mapping<size_t> &m);
 	Operation &renumberVars(const Mapping<int> &m);
 	Operation &renumberExprs(const Mapping<size_t> &m);

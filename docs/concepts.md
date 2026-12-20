@@ -545,8 +545,18 @@ If global x is V and global y is N, only x passes. The action records
 x as V and leaves local y unknown. In `[x | (x & y)]` the second branch
 also fails in this case, so it contributes no observation of y.
 
-The current arithmetic walk can visit a nonpassing branch and overwrite
-an observation (G02, G03). See the [implementation plan](../proposals/guards.md#guard-observations).
+For a bare guard `[x]`, a pass records the assigned value of x directly.
+For a compound guard the reverse walk starts at the root and marks the
+operations needed by each participating path. A shared operation only
+needs one such path. Each observed variable contributes its global value,
+so repeated observations of the same end agree.
+
+An asserted wire OR follows every asserted input. A neutral wire AND
+follows every neutral input. In the opposite phases both gates require
+all inputs. Wire NOT observes the opposite phase, and a conditional
+observes its condition and the selected branch. A masked unstable input
+contributes nothing. For example, when x is locally U and globally V,
+`[x | ~x]` records V through x and skips the negated branch.
 
 ### Passive, vacuous, and infeasible
 

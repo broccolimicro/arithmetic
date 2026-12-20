@@ -19,12 +19,6 @@ W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
 State and rewriting
 -------------------
 
-S04  arithmetic/value.cpp, remoteAssign
-     For a known remote end and incoming global X, stable=true produces
-     U. CHP passes true in the final remote update. HSE's Boolean update
-     propagates X immediately. Check a three-end conflict and distinguish
-     instability from ordinary remote uncertainty.
-
 H01  Cross-repository observation, ../hse/hse/simulator.cpp
      stripped_encoding() minimizes a cover before taking its supercube.
      A single cube [X,V] is removed as null by boolean::cover::minimize.

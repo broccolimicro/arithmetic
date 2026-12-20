@@ -139,6 +139,9 @@ The table describes a scalar write of 7 to a slot currently holding 2.
 | `localAssign` | Valid integer 7 | Unstable wire |
 | `remoteAssign` | Unknown wire | Unstable wire |
 
+An incoming X reaches every affected end immediately, even when the
+remote update uses `stable = true`.
+
 Undefined and unknown scalar writes leave the slot alone. Both local and
 remote assignments preserve an unchanged slot even when another slot in
 the same write becomes unstable. See [value-level assignment](values.md#applying-assignments).

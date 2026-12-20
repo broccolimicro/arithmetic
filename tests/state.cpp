@@ -79,3 +79,34 @@ TEST(State, StableRecoveryUpdatesGlobalAndLocalEnds) {
 	EXPECT_TRUE(local.get(2).isUnknown());
 	EXPECT_TRUE(vacuousAssign(global, remoteAction, true));
 }
+
+TEST(State, RemoteInstabilityOverridesOrdinaryUncertainty) {
+	for (Value end : {Value::vdd(), Value::gnd(), Value::U(), Value::X()}) {
+		remoteAssign(end, Value::X(), true);
+		EXPECT_TRUE(end.isUnstable());
+	}
+
+	Value end = Value::vdd();
+	remoteAssign(end, Value::vdd(), true);
+	EXPECT_TRUE(end.isValid());
+	remoteAssign(end, Value::gnd(), true);
+	EXPECT_TRUE(end.isUnknown());
+}
+
+TEST(State, InterferenceReachesAllThreeEndsInOneUpdate) {
+	vector<vector<int>> groups{{0, 1, 2}};
+	State previous = State(1, Value::gnd()).remote(groups);
+	State drive(0, Value::vdd());
+	State local(0, Value::U());
+	local.push_back(Value::gnd());
+	local.push_back(Value::vdd());
+
+	State remote = drive.remote(groups);
+	ASSERT_TRUE(areInterfering(remote, previous));
+	State global = localAssign(previous, interfere(remote, previous), true);
+	local = remoteAssign(localAssign(local, interfere(drive, previous), true), global, true);
+	for (int i = 0; i < 3; i++) {
+		EXPECT_TRUE(global.get(i).isUnstable()) << i;
+		EXPECT_TRUE(local.get(i).isUnstable()) << i;
+	}
+}

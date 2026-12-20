@@ -25,6 +25,23 @@ G01  arithmetic/expression.cpp, passesGuard on a bare variable
      operation to visit in the propagation walk. Boolean passes_guard
      records V for the same observation.
 
+G02  passesGuard can contradict the global value on a passing guard
+     With local a = U and global a = V, [a | ~a] passes and records N.
+     Intersecting that action with global V produces X. The OR records V
+     from a, then the downward walk visits ~a with local result U and
+     writes N over the observation. The equivalent [~(a ^ a)] passes
+     and records U. Boolean passes_guard on the explicit two-cube cover
+     passes and records V. These are direct helper checks before any
+     simulator preprocessing.
+
+G03  Guard observations can change even without X (investigation)
+     With local (V,U,V) and global (V,N,V), both R11 forms pass.
+     The factored guard leaves b unknown. The distributed guard records
+     b = N even though c alone suffices for the OR. Similarly, with
+     local (V,U) and global (V,N), [a | (a & b)] records b = N while
+     [isValid(a)] leaves b unknown. Compare the local state after
+     applying the action as well as the return code. See proposals/guards.md.
+
 H01  Cross-repository observation, ../hse/hse/simulator.cpp
      stripped_encoding() minimizes a cover before taking its supercube.
      A single cube [X,V] is removed as null by boolean::cover::minimize.

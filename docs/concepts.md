@@ -466,8 +466,8 @@ The relevant sibling sources are `hse/hse/simulator.cpp` and
 HSE uses Boolean cubes and covers. CHP uses arithmetic states and regions.
 The trace above checks the update operations after a conflict has been
 identified. It does not establish that scheduling detects every conflict.
-See [BUGS](../BUGS) for issues with remote propagation and the HSE guard
-preprocessing path.
+See [BUGS](../BUGS) for the single-spacer transfer issue (W06) and the
+HSE guard preprocessing investigation (H01).
 
 ## Guards and execution
 
@@ -507,8 +507,9 @@ state and the preceding guards as well to make the full decision. See
 
 ### How the simulators check a guard
 
-Both simulators call a guard helper during `enabled()`. The result is
-1 for a pass, 0 for instability and −1 for a block. During `fire()`, a
+Both simulators call a guard helper during `enabled()`. Arithmetic returns
+1 for a valid result, −1 for neutral and 0 for any other state, including
+a pending U or an unstable X. During `fire()`, a
 stable, nonvacuous transition intersects the guard action with both the
 local and global states.
 
@@ -525,8 +526,7 @@ local and global states.
   result X for instability, opposite concrete phases or different valid
   payloads. A pending controlling input can mask instability at a wire
   gate during this forward walk. A globally valid root can resolve a
-  local U. On a valid
-  result, `Operation::propagate` walks back through the graph to record
+  local U. On a valid result, `Operation::propagate` walks back through the graph to record
   observations. For an asserted wire OR it copies globally asserted
   inputs. This walk happens after the pass decision and cannot recover
   correlations already lost in intermediate values.
@@ -642,7 +642,9 @@ int main() {
 ```
 
 The same operation builds an expression with `sync(Expression::intOf(0), x)`.
-The simplifier does not yet apply this rewrite automatically.
+The [default rules](rewriting.md) apply this rewrite during minimization.
+The replacement uses an integer literal. Recheck the result before using
+it in a graph that requires a specific encoding.
 
 The [sync operation](decisions.md#synchronization) gates
 only the source validity. A wire guard gives `x := sync(y, g)`. A Boolean
@@ -655,8 +657,9 @@ Symbolic reasoning currently assumes mathematical integers and reals.
 Concrete evaluation uses finite machine representations. Division by
 zero lies outside the mathematical domain, so cancellation of `x / x`
 does not require proof that `x` is nonzero. The rewrite still needs to
-preserve synchronization with `x`. Reasoning
-about particular hardware encodings requires a future abstraction.
+preserve synchronization with `x`. The [numeric checker](numeric-inference.md) models
+concrete encodings. Proving that a rewrite preserves a particular encoding
+and its rounding behavior remains [deferred](../TODO).
 
 Canonicalization aims to make equivalent expressions comparable. Keeping
 a common form helps structural comparison without guaranteeing that every

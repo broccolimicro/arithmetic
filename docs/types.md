@@ -298,8 +298,7 @@ nested in aggregate constants.
 
 When an inner invocation fails, cleanup propagates the undefined operand
 to the enclosing invocation without repeating the diagnostic.
-See [the type-system tasks](../TODO) and the current
-[`invoke` failure behavior](#resolving-an-existing-value).
+See the [`invoke` failure behavior](#resolving-an-existing-value).
 
 ## Resolve a parameterized array
 

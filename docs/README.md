@@ -8,8 +8,7 @@ walks through the example and maps each step to the source.
 
 [Design decisions and invariants](decisions.md) is the single source of
 truth for the library's rules, including agreed work marked **Pending**.
-The guides explain current behavior. The [architecture review](../proposals/questions.md)
-records the questions behind six groups of decisions.
+The guides explain current behavior.
 
 ## Follow the computation
 
@@ -41,6 +40,10 @@ registry and caller. Follow a specific decision through the compiler below.
 | How wide is the sum before assignment? | [Numeric inference](numeric-inference.md) |
 | What if two destinations require different encodings? | [Contextual inference](contextual-inference.md) |
 | Where did the checker store IDs, conversions and cached signatures? | [Implementation details](implementation-details.md) |
+
+For simulator integration, start with [two-state evaluation](evaluation.md#evaluate-a-synchronized-source)
+and [synchronized assignments](actions.md#evaluate-synchronized-assignments).
+[MIGRATION](../MIGRATION) lists the remaining guard lowering and firing checks.
 
 The [coverage table](type-checker.md#operation-coverage) describes what
 works today. [Proposals](../proposals/README.md) collect agreed designs awaiting

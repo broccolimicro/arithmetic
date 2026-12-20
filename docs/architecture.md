@@ -172,7 +172,9 @@ See [Evaluating expressions](evaluation.md) for runtime and constant evaluation,
 [`evaluate()`](../arithmetic/evaluate.cpp) takes an operation set, a root,
 and an input state. A constant or variable root resolves directly. For an
 operation root, the evaluator walks dependencies with `ConstUpIterator` and
-stores intermediate `ValRef` results by operation index.
+stores intermediate `ValRef` results by operation index. Pass [several roots](evaluation.md#evaluate-several-roots-together)
+together to share those results across outputs, including projections of
+one function call.
 
 For the [shared expression](#expression-graphs) `(x + 2) * (x + 2)`
 with `x = 3`, unchecked evaluation stores `5` at operation
@@ -192,8 +194,9 @@ Substitution replaces variable occurrences with expressions. For example,
 a client can substitute a parameter definition before its final numeric value
 is known. Variable remapping instead changes which UIDs the graph reads.
 
-`tidy()` propagates constants, flattens compatible commutative operations,
-orders operands, merges duplicates, and removes unreachable operations.
+`tidy()` propagates constants, flattens compatible associative operations,
+sorts commutative operands, merges duplicates and removes unreachable
+operations.
 A transformation can replace an operation with a literal or variable.
 The returned `Mapping<Operand>` tells callers how to update their roots.
 The `Expression` methods update `top` for the caller.
@@ -237,6 +240,12 @@ For `x = 2` and `y = 7`, the parallel assignments `x = y` and `y = x`
 produce writes of `7` to `x` and `2` to `y`. Neither action sees the
 other's write. Writes to the same location accumulate by intersection,
 so their order does not define a last writer.
+
+The [two-state overloads](actions.md#evaluate-synchronized-assignments) also
+collect observations. For `x := sync(y, g)`, the destination comes from
+the local snapshot. Evaluating the source uses both local and global
+snapshots. Each choice alternative keeps its own observations until the
+simulator decides which transition fires.
 
 The result describes assignments. Applying those assignments to a complete
 simulation state is a separate step. The [state API](../arithmetic/state.h)

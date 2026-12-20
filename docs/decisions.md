@@ -337,7 +337,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - A caller returns multiple outputs in an anonymous structure in declaration order.
 - A malformed result tuple is an internal failure.
 - Folding and evaluation attach checked signatures to tuple members without checking payload types.
-- **Pending** Unpacked outputs share one call producer.
+- Unpacked outputs share one call producer.
 
 ### Conversion and execution
 

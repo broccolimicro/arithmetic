@@ -66,8 +66,8 @@ A host can keep a `SimpleOperationSet` alongside its own list of output
 operands. The example imports two independently built graphs, cleans them
 up together, and evaluates both results against one state. This is an
 unchecked graph exercise. For typed inputs, [check all roots before
-cleanup](rewriting.md#when-to-check-types). Concrete numeric variables
-currently require explicitly typed arithmetic operands here.
+cleanup](rewriting.md#when-to-check-types). With a concrete integer `x`, the checker uses the
+[literal ranges](numeric-inference.md#mixed-arithmetic) of 1 and 2.
 
 ```cpp
 #include <arithmetic/algorithm.h>
@@ -92,15 +92,19 @@ int main() {
     auto changes = tidy(graph, outputs);
     outputs = changes.map(outputs);
     State inputs(0, Value::intOf(5));
-    assert(sameData(evaluate(graph, outputs[0], inputs).val, Value::intOf(6)));
-    assert(sameData(evaluate(graph, outputs[1], inputs).val, Value::intOf(10)));
+    auto results = evaluate(graph, outputs, inputs);
+    assert(results.size() == 2);
+    assert(sameData(results[0].val, Value::intOf(6)));
+    assert(sameData(results[1].val, Value::intOf(10)));
 }
 ```
 
 The import mapping translates operation indices. The cleanup mapping can
 also turn an operation into a literal or variable. Supply every live root
 to cleanup, then update every external root from the returned mapping.
-Separate calls to `evaluate` each allocate their own intermediate results.
+[Multi-root evaluation](evaluation.md#evaluate-several-roots-together) returns
+results in root order and executes a shared call once. Separate evaluations
+compute the call again.
 
 ### Adapt existing storage
 

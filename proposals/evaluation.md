@@ -12,6 +12,9 @@ takes the values needed by an operator and returns its result. Let each
 entry point collect its own arguments. Keep the two dispatch paths where
 they express different responsibilities.
 
+- Two-state evaluation runs the runtime path once per snapshot. Preserve
+  [observation propagation](../docs/evaluation.md#evaluate-a-synchronized-source)
+  and check shared unknowns with both possible wire assignments.
 - Runtime identity and selection can preserve a writable location in a
   `ValRef`. Test the location as well as the payload.
 - A constant call requires explicit eligibility. Keep `CallerConstExpr`

@@ -9,26 +9,6 @@ The batches give the review order before Bok integration. Some entries
 are investigations. A failing comparison identifies a difference, but
 does not by itself establish which behavior should change.
 
-Batch 3. Type preservation and unconstrained runtime arithmetic
----------------------------------------------------------------
-
-R13  Minimization can bind an unconstrained runtime result
-     With registered Boolean variables a and b, let x = sync(false, a)
-     and y = sync(false, b). Both have unconstrained BOOL signatures.
-     Check, minimize and recheck x && x, booleanXor(x, false),
-     booleanXor(x, x) or (x && y) || x. A Boolean cast in the replacement
-     changes the result from ID -1 to the registered Boolean ID.
-     Similarly, isValid(x) starts as unconstrained WIRE. Expanding the
-     validity of sync exposes a concrete gate operand and rechecking
-     produces the registered wire ID. The states still agree.
-     See Simplification.MinimizeKeepsUnconstrainedRuntimeResults.
-     The default minimizer applies structural matches without verifying
-     their inferred signatures. See deferred conditional rewrites in TODO.
-
-     Also check ((flag ? 200 : 100) * 2) / 2 before binding the result.
-     The intermediate must admit 400. This is a coverage item in TODO,
-     separate from the reproduced Boolean and wire failures above.
-
 Batch 4. Regrouping, shared inputs and validity expansion
 ---------------------------------------------------------
 

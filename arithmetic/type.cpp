@@ -97,14 +97,14 @@ static Signature wireGate(const std::vector<Signature> &args, TypeSet types) {
 		internal("", "wire gate requires at least one operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	bool allConstants = true;
+	bool allUnconstrained = true;
 	for (const Signature &arg : args) {
 		if (not hasValidity(arg)) {
 			return Signature(Signature::UNKNOWN);
 		}
-		allConstants = allConstants and arg.isUnconstrained();
+		allUnconstrained = allUnconstrained and arg.isUnconstrained();
 	}
-	return allConstants ? Signature(Signature::WIRE) : scalarWire(types);
+	return allUnconstrained ? Signature(Signature::WIRE) : scalarWire(types);
 }
 
 Signature wireAnd(std::vector<Signature> args, TypeSet types) {
@@ -209,16 +209,15 @@ static Signature booleanGate(const std::vector<Signature> &args, TypeSet types) 
 		internal("", "Boolean operator requires an operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	bool allConstants = true;
+	bool allUnconstrained = true;
 	for (const Signature &arg : args) {
 		if (arg.empty()) {
 			internal("", "unresolved Boolean operand signature", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
-		allConstants = allConstants and arg.isUnconstrained();
+		allUnconstrained = allUnconstrained and arg.isUnconstrained();
 	}
-	const Signature literal(Signature::BOOL);
-	Signature result = allConstants ? literal : scalarBool(types);
+	Signature result = allUnconstrained ? Signature(Signature::BOOL) : scalarBool(types);
 	if (result.empty()) {
 		return result;
 	}

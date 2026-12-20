@@ -1045,14 +1045,29 @@ void tryInitialMapping(vector<Matcher> &stack, ConstOperationSet ops, const Rule
 
 // pin - these expression IDs cannot be contained in a match except at the very
 // top of the match. These must be preserved through a replace.
-vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &rules, size_t count, bool fwd, bool bwd) {
+static vector<Match> search(ConstOperationSet ops, const vector<Operand> &pin, const RuleSet &rules,
+		size_t count, bool fwd, bool bwd, bool preserveUnconstrained) {
 	if (not fwd and not bwd) {
 		return {};
 	}
 	vector<Matcher> stack;
 
+	// A structural rule can introduce a concrete cast or expose a concrete gate
+	// input. Replacing a dependency also invalidates the signature guarding its
+	// consumer on the next iteration. Keep the entire computation intact.
+	auto indices = ops.exprIndex();
+	vector<Operand> open;
+	if (preserveUnconstrained) {
+		for (const Operand &op : indices) {
+			if (ops.getExpr(op.index)->signature.isUnconstrained()) open.push_back(op);
+		}
+	}
+	ConstUpIterator protectedOps(ops, open);
+	while (not protectedOps.done()) ++protectedOps;
+
 	// search through the rules and add all of the matching starts
-	for (const Operand &op : ops.exprIndex()) {
+	for (const Operand &op : indices) {
+		if (protectedOps.getSeen(op.index)) continue;
 		for (const Rule &rule : rules.rules) {
 			if (fwd) {
 				tryInitialMapping(stack, ops, rules, op, rule.left, rule.right);
@@ -1091,7 +1106,7 @@ vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &
 			auto fOp = ops.getExpr(leaf.from.index);
 			auto tOp = rules.sub.getExpr(leaf.to.index);
 
-			if (vector_intersects_unsorted(fOp->operands, pin)) {
+			if (protectedOps.getSeen(leaf.from.index) or vector_intersects_unsorted(fOp->operands, pin)) {
 				continue;
 			}
 
@@ -1204,6 +1219,10 @@ vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &
 	}
 	//cout << "Done" << endl;
 	return result;
+}
+
+vector<Match> search(ConstOperationSet ops, vector<Operand> pin, const RuleSet &rules, size_t count, bool fwd, bool bwd) {
+	return search(ops, pin, rules, count, fwd, bwd, false);
 }
 
 // Build children first so shared subexpressions stay shared within a copy.
@@ -1427,7 +1446,8 @@ void replace(OperationSet expr, const RuleSet &rules, Match match, vector<Operan
 
 Mapping<Operand> minimize(OperationSet expr, vector<Operand> top, RuleSet rules, Minimizer minimizer) {
 	static const RuleSet defaultRules = rewriteCanonical() + rewriteSimple();
-	if (rules.empty()) {
+	const bool useDefaults = rules.empty();
+	if (useDefaults) {
 		rules = defaultRules;
 	}
 
@@ -1448,7 +1468,7 @@ Mapping<Operand> minimize(OperationSet expr, vector<Operand> top, RuleSet rules,
 		//cout << "Custom: " << ::to_string(top) << " " << expr.cast<Expression>().to_string(true) << endl << endl;
 	}
 
-	vector<Match> tokens = search(expr, top, rules, 1u);
+	vector<Match> tokens = search(expr, top, rules, 1u, true, true, useDefaults);
 	while (not tokens.empty()) {
 		//cout << "Expr: " << ::to_string(top) << " " << expr.cast<Expression>().to_string(true) << endl;
 		//cout << "Match: " << ::to_string(tokens) << endl;
@@ -1468,7 +1488,7 @@ Mapping<Operand> minimize(OperationSet expr, vector<Operand> top, RuleSet rules,
 			//cout << "Custom: " << ::to_string(top) << " " << expr.cast<Expression>().to_string(true) << endl << endl;
 		}
 		
-		tokens = search(expr, top, rules, 1u);
+		tokens = search(expr, top, rules, 1u, true, true, useDefaults);
 	}
 
 	// TODO(edward.bingham) Then I need to implement encoding

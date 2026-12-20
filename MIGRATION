@@ -527,7 +527,9 @@ Boolean absorption now retains the other input's validity. Boolean
 factoring, XOR and nested sync simplifications preserve gate states.
 Wire complements retain U and X through XOR. Check assignment locations
 before minimization, since sync(a, a) and sync(a, vdd) can reduce to a.
-See BUGS R13 for unconstrained runtime signatures after minimization.
+Run checkTypes before default minimization to protect unconstrained
+runtime computations from structural rules that could bind them early.
+Custom rules and callbacks must enforce this themselves.
 
 Checked isTrue(x) requires a scalar Boolean or wire. Use isTrue(x != 0)
 for an integer condition. The result follows the wire rule for isValid.
@@ -612,7 +614,7 @@ Expect sync(0, a) for 0 * a and a + (-a), and sync(1, a) for a / a.
 The simple rules leave (a * b) / a intact. Update structural expectations
 and recheck numeric types. The synchronized literals are integers.
 
-See BUGS R04 and R10 through R13 before enabling optimization in a
+See BUGS R04 and R10 through R12 before enabling optimization in a
 new lowering path. Rechecking detects type problems but cannot restore a
 lost synchronization dependency or reverse a rounding change.
 

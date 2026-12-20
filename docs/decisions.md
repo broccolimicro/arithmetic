@@ -581,7 +581,7 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 ### Rewrite safety
 
 - A local rewrite preserves the mathematical result throughout its defined domain.
-- Cancellation must retain domain preconditions such as a nonzero divisor.
+- A rewrite may eliminate a possible division by zero as a side effect.
 - Preserve synchronization during both data arrival and return to spacer.
 - Keep a validity dependency when simplification removes a required payload dependency.
 - Only analysis of the wider program can justify a synchronization change.

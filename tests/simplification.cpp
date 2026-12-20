@@ -176,12 +176,10 @@ TEST_F(Simplification, MinimizePreservesZeroProductDependencyInsideSum) {
 	}
 }
 
-TEST_F(Simplification, MinimizeKeepsPossibleZeroDivisorAfterMergingOperands) {
+TEST_F(Simplification, MinimizeCancelsDivisionAfterMergingOperands) {
 	Expression input = ((b+ident(a))/(a+ident(b)))*(three-two);
-	Expression expected = a+b;
-	expected.push(Operation::INTDIV, {expected.top, expected.top});
 	input.minimize(rewriteSimple());
-	expectResult(input, expected);
+	expectResult(input, one);
 }
 
 TEST_F(Simplification, MinimizePreservesUnknownAndSimplifiesKnownWireGates) {

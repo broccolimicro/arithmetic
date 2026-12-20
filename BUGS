@@ -61,8 +61,9 @@ H01  Cross-repository observation, ../hse/hse/simulator.cpp
      the simulator. General Boolean cover minimization has set semantics.
 
 R02  arithmetic/rewrite.cpp, rewriteSimple()
-     Unconditional cancellation and zero rules change observable results.
-     x / x becomes 1 even at zero. Multiplication by zero can discard
+     Cancellation and zero rules discard synchronization dependencies.
+     x / x becomes valid 1 even when x is neutral. The loss of a possible
+     division by zero is allowed. Multiplication by zero can discard
      an unstable input although zero is not controlling. Check the domain
      before applying rules and compare validity as well as payloads.
      With x neutral, x * 0 is neutral but the minimized literal is valid.

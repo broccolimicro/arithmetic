@@ -446,11 +446,13 @@ operation count.
 See [Symbolic equivalence and synchronization](concepts.md#symbolic-equivalence-and-synchronization)
 for the data-level rewrite contract and a synchronized zero example.
 
-The default simple rules include `a / a` becoming 1. For a valid nonzero
-integer this agrees with division. At zero, the original division reports
-an error and produces an unstable integer. The replacement loses that
-behavior. Similar questions arise for unknown signals, mixed numeric kinds,
-and overflow.
+The simple rule `a / a → 1` agrees with integer division for every nonzero
+integer. Cancellation may remove a possible division by zero without
+proving that `a` is nonzero. A division that remains in the graph still
+reports an error and produces X at runtime for a zero divisor.
+
+Check synchronization separately. The literal 1 is already valid while
+`a` is neutral. The current rule drops that dependency (BUGS R02).
 
 Keep an original copy and evaluate both versions on representative inputs.
 Check the result kind, encoding state, and payload where valid. If the

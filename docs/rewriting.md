@@ -513,9 +513,20 @@ Validate destinations before optimization. Both `sync(a, a)` and
 `sync(a, vdd)` can reduce to `a` in a read. The original expression
 remains illegal as an assignment destination.
 
-**Known limitation (BUGS R13).** A Boolean cast or expanded wire gate
-can give an unconstrained runtime result a concrete signature. Check
-the inferred result after minimization when its encoding matters.
+### Unconstrained runtime results
+
+Check types before minimizing. For example, let `a` be a registered Boolean
+and `x = sync(false, a)`. The value of `x` depends on a runtime signal, yet
+its encoding remains open. Replacing `x && x` with `cast("bool", x)` would
+select a concrete Boolean. Expanding `isValid(x)` would likewise expose
+the concrete gate input and select a registered wire.
+
+The default minimizer skips structural matches inside checked unconstrained
+computations. This includes their dependencies because replacing one clears
+the consumer's signature before the next search. A rule can still use a
+protected result as a whole. Independent branches still simplify, and
+`tidy` still runs. Unchecked graphs lack this protection. Direct search,
+custom rules and callbacks remain responsible for type preservation.
 
 ## Synchronization audit
 

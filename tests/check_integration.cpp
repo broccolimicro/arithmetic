@@ -692,6 +692,17 @@ TEST_F(TypeChecking, RuntimeIntermediateStaysWideUntilAssignment) {
 	Expression input = (choice(x, Expression::intOf(200), Expression::intOf(100))*two)/two;
 	Signature inferred = checkTypes(input, {flag}, *this);
 	ASSERT_TRUE(inferred == Signature(Signature::INTEGER));
+	input.minimize();
+	ASSERT_TRUE(checkTypes(input, {flag}, *this) == inferred);
+	ASSERT_EQ(input.getExpr(input.top.index)->func, Operation::INTDIV);
+	Operand product = input.getExpr(input.top.index)->operands.front();
+	for (bool condition : {false,true}) {
+		State state(0, Value::boolOf(condition));
+		Value intermediate = evaluate(input, product, state).val;
+		EXPECT_TRUE(intermediate.signature == inferred);
+		expectInteger(intermediate, condition ? 400 : 200);
+		expectInteger(evaluate(input, input.top, state).val, condition ? 200 : 100);
+	}
 	ASSERT_TRUE(checkRoot(input, input.top, inferred, byte, *this) == byte);
 	ASSERT_TRUE(checkTypes(input, {flag}, *this) == byte);
 	for (bool condition : {false,true}) {

@@ -601,6 +601,7 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 - Only analysis of the wider program can justify a synchronization change.
 - A rewrite may remove glitches and must never introduce one.
 - A rewrite must preserve observable rounding, conversion and overload selection.
+- Default minimization must preserve unconstrained runtime signatures.
 - Optional checked replacement verifies every affected downstream operation.
 - A changed concrete numeric scalar must fit its old encoding within the same family.
 - Checked replacement requires exact signature identity for all other results.

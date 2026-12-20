@@ -452,6 +452,27 @@ TEST_F(Simplification, MinimizeKeepsUnconstrainedRuntimeResults) {
 	}
 }
 
+TEST_F(Simplification, MinimizeProtectsOpenDependenciesButSimplifiesIndependentRoots) {
+	Signature flag(Signature::BOOL, boolId);
+	Expression x = sync(Expression::boolOf(false), a && a);
+	Expression graph = booleanXor(x, x);
+	vector<Operand> roots = {graph.top, graph.append(sync(b, b))};
+	auto before = checkTypes(graph, roots, {flag, flag}, *this);
+	ASSERT_TRUE(before[0].isUnconstrained());
+	ASSERT_TRUE(before[1] == flag);
+
+	roots = minimize(graph, roots).map(roots);
+	EXPECT_TRUE(roots[1] == b.top);
+	auto after = checkTypes(graph, roots, {flag, flag}, *this);
+	EXPECT_TRUE(after == before);
+	for (Value value : {Value::boolOf(true), Value::boolOf(false), Value::gnd(Value::BOOL),
+			Value::U(Value::BOOL), Value::X(Value::BOOL)}) {
+		State state(0, value);
+		EXPECT_TRUE(sameData(evaluate(graph, roots[0], state).val,
+			evaluate(x, x.top, state).val)) << state;
+	}
+}
+
 TEST_F(Simplification, SyncIdentitiesOnlyForwardValidatedReads) {
 	Signature flag(Signature::BOOL, boolId);
 	for (Expression input : {sync(a, a), sync(a, Expression::vdd())}) {

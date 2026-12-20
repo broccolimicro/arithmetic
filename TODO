@@ -7,19 +7,12 @@ failures and docs/decisions.md for the design rules.
 Active work
 ===========
 
-Numeric folding and operator checks
------------------------------------
-
-[ ] Audit gates for assumptions that unconstrained inputs are constants.
-[ ] Keep unconstrained runtime intermediates mathematical until conversion.
-    Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before binding.
-
 Synchronization during simplification
 --------------------------------------
 
 See docs/rewriting.md and proposals/synchronization.md.
 
-Audit results and coverage are in docs/rewriting.md. See BUGS R10–R13 for counterexamples.
+Audit results and coverage are in docs/rewriting.md. See BUGS R10–R12 for counterexamples.
 
 [ ] Audit distribution, absorption and complements with one resolution
     per unknown variable ID (R10, R11). Compare distinct remote IDs too.
@@ -68,8 +61,8 @@ Conditional rewrites
 --------------------
 
 [ ] Type-dependent rules. Use checked operand and result signatures to
-    decide when a match is safe. Preserve unconstrained runtime results
-    (BUGS R13), concrete encodings, overload selection and references.
+    admit safe matches inside protected unconstrained computations.
+    Preserve concrete encodings, overload selection and references.
     Preserve the original numeric kind and encoding when introducing
     synchronized zero or one. Check representability on coarse grids.
     Revisit (a*b)/a only when rounding and both input phases are preserved.

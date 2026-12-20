@@ -484,7 +484,7 @@ is unstable and the other neutral. Using `sync(a, b)` here would mask X.
 Factoring `(a && b) || (a && c)` gives `a && (b || c)`. The dual rule
 exchanges AND and OR. When `c` is `!b`, simplifying the complementary
 pair gives the same result as absorption. These rules apply to Boolean
-gates. Wire distribution can expose a masked glitch (BUGS R11).
+gates. Wire distribution needs a separate check for shared inputs (R11).
 
 Boolean XOR with false preserves the Boolean payload and XOR with true
 negates it. Two equal inputs yield synchronized false. Complementary
@@ -522,9 +522,34 @@ integration tests also check both payloads, nested uses and result types.
 | `rewriteCanonical()` | No state difference in the grid. |
 | `rewriteSimple()` | Four arithmetic cancellations lose dependencies (R02). Wire absorption can lose X (R10). Fourteen validity expansions can mask X (R12). |
 | `rewriteHuman()` | No state difference in the grid. |
-| `rewriteUndirected()` | Single-input patterns agree in the grid. Expanding wire distribution over two inputs can introduce X (R11). |
+| `rewriteUndirected()` | Single-input patterns agree in the grid. The evaluator reports X after wire distribution for a shared unknown input (R11). |
 
 See [BUGS](../BUGS) for counterexamples. A matching state grid does
 not prove equivalence for other payloads, concrete encodings, aggregate
 members, arbitrary group sizes or user-supplied rules.
 Zero divisors and nonvalid inputs require separate tests.
+
+### Wire distribution and shared inputs
+
+Consider `a & (b | c)` and `(a & b) | (a & c)` with b = V and c = X.
+Both occurrences of a refer to [one net end](decisions.md#net-ends-and-guards).
+
+| a | Factored | Distributed |
+| --- | --- | --- |
+| N | N | N |
+| V | V | V |
+| U in the current evaluator | U | X |
+
+With a = U, the distributed graph computes U and X on its two branches.
+The final OR has lost the fact that the same a enables both. Resolving a
+once per ID gives only N or V, summarized by U. The discrepancy alone
+cannot establish a physical glitch. Keep the distribution rule and its
+regression test while investigating correlated evaluation (BUGS R11).
+
+With local (U, V, X) and global (V, V, X), the difference also affects
+[guard checking](concepts.md#how-the-simulators-check-a-guard). Arithmetic
+passes the factored form and reports the distributed form unstable.
+Given the same states directly and an unrestricted assumption, Boolean
+passes the cover `ab + ac` through `ab`. Both passing checks record a and
+b asserted and leave c unconstrained in the guard action. This comparison
+excludes HSE preprocessing (H01).

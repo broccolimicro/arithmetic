@@ -88,6 +88,9 @@ See [architecture](architecture.md) and [integration](integration.md).
 
 - Each simulated operation belongs to one isochronic region.
 - A net has an electrically connected end in each participating region.
+- Each end of a net has a distinct variable ID.
+- All uses of the same variable ID observe the same transition at the same time.
+- An unknown value at one net end must resolve consistently across all uses of its ID.
 - Delay between regions is arbitrary.
 - Global state records the assigned value of a net.
 - Each net end records its region's knowledge of that value.

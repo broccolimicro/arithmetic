@@ -22,8 +22,10 @@ See docs/rewriting.md and proposals/synchronization.md.
 Audit results and coverage are in docs/rewriting.md. See BUGS R02 and
 R10–R13 for counterexamples.
 
-[ ] Prevent wire distribution from introducing X (R11).
-[ ] Protect wire absorption for U and X (R10).
+[ ] Audit distribution, absorption and complements with one resolution
+    per unknown variable ID (R10, R11). Compare distinct remote IDs too.
+    Check evaluation, guard status and guard actions before changing rules.
+[ ] Record passing bare variable observations in passesGuard (G01).
 [ ] Review validity expansion when one operand is neutral and another
     unstable (R12). Distinguish permitted glitch removal from an early
     assertion or return to spacer.

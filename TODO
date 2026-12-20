@@ -12,11 +12,8 @@ Synchronization during simplification
 
 See docs/rewriting.md and proposals/synchronization.md.
 
-Audit results and coverage are in docs/rewriting.md. See BUGS R10–R12 for counterexamples.
+Audit results and coverage are in docs/rewriting.md. See BUGS R10 and R11 for counterexamples.
 
-[ ] Audit all fourteen validity expansions (R12) on arrival and return
-    to spacer, including negated uses. Allow X masking only after checking
-    that it cannot cause early assertion or premature reset.
 [ ] Fix shared unknown resolution in two-state evaluation (R10, R11).
     Compare guard status and observations for absorption, distribution
     and complements under each global assignment. Test distinct remote

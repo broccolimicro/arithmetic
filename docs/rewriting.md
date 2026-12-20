@@ -535,13 +535,13 @@ custom rules and callbacks remain responsible for type preservation.
 The rule tests compare both sides of every built-in pattern across
 all 64 combinations of N, U, V and X for three variables, using 2 for
 the valid integer. The grid includes both arrival and return to spacer.
-It checks individual states, without modeling gate delays. The Boolean
+The grid checks individual states without modeling gate delays. The Boolean
 integration tests also check both payloads, nested uses and result types.
 
 | Rule set | Findings |
 | --- | --- |
 | `rewriteCanonical()` | No state difference in the grid. |
-| `rewriteSimple()` | Arithmetic cancellations agree in the integer grid. Wire absorption can lose X (R10). Fourteen validity expansions can mask X (R12). |
+| `rewriteSimple()` | Arithmetic cancellations agree in the integer grid. Wire absorption can lose X (R10). Fourteen validity expansions safely mask X in the tested traces. |
 | `rewriteHuman()` | No state difference in the grid. |
 | `rewriteUndirected()` | Single-input patterns agree in the grid. The evaluator reports X after wire distribution for a shared unknown input (R11). |
 
@@ -553,10 +553,23 @@ Zero divisors and nonvalid inputs require separate tests.
 ### Validity expansion
 
 For neutral a and unstable b, `isValid(a + b)` produces X while
-`isValid(a) & isValid(b)` produces N. Masking X is allowed only if the
-rewrite preserves synchronization. In particular, negating N gives V
-and could enable a consumer. The R12 audit must check both polarities
-through arrival and reset before accepting a difference.
+`isValid(a) & isValid(b)` produces N. With a neutral, every nonfaulting
+phase of b already gives N in the original. The negated form gives V
+at exactly the same point in the clean trace. Neither edge depends on
+waiting for b to recover.
+
+The R12 audit covers fourteen patterns for addition, multiplication,
+equality and inequality. When an expansion masks X, `Rewrite.Basic`
+requires a neutral partner and compares the result with the original
+for all three replacements of X (N, U and V). Other state differences
+still fail the comparison.
+
+`Rewrite.ValidityExpansionPreservesArrivalAndReset` checks all six
+interleavings of two inputs starting and completing a transition in
+each phase. It injects X during transitions masked by a neutral partner
+and checks the output against the clean trace at every sampled step.
+Any surrounding gate input is held at each of N, U, V and X in turn.
+These are expression-level checks. They do not simulate gate delays.
 
 ### Wire distribution and shared inputs
 

@@ -34,13 +34,13 @@ G02  passesGuard can contradict the global value on a passing guard
      passes and records V. These are direct helper checks before any
      simulator preprocessing.
 
-G03  Guard observations can change even without X (investigation)
+G03  Nonpassing branches resolve unobserved inputs
      With local (V,U,V) and global (V,N,V), both R11 forms pass.
      The factored guard leaves b unknown. The distributed guard records
      b = N even though c alone suffices for the OR. Similarly, with
      local (V,U) and global (V,N), [a | (a & b)] records b = N while
-     [isValid(a)] leaves b unknown. Compare the local state after
-     applying the action as well as the return code. See proposals/guards.md.
+     [isValid(a)] leaves b unknown. In both examples the branch using b
+     fails, so b should remain U. See proposals/guards.md.
 
 H01  Cross-repository observation, ../hse/hse/simulator.cpp
      stripped_encoding() minimizes a cover before taking its supercube.

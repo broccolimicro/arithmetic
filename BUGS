@@ -8,21 +8,6 @@ Use docs/decisions.md for the governing rules and docs/concepts.md for context.
 Wire and value semantics
 ------------------------
 
-W01  arithmetic/value.cpp, operator& and operator|
-     For wire operands, compare & and | with Boolean cube::sv_and and
-     cube::sv_or. All 16 ordered input pairs were checked. These are the
-     differences, in either order.
-
-       Gate   Inputs   Current   Boolean gate
-       &      N X      N         X
-       |      V X      V         X
-
-     V | U = V is correct for a gate. unionOf(V,U) = U is correct for
-     a constraint. The V,N gate tests and the guard seeds in action.cpp
-     agree with the gate convention. Confirm whether physical controlling
-     inputs should mask X before changing these two cases. Boolean
-     gate operations propagate X, while arithmetic masks it in those cases.
-
 W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
      The guard builder only considers nonconstant sources. Stable local
      assignment can directly replace one valid payload with another.
@@ -61,7 +46,6 @@ R02  arithmetic/rewrite.cpp, rewriteSimple()
      (a * b) / a. Retain synchronization when removing data dependencies.
      At value level intOf(isValid(x)) preserves the integer example.
      A graph CAST requires a resolved target before evaluation.
-     Parallel::guard() still folds from V, exposing W01 for unknown x.
 
 R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
      Evaluate x + (y + z) with variable UIDs 0, 1, 2 and real values

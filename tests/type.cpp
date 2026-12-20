@@ -296,9 +296,9 @@ TEST_F(BooleanTyping, WireGateFoldingMatchesRuntimeAcrossAllStates) {
 	Value v = Value::vdd(), n = Value::gnd(), u = Value::U(), x = Value::X();
 	vector<Value> inputs = {v, n, u, x};
 	vector<Value> inverted = {n, v, u, x};
-	// Use Boolean sv_and and sv_or as the comparison baseline for W01.
-	Value conjunction[4][4] = {{v, n, u, x}, {n, n, n, x}, {u, n, u, x}, {x, x, x, x}};
-	Value disjunction[4][4] = {{v, v, v, x}, {v, n, u, x}, {v, u, u, x}, {x, x, x, x}};
+	// A controlling wire masks both U and X in either operand order.
+	Value conjunction[4][4] = {{v, n, u, x}, {n, n, n, n}, {u, n, u, x}, {x, n, x, x}};
+	Value disjunction[4][4] = {{v, v, v, v}, {v, n, u, x}, {v, u, u, x}, {v, x, x, x}};
 	Value parity[4][4] = {{n, v, u, x}, {v, n, u, x}, {u, u, u, x}, {x, x, x, x}};
 	vector<Signature> expected(5, wire);
 

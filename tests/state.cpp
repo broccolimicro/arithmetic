@@ -24,7 +24,7 @@ TEST(State, UnstableLocalWritePreservesUnchangedSlots) {
 	State writes(0, Value::vdd());
 	writes.push_back(Value::vdd());
 
-	EXPECT_TRUE(vacuousAssign(current, current, false));
+	EXPECT_FALSE(vacuousAssign(current, current, false));
 	EXPECT_TRUE(localAssign(current, current, false) == current);
 	EXPECT_FALSE(vacuousAssign(current, writes, false));
 	State next = localAssign(current, writes, false);
@@ -109,4 +109,62 @@ TEST(State, InterferenceReachesAllThreeEndsInOneUpdate) {
 		EXPECT_TRUE(global.get(i).isUnstable()) << i;
 		EXPECT_TRUE(local.get(i).isUnstable()) << i;
 	}
+}
+
+// S05
+TEST(State, RemoteBroadcastsIntersectionToEveryEnd) {
+	vector<Value> levels = {Value::gnd(), Value::vdd(), Value::U(), Value::X()};
+	for (Value a : levels) for (Value b : levels) for (Value c : levels) {
+		State input;
+		input.values = {a, b, c};
+		SCOPED_TRACE(testing::PrintToString(input));
+		Value meet = intersect(intersect(a, b), c);
+		State expected;
+		expected.values = {meet, meet, meet};
+		EXPECT_EQ(input.remote({{0, 1, 2}}), expected);
+	}
+}
+
+// S06
+TEST(State, ConflictingPartialArrayWritesInterfere) {
+	Reference element(0);
+	element.slice.index(0);
+	State first, second;
+	first.svIntersect(element, 1);
+	second.svIntersect(element, 2);
+	EXPECT_FALSE(areInterfering(first, first));
+	EXPECT_TRUE(areInterfering(first, second));
+	EXPECT_TRUE(areInterfering(second, first));
+	EXPECT_TRUE(interfere(first, second).get(element).isUnstable());
+	EXPECT_TRUE(interfere(second, first).get(element).isUnstable());
+}
+
+// S07
+TEST(State, SparseEqualityIsTransitiveAndAgreesWithOrdering) {
+	State absent, hole, unknown;
+	hole.push_back(Value::undef());
+	unknown.push_back(Value::U());
+	ASSERT_EQ(hole, absent);
+	ASSERT_EQ(absent, unknown);
+	EXPECT_EQ(hole, unknown);
+	EXPECT_FALSE(hole < absent);
+	EXPECT_FALSE(absent < hole);
+}
+
+// S08
+TEST(State, RepeatedUnstableDrivesAreNeverVacuous) {
+	for (Value level : {Value::vdd(), Value::gnd(), Value::X()}) {
+		SCOPED_TRACE(testing::PrintToString(level));
+		State drive(0, level);
+		EXPECT_FALSE(vacuousAssign(level, level, false));
+		EXPECT_FALSE(vacuousAssign(drive, drive, false));
+		EXPECT_FALSE(vacuousAssign(drive, Region{drive}, false));
+		EXPECT_FALSE(vacuousAssign(State(), drive, false));
+	}
+}
+
+// V01
+TEST(Value, StringIntersectionIsIdempotent) {
+	Value s = Value::stringOf("s");
+	EXPECT_TRUE(sameData(intersect(s, s), s));
 }

@@ -132,3 +132,51 @@ TEST_F(Guard, EvaluateBareData) {
 	local.values[0] = Value::intOf(3);
 	EXPECT_TRUE(evaluate(a, a.top, local, global, nullptr).val.isUnstable());
 }
+
+// G04
+TEST_F(Guard, SyncValidityObservesOnlyTheControllingInput) {
+	for (Expression guard : {~(a & b), ~isValid(sync(a, b))}) {
+		check(guard, {X,U}, {X,N}, {U,N});
+		check(guard, {V,U}, {V,N}, {U,N});
+		check(guard, {U,U}, {V,N}, {U,N});
+	}
+}
+
+// G05. Rows are local, columns global, both in N, V, U, X order.
+TEST_F(Guard, WireReadinessUsesBothSnapshots) {
+	const Value levels[] = {N, V, U, X};
+	const int high[4][4] = {
+		{-1, 0, 0, 0},
+		{ 0, 1, 1, 0},
+		{ 0, 1, 1, 0},
+		{ 0, 0, 0, 0},
+	};
+	const int low[4][4] = {
+		{1,  0, 1, 0},
+		{0, -1, 0, 0},
+		{1,  0, 1, 0},
+		{0,  0, 0, 0},
+	};
+	for (Expression wire : {a, isValid(a)}) {
+		for (int i = 0; i < 4; ++i) {
+			State local(0, levels[i]);
+			for (int j = 0; j < 4; ++j) {
+				State global(0, levels[j]);
+				for (bool asserted : {true, false}) {
+					Expression guard = asserted ? wire : ~wire;
+					SCOPED_TRACE(testing::Message() << guard << " local " << local << " global " << global);
+					int status = asserted ? high[i][j] : low[i][j];
+					Value required = asserted ? V : N;
+					State observations(0, U);
+					EXPECT_EQ(passesGuard(local, global, guard, nullptr), status);
+					EXPECT_EQ(passesGuard(local, global, guard, &observations), status);
+					EXPECT_EQ(observations, State(0, status == 1 ? required : U));
+				}
+			}
+		}
+	}
+}
+
+TEST_F(Guard, ConflictingPassingAlternativesLeaveUnknownEvidence) {
+	check(a | ~a, {U}, {U}, {U});
+}

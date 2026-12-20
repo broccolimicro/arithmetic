@@ -59,3 +59,18 @@ TEST(Choice, ObservationsFollowAlternativeOrder) {
 	Choice().evaluate(local, global, &observations);
 	EXPECT_TRUE(observations.states.empty());
 }
+
+// W06
+TEST(Parallel, ValidToDifferentValidDataRequiresASpacer) {
+	Expression x = Expression::varOf(0);
+	State current(0, Value::intOf(1));
+	Parallel change(x, Expression::intOf(2));
+	State writes = change.evaluate(current);
+	EXPECT_FALSE(vacuousAssign(current, writes, true));
+	EXPECT_TRUE(localAssign(current, writes, true).get(0).isUnstable());
+	EXPECT_TRUE(vacuousAssign(current, Parallel(x, Expression::intOf(1)).evaluate(current), true));
+
+	State spacer = localAssign(current, State(0, Value::gnd(Value::INT)), true);
+	EXPECT_TRUE(spacer.get(0).isNeutral());
+	EXPECT_EQ(localAssign(spacer, writes, true), writes);
+}

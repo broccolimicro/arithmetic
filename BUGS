@@ -5,6 +5,19 @@ The entries below describe open issues. Paths are relative to this repo.
 V = asserted wire, N = neutral, U = unknown, X = unstable.
 Use docs/decisions.md for the governing rules and docs/concepts.md for context.
 
+Run the regression tests
+------------------------
+
+Run `make tests && ./test` for the arithmetic regressions, including
+the existing R04 cancellation case. W06 exercises assignment directly.
+It does not establish which transitions the CHP simulator enables.
+
+Check A01 manually by linking a caller of verifyRulesFormat against
+libarithmetic and libcommon. For H01, set the local and global HSE
+encodings to [X,V] with no ghost nets. Compare readiness of the OR
+guard before and after stripped_encoding(). Injecting this state
+reproduces the discrepancy but does not establish reachability.
+
 Review findings
 ---------------
 
@@ -102,6 +115,7 @@ H01  Cross-repository observation, ../hse/hse/simulator.cpp
 * A forced optimized build with GCC 13 reports -Warray-bounds while
   copying Signature bounds in commonType (arithmetic/type.cpp). Check
   with a reduced example before treating this as a runtime defect.
+  The isolated GCC 13.3 -O2 check did not reproduce this warning.
 * State::extendN appends valid Boolean false values. Confirm the intended
   fill value before changing it. The sibling cube's extendN fills empty
   masks, so the name alone does not establish neutrality.

@@ -212,10 +212,13 @@ stable. If false arrives first, a circuit designed for early output may
 be able to mask the glitch. A table of final input values alone cannot
 distinguish these histories.
 
-The [current Boolean operators](values.md#wire-and-boolean-logic) give a
-valid controlling input priority over X when both appear in the same
-evaluation. They do not track arrival order. The policy for early output
-remains open. See the [early output question](../proposals/synchronization.md#early-output).
+The [Boolean operators](values.md#wire-and-boolean-logic) wait for both
+inputs. To express early output, combine wires directly. For example,
+`isTrue(a) | isTrue(b)` can assert as soon as either Boolean is true,
+even while the other is neutral. In contrast, `isTrue(a || b)` waits
+for both. The wire expression gives a truth signal. It cannot distinguish
+valid false from a spacer. Design the completion and reset conditions
+explicitly when the consumer needs that distinction.
 
 ## Wire logic and Boolean logic
 

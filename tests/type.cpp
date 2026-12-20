@@ -269,7 +269,7 @@ TEST_F(BooleanTyping, BooleanGateFoldingMatchesRuntimeAcrossAllStates) {
 				EXPECT_TRUE(areSame(folded[k].cnst, results[k].val));
 				EXPECT_TRUE(results[k].ref.isUndef());
 			}
-			// Default encoded gates require both inputs (W05).
+			// Encoded gates require both inputs.
 			if (i < 2 and j < 2) {
 				EXPECT_TRUE(sameData(results[0].val, Value::boolOf(i and j)));
 				EXPECT_TRUE(sameData(results[1].val, Value::boolOf(i or j)));

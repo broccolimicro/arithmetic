@@ -83,12 +83,6 @@ the destination untouched. Writing a spacer is a separate transition.
 For aggregate payloads, verify that a later validity read observes the
 gated signal without rewriting the members.
 
-## Early output
-
-One option is a pragma selecting a circuit designed for early output.
-Compare both arrival orders and reset before allowing a controlling
-input to bypass a dependency. See the [signal model](../docs/concepts.md).
-
 ## Guard equivalence
 
 One possible way to reason about equivalent CHP guard conditions uses

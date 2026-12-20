@@ -60,7 +60,8 @@ See [architecture](architecture.md) and [integration](integration.md).
 - A physical OR of V and U yields V.
 - Strong indication is the default for encoded data arrival.
 - A strongly indicating operation waits for every required input to become valid.
-- Ordinary arithmetic propagates X before N and N before U.
+- Arithmetic and Boolean AND, OR and XOR propagate X before N and N before U.
+- Express early output explicitly with wire gates.
 - Multiplication by zero still depends on the other input.
 - Wire gates follow their own controlling-input rules.
 - A snapshot cannot establish the order in which inputs arrived.

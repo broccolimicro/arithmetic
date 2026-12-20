@@ -114,7 +114,7 @@ neutral. Use `stringOf(v)` to format a value as text.
 
 ## Wire and Boolean logic
 
-See [Early output and arrival order](concepts.md#early-output-and-arrival-order) for the distinction between the current operators and the intended timing model.
+See [Early output and arrival order](concepts.md#early-output-and-arrival-order) for a wire-level example.
 
 For wire values, `&` and `|` model physical AND and OR gates. Use
 `intersect(a, b)` and `unionOf(a, b)` to combine constraints. The tables
@@ -145,10 +145,10 @@ through N, V, N, the payload stays 7 while validity follows N, V, N.
 A valid false dependency supplies V. Use `isTrue` to gate on its truth.
 
 Boolean operators first call `boolOf`. Boolean NOT (`!`) flips the data
-bit and retains the state. A valid false determines AND (`&&`), and a valid
-true determines OR (`||`), even with an unstable partner. Otherwise the
-first applicable state wins in this order — unstable, unknown, neutral,
-then valid. These overloaded C++ operators evaluate both arguments.
+bit and retains the state. Boolean AND, OR and XOR require both inputs
+to be valid before computing the payload. Otherwise unstable takes
+priority over neutral, then unknown. For example, `false && N` yields N,
+`true || X` yields X and Boolean XOR of N and U yields N.
 
 ## Arithmetic and comparison
 

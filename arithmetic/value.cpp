@@ -947,16 +947,14 @@ Value inv(Value v) {
 Value operator||(Value v0, Value v1) {
 	v0 = boolOf(v0);
 	v1 = boolOf(v1);
-	if ((v0.isValid() and v0.bval) or (v1.isValid() and v1.bval)) {
-		return Value::boolOf(true);
-	} else if (v0.isUnstable() or v1.isUnstable()) {
+	if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X(Value::BOOL);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(Value::BOOL);
 	} else if (v0.isNeutral() or v1.isNeutral()) {
 		return Value::gnd(Value::BOOL);
+	} else if (v0.isUnknown() or v1.isUnknown()) {
+		return Value::U(Value::BOOL);
 	} else if (v0.isValid() and v1.isValid()) {
-		return Value::boolOf(false);
+		return Value::boolOf(v0.bval or v1.bval);
 	}
 	printf("error: 'operator||' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
 	return Value::X();
@@ -965,16 +963,14 @@ Value operator||(Value v0, Value v1) {
 Value operator&&(Value v0, Value v1) {
 	v0 = boolOf(v0);
 	v1 = boolOf(v1);
-	if ((v0.isValid() and not v0.bval) or (v1.isValid() and not v1.bval)) {
-		return Value::boolOf(false);
-	} else if (v0.isUnstable() or v1.isUnstable()) {
+	if (v0.isUnstable() or v1.isUnstable()) {
 		return Value::X(Value::BOOL);
-	} else if (v0.isUnknown() or v1.isUnknown()) {
-		return Value::U(Value::BOOL);
 	} else if (v0.isNeutral() or v1.isNeutral()) {
 		return Value::gnd(Value::BOOL);
+	} else if (v0.isUnknown() or v1.isUnknown()) {
+		return Value::U(Value::BOOL);
 	} else if (v0.isValid() and v1.isValid()) {
-		return Value::boolOf(true);
+		return Value::boolOf(v0.bval and v1.bval);
 	}
 	printf("error: 'operator&&' not defined for '%s' and '%s'\n", v0.ctypeName(), v1.ctypeName());
 	return Value::X();

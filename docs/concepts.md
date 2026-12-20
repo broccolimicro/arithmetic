@@ -400,9 +400,10 @@ the destination and source must be in opposite phases.
 Firing updates the local and global states. If an enabled, nonvacuous
 assignment loses its enabling condition before it fires, the pending
 transition can glitch. The simulator represents that instability with X.
-A request that would leave the driven value unchanged is vacuous and
-cannot itself generate instability. Recovery from an existing X is a
-separate case.
+A stable request that leaves the driven value unchanged is vacuous.
+An unstable assignment can produce another glitch even if the net
+already reads X. It must count as nonvacuous. The current helpers
+still miss some repeated drives (S08).
 
 ### When a guard counts as passed
 
@@ -566,8 +567,8 @@ contributes nothing. For example, when x is locally U and globally V,
 These concepts answer different questions about a specification.
 
 - **Passive** describes an observation that drives no net.
-- **Vacuous** describes an action that produces no change. For example,
-  assigning 1 to a variable already holding 1 is vacuous in that state.
+- **Vacuous** describes a stable action that produces no change. For
+  example, stably assigning 1 to a variable already holding 1 is vacuous.
   A claim of unconditional vacuity must hold for every admissible state.
 - **Infeasible** means that no admissible state lets the guard pass.
   The wire expression `V & N` always produces N. A guard `[x]` with x

@@ -253,8 +253,10 @@ argument. Both ignore undefined and unknown scalar writes.
 
 For an unknown aggregate write of the same aggregate kind, the functions
 recurse over overlapping elements. This permits partial updates.
-`vacuousAssign` returns true for an absent scalar write, an unknown scalar
-write, or equal values. A stable assignment of a known value to X is
+`vacuousAssign` currently returns true for an absent scalar write, an
+unknown scalar write, or equal values. Equal values can hide a repeated
+unstable drive, which must count as nonvacuous (S08 in [BUGS](../BUGS)).
+A stable assignment of a known value to X is
 nonvacuous and restores the driven value.
 
 The [execution model](architecture.md#assignments-and-alternatives) explains

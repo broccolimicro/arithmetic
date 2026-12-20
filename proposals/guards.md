@@ -9,6 +9,9 @@ See W06 in [BUGS](../BUGS) and the simulator checklist in [MIGRATION](../MIGRATI
 
 ## Enabling a data transfer
 
+The table covers stable requests. An unstable assignment is always
+nonvacuous because another glitch may propagate.
+
 For concrete inputs in the single-spacer encoding, let G mean that the
 preceding guards hold. Let D and S be the validity bits of the destination
 and source. An ordinary transfer is enabled by

@@ -100,6 +100,8 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Neither U nor `UNDEF` can be physically driven.
 - A remote group identifies ends of one net.
 - Intersecting end constraints can recover the global value.
+- Two-state evaluation records contributing global observations only for a valid result.
+- Evaluation keeps observations separate from local and global state until the caller commits them.
 - A passing local guard resolves an observed U to the actual assigned value.
 - Combine observations from all passing guard alternatives into one guard action.
 - A passing wire OR acknowledges every passing input, even when one alone suffices.

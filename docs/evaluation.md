@@ -10,6 +10,7 @@ returns just a `Value`.
 | Inputs available | Entry point | Result |
 | --- | --- | --- |
 | Graph, root, and variable values | `evaluate(ops, top, state, types, caller)` | `ValRef` |
+| Graph, root, local and global values | `evaluate(ops, top, local, global, &observations)` | `ValRef` |
 | Graph, ordered roots and variable values | `evaluate(ops, roots, state, types, caller)` | `vector<ValRef>` |
 | Folded value, identity chain or resolved constant call | `evaluateConstExpr(ops, top, types, caller)` | `Value` |
 | One operation and its evaluated arguments | `Operation::evaluate(func, args, types, caller)` | `ValRef` |
@@ -23,6 +24,34 @@ operator when the caller already has its arguments.
 
 The `types` and `caller` arguments are optional where shown. Pass a
 `TypeSet` to `checkTypes` to resolve template invocations.
+
+## Evaluate a synchronized source
+
+For `x := sync(y, g)`, evaluate the right-hand side against both the
+local knowledge and the global assignment. Keep the destination writable.
+
+```cpp
+State observations;
+observations.extendU(local.size());
+ValRef source = evaluate(rhs, rhs.top, local, global, &observations);
+```
+
+The forward walk evaluates each operation once per state. A local U can
+resolve to a valid global result. An unstable result or conflicting valid
+payloads prevent a successful observation. Only a valid root starts the
+[reverse walk](concepts.md#what-an-or-guard-tells-the-observer).
+For example, if y and g are locally U and globally 42 and V, the source
+returns 42 and records both inputs. A neutral gate in both states leaves
+the observations unchanged.
+
+Use a separate observation state. Pass `nullptr` to request only the result.
+The caller can inspect `local & observations` without committing anything.
+Commit observations only when the transition fires stably and nonvacuously.
+If the graph contains calls, the host must support evaluating them for
+both snapshots. The ordinary single-state evaluator remains unchanged.
+
+`passesGuard` adapts this overload to the existing simulator status codes.
+It returns 1 for valid, -1 for neutral and 0 otherwise.
 
 ## Evaluate several roots together
 

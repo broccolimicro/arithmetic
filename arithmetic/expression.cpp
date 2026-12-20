@@ -631,54 +631,8 @@ Expression member(Expression e0, string memberName) {
 }
 
 int passesGuard(const State &encoding, const State &global, const Expression &guard, State *total) {
-	vector<ValRef> expressions;
-	vector<ValRef> gexpressions;
-
-	for (ConstUpIterator i(guard.sub, {guard.top}); not i.done(); ++i) {
-		ValRef g = i->evaluate(global, gexpressions);
-		ValRef l = i->evaluate(encoding, expressions);
-
-		if (l.val.isUnstable() or g.val.isUnstable()
-			or (g.val.isNeutral() and l.val.isValid())
-			or (g.val.isValid() and l.val.isNeutral())
-			or (g.val.isValid() and l.val.isValid() and not sameData(g.val, l.val))) {
-			l = Value::X();
-			l.val.signature = i->signature;
-		}
-
-		if (i->exprIndex >= expressions.size()) {
-			expressions.resize(i->exprIndex+1, Value::X());
-		}
-		if (i->exprIndex >= gexpressions.size()) {
-			gexpressions.resize(i->exprIndex+1, Value::X());
-		}
-		expressions[i->exprIndex] = l;
-		gexpressions[i->exprIndex] = g;
-	}
-
-	ValRef gtop = guard.top.get(global, gexpressions);
-	ValRef top = guard.top.get(encoding, expressions);
-	if (top.val.isNeutral()) {
-		return -1;
-	}
-	if (top.val.isUnstable() or not gtop.val.isValid()
-		or (top.val.isValid() and not sameData(top.val, gtop.val))) {
-		return 0;
-	}
-
-	if (total != nullptr and guard.top.isVar()) {
-		total->set(guard.top.index, gtop.val);
-	} else if (total != nullptr and guard.top.isExpr()) {
-		// A shared operation participates if any passing path reaches it.
-		vector<bool> participating(expressions.size(), false);
-		participating[guard.top.index] = true;
-		for (ConstDownIterator i(guard.sub, {guard.top}); not i.done(); ++i) {
-			if (participating[i->exprIndex]) {
-				i->propagate(*total, participating, encoding, global, expressions, gexpressions);
-			}
-		}
-	}
-	return 1;
+	Value result = evaluate(guard, guard.top, encoding, global, total).val;
+	return result.isValid() ? 1 : result.isNeutral() ? -1 : 0;
 }
 
 Expression weakestGuard(const Expression &guard, const Expression &exclude) {

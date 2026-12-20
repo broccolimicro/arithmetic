@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <arithmetic/expression.h>
+#include <arithmetic/evaluate.h>
 
 using namespace arithmetic;
 
@@ -67,4 +68,48 @@ TEST_F(Guard, SelectedConditionalBranch) {
 	Value yes = Value::boolOf(true), no = Value::boolOf(false);
 	check(guard, {Value::U(Value::BOOL),U,U}, {yes,V,V}, {yes,V,U});
 	check(guard, {Value::U(Value::BOOL),U,U}, {no,V,V}, {no,U,V});
+}
+
+TEST_F(Guard, EvaluateSynchronizedSource) {
+	Expression source = sync(a, b | c);
+	State local, global, observations, expected;
+	local.values = {Value::U(Value::INT), U, U};
+	global.values = {Value::intOf(42), V, N};
+	observations.extendU(3);
+	expected.values = {Value::intOf(42), V, U};
+
+	EXPECT_TRUE(evaluate(source, source.top, local).val.isUnknown());
+	ValRef result = evaluate(source, source.top, local, global, &observations);
+	EXPECT_TRUE(sameData(result.val, Value::intOf(42)));
+	EXPECT_TRUE(result.ref.isUndef());
+	EXPECT_EQ(observations, expected);
+	EXPECT_TRUE(local.values[0].isUnknown());
+	EXPECT_TRUE(sameData(evaluate(source, source.top, local & observations).val, result.val));
+	EXPECT_EQ(global & observations, global);
+}
+
+TEST_F(Guard, InvalidSourceAddsNoObservations) {
+	Expression source = sync(a, b);
+	State local, global, observations;
+	global.values = {Value::intOf(42), V};
+	observations.values = {U, U, V};
+	State before = observations;
+	for (Value gate : {N, U, X}) {
+		local.values = {Value::U(Value::INT), gate};
+		global.values[1] = gate;
+		ValRef result = evaluate(source, source.top, local, global, &observations);
+		EXPECT_EQ(result.val.state, gate.state);
+		EXPECT_EQ(observations, before);
+	}
+}
+
+TEST_F(Guard, EvaluateBareData) {
+	State local(0, Value::U(Value::INT)), global(0, Value::intOf(7)), observations(0, U);
+	ValRef result = evaluate(a, a.top, local, global, &observations);
+	EXPECT_EQ(result.ref.uid, 0u);
+	EXPECT_TRUE(sameData(result.val, Value::intOf(7)));
+	EXPECT_EQ(observations, global);
+
+	local.values[0] = Value::intOf(3);
+	EXPECT_TRUE(evaluate(a, a.top, local, global, nullptr).val.isUnstable());
 }

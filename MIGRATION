@@ -725,7 +725,15 @@ guard records all contributing alternatives and leaves unobserved ends
 alone. For local (V,U) and global (V,N), [a | (a & b)] records (V,U).
 A globally unstable bare wire can no longer pass on a local U or V.
 Operation::propagate now takes a participation mask and both evaluation
-contexts. Call passesGuard for the complete walk.
+contexts. For a synchronized right-hand side, replace a separate guard
+status check and source evaluation with
+
+    ValRef source = evaluate(rhs, rhs.top, local, global, &observations);
+
+Initialize observations to U in a separate state. A valid result carries
+the assigned payload and records the contributing inputs. Keep those
+observations provisional until stable, nonvacuous firing. A host callback
+runs once per state. Use passesGuard where only the legacy status is needed.
 
 [ ] Advance aggregate completion in the simulator and supply it to arithmetic.
     Test both phases with mixed members. See proposals/synchronization.md.

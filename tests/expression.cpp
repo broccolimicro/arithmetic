@@ -659,10 +659,18 @@ TEST(Expression, Simplify) {
 	Expression b = Expression::varOf(1);
 	Expression c = Expression::varOf(2);
 
-	Expression dut = (a*c+b*c-c*a)/c;
-	dut.minimize();
-	EXPECT_TRUE(areSame(dut, b));
-	EXPECT_EQ(dut.size(), 0u);
+	Expression input = (a*c+b*c-c*a)/c;
+	Expression dut = input.minimized();
+	Expression expected = (b*c+sync(Expression::intOf(0), a*c))/c;
+	EXPECT_TRUE(areSame(dut, expected)) << dut;
+	EXPECT_EQ(dut.size(), expected.size());
+	for (Value x : {Value::gnd(Value::INT), Value::U(Value::INT), Value::intOf(2), Value::X(Value::INT)}) {
+		State state(0, x);
+		state.push_back(Value::intOf(5));
+		state.push_back(Value::intOf(3));
+		EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+			evaluate(dut, dut.top, state).val)) << state;
+	}
 }
 
 TEST(Expression, ChainOfAdds) {

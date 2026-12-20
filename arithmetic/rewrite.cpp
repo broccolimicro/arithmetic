@@ -208,17 +208,17 @@ RuleSet rewriteSimple() {
 
 		// Simplify arithmetic expressions	
 		(a+a) > (2*a),
-		(a+(-a)) > (0),
+		(a+(-a)) > sync(Expression::intOf(0), a),
 		(X+a) > (X),
 		(0+a) > (a),
-		(a/a) > (1), // TODO(edward.bingham) this should be handled by inv
-		((a*b)/a) > (b), // TODO(edward.bingham) this should be handled by inv
+		(a/a) > sync(Expression::intOf(1), a),
+		// (a*b)/a needs a rounding check and strong indication on both inputs.
 
 		//(a*inv(a)) > (1),
 		//(inv(a*b)) > (inv(a)*inv(b)),
 		//(inv(inv(a))) > a,
 		(X*a) > (X),
-		(0*a) > (0),
+		(0*a) > sync(Expression::intOf(0), a),
 		(1*a) > (a),
 		(-1*a) > (-a),
 

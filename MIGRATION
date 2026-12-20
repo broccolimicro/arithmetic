@@ -608,7 +608,11 @@ Checked graph edits and simplification
   roots after folding. Incompatible result changes produce internal
   diagnostics and leave the rewritten graph in place.
 
-See BUGS R02, R04 and R10 through R13 before enabling optimization in a
+Expect sync(0, a) for 0 * a and a + (-a), and sync(1, a) for a / a.
+The simple rules leave (a * b) / a intact. Update structural expectations
+and recheck numeric types. The synchronized literals are integers.
+
+See BUGS R04 and R10 through R13 before enabling optimization in a
 new lowering path. Rechecking detects type problems but cannot restore a
 lost synchronization dependency or reverse a rounding change.
 

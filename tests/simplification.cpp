@@ -166,7 +166,7 @@ TEST_F(Simplification, TidyKeepsRealCancellationBeforeSmallAddend) {
 
 TEST_F(Simplification, MinimizePreservesZeroProductDependencyInsideSum) {
 	Expression input = ((a*(three-(one+two)))+(b*(three-two)))+zero;
-	Expression expected = b+(zero*a);
+	Expression expected = b+sync(zero, a);
 	Expression result = input.minimized();
 	expectResult(result, expected);
 	for (Value x : {Value::gnd(Value::INT), Value::intOf(7), Value::gnd(Value::INT), Value::X(Value::INT)}) {
@@ -179,7 +179,36 @@ TEST_F(Simplification, MinimizePreservesZeroProductDependencyInsideSum) {
 TEST_F(Simplification, MinimizeCancelsDivisionAfterMergingOperands) {
 	Expression input = ((b+ident(a))/(a+ident(b)))*(three-two);
 	input.minimize(rewriteSimple());
-	expectResult(input, one);
+	expectResult(input, sync(one, a+b));
+}
+
+TEST_F(Simplification, MinimizeKeepsCanceledArithmeticInputsThroughBothPhases) {
+	for (auto [input, expected] : vector<pair<Expression, Expression>>{
+			{a*zero, sync(zero, a)}, {a-a, sync(zero, a)}, {a/a, sync(one, a)}}) {
+		SCOPED_TRACE(input.to_string());
+		Expression result = input.minimized();
+		expectResult(result, expected);
+		for (Value x : {Value::gnd(Value::INT), Value::U(Value::INT), Value::intOf(-3),
+				Value::U(Value::INT), Value::gnd(Value::INT), Value::X(Value::INT)}) {
+			State state(0, x);
+			EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+				evaluate(result, result.top, state).val)) << state;
+		}
+	}
+}
+
+TEST_F(Simplification, MinimizePreservesBothProductInputsAcrossDivision) {
+	Expression input = (ident(a)*b)/ident(a);
+	Expression result = input.minimized();
+	expectResult(result, (a*b)/a);
+	const vector<Value> phases{Value::gnd(Value::INT), Value::U(Value::INT),
+		Value::intOf(3), Value::X(Value::INT)};
+	for (Value x : phases) for (Value y : phases) {
+		State state(0, x);
+		state.push_back(y);
+		EXPECT_TRUE(sameData(evaluate(input, input.top, state).val,
+			evaluate(result, result.top, state).val)) << state;
+	}
 }
 
 TEST_F(Simplification, MinimizePreservesUnknownAndSimplifiesKnownWireGates) {

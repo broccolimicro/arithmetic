@@ -19,8 +19,7 @@ Synchronization during simplification
 
 See docs/rewriting.md and proposals/synchronization.md.
 
-Audit results and coverage are in docs/rewriting.md. See BUGS R02 and
-R10–R13 for counterexamples.
+Audit results and coverage are in docs/rewriting.md. See BUGS R10–R13 for counterexamples.
 
 [ ] Audit distribution, absorption and complements with one resolution
     per unknown variable ID (R10, R11). Compare distinct remote IDs too.
@@ -28,18 +27,6 @@ R10–R13 for counterexamples.
 [ ] Review validity expansion when one operand is neutral and another
     unstable (R12). Distinguish permitted glitch removal from an early
     assertion or return to spacer.
-[ ] Replace rules that drop data dependencies with synchronized results.
-    Candidate forms, subject to type and arithmetic preconditions, include
-
-        x * 0       -> sync(0, x)
-        x - x       -> sync(0, x)
-        x / x       -> sync(1, x)
-        (a * b) / a -> sync(b, a)       when cancellation is valid
-
-    Cancellation may remove a possible division by zero. Preserve the
-    divisor's synchronization independently of that arithmetic decision.
-    Use constants of the result type. Check each rule against the
-    original operator for U and X before enabling it.
 [ ] Compare data, validity, synchronization and glitch behavior across
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.
@@ -83,6 +70,9 @@ Conditional rewrites
 [ ] Type-dependent rules. Use checked operand and result signatures to
     decide when a match is safe. Preserve unconstrained runtime results
     (BUGS R13), concrete encodings, overload selection and references.
+    Preserve the original numeric kind and encoding when introducing
+    synchronized zero or one. Check representability on coarse grids.
+    Revisit (a*b)/a only when rounding and both input phases are preserved.
     Remove a Boolean input cast only when its source already has the
     required type. Test both wire and Boolean sources and recheck all
     live roots. Leave a cast in place if type information is missing.

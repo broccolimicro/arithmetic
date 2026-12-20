@@ -42,6 +42,114 @@ struct TypeChecking : ArithmeticRegistry {
 	}
 };
 
+TEST_F(TypeChecking, SharedSliceKeepsStorageOnlyOnTheOriginalPath) {
+	Signature row = byte, pair = byte, empty = byte;
+	row.bounds = {4};
+	pair.bounds = {2};
+	empty.bounds = {0};
+	SimpleOperationSet ops;
+	Operand data = Operand::varOf(0), offset = Operand::varOf(1);
+	Operand window = ops.pushExpr(Operation(Operation::INDEX, {data, offset, 2}));
+	Operand last = ops.pushExpr(Operation(Operation::INDEX, {window, 1}));
+	Operand copy = ops.pushExpr(Operation(Operation::CAST, {Value::typeOf("byte", byte), last}));
+	Operand rebuilt = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("byte", byte), last, copy}));
+	Operand item = ops.pushExpr(Operation(Operation::INDEX, {rebuilt, 0}));
+	Operand end = ops.pushExpr(Operation(Operation::INDEX, {window, 2, 0}));
+	vector<Operand> roots = {last, window, copy, item, rebuilt, end, last};
+	vector<Signature> expected = {byte, pair, byte, byte, pair, empty, byte};
+	for (int pass = 0; pass < 2; ++pass) {
+		SCOPED_TRACE(pass);
+		ASSERT_TRUE(checkTypes(ops, roots, {row, byte}, *this) == expected);
+		for (int start : {0, 1, 2}) {
+			SCOPED_TRACE(start);
+			State state(0, Value::arrOf({10, 11, 12, 13}));
+			state.push_back(Value::intOf(start));
+			auto results = evaluate(ops, roots, state);
+			ASSERT_EQ(results.size(), roots.size());
+			int value = 11 + start;
+			vector<Value> values = {value, Value::arrOf({value-1, value}), value, value,
+				Value::arrOf({value, value}), Value::arrOf({}), value};
+			for (size_t i = 0; i < roots.size(); ++i) {
+				SCOPED_TRACE(i);
+				EXPECT_TRUE(results[i].val.signature == expected[i]);
+				EXPECT_TRUE(sameData(results[i].val, values[i]));
+				if (i == 2 or i == 3 or i == 4) {
+					EXPECT_TRUE(results[i].ref.isUndef());
+				} else {
+					EXPECT_EQ(results[i].ref.uid, 0u);
+					EXPECT_TRUE(sameData(state.get(results[i].ref), values[i]));
+				}
+			}
+			state.set(results[0].ref, Value::intOf(99));
+			EXPECT_TRUE(sameData(state.get(results[6].ref), Value::intOf(99)));
+			EXPECT_TRUE(sameData(results[6].val, Value::intOf(value)));
+		}
+		if (pass == 0) roots = tidy(ops, roots).map(roots);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, DynamicIndexCannotEscapeItsSlice) {
+	Signature row = byte;
+	row.bounds = {4};
+	Expression window(Operation::INDEX, vector<Expression>{x, one, two});
+	// The element at absolute position 3 exists, but is outside [1, 3).
+	Expression outside = window(two);
+	expectFailure(checkTypes(outside, {row}, *this), true);
+	Expression item = window(y);
+	ASSERT_TRUE(checkTypes(item, {row, byte}, *this) == byte);
+	ASSERT_TRUE(checkWritable(item, item.top));
+	State state(0, Value::arrOf({10, 11, 12, 13}));
+	state.push_back(Value::intOf(2));
+	auto invalid = evaluate(item, item.top, state);
+	EXPECT_TRUE(invalid.ref.isUndef());
+	EXPECT_FALSE(invalid.val.isValid());
+	state.values[1] = Value::intOf(1);
+	auto valid = evaluate(item, item.top, state);
+	EXPECT_EQ(valid.ref.uid, 0u);
+	EXPECT_TRUE(sameData(state.get(valid.ref), Value::intOf(12)));
+	EXPECT_TRUE(sameData(valid.val, Value::intOf(12)));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TypeChecking, FoldedAndRuntimeArraysAgreeOnNestedSelections) {
+	Signature row = byte, matrix = byte, empty = byte;
+	row.bounds = {2};
+	matrix.bounds = {2, 2};
+	empty.bounds = {0};
+	SimpleOperationSet ops;
+	vector<Operand> roots;
+	for (Operand arg : {Operand::intOf(255), Operand::varOf(0)}) {
+		Operand line = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("byte", byte), 0, arg}));
+		Operand grid = ops.pushExpr(Operation(Operation::ARRAY, {Value::typeOf("row", row), line, line}));
+		Operand selected = ops.pushExpr(Operation(Operation::INDEX, {grid, 1}));
+		roots.push_back(grid);
+		roots.push_back(selected);
+		roots.push_back(ops.pushExpr(Operation(Operation::INDEX, {selected, 1})));
+		roots.push_back(ops.pushExpr(Operation(Operation::INDEX, {selected, 2, 0})));
+	}
+	vector<Signature> expected = {matrix, row, byte, empty, matrix, row, byte, empty};
+	Value line = Value::arrOf({0, 255});
+	vector<Value> values = {Value::arrOf({line, line}), line, 255, Value::arrOf({})};
+	ASSERT_TRUE(checkTypes(ops, roots, {byte}, *this) == expected);
+	auto results = evaluate(ops, roots, State(0, Value::intOf(255)));
+	ASSERT_EQ(results.size(), roots.size());
+	for (size_t i = 0; i < values.size(); ++i) {
+		SCOPED_TRACE(i);
+		size_t j = i + values.size();
+		ASSERT_TRUE(roots[i].isConst());
+		ASSERT_TRUE(roots[j].isExpr());
+		EXPECT_TRUE(areSame(roots[i].cnst, results[j].val));
+		for (size_t k : {i, j}) {
+			EXPECT_TRUE(results[k].ref.isUndef());
+			EXPECT_TRUE(results[k].val.signature == expected[k]);
+			EXPECT_TRUE(sameData(results[k].val, values[i]));
+		}
+	}
+	EXPECT_TRUE(checkTypes(ops, roots, {byte}, *this) == expected);
+	EXPECT_TRUE(is_clean());
+}
+
 TEST_F(TypeChecking, NestedDestinationsRetainIndexedStorageAcrossCleanup) {
 	Signature row = byte, inner(Signature::ANONYMOUS), outer(Signature::ANONYMOUS);
 	row.bounds = {3};

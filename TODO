@@ -10,9 +10,6 @@ Active work
 Numeric folding and operator checks
 -----------------------------------
 
-[ ] Compare inferred signatures, folded values and runtime behavior for
-    each supported operation. Include invalid inputs and shared roots.
-    See docs/type-checker.md for coverage.
 [ ] Audit gates for assumptions that unconstrained inputs are constants.
 [ ] Keep unconstrained runtime intermediates mathematical until conversion.
     Test ((flag ? 200 : 100) * 2) / 2 with intermediate 400 before binding.

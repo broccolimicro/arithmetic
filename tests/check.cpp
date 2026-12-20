@@ -825,6 +825,11 @@ struct StructTyping : TernaryTyping {
 		return name == "Missing" ? Signature(Signature::UNKNOWN) : TernaryTyping::resolveType(name, params);
 	}
 
+	int resolveMember(int type, string name) const {
+		if (type != 50) return -1;
+		return name == "left" ? 0 : name == "right" ? 1 : -1;
+	}
+
 	int memberCount(int type) const { return type == 50 ? 2 : 0; }
 
 	Signature memberType(int type, int index) const {
@@ -907,6 +912,43 @@ TEST_F(StructTyping, RechecksResolvedTargetAndSharesRuntimeInput) {
 	ASSERT_EQ(result.arr.size(), 2u);
 	expectInteger(result.arr[0], 70000);
 	expectInteger(result.arr[1], 4464);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(StructTyping, OnlyStoredPairsForwardTheirFieldLocations) {
+	Signature pair(Signature::TYPE, 50);
+	Signature first = sample(SignedInteger), second = sample(UnsignedInteger);
+	SimpleOperationSet ops;
+	Operand stored = Operand::varOf(0);
+	Operand left = ops.pushExpr(Operation(Operation::MEMBER, {stored, Operand::labelOf("left")}));
+	Operand right = ops.pushExpr(Operation(Operation::MEMBER, {stored, Operand::labelOf("right")}));
+	Operand rebuilt = ops.pushExpr(Operation(Operation::STRUCT, {Operand::labelOf("Pair"), left, right}));
+	Operand folded = ops.pushExpr(Operation(Operation::STRUCT, {Operand::labelOf("Pair"), -1, 65535}));
+	vector<Operand> roots = {left, right, rebuilt, folded};
+	for (Operand source : {rebuilt, folded}) {
+		roots.push_back(ops.pushExpr(Operation(Operation::MEMBER, {source, Operand::labelOf("left")})));
+		roots.push_back(ops.pushExpr(Operation(Operation::MEMBER, {source, Operand::labelOf("right")})));
+	}
+	vector<Signature> expected = {first, second, pair, pair, first, second, first, second};
+	Value value = Value::structOf("Pair", {-1, 65535}, pair.id);
+	State state(0, value);
+	vector<Value> values = {-1, 65535, value, value, -1, 65535, -1, 65535};
+	ASSERT_TRUE(checkTypes(ops, roots, {pair}, *this) == expected);
+	auto results = evaluate(ops, roots, state, *this);
+	ASSERT_EQ(results.size(), roots.size());
+	for (size_t i = 0; i < roots.size(); ++i) {
+		SCOPED_TRACE(i);
+		EXPECT_EQ(roots[i].isConst(), i == 3 or i >= 6);
+		EXPECT_TRUE(results[i].val.signature == expected[i]);
+		EXPECT_TRUE(sameData(results[i].val, values[i]));
+		if (i < 2) {
+			EXPECT_EQ(results[i].ref.uid, 0u);
+			EXPECT_TRUE(sameData(state.get(results[i].ref), values[i]));
+		} else {
+			EXPECT_TRUE(results[i].ref.isUndef());
+		}
+	}
+	EXPECT_TRUE(checkTypes(ops, roots, {pair}, *this) == expected);
 	EXPECT_TRUE(is_clean());
 }
 

@@ -688,10 +688,18 @@ TEST_F(CastRegistry, ExplicitNumericCastsFoldAndExecuteSilently) {
 		EXPECT_TRUE(checkTypes(runtime, {sample(Real)}, *this) == target);
 		EXPECT_TRUE(checkTypes(constant, {}) == folded);
 		testing::internal::CaptureStdout();
-		Value result = evaluate(runtime, runtime.top, State(0, input)).val;
+		ValRef result = evaluate(runtime, runtime.top, State(0, input));
 		diagnostics = testing::internal::GetCapturedStdout();
 		EXPECT_TRUE(diagnostics.empty()) << diagnostics;
-		EXPECT_TRUE(sameData(result, expected));
+		EXPECT_TRUE(result.ref.isUndef());
+		EXPECT_TRUE(result.val.signature == target);
+		EXPECT_TRUE(sameData(result.val, expected));
+		// Independent lookups in this fixture allocate fresh IDs.
+		EXPECT_EQ(target.kind, folded.kind);
+		EXPECT_EQ(target.width, folded.width);
+		EXPECT_EQ(target.offset, folded.offset);
+		EXPECT_EQ(target.radix, folded.radix);
+		EXPECT_EQ(target.isSigned, folded.isSigned);
 	};
 	Expression width = Expression::intOf(8);
 	Expression offset = Expression::intOf(-1);
@@ -907,6 +915,40 @@ TEST_F(TupleCalls, ProjectsSharedOutputsOnceAtRuntimeAndWhenFolded) {
 		EXPECT_TRUE(sameData(roots[i].cnst, payload.arr[1-i]));
 	}
 	ASSERT_TRUE(checkTypes(ops, roots, {}, *this, *this) == expected);
+	EXPECT_EQ(calls, vector<int>({61, 61}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(TupleCalls, SharedCallFeedsNestedSelectionsAndRepeatedRootsOnce) {
+	SimpleOperationSet ops;
+	Operand source = ops.pushExpr(Operation(Operation::CALL, {Operand::labelOf("read")}));
+	Operand inner = ops.pushExpr(Operation(Operation::MEMBER, {source, 1}));
+	Operand data = ops.pushExpr(Operation(Operation::MEMBER, {inner, 1}));
+	Operand slice = ops.pushExpr(Operation(Operation::INDEX, {data, 1, 1}));
+	Operand item = ops.pushExpr(Operation(Operation::INDEX, {slice, 0}));
+	vector<Operand> roots = {item, source, slice, data, item};
+	Signature element = row, single = row;
+	element.bounds.clear();
+	single.bounds = {1};
+	vector<Signature> expected = {element, result, single, row, element};
+	vector<Value> values = {2, payload, Value::arrOf({2}), Value::arrOf({1, 2}), 2};
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this) == expected);
+	EXPECT_TRUE(calls.empty());
+	auto runtime = evaluate(ops, roots, State(), TypeSet(), *this);
+	ASSERT_EQ(runtime.size(), roots.size());
+	EXPECT_EQ(calls, vector<int>({61}));
+	ASSERT_TRUE(checkTypes(ops, roots, {}, *this, *this) == expected);
+	EXPECT_EQ(calls, vector<int>({61, 61}));
+	for (size_t i = 0; i < roots.size(); ++i) {
+		SCOPED_TRACE(i);
+		ASSERT_TRUE(roots[i].isConst());
+		EXPECT_TRUE(roots[i].signature() == expected[i]);
+		EXPECT_TRUE(sameData(roots[i].cnst, values[i]));
+		EXPECT_TRUE(runtime[i].val.signature == expected[i]);
+		EXPECT_TRUE(sameData(runtime[i].val, values[i]));
+		EXPECT_TRUE(runtime[i].ref.isUndef());
+	}
+	EXPECT_TRUE(checkTypes(ops, roots, {}, *this, *this) == expected);
 	EXPECT_EQ(calls, vector<int>({61, 61}));
 	EXPECT_TRUE(is_clean());
 }

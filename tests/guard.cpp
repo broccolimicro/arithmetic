@@ -63,6 +63,25 @@ TEST_F(Guard, DistributedAndSharedBranches) {
 	check(guard, {U,U}, {N,V}, {N,V});
 }
 
+TEST_F(Guard, SharedUnknownMasksOnlyThroughPassingInputs) {
+	for (Expression guard : {a | (a & b), isValid(a)}) {
+		check(guard, {U,X}, {V,X}, {V,U});
+		check(guard, {U,X}, {N,X}, {U,U}, 0);
+		check(~guard, {U,X}, {N,X}, {N,U});
+	}
+	for (Expression guard : {a & (b | c), (a & b) | (a & c)}) {
+		check(guard, {U,V,X}, {V,V,X}, {V,V,U});
+		check(guard, {U,V,X}, {N,V,X}, {U,U,U}, 0);
+		check(~guard, {U,V,X}, {N,V,X}, {N,U,U});
+	}
+	// Distinct ends can resolve independently. A real X cannot supply
+	// the controlling input even when its global slot is asserted.
+	check(a | (b & c), {U,U,X}, {V,N,X}, {V,U,U});
+	check(a | (b & c), {U,U,X}, {N,V,X}, {U,U,U}, 0);
+	check(a | b, {X,U}, {V,N}, {U,U}, 0);
+	check(~(a & b), {X,U}, {N,V}, {U,U}, 0);
+}
+
 TEST_F(Guard, SelectedConditionalBranch) {
 	Expression guard(Operation::TERNARY, vector<Expression>{a,b,c});
 	Value yes = Value::boolOf(true), no = Value::boolOf(false);

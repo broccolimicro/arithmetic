@@ -72,6 +72,23 @@ static void verifyRewrite(RuleSet rules) {
 					clean.values[x] = phase;
 					EXPECT_EQ(evaluate(rules.sub, rule.left, clean).val.state, right.state) << state << " vs " << clean;
 				}
+			} else if (left.isUnstable() and right.isUnknown()) {
+				// Single-state evaluation loses shared-input correlation.
+				// Check each assignment consistently across uses of the same ID.
+				for (int mask = 0; mask < 8; ++mask) {
+					State global = state, before, after;
+					before.extendU(3);
+					after.extendU(3);
+					for (int id = 0; id < 3; ++id) {
+						if (global.values[id].isUnknown()) {
+							global.values[id] = mask & (1 << id) ? Value::intOf(2) : Value::gnd(Value::INT);
+						}
+					}
+					Value original = evaluate(rules.sub, rule.left, state, global, &before).val;
+					Value rewritten = evaluate(rules.sub, rule.right, state, global, &after).val;
+					EXPECT_EQ(original.state, rewritten.state) << state << " assigned " << global;
+					EXPECT_EQ(before, after) << state << " assigned " << global;
+				}
 			} else if (left.state != right.state and not reported) {
 				reported = true;
 				ADD_FAILURE() << state << " gave " << left << " and " << right;
@@ -276,11 +293,22 @@ TEST(Rewrite, WireDistributionMustNotExposeMaskedInstability) {
 	state.push_back(Value::vdd());
 	state.push_back(Value::X());
 	ASSERT_TRUE(evaluate(input, input.top, state).val.isUnknown());
-	for (auto match : arithmetic::search(input, {input.top}, rules, 0, true, false)) {
+	auto matches = arithmetic::search(input, {input.top}, rules, 0, true, false);
+	ASSERT_FALSE(matches.empty());
+	for (auto match : matches) {
 		Expression result = input;
 		arithmetic::replace(result, rules, match);
 		result.tidy();
-		EXPECT_TRUE(evaluate(result, result.top, state).val.isUnknown()) << result;
+		for (Value assigned : {Value::gnd(), Value::vdd()}) {
+			State global = state, before, after;
+			global.values[0] = assigned;
+			before.extendU(3);
+			after.extendU(3);
+			int expected = assigned.isValid() ? 1 : 0;
+			EXPECT_EQ(passesGuard(state, global, input, &before), expected);
+			EXPECT_EQ(passesGuard(state, global, result, &after), expected) << result;
+			EXPECT_EQ(before, after) << result;
+		}
 	}
 }
 

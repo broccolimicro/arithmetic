@@ -523,7 +523,9 @@ local and global states.
   It delegates to [two-state evaluation](evaluation.md#evaluate-a-synchronized-source),
   which evaluates each operation locally and globally, marking the local
   result X for instability, opposite concrete phases or different valid
-  payloads. A globally valid root can resolve a local U. On a valid
+  payloads. A pending controlling input can mask instability at a wire
+  gate during this forward walk. A globally valid root can resolve a
+  local U. On a valid
   result, `Operation::propagate` walks back through the graph to record
   observations. For an asserted wire OR it copies globally asserted
   inputs. This walk happens after the pass decision and cannot recover

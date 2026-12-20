@@ -91,7 +91,8 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Each end of a net has a distinct variable ID.
 - All uses of the same variable ID observe the same transition at the same time.
 - During simulation, U at a net end arises from an assignment in another region.
-- **Pending** Two-state guard evaluation resolves all uses of an unknown ID consistently against global state.
+- Two-state guard evaluation resolves all uses of an unknown ID consistently against global state.
+- A pending controlling wire input can mask X without repairing the unstable input.
 - Single-state evaluation need not track correlations between repeated unknown inputs.
 - Delay between regions is arbitrary.
 - Global state records the assigned value of a net.

@@ -58,6 +58,21 @@ void Action::evaluate(State &next, const State &curr, TypeSet types, Caller call
 	}
 }
 
+void Action::evaluate(State &next, const State &local, const State &global, State *observations,
+		TypeSet types, Caller caller) const {
+	if (lvalue.isUndef()) {
+		return;
+	}
+	ValRef destination = arithmetic::evaluate(lvalue, lvalue.top, local, types, caller);
+	if (not destination.ref.isWritable()) {
+		return;
+	}
+	ValRef source = arithmetic::evaluate(rvalue, rvalue.top, local, global, observations, types, caller);
+	if (not source.val.isUndef()) {
+		next.svIntersect(destination.ref, source.val);
+	}
+}
+
 bool areSame(Action a0, Action a1) {
 	return areSame(a0.lvalue, a1.lvalue) and areSame(a0.rvalue, a1.rvalue);
 }
@@ -184,6 +199,15 @@ State Parallel::evaluate(const State &curr, TypeSet types, Caller caller) const 
 	State result;
 	for (auto i = actions.begin(); i != actions.end(); i++) {
 		i->evaluate(result, curr, types, caller);
+	}
+	return result;
+}
+
+State Parallel::evaluate(const State &local, const State &global, State *observations,
+		TypeSet types, Caller caller) const {
+	State result;
+	for (const Action &action : actions) {
+		action.evaluate(result, local, global, observations, types, caller);
 	}
 	return result;
 }
@@ -354,6 +378,23 @@ Region Choice::evaluate(const State &curr, TypeSet types, Caller caller) const {
 	Region result;
 	for (auto i = terms.begin(); i != terms.end(); i++) {
 		result.states.push_back(i->evaluate(curr, types, caller));
+	}
+	return result;
+}
+
+Region Choice::evaluate(const State &local, const State &global, Region *observations,
+		TypeSet types, Caller caller) const {
+	Region result;
+	if (observations != nullptr) {
+		observations->states.assign(terms.size(), State());
+	}
+	for (size_t i = 0; i < terms.size(); i++) {
+		State *action = nullptr;
+		if (observations != nullptr) {
+			action = &observations->states[i];
+			action->extendU(local.size());
+		}
+		result.states.push_back(terms[i].evaluate(local, global, action, types, caller));
 	}
 	return result;
 }

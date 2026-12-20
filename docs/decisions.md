@@ -135,6 +135,9 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Unpacking requires matching ordered layouts and writable destinations before execution.
 - Unpacking captures every destination index from the input snapshot.
 - A missing location or malformed tuple rejects the entire unpacking write.
+- Two-state assignment evaluation resolves the destination locally and evaluates the source against both states.
+- Parallel assignments accumulate observations without reading one another’s observations or writes.
+- Each choice alternative has its own observations in the same order as its pending writes.
 - Repeated and overlapping destinations intersect their writes.
 - A choice supplies alternatives for the simulator to select and commit.
 - A passive observation drives no net.

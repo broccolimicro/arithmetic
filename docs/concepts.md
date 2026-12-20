@@ -402,8 +402,7 @@ assignment loses its enabling condition before it fires, the pending
 transition can glitch. The simulator represents that instability with X.
 A stable request that leaves the driven value unchanged is vacuous.
 An unstable assignment can produce another glitch even if the net
-already reads X. It must count as nonvacuous. The current helpers
-still miss some repeated drives (S08).
+already reads X. It counts as nonvacuous even when the stored value stays the same.
 
 ### When a guard counts as passed
 

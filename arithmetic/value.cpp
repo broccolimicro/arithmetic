@@ -1712,7 +1712,8 @@ Value intersect(Value v0, Value v1) {
 		or (v0.type == Value::WIRE and v1.type == Value::WIRE and v0.state == v1.state)
 		or (v0.type == Value::BOOL and v1.type == Value::BOOL and v0.state == v1.state and (v0.state != Value::VALID or v0.bval == v1.bval))
 		or (v0.type == Value::INT and v1.type == Value::INT and v0.state == v1.state and (v0.state != Value::VALID or v0.ival == v1.ival))
-		or (v0.type == Value::REAL and v1.type == Value::REAL and v0.state == v1.state and (v0.state != Value::VALID or v0.rval == v1.rval))) {
+		or (v0.type == Value::REAL and v1.type == Value::REAL and v0.state == v1.state and (v0.state != Value::VALID or v0.rval == v1.rval))
+		or (v0.type == Value::STRING and v1.type == Value::STRING and sameData(v0, v1))) {
 		return v0;
 	}
 	return Value::X();
@@ -1775,17 +1776,18 @@ bool vacuousAssign(Value v0, Value v1, bool stable) {
 	}
 
 	if (v1.isUnknown()) {
-		if ((v0.type == Value::ARRAY and v1.type == Value::ARRAY)
-			or (v0.type == Value::STRUCT and v1.type == Value::STRUCT)) {
-			for (size_t i = 0; i < v1.arr.size() and i < v0.arr.size(); i++) {
-				if (not vacuousAssign(v0.arr[i], v1.arr[i], stable)) {
+		// U scalars carry no drive, but U containers can hold sparse writes.
+		if (v1.type == Value::ARRAY or v1.type == Value::STRUCT) {
+			for (size_t i = 0; i < v1.arr.size(); ++i) {
+				bool present = v0.type == v1.type and i < v0.arr.size();
+				if (not vacuousAssign(present ? v0.arr[i] : Value::undef(), v1.arr[i], stable)) {
 					return false;
 				}
 			}
 		}
 		return true;
 	}
-	return sameData(v0, v1);
+	return stable and not v0.isUndef() and sameData(v0, v1);
 }
 
 }

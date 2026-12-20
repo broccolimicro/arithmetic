@@ -556,10 +556,15 @@ each subsets of themselves. Joining identical wire states preserves them.
 Scalar union checks the state before comparing payloads. For example,
 unionOf(Value::intOf(0), Value::gnd(Value::INT)) yields Value::U(Value::INT)
 in either order. Joins of distinct integers now produce unknown integers
-instead of unknown wires.
+instead of unknown wires. Intersecting identical valid strings now
+preserves the string.
 
 Remote assignments
 ------------------
+
+State::remote intersects the whole group before updating any end.
+For example, [N,V,U] now becomes [X,X,X] instead of [N,X,N].
+Groups run in the order supplied.
 
 An incoming X now reaches remote ends even with stable = true. Ordinary
 changes to valid or neutral values still make remote observations U.
@@ -569,7 +574,9 @@ Local assignments
 
 An unstable local write preserves slots already holding the requested
 value. A stable write of V or N to X is now nonvacuous, so a simulator
-using vacuousAssign can schedule recovery. Repeating the write is vacuous.
+using vacuousAssign can schedule recovery. Repeating a stable drive is
+vacuous. An unstable drive is always nonvacuous, even at X. Check every
+driven UID and sparse aggregate leaf, including newly written locations.
 
 Checked graph edits and simplification
 --------------------------------------

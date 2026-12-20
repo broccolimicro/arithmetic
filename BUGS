@@ -49,13 +49,6 @@ G05  arithmetic/evaluate.cpp and expression.cpp, wire guard readiness
      arithmetic returns -1 versus Boolean 0. At NV, x returns -1 while
      isValid(x) returns 0. Boolean is the reference for wire guards.
 
-S05  arithmetic/state.cpp, State::remote
-     For group {{0,1,2}}, [N,V,U] becomes [N,X,N] and [X,V,U]
-     becomes [X,V,V]. Boolean cube::remote gives [X,X,X] in both.
-     A conflict formed during the scan stops propagating at the X slot.
-     48 of 64 wire triples differed. Resolve each group by intersection
-     before writing any end, as in boolean/cube.cpp, cube::remote.
-
 S06  arithmetic/state.cpp, areInterfering and interfere
      Use svIntersect on two fresh states to write 1 and 2 to UID 0,
      index 0. Both patches have unknown containers. Intersection gives
@@ -65,21 +58,10 @@ S07  arithmetic/state.cpp, state equality and ordering
      [UNDEF] == [] and [] == [U], but [UNDEF] != [U]. Also [UNDEF]
      compares less than []. Equality is nontransitive on sparse states.
 
-S08  arithmetic/value.cpp and state.cpp, vacuousAssign
-     vacuousAssign(V,V,false) returns true. Repeating an unstable
-     assignment at X can also leave the stored value unchanged. A new
-     glitch can propagate in either case. The scalar test ignores stable.
-     The state test skips writes beyond its current length. See Boolean B09.
-
 T14  arithmetic/type.cpp and check.cpp, anonymous scalar casts
      Check cast("bool", construct({x,y})) with two concrete wire inputs.
      The checker accepts the anonymous tuple as a built-in scalar.
      Runtime boolOf reports an unsupported struct and returns X.
-
-V01  arithmetic/value.cpp, intersect
-     intersect(s,s) for Value::stringOf("s") returns X. The identical
-     string is a subset of itself and unionOf(s,s) preserves it.
-     This concerns the Value API. Strings have no scalar literal signature.
 
 A01  arithmetic/algorithm.h declares verifyRulesFormat but the library
      only defines verifyRuleFormat. Calling the plural form fails to link.

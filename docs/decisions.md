@@ -69,6 +69,7 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Validity observes the presence of data.
 - Truthiness observes whether the payload asserts a predicate.
 - Valid false has asserted validity and neutral truthiness.
+- Equal valid strings intersect to themselves and different valid strings intersect to X.
 
 ### Aggregate completion · Pending
 
@@ -102,8 +103,8 @@ See [architecture](architecture.md) and [integration](integration.md).
 - An ordinary change makes remote observations of that net unknown.
 - Neither U nor `UNDEF` can be physically driven.
 - A remote group identifies ends of one net.
-- **Pending** Intersect all end constraints in a group before broadcasting the result to every end.
-- **Pending** A conflict or X in a wire group makes every end X regardless of UID order.
+- Intersect all end constraints in a group before broadcasting the result to every end.
+- A conflict or X in a wire group makes every end X regardless of UID order.
 - Intersecting end constraints can recover the global value.
 - **Pending** Wire guards follow Boolean `passes_guard` readiness and passing actions for equivalent guards under an unrestricted assumption.
 - **Pending** A required wire level passes when both local and global constraints permit it, even when both are U.
@@ -133,8 +134,10 @@ See [architecture](architecture.md) and [integration](integration.md).
 - A valid destination returns to neutral when the source supplies the spacer.
 - Firing an assignment updates the local and global states.
 - Losing enablement before a nonvacuous assignment fires can produce a glitch.
+- Missing destinations do not make a drive vacuous.
+- Sparse writes contribute only their driven leaves to vacuity checks.
 - A vacuous assignment changes nothing and cannot introduce instability.
-- **Pending** An unstable assignment is never vacuous, even if the stored value stays unchanged.
+- An unstable assignment is never vacuous, even if the stored value stays unchanged.
 - A repeated glitch can propagate from a net already at X.
 - **Pending** Driving different valid data without an intervening spacer produces X.
 - Incompatible concurrent writes to the same net interfere within or across regions.

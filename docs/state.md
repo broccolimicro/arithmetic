@@ -153,6 +153,10 @@ vectors. Every overlapping pair must pass the value-level test. An absent
 or unknown scalar write passes, as do equal values. A stable drive from
 X to V or N must fire to restore the slot. Repeating that drive is vacuous.
 
+The current check can also classify a repeated unstable drive as vacuous.
+The [transfer rules](decisions.md#transfers-and-interference) require a
+nonvacuous event because a fresh glitch can propagate (S08).
+
 Consequently, vacuity alone cannot predict whether applying a write will
 change the stored vector. A write beyond the end of `current` can pass the
 test and still extend the result.
@@ -215,6 +219,10 @@ of every group containing the slot. For example, `State(0, 7).remote({{0, 1}})`
 places 7 at both UIDs. The scan reads the evolving copy in increasing UID
 order. Overlapping groups can propagate an update again later in the scan.
 There is no iteration to a fixed point.
+
+This scan can leave conflicting ends with different values (S05).
+The [group rule](decisions.md#net-ends-and-guards) requires the same
+intersection at every end, including X when drives conflict.
 
 ## Regions of alternatives
 

@@ -102,10 +102,19 @@ See [architecture](architecture.md) and [integration](integration.md).
 - An ordinary change makes remote observations of that net unknown.
 - Neither U nor `UNDEF` can be physically driven.
 - A remote group identifies ends of one net.
+- **Pending** Intersect all end constraints in a group before broadcasting the result to every end.
+- **Pending** A conflict or X in a wire group makes every end X regardless of UID order.
 - Intersecting end constraints can recover the global value.
+- **Pending** Wire guards follow Boolean `passes_guard` readiness and passing actions for equivalent guards under an unrestricted assumption.
+- **Pending** A required wire level passes when both local and global constraints permit it, even when both are U.
+- **Pending** A literal contradicted by matching concrete snapshots is blocked.
+- **Pending** A required literal with incompatible snapshots or an unstable end returns status 0.
+- **Pending** Equivalent bare and computed wire guards produce the same readiness and observations.
+- **Pending** Intersect tied passing guard constraints and leave conflicting observations unknown.
 - Two-state evaluation records contributing global observations only for a valid result.
 - Evaluation keeps observations separate from local and global state until the caller commits them.
-- A passing local guard resolves an observed U to the actual assigned value.
+- A passing local guard resolves an observed U to the assigned value when known.
+- **Pending** When global knowledge is U, a passing wire literal supplies its required level as evidence.
 - Combine observations from all passing guard alternatives into one guard action.
 - A passing wire OR acknowledges every passing input, even when one alone suffices.
 - A branch that does not contribute to the guard result adds no observations.
@@ -125,6 +134,8 @@ See [architecture](architecture.md) and [integration](integration.md).
 - Firing an assignment updates the local and global states.
 - Losing enablement before a nonvacuous assignment fires can produce a glitch.
 - A vacuous assignment changes nothing and cannot introduce instability.
+- **Pending** An unstable assignment is never vacuous, even if the stored value stays unchanged.
+- A repeated glitch can propagate from a net already at X.
 - **Pending** Driving different valid data without an intervening spacer produces X.
 - Incompatible concurrent writes to the same net interfere within or across regions.
 - Compatible writes to the same net do not interfere.

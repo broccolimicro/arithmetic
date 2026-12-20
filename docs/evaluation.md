@@ -57,6 +57,11 @@ both snapshots. The ordinary single-state evaluator remains unchanged.
 `passesGuard` adapts this overload to the existing simulator status codes.
 It returns 1 for valid, -1 for neutral and 0 otherwise.
 
+Wire guard compatibility with Boolean is pending (G05 in [BUGS](../BUGS)).
+For example, Boolean accepts a positive literal when both snapshots are
+U and records V. Arithmetic currently returns 0. See the
+[guard rules](decisions.md#net-ends-and-guards).
+
 ## Evaluate several roots together
 
 If `total` and `remaining` depend on one call, request both operands from

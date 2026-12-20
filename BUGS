@@ -5,6 +5,72 @@ The entries below describe open issues. Paths are relative to this repo.
 V = asserted wire, N = neutral, U = unknown, X = unstable.
 Use docs/decisions.md for the governing rules and docs/concepts.md for context.
 
+Review findings
+---------------
+
+See REVIEW.md for the comparison with Boolean and the limits of each probe.
+
+R14  arithmetic/rewrite.cpp, a+a -> 2*a
+     Check (x+x)<<1 with unsigned binary width 4 and x=8. Evaluate,
+     minimize with default rules, recheck and evaluate again. Width 5
+     gives 0. The replacement product has width 6 and gives 32.
+
+R15  arithmetic/rewrite.cpp, a/a -> sync(1,a)
+     With unsigned binary fixed point of width 4 and offset +1, x=2,
+     the checked quotient floors to 0. Default minimization and rechecking
+     give unconstrained INTEGER 1. This happens for a nonzero divisor.
+     x+(-x) and x*0 also lose the concrete REAL signature.
+
+G04  arithmetic/evaluate.cpp and operation.cpp, two-state SYNC
+     Compare ~isValid(sync(a,b)) with ~(a&b). For local [X,U] and
+     global [X,N] the former returns status 0 and the latter passes
+     observing b=N. For local [V,U] and global [V,N] both pass but
+     only the former observes a. The validity rewrite can change the
+     behavior of a downstream consumer.
+
+G05  arithmetic/evaluate.cpp and expression.cpp, wire guard readiness
+     With unrestricted assumptions, compare passesGuard to Boolean
+     passes_guard. Pairs list local then global. For x at NX, NV or NU,
+     arithmetic returns -1 versus Boolean 0. For x at VU or UU and ~x
+     at NU or UU, arithmetic returns 0 versus Boolean 1. For ~x at VU,
+     arithmetic returns -1 versus Boolean 0. At NV, x returns -1 while
+     isValid(x) returns 0. Boolean is the reference for wire guards.
+
+S05  arithmetic/state.cpp, State::remote
+     For group {{0,1,2}}, [N,V,U] becomes [N,X,N] and [X,V,U]
+     becomes [X,V,V]. Boolean cube::remote gives [X,X,X] in both.
+     A conflict formed during the scan stops propagating at the X slot.
+     48 of 64 wire triples differed. Resolve each group by intersection
+     before writing any end, as in boolean/cube.cpp, cube::remote.
+
+S06  arithmetic/state.cpp, areInterfering and interfere
+     Use svIntersect on two fresh states to write 1 and 2 to UID 0,
+     index 0. Both patches have unknown containers. Intersection gives
+     U[X] but areInterfering is false and interfere leaves U[1] intact.
+
+S07  arithmetic/state.cpp, state equality and ordering
+     [UNDEF] == [] and [] == [U], but [UNDEF] != [U]. Also [UNDEF]
+     compares less than []. Equality is nontransitive on sparse states.
+
+S08  arithmetic/value.cpp and state.cpp, vacuousAssign
+     vacuousAssign(V,V,false) returns true. Repeating an unstable
+     assignment at X can also leave the stored value unchanged. A new
+     glitch can propagate in either case. The scalar test ignores stable.
+     The state test skips writes beyond its current length. See Boolean B09.
+
+T14  arithmetic/type.cpp and check.cpp, anonymous scalar casts
+     Check cast("bool", construct({x,y})) with two concrete wire inputs.
+     The checker accepts the anonymous tuple as a built-in scalar.
+     Runtime boolOf reports an unsupported struct and returns X.
+
+V01  arithmetic/value.cpp, intersect
+     intersect(s,s) for Value::stringOf("s") returns X. The identical
+     string is a subset of itself and unionOf(s,s) preserves it.
+     This concerns the Value API. Strings have no scalar literal signature.
+
+A01  arithmetic/algorithm.h declares verifyRulesFormat but the library
+     only defines verifyRuleFormat. Calling the plural form fails to link.
+
 Deferred bugs and investigations
 --------------------------------
 

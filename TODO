@@ -25,6 +25,8 @@ R10–R13 for counterexamples.
 [ ] Audit distribution, absorption and complements with one resolution
     per unknown variable ID (R10, R11). Compare distinct remote IDs too.
     Check evaluation, guard status and guard actions before changing rules.
+[ ] Trace backward propagation through unselected OR branches (G02, G03).
+    Check that applying a passing action preserves the known global value.
 [ ] Record passing bare variable observations in passesGuard (G01).
 [ ] Review validity expansion when one operand is neutral and another
     unstable (R12). Distinguish permitted glitch removal from an early

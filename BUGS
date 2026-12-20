@@ -19,6 +19,12 @@ W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
 State and rewriting
 -------------------
 
+G01  arithmetic/expression.cpp, passesGuard on a bare variable
+     For guard [a], local U and global V, passesGuard returns 1 but
+     leaves an initially U guard action at U. A variable root has no
+     operation to visit in the propagation walk. Boolean passes_guard
+     records V for the same observation.
+
 H01  Cross-repository observation, ../hse/hse/simulator.cpp
      stripped_encoding() minimizes a cover before taking its supercube.
      A single cube [X,V] is removed as null by boolean::cover::minimize.
@@ -52,9 +58,12 @@ R10  Wire absorption in rewriteSimple()
      For a = U and b = X, (a & b) | a is X while isValid(a) is U.
      See Rewrite.Basic.
 
-R11  Wire distribution in rewriteUndirected()
-     For a = U, b = V, c = X, a & (b | c) is U. Distribution exposes
-     the masked X in (a & b) | (a & c). The rule can introduce a glitch.
+R11  Shared input correlation in wire evaluation and passesGuard
+     For a = U, b = V, c = X, a & (b | c) evaluates to U while
+     (a & b) | (a & c) evaluates to X. Resolving both uses of a together
+     gives matching results for N and V. With global (V,V,X), passesGuard
+     returns 1 and 0 respectively. Boolean passes_guard returns 1 for
+     the cover ab + ac. See docs/rewriting.md for the comparison.
      See Rewrite.WireDistributionMustNotExposeMaskedInstability.
 
 R12  Validity expansion in rewriteSimple() (investigation)

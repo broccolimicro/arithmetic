@@ -320,6 +320,13 @@ The ends are electrically connected, but the delay between regions is
 arbitrary. Modeling each end separately makes the isochronic fork assumption
 explicit in a quasi-delay-insensitive (QDI) circuit.
 
+A variable ID identifies one end of the net. Every use of that ID sees
+the transition at the same time, even along paths that later reconverge.
+To model a fork with independent arrival times, give its ends distinct
+IDs and use remote assignment. Repeating an ID never creates another end.
+This timing assumption concerns the inputs to gates. It does not specify
+the delay through a sequence of gates.
+
 Here “region” describes circuit locality. The C++ type
 [`arithmetic::Region`](state.md#regions-of-alternatives) represents a
 collection of alternative states. Its entries do not designate physical
@@ -497,6 +504,33 @@ The current [action guard builder](actions.md#guards-and-selection)
 combines nonconstant source expressions. A simulator needs the destination
 state and the preceding guards as well to make the full decision. See
 [the transfer proposal](../proposals/guards.md#enabling-a-data-transfer).
+
+### How the simulators check a guard
+
+Both simulators call a guard helper during `enabled()`. The result is
+1 for a pass, 0 for instability and −1 for a block. During `fire()`, a
+stable, nonvacuous transition intersects the guard action with both the
+local and global states.
+
+* HSE calls `boolean::passes_guard` with the stripped local encoding.
+  In `../boolean/boolean/cube.cpp`, each variable ID occupies one slot
+  per cube. The helper checks local, global, assumption and guard
+  constraints together. In `cover.cpp`, it takes the highest result
+  over assumption and guard cube pairs and intersects the constraints
+  of tied nonblocked pairs, clearing conflicting slots with `xoutnulls()`.
+  A passing cube can therefore outweigh an unstable alternative.
+* CHP calls `arithmetic::passesGuard` in `arithmetic/expression.cpp`.
+  It evaluates each operation locally and globally, marking the local
+  result X for instability, opposite concrete phases or different valid
+  payloads. A globally valid root can resolve a local U. On a valid
+  result, `Operation::propagate` walks back through the graph to record
+  observations. For an asserted wire OR it copies globally asserted
+  inputs. This walk happens after the pass decision and cannot recover
+  correlations already lost in intermediate values.
+
+For a concrete comparison see [wire distribution](rewriting.md#wire-distribution-and-shared-inputs).
+The helpers operate on different representations. The Boolean helper
+receives a cover that already expresses the alternatives.
 
 ### What an OR guard tells the observer
 

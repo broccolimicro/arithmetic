@@ -473,6 +473,45 @@ TEST_F(Simplification, MinimizeProtectsOpenDependenciesButSimplifiesIndependentR
 	}
 }
 
+TEST_F(Simplification, MinimizeProtectsSharedInputRegardlessOfRootOrder) {
+	Signature flag(Signature::BOOL, boolId);
+	for (bool first : {false, true}) {
+		Expression graph = sync(Expression::boolOf(false), sync(a, a));
+		Operand shared = graph.getExpr(graph.top.index)->operands[1];
+		vector<Operand> roots = {graph.top, shared};
+		if (first) swap(roots[0], roots[1]);
+		auto before = checkTypes(graph, roots, {flag}, *this);
+		ASSERT_TRUE(before[first].isUnconstrained());
+		ASSERT_TRUE(before[!first] == flag);
+		roots = minimize(graph, roots).map(roots);
+		ASSERT_TRUE(roots[!first].isExpr());
+		EXPECT_EQ(graph.getExpr(roots[!first].index)->func, Operation::SYNC);
+		EXPECT_TRUE(checkTypes(graph, roots, {flag}, *this) == before);
+	}
+}
+
+TEST_F(Simplification, MinimizeSearchesOperationsAddedByCallback) {
+	Signature flag(Signature::BOOL, boolId);
+	Expression graph = sync(Expression::boolOf(false), a);
+	ASSERT_TRUE(checkTypes(graph, {flag}, *this).isUnconstrained());
+	Expression added = sync(b, b);
+	ASSERT_TRUE(checkTypes(added, {flag, flag}, *this) == flag);
+	vector<Operand> roots = {graph.top, b.top};
+	int calls = 0;
+	auto appendOnce = [&](OperationSet ops, vector<Operand> current) {
+		Mapping<Operand> changes;
+		if (++calls == 1) {
+			auto indices = ops.appendExpr(added);
+			changes.set(current[1], Operand::exprOf(indices.map(added.top.index)));
+		}
+		return changes;
+	};
+	roots = minimize(graph, roots, {}, appendOnce).map(roots);
+	EXPECT_EQ(calls, 2);
+	EXPECT_TRUE(roots[1] == b.top);
+	EXPECT_TRUE(roots[0].signature(graph).isUnconstrained());
+}
+
 TEST_F(Simplification, SyncIdentitiesOnlyForwardValidatedReads) {
 	Signature flag(Signature::BOOL, boolId);
 	for (Expression input : {sync(a, a), sync(a, Expression::vdd())}) {

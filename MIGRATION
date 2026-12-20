@@ -735,6 +735,17 @@ the assigned payload and records the contributing inputs. Keep those
 observations provisional until stable, nonvacuous firing. A host callback
 runs once per state. Use passesGuard where only the legacy status is needed.
 
+For assignments with synchronized sources, use the matching overloads.
+
+    action.evaluate(writes, local, global, &observations);
+    State groupWrites = group.evaluate(local, global, &observations);
+    Region observationsByTerm;
+    Region alternatives = choice.evaluate(local, global, &observationsByTerm);
+
+Action and Parallel accumulate into a separate observation State.
+Choice replaces the output Region. Commit only the observations at the
+selected alternative's index. Existing single-state calls remain available.
+
 [ ] Advance aggregate completion in the simulator and supply it to arithmetic.
     Test both phases with mixed members. See proposals/synchronization.md.
     The sync operator reads completion without advancing it.

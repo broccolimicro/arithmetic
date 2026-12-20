@@ -48,6 +48,35 @@ action targets it. The final `true` requests a stable local assignment.
 All three accept optional `TypeSet` and `Caller` arguments, in that order.
 They pass both services through to [expression evaluation](evaluation.md#calls-and-type-services).
 
+### Evaluate synchronized assignments
+
+For a source such as `sync(y, g)`, use [two-state evaluation](evaluation.md#evaluate-a-synchronized-source)
+to collect observations alongside pending writes. The destination and its
+indices still use the local snapshot.
+
+```cpp
+State observations, writes;
+observations.extendU(local.size());
+Action(x, sync(y, g)).evaluate(writes, local, global, &observations);
+```
+
+`group.evaluate(local, global, &observations)` returns a fresh write state
+for a `Parallel`. Both an action and a parallel group add observations to
+the supplied state. Keep that state separate from the inputs and writes.
+Even when one action observes a transition, its siblings still read the
+original snapshots.
+
+```cpp
+Region observationsByTerm;
+Region writesByTerm = choice.evaluate(local, global, &observationsByTerm);
+```
+
+A choice replaces the observation region with one initially unknown state
+per term. Pair `writesByTerm[i]` with `observationsByTerm[i]` when selecting
+an alternative. Skip has one empty set of writes and no observations.
+Deadlock has no alternatives. Pass `nullptr` to any overload to discard
+observations. The caller remains responsible for enabling and firing.
+
 ### One action
 
 `Action(destination, source)` stores two [expressions](expressions.md)

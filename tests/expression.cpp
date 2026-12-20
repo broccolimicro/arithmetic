@@ -768,8 +768,7 @@ TEST(Expression, Minimize) {
 	dut.tidy();
 	EXPECT_TRUE(areSame(dut, isTrue(booleanAnd({a,b,c==d}))));
 	dut.minimize();
-	Expression expect = isTrue(a)&isTrue(b)&isTrue(c==d);
-	expect.tidy();
+	Expression expect = wireAnd({isTrue(a), isTrue(c==d), isTrue(b)});
 	EXPECT_TRUE(areSame(dut, expect)) << dut;
 }
 

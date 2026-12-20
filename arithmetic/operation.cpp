@@ -752,11 +752,11 @@ bool Operation::canFoldConstant(const Operand &arg) const {
 void Operation::tidy() {
 	if (isCommutative()) {
 		// Move constants to the left hand side for evaluation
-		// Order variables by index
+		// Order variables by UID and expression inputs by producer index.
 		sort(operands.begin(), operands.end(),
 			[](const Operand &a, const Operand &b) {
 				return a.type < b.type or (a.type == b.type
-					and a.isVar() and a.index < b.index);
+					and (a.isVar() or a.isExpr()) and a.index < b.index);
 			});
 	}
 

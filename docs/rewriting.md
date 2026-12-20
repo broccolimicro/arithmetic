@@ -92,8 +92,14 @@ See [narrowing a checked expression](../proposals/numeric-lowering.md#narrowing-
 for when a smaller intermediate is safe and where to preserve the original encoding.
 
 Within a node, [`Operation::tidy`](../arithmetic/operation.cpp) sorts
-commutative inputs by operand kind, with constants first and variables
-ordered by UID. Structured operations skip constant folding in this pass.
+commutative inputs by operand kind, with constants first. Variables sort
+by UID and expression inputs by producer index after remapping. Within
+one graph, `p == q` and `q == p` can then share a comparison, while
+`p + p + q` and `q + p + q` stay distinct. Independently built graphs may
+assign different indices to the same subexpressions, so their operand
+order can still differ when compared with `areSame()`.
+
+Structured operations skip constant folding in this pass.
 For other operators, cleanup folds a leading run of constants from left
 to right. Folding a later pair independently requires associativity.
 

@@ -144,12 +144,11 @@ TEST(Rewrite, Undirected) {
 	verifyRewrite(rewriteUndirected());
 }
 
-static void verifyDistribution(const RuleSet &rules) {
+static void verifyDistribution(const RuleSet &rules, const Expression &expected) {
 	Expression a = Expression::varOf(0), b = Expression::varOf(1);
 	Expression c = Expression::varOf(2), d = Expression::varOf(3);
 	Expression dut = (a | b) & (c | d);
 	dut.minimize(rules);
-	Expression expected = wireOr({a & c, b & c, a & d, b & d});
 	EXPECT_TRUE(areSame(dut, expected)) << dut << " != " << expected;
 	for (int mask = 0; mask < 16; ++mask) {
 		State state;
@@ -163,12 +162,16 @@ static void verifyDistribution(const RuleSet &rules) {
 
 TEST(Rewrite, Commutative) {
 	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
-	verifyDistribution(RuleSet({(a & (b | c)) > ((a & b) | (a & c))}));
+	Expression d = Expression::varOf(3);
+	verifyDistribution(RuleSet({(a & (b | c)) > ((a & b) | (a & c))}),
+		wireOr({b & c, b & d, a & c, a & d}));
 }
 
 TEST(Rewrite, ElasticDistribution) {
 	Expression a = Expression::varOf(0), b = Expression::varOf(1);
-	verifyDistribution(RuleSet({(a & wireOr(b)) > wireOr(a & b)}));
+	Expression c = Expression::varOf(2), d = Expression::varOf(3);
+	verifyDistribution(RuleSet({(a & wireOr(b)) > wireOr(a & b)}),
+		wireOr({a & d, a & c, b & d, b & c}));
 }
 
 TEST(Rewrite, ElasticReplacementUsesEachGroupOncePerCombination) {

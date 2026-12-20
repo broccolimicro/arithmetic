@@ -730,6 +730,9 @@ A passing bare variable now records its global value. A passing compound
 guard records all contributing alternatives and leaves unobserved ends
 alone. For local (V,U) and global (V,N), [a | (a & b)] records (V,U).
 A globally unstable bare wire can no longer pass on a local U or V.
+With local (U,V,X) and global (V,V,X), both [a & (b | c)] and
+[(a & b) | (a & c)] pass and record (V,V,U). Single-state evaluation
+can still give different results for these expressions.
 Operation::propagate now takes a participation mask and both evaluation
 contexts. For a synchronized right-hand side, replace a separate guard
 status check and source evaluation with

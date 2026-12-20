@@ -12,12 +12,6 @@ Synchronization during simplification
 
 See docs/rewriting.md and proposals/synchronization.md.
 
-Audit results and coverage are in docs/rewriting.md. See BUGS R10 and R11 for counterexamples.
-
-[ ] Fix shared unknown resolution in two-state evaluation (R10, R11).
-    Compare guard status and observations for absorption, distribution
-    and complements under each global assignment. Test distinct remote
-    IDs separately. Keep single-state evaluation and the wire rules.
 [ ] Compare data, validity, synchronization and glitch behavior across
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.

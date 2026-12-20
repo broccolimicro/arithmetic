@@ -854,6 +854,20 @@ ValRef evaluate(ConstOperationSet ops, Operand top, const State &local, const St
 		if (l.val.isUndef() or g.val.isUndef()) {
 			return Value::undef();
 		}
+		// A pending controlling input can mask X once its assignment arrives.
+		// Keep it pending. Only a valid root can record the observation.
+		bool high = i->func == Operation::WIRE_OR and g.val.isValid();
+		bool low = i->func == Operation::WIRE_AND and g.val.isNeutral();
+		if (l.val.isUnstable() and (high or low)) {
+			for (const Operand &arg : i->operands) {
+				if (not arg.get(local, expressions).val.isUnknown()) continue;
+				Value assigned = arg.get(global, gexpressions).val;
+				if ((high and assigned.isValid()) or (low and assigned.isNeutral())) {
+					l.val.state = Value::UNKNOWN;
+					break;
+				}
+			}
+		}
 		if (l.val.isUnstable() or g.val.isUnstable()
 			or (g.val.isNeutral() and l.val.isValid())
 			or (g.val.isValid() and l.val.isNeutral())

@@ -37,7 +37,11 @@ ValRef source = evaluate(rhs, rhs.top, local, global, &observations);
 ```
 
 The forward walk evaluates each operation once per state. A local U can
-resolve to a valid global result. An unstable result or conflicting valid
+resolve to a valid global result. If a local wire AND or OR gives X,
+check whether a local U has a controlling global assignment (N for AND,
+V for OR). In that case the gate is pending (U). Every use of that ID
+reads the same assignment. A local X cannot supply this evidence.
+An unstable result or conflicting valid
 payloads prevent a successful observation. Only a valid root starts the
 [reverse walk](concepts.md#what-an-or-guard-tells-the-observer).
 For example, if y and g are locally U and globally 42 and V, the source

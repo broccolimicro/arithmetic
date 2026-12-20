@@ -545,7 +545,7 @@ integration tests also check both payloads, nested uses and result types.
 | `rewriteHuman()` | No state difference in the grid. |
 | `rewriteUndirected()` | Single-input patterns agree in the grid. The evaluator reports X after wire distribution for a shared unknown input (R11). |
 
-See [BUGS](../BUGS) for counterexamples. A matching state grid does
+See the shared-input examples below. A matching state grid does
 not prove equivalence for other payloads, concrete encodings, aggregate
 members, arbitrary group sizes or user-supplied rules.
 Zero divisors and nonvalid inputs require separate tests.
@@ -590,10 +590,14 @@ global assignment and may lose this correlation. For distribution and
 absorption, compare guard status and observations in two-state evaluation
 with each possible global assignment to a. Keep distinct IDs independent.
 
-With local (U, V, X) and global (V, V, X), the difference also affects
-[guard checking](concepts.md#how-the-simulators-check-a-guard). Arithmetic
-passes the factored form and reports the distributed form unstable.
-Given the same states directly and an unrestricted assumption, Boolean
+With local (U, V, X) and global (V, V, X), both forms pass
+[guard checking](concepts.md#how-the-simulators-check-a-guard).
+The pending asserted branch through b masks X at the distributed OR.
+With global (N, V, X), both guards remain pending without observations.
+Similarly, for local (U, X), both `a | (a & b)` and `isValid(a)`
+pass and observe a when assigned V, and remain pending when assigned N.
+
+For the passing distribution example, Boolean with an unrestricted assumption
 passes the cover `ab + ac` through `ab`. Both passing checks record a and
 b asserted and leave c unconstrained in the guard action. This comparison
 excludes HSE preprocessing (H01).

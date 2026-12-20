@@ -9,6 +9,24 @@
 using namespace arithmetic;
 using namespace std;
 
+// Find the data operation whose validity the wire pattern reads.
+static const Operation *validityInput(const RuleSet &rules, const Rule &rule) {
+	if (not rule.left.isExpr()) return nullptr;
+	const Operation &gate = *rules.sub.getExpr(rule.left.index);
+	if (gate.func != Operation::VALIDITY and gate.func != Operation::WIRE_NOT
+		and gate.func != Operation::WIRE_AND and gate.func != Operation::WIRE_OR) return nullptr;
+	for (Operand arg : gate.operands) {
+		if (not arg.isExpr()) continue;
+		const Operation &op = *rules.sub.getExpr(arg.index);
+		if ((op.func == Operation::ADD or op.func == Operation::MULTIPLY
+			or op.func == Operation::EQUAL or op.func == Operation::NOT_EQUAL)
+			and op.operands.size() == 2 and op.operands[0].isVar() and op.operands[1].isVar()) {
+			return &op;
+		}
+	}
+	return nullptr;
+}
+
 static void verifyRewrite(RuleSet rules) {
 	ASSERT_FALSE(rules.empty());
 	// Patterns have no variable declarations. Resolve their Boolean casts
@@ -38,11 +56,23 @@ static void verifyRewrite(RuleSet rules) {
 	for (const auto &rule : rules.rules) {
 		SCOPED_TRACE(to_string(rules.sub, rule.left, false) + " -> " + to_string(rules.sub, rule.right, false));
 		// Exercise the entire grid and report the first counterexample per rule.
+		const Operation *data = validityInput(rules, rule);
 		bool reported = false;
 		for (const State &state : states) {
 			Value left = evaluate(rules.sub, rule.left, state).val;
 			Value right = evaluate(rules.sub, rule.right, state).val;
-			if (left.state != right.state and not reported) {
+			if (data and left.isUnstable() and not right.isUnstable()) {
+				// Masking is safe only if the other input already determines
+				// the output for every nonfaulting phase of the unstable input.
+				int x = data->operands[0].index, n = data->operands[1].index;
+				if (state.values[n].isUnstable()) swap(x, n);
+				ASSERT_TRUE(state.values[x].isUnstable() and state.values[n].isNeutral()) << state;
+				for (Value phase : {Value::gnd(Value::INT), Value::U(Value::INT), Value::intOf(2)}) {
+					State clean = state;
+					clean.values[x] = phase;
+					EXPECT_EQ(evaluate(rules.sub, rule.left, clean).val.state, right.state) << state << " vs " << clean;
+				}
+			} else if (left.state != right.state and not reported) {
 				reported = true;
 				ADD_FAILURE() << state << " gave " << left << " and " << right;
 			}
@@ -156,6 +186,47 @@ TEST(Rewrite, Canonical) {
 
 TEST(Rewrite, Basic) {
 	verifyRewrite(rewriteSimple());
+}
+
+TEST(Rewrite, ValidityExpansionPreservesArrivalAndReset) {
+	RuleSet rules = rewriteSimple();
+	const Value n = Value::gnd(Value::INT), u = Value::U(Value::INT);
+	const Value v = Value::intOf(2), x = Value::X(Value::INT);
+	int checked = 0;
+	for (const Rule &rule : rules.rules) {
+		const Operation *data = validityInput(rules, rule);
+		if (not data) continue;
+		SCOPED_TRACE(to_string(rules.sub, rule.left, false));
+		++checked;
+		// Each input starts and finishes one transition per phase. Exercise
+		// all six interleavings, including overlapping transitions.
+		for (Value outer : {n, u, v, x}) {
+			for (string order : {"0011", "0101", "0110", "1001", "1010", "1100"}) {
+				State state;
+				state.values.assign(3, outer);
+				for (Operand input : data->operands) state.values[input.index] = n;
+				for (Value target : {v, n}) {
+					for (char event : order) {
+						int index = event - '0';
+						int id = data->operands[index].index;
+						Value &input = state.values[id];
+						input = input.isUnknown() ? target : u;
+						Value expected = evaluate(rules.sub, rule.left, state).val;
+						EXPECT_EQ(evaluate(rules.sub, rule.right, state).val.state, expected.state) << state;
+						// A glitch during a masked transition must neither
+						// advance nor delay the clean output edge.
+						int other = data->operands[1 - index].index;
+						if (input.isUnknown() and state.values[other].isNeutral()) {
+							State glitch = state;
+							glitch.values[id] = x;
+							EXPECT_EQ(evaluate(rules.sub, rule.right, glitch).val.state, expected.state) << glitch;
+						}
+					}
+				}
+			}
+		}
+	}
+	EXPECT_EQ(checked, 14);
 }
 
 TEST(Rewrite, Human) {

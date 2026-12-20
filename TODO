@@ -19,12 +19,16 @@ Synchronization during simplification
 
 See docs/rewriting.md and proposals/synchronization.md.
 
+[ ] Audit every rewrite rule for lost synchronization during data arrival
+    and return to spacer. Track missing dependencies separately from
+    arithmetic equivalence, including when a possible division by zero
+    disappears. Start with BUGS R02 and R08.
 [ ] Replace rules that drop data dependencies with synchronized results.
     Candidate forms, subject to type and arithmetic preconditions, include
 
         x * 0       -> sync(0, x)
         x - x       -> sync(0, x)
-        x / x       -> sync(1, x)       when x is nonzero
+        x / x       -> sync(1, x)
         (a * b) / a -> sync(b, a)       when cancellation is valid
 
     Use constants of the result type. Check each rule against the

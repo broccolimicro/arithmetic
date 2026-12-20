@@ -596,8 +596,9 @@ validity. See the [implementation plan](../proposals/synchronization.md).
 
 Symbolic reasoning currently assumes mathematical integers and reals.
 Concrete evaluation uses finite machine representations. Division by
-zero remains outside the mathematical domain, so `x / x` still requires
-a nonzero precondition even if synchronization is preserved. Reasoning
+zero lies outside the mathematical domain, so cancellation of `x / x`
+does not require proof that `x` is nonzero. The rewrite still needs to
+preserve synchronization with `x`. Reasoning
 about particular hardware encodings requires a future abstraction.
 
 Canonicalization aims to make equivalent expressions comparable. Keeping

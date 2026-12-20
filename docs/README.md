@@ -50,6 +50,6 @@ and questions still under discussion.
 ## Maintain the library
 
 Use [Development](development.md) to build, test and trace an operator.
-For changes since `develop`, read [SEMANTICS](../SEMANTICS). Check
+For changes since `develop`, read [MIGRATION](../MIGRATION). Check
 [BUGS](../BUGS) for observed discrepancies, [TODO](../TODO) for remaining
 work and [proposals](../proposals/README.md) for pending designs and open questions.

@@ -91,7 +91,7 @@ c++ -std=c++17 -I. -I../common example.cpp -L. -L../common -larithmetic -lcommon
   [explicit casts](docs/type-checker.md#inferring-one-operation) for the
   arithmetic literals in this example.
 - [Browse the guides](docs/README.md) for simulation, rewriting and host
-  integration. [SEMANTICS](SEMANTICS) covers migration from `develop`,
+  integration. [MIGRATION](MIGRATION) covers migration from `develop`,
   including the change from an exclusive end to a slice length.
 
 The simplifier can still drop the dependency in `x * 0`. See the

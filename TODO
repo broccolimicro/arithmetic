@@ -1,7 +1,7 @@
 Arithmetic development tasks
 ============================
 
-See SEMANTICS for downstream integration and migration, BUGS for observed
+See MIGRATION for downstream integration and migration, BUGS for observed
 failures and docs/decisions.md for the design rules.
 
 Active work

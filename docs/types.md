@@ -725,7 +725,7 @@ For outer dimension `N`, require `0 <= length <= N` and
 An empty array accepts only start 0 and length 0. The checker diagnoses
 invalid constant selections. Evaluation checks a variable start and
 returns an unstable value without a writable reference on failure.
-See [SEMANTICS](../SEMANTICS) for migration from exclusive endpoints.
+See [MIGRATION](../MIGRATION) for migration from exclusive endpoints.
 
 ### Resolving an existing value
 

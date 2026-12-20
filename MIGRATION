@@ -1,0 +1,757 @@
+Migrating Bok to arithmetic on feature/typecheck
+================================================
+
+Baseline: develop at be6e75b. This guide compares the two source trees.
+The final checklist identifies work in the host and sublanguages.
+See docs/decisions.md for intended behavior and BUGS for known departures.
+
+The main change is when an expression acquires meaning. On develop a
+consumer could build a graph with names and resolve members and calls at
+evaluation time. Now the host provides a registry and arithmetic checks
+a graph for a specific specialization. Checking can change the graph,
+including its roots. Evaluation and lowering consume the checked result.
+
+Migration order
+---------------
+
+1. Rebuild arithmetic and every consumer. Update includes, registry
+   adapters, callbacks and mapping names. Public object layouts changed,
+   including Value, Reference, Operand and Operation. Do not mix archives
+   from the two revisions.
+2. Update importers and exporters together. ARRAY, INDEX and CAST are
+   especially easy to miss because existing C++ calls can still compile.
+3. Specialize declarations, check all live roots and validate each use
+   before cleanup. Recheck after graph edits. Keep the original template.
+4. Test dispatch, assignments and lowering on checked graphs. Verify
+   payloads, encodings, locations and synchronization separately.
+
+Header and source migration
+---------------------------
+
+Include the header that owns each interface. Build systems with explicit
+source lists must add check.cpp, evaluate.cpp, numeric.cpp, operand.cpp,
+signature.cpp and template.cpp under arithmetic/.
+
+    Header                   Contents
+    arithmetic/signature.h   Signature and its classification
+    arithmetic/numeric.h     Range, NumericContext and encoding inference
+    arithmetic/type.h        TypeSet, resolved Instance and Type, type rules
+    arithmetic/template.h    Declaration templates and bootstrap helpers
+    arithmetic/operand.h     Operand and its signature accessors
+    arithmetic/check.h       checkTypes, checkRoot and checkWritable
+    arithmetic/evaluate.h    Single-root, multi-root and constant evaluation
+    arithmetic/algorithm.h   Graph editing, cleanup and minimization
+
+Replace both the old *Sig and *Template declaration helpers with the
+corresponding *Signature helper. For example, fixedSig(8) becomes
+fixedSignature(8) and fixedTemplate(widthExpr) becomes
+fixedSignature(widthExpr). The same naming applies to type, chan, wire,
+bool and ufixed. These helpers return SignatureTemplate. Use
+fixedSignature(8).evaluate({}, types) for a resolved Signature.
+The *Type helpers still build TypeTemplate declarations. Keep the source
+declaration if you need it again. The constructors that recreated a
+template from a resolved Signature, Instance or Type are gone.
+
+Operand mapping migration
+-------------------------
+
+Arithmetic has renamed its mapping methods. Downstream callers still need
+to migrate, including the guard and action updates in chp/chp/graph.cpp.
+The argument types and return values are unchanged.
+
+* Change guard.applyVars(m) to guard.renumberVars(m). This also applies
+  to Operand, Operation, Action, Parallel and Choice. The new UID must
+  refer to the same declaration.
+* Change edge.applyExprs(m) to edge.renumberExprs(m) on Operand and
+  Operation when moving producer indices.
+* Change expr.apply(m) to expr.substitute(m) for a Mapping<Operand>.
+  A changed input now clears its consumer's result signature and all
+  dependent signatures. Identity mappings preserve cached types.
+  Recheck all live roots after substitution.
+* Change op.apply(m) to op.remapOperands(m) for a single Operation.
+  The caller manages result signatures and downstream consumers.
+
+Keep State::apply and Region::apply unchanged.
+
+The free tidy function now takes TypeSet before the rule-pattern flag.
+Change tidy(ops, roots, true) to tidy(ops, roots, TypeSet(), true).
+For ordinary cleanup use tidy(ops, roots, types). The final optional
+requireConcrete flag controls unresolved invocations. Expression::tidy
+takes (types, requireConcrete) and updates its own top.
+
+Registry and signature identity
+-------------------------------
+
+* Signature previously stored a name, parameters and dimensions. A
+  concrete signature now stores its classification, a host registry ID and
+  outermost-first bounds. Equality includes all three. Comparing an empty
+  signature or an unresolved type or term value is an internal failure.
+* Include arithmetic/template.h for template declarations. The host
+  assigns a distinct ID to each specialization. TypeSet in arithmetic/type.h
+  replaces the old memberIndex(typeName, name) interface. See docs/types.md
+  for the required methods and a registry example.
+* Implement resolveType(name, params) returning a complete Signature. For fixed<8,-2,2> with ID 42, return a
+  Signature s(Signature::REAL, 42) with s.width = 8, s.offset = -2,
+  s.radix = 2 and s.isSigned = true. Return Signature(Signature::UNKNOWN)
+  for lookup failure. Use Value::typeOf(name, s) to preserve classification.
+  INTEGER, REAL, BOOL and WIRE with ID -1 are unconstrained. With a
+  nonnegative ID they describe concrete built-ins. Replace generic
+  kind == TYPE data checks with isConcrete(). TYPE identifies other
+  registered data. Terms still use TERM. Numeric encoding fields stay
+  outside comparison. Variable integer indices need no registry lookup.
+* Add Signature resolveNumeric(int typeId, Signature encoding) const
+  to each TypeSet adapter. Start with the leftmost concrete numeric
+  operand ID to select the family. Rechecking retains
+  a sufficient numeric signature without lookup. For example, a nested
+  eleven-bit sum can keep its width after flattening even when fresh
+  inference needs only ten bits. When a sorted commutative operation
+  needs a new specialization, it passes the previous result ID. Resolving the same
+  family and encoding must return a stable ID. Hosts without
+  numeric specializations can return Signature(Signature::UNKNOWN).
+* Add int memberCount(int typeId) const to each TypeSet adapter. Return
+  the number of fields in declaration order. Hosts without structure
+  fields can implement int memberCount(int) const { return 0; }.
+* Registry adapters must implement resolveTerm(receiver, name, params, args),
+  termInputs(id) const and termOutputs(id) const. Use an empty receiver
+  for free calls and exclude member receivers from args. Return a stable
+  ID per overload and specialization, or a negative ID on failure.
+* Implement std::vector<Signature> termInputs(int termId) const in each
+  TypeSet adapter. Return parameter signatures in execution order. For
+  channel.peek<8>(word), return {channelType, wordType}. Omit template
+  parameters. Constructors return only the source signature.
+  Return concrete signatures from termInputs and termOutputs. For example,
+  replace Signature(Signature::BOOL) with Signature(Signature::BOOL, boolId)
+  for a declared Boolean parameter. Literal arguments may still be open.
+  checkTypes now binds arguments before call folding or execution.
+  Callers receive converted values for concrete parameters. For example,
+  passing 257 to an unsigned eight-bit input warns and supplies 1.
+* Value::signature carries the identity of types, terms and named
+  structures. Value::TYPE and Value::TERM distinguish resolved identifiers
+  from Value::LABEL. Use label.memberIndex for the cached member position.
+  Bound constants and folded selections carry their full compile-time
+  signatures. Array bounds survive specialization and rechecking.
+* areSame and order distinguish compile-time bindings recursively.
+  Simulation ignores stale signatures. State comparisons use sameData
+  and orderData. Physical equality compares the data of named structures
+  after the compiler establishes type compatibility.
+* At compile time named structures compare by resolved ID and contents.
+  Anonymous structures compare unequal. Common subexpression elimination
+  skips anonymous structures and unresolved identities. Aggregate equality
+  examines matching shapes recursively. A payload mismatch cannot hide
+  a later unstable, neutral or unknown member.
+
+In addition to type and term lookup, implement resolveMember(typeId, name)
+for the zero-based field position, memberType(typeId, position) for its signature and
+isConstExpr(termId) for compile-time eligibility. Return a negative
+position for a missing member. Provide the registered bool and wire
+types when a concrete operation needs those results. Numeric families
+come from the supplied classification and encoding, not name parsing.
+
+Anonymous signatures
+--------------------
+
+Signature::ANONYMOUS carries ordered member signatures without a registry
+ID. Use isConcrete() instead of testing id >= 0 for concrete data. Rebuild
+consumers because Signature and its containing structures changed size.
+
+Specializing declarations
+-------------------------
+
+* For SignatureTemplate, InstanceTemplate and TypeTemplate, replace
+  declaration.evaluateConst() with declaration.evaluate({}, types, caller).
+  For bound declarations use declaration.evaluate(parameters, types, caller).
+  Supply typed parameter values by UID and a CallerConstExpr in place of
+  a runtime Caller. Omit the caller when no term execution is needed.
+  SignatureTemplate::evaluate checks and folds copies of parameters
+  before type lookup and bounds afterward. Mixing unconstrained integers and reals in a bound
+  now fails before range validation. Supply a constant caller for eligible
+  calls. Constant defaults now bind literals to the declared type.
+  Typed data defaults must match exactly, including array bounds.
+  A mismatch reports a compiler error and leaves the default UNDEF.
+* INVOKE specializes types and named structures only. SignatureTemplate
+  resolves a type by name. Both reject term-valued
+  template parameters. Represent f<W>(x) as call("f", {x}, {W}).
+  Partial tidy leaves deferred invocations in place. Final checking
+  and tidy with requireConcrete report unresolved invocations and replace
+  them with UNDEF. A failed concrete lookup also reports an error.
+
+Declaration bounds
+------------------
+
+SignatureTemplate::evaluate accepts dimensions in [0, INT_MAX]. Negative
+dimensions now fail. An invalid bound produces a compiler error and an
+empty signature. Check empty() instead of inspecting bounds for -1.
+
+Checking expressions and statement boundaries
+---------------------------------------------
+
+* Pass typed compile-time bindings directly as the last argument to
+  checkTypes(expr, variables, types, caller, parameters) or its graph
+  overload. UNDEF slots remain unbound. Use a fresh graph for each
+  specialization. Omit parameters for an unbound graph.
+* Call arithmetic::checkTypes with all
+  live roots, variable signatures indexed by UID and the host registry.
+  The pass checks reachable operations, folds constants and resolves
+  concrete invocations in dependency order. It mutates the graph. Use
+  the updated roots and the returned signatures in matching order.
+  The enclosing language checks how each root is used.
+  For typed expressions, run checkTypes(expr, variables, types) before
+  expr.tidy(types), then simplify the checked
+  graph if needed. Early cleanup can change conversions and type-family
+  selection. See "When to check types" in docs/rewriting.md.
+
+For a single assignment with separate Expression objects, the host can
+use the following sequence. Here variables is indexed by UID, types is
+the host registry and constants is its CallerConstExpr.
+
+    Signature dst = checkTypes(lhs, variables, types, constants);
+    Signature src = checkTypes(rhs, variables, types, constants);
+    if (dst.empty() or src.empty() or !checkWritable(lhs, lhs.top))
+        return false;
+    Signature bound = checkRoot(rhs, rhs.top, src, dst, types);
+    if (bound.empty())
+        return false;
+
+Use rhs.top after binding. A declaration, guard or return has its own
+expected type and may have no writable destination. For a shared graph,
+check once with every root, then bind copies of each source root at its
+individual uses. See tests/check_integration.cpp for working examples.
+
+The standalone cast(target, source, types) helper preserves the requested
+signature for explicit scalar conversions, exact data matches and validity
+casts to wire. Implicit binding stays strict. Equality, inequality,
+ternary branches, typed arrays and structure fields now insert resolved
+CAST nodes on compatible unconstrained runtime inputs. A shared producer keeps its original signature. Consumers
+of the graph should read the target signature even when the target name
+is empty. After checkTypes and before cleanup, call
+checkWritable(operations, destination) on each assignment destination.
+For example, reject x * 1 := y even if simplification could expose x.
+Use checkRoot(operations, root, inferred, target,
+types) to bind a literal or insert a cast at a statement boundary. Copy
+the updated root before binding it to different destination types.
+checkRoot now accepts same-radix conversions between concrete numeric
+scalars. For example, uint<8> + uint<8> produces a nine-bit sum that can
+be assigned directly to uint<8>. Other uses retain the carry. Cross-radix
+and user-defined conversions still require explicit casts.
+
+Calls, constructors and evaluation
+----------------------------------
+
+The builder puts template arguments last in C++, but stores them before
+runtime arguments in the graph. P denotes the numParams template values.
+A checked call that folds can disappear entirely.
+
+    Operation     Imported operands             Surviving checked operands
+    CALL          label, P..., args...          TERM, args...
+    MEMBER_CALL   label, P..., recv, args...    TERM, recv, args...
+    CAST          label, P..., source           TYPE, source
+    constructor   label, P..., source           TYPE, TERM, source
+
+A constructor keeps the CAST opcode. Its target type is the lookup
+receiver and supplies the constructor name and template arguments.
+After resolution numParams is zero. Use argumentOffset() to locate
+runtime operands and termId() for dispatch on calls and constructors.
+Do not reconstruct a specialization from the printed name.
+
+* Call builders accept an optional template list after runtime arguments.
+  For example, call("f", {x}, {width}) represents f<width>(x). Existing
+  builders default to zero template parameters. Cleanup preserves f().
+* Graph checking selects calls, replaces the name with a
+  TERM ID and discards template parameters. Rechecking reuses the ID.
+  Zero inputs are allowed. Zero outputs are an error in expressions.
+  Multiple outputs produce an ordered ANONYMOUS signature. Both callers
+  return Value::structOf("", {first, second}) for two outputs. A malformed
+  tuple reports an internal failure. Use member(result, 0) for the first
+  output. Only anonymous structures accept zero-based constant positions.
+  Constructors require one output.
+* Caller::evaluateCall(int termId, vector<ValRef> args) and
+  CallerConstExpr::evaluateCallConstExpr(int termId, vector<Value> args)
+  replace the name and member flag with the selected ID. The receiver
+  stays first. Direct evaluation of an unresolved call reports an
+  internal failure and returns UNDEF.
+* Runtime function and method results are read-only. Arithmetic discards
+  any reference in the returned ValRef. Return args[0].val when forwarding
+  an input value. Use channel operations for communication.
+* Add bool isConstExpr(int termId) const to registry adapters. Return
+  false for runtime-only terms. Pass the registry to isConstant(types),
+  template isConst(types) and constant evaluation. Call folding requires
+  an eligible ID, constant inputs including the receiver, and a
+  CallerConstExpr passed after types to checkTypes. Runtime dispatch still
+  works without a registry. Omitted defaults
+  no longer prevent an instance template from being constant.
+* Run checkTypes(expr, {}, types, caller) before evaluateConstExpr.
+  The graph helper accepts identities, resolved calls and constructor
+  casts. Other remaining operations trigger an internal diagnostic and
+  return UNDEF. Calls still require eligibility and a constant caller.
+
+Write cast("Buffer", source, {width}) for a parameterized conversion.
+The checker passes the folded arguments to both type and constructor
+lookup. Host registries must classify user types as TYPE and resolve the
+matching constructor as a member of the target specialization. Consumers
+of checked CAST nodes must handle [type, term, source] for constructors
+and [type, source] for intrinsics. Only the source goes to the caller.
+Run checkTypes before evaluating a CAST, including after a rewrite that
+introduces a label. Both evaluators now report an internal failure and
+return UNDEF for unresolved targets. The standalone cast(name, Value)
+helper is unchanged.
+
+Shared runtime evaluation
+-------------------------
+
+Pass a vector of operands to evaluate(ops, roots, state, types, caller)
+to reuse shared operations across results. Repeated roots keep their
+positions. Separate calls to evaluate still execute independently.
+
+Structures, arrays and writable locations
+-----------------------------------------
+
+* checkTypes now validates positional structure construction. Graph readers
+  should accept STRUCT [TYPE, fields...] after checking in place of
+  STRUCT [LABEL, fields...]. Read the ID from the TYPE signature.
+  Run checkTypes before evaluation. Evaluating an unresolved STRUCT now
+  reports an internal failure and returns UNDEF.
+* Member lookup moved from runtime name lookup to checking. For named structures,
+  MEMBER takes a label whose cached position is refreshed against the receiver's
+  concrete layout. A missing field is a compiler error. Evaluation reads
+  the saved position. Callers bypassing checking must resolve it first.
+* arithmetic::array(elementType, elements) builds Operation::ARRAY. In the vector form
+  the first entry supplies the type and contributes no payload or length.
+  Old Operation::ARRAY calls still compile but require a new first operand.
+  Replace Operation(Operation::ARRAY, {x, y}) with
+  Operation(Operation::ARRAY, {elementType, x, y}) for homogeneous data.
+  Only use ARRAY when all bundles share one element type.
+  checkTypes resolves the declaration before binding literal elements.
+  Concrete payloads must match the declared ID and all inner dimensions.
+  A folded array retains its full signature even when empty. Run checkTypes
+  before evaluation. Both evaluators report an internal failure and return
+  UNDEF if the leading TYPE or its concrete element signature is missing.
+* The checker requires scalar integer indices, including registered
+  integer variables of either sign. Constant indices are checked against
+  the outermost dimension. Variable range checks occur at evaluation.
+
+For example, use the TYPE value as the invocation target. A LABEL
+names a field or unresolved call and cannot specialize a type.
+
+    Expression word = arithmetic::invoke(Expression(Value::typeOf("fixed")),
+        {Expression::intOf(8)});
+    Expression pairOfWords = arithmetic::array(word, {lhs, rhs});
+    Expression emptyWords = arithmetic::array(word, {});
+
+Replace member(value, label, types) with member(value, label)
+for low-level reads. Use resolveMember(receiverSignature, label, types)
+to populate label.memberIndex first. Anonymous construction requires
+concrete fields and records their signatures in order. Its signature
+describes a layout even though anonymous structure values have no
+nominal identity.
+
+Anonymous destinations
+----------------------
+
+Use construct({x, y}) to collect member locations in ref.members. Check
+ref.isWritable() for the entire group and ref.isDirect() before accessing
+a UID or using State::get or State::set. A partially writable group can
+have slots even when the whole group cannot be written. Rebuild consumers
+because Reference and ValRef changed size.
+
+For simultaneous unpacking, check the anonymous destination with
+checkWritable and the source layout with checkRoot. Use one Action for
+the group. State::svIntersect accepts nested reference groups and
+intersects overlapping array slices element by element. Action, Parallel
+and Choice now accept an optional Caller after TypeSet. Rebuild consumers.
+
+Action::evaluate skips a write when the evaluated destination is not
+writable or the source is UNDEF. State::svIntersect checks the complete
+group shape before accumulating any leaf. Do not rely on a partial write
+to a malformed group. See docs/actions.md for simultaneous unpacking.
+
+Slices use a start and a length
+-------------------------------
+
+The third operand of INDEX used to be an exclusive end. It now counts
+elements, starting at the second operand. The printed separator is still
+a colon, so the same text can select different data.
+
+    Input                  [10, 20, 30, 40, 50]
+    develop   a[1:3]       [20, 30]
+    branch    a[1:3]       [20, 30, 40]
+    branch    a[1:2]       [20, 30]
+
+To preserve an old selection [first, last), supply first and last - first.
+This applies to Expression::operator(), three-operand INDEX, index on
+Value or ValRef, and Slice::slice. Direct users of Slice now read start
+and length in place of from and to. Single-element a[i] keeps its meaning.
+
+The array checker accepts a variable integer start. Length must fold to
+a valid integer constant. For outer dimension N, require 0 <= length <= N
+and 0 <= start <= N - length. Check known values during type checking and
+check a dynamic start during evaluation. An invalid runtime selection
+returns X without a writable reference. A zero-length slice at N is valid.
+
+Slicing replaces the outer dimension with length and preserves rank.
+Indexing removes that dimension. A nested selection is relative to its
+parent and writes through to the original variable. Existing low-level
+integer bit slices also count bits from start. Use digit(value, position)
+for checked scalar selection. Position zero reads the least significant
+stored digit. The read-only result is an unsigned integer of width one
+and offset zero in the input radix.
+
+Importers that forward three operands directly to INDEX must agree on
+the new convention. A frontend retaining endpoint syntax must establish
+a constant length before checking. Arithmetic does not prove that
+(i + 4) - i is constant. Audit stored graphs and source expressions too.
+
+Numeric inference, conversions and comparisons
+----------------------------------------------
+
+* The numeric Signature helpers add, subtract, multiply and negation
+  compute encodings without a TypeSet. For a resolved sum of concrete
+  inputs, use
+  Operation::getSignature(Operation::ADD, args, types).
+* bindConstant returns the concrete target signature for a compatible
+  scalar literal. Integer literals accept integer and fixed-point
+  targets. Real literals accept fixed and ufixed targets and reject
+  integer targets even for 1.0. The equality helpers
+  use this rule in either operand order. Typed arrays bind
+  each use independently, including shared constant expressions.
+* Numeric ordering (<, <=, >, >=) accepts concrete scalar types from
+  different families with the same radix. Cast explicitly across radices
+  or between unconstrained integer and real kinds. For an unsigned
+  eight-bit x, x < 1000 compares against 1000 without narrowing.
+* isNegative(x) checks a scalar integer or real and returns a Boolean.
+  Real payloads now compare against real zero during folding and simulation.
+  For example, ltz(-0.25) yields true instead of X.
+* Low-level equality and inequality accept integer and real payloads
+  in either order for compatible concrete types. They compare the represented numbers exactly, without a
+  tolerance. Rounding in earlier real arithmetic can still affect a result.
+  checkTypes requires matching concrete signatures or a compatible
+  literal. Each comparison binds its own copy of a shared literal.
+  Two unconstrained constants yield BOOL. A concrete operand makes
+  the result a registered bool.
+* Unary minus preserves unconstrained numeric kinds. Concrete negation
+  preserves offset and radix and returns a signed type. It adds one
+  digit unless the input is already signed with an odd radix. For
+  example, negating int<8> now yields int<9>.
+* ADD now accepts concrete numeric scalars of one radix. The checker
+  sizes the complete sum at once. Four uint<8> inputs need ten bits.
+  Mixed INT and REAL payloads preserve fractions in either order.
+  Mixed unconstrained integer and real signatures remain an error.
+  Range now stores int64_t step counts and an offset. For example,
+  read 0.25 as 25 steps at decimal offset -2 before radix conversion.
+  Mixed arithmetic uses bounded integer inputs and finite real literals
+  with a compatible concrete peer. For uint<8> x, x + 1000 yields uint<11>.
+  Real choices also work when every branch fits the consumer grid exactly.
+  Real literals use the shortest round-trip decimal. Cast explicitly
+  when the radix cannot represent it, or bounds or spacing are unknown.
+* SUBTRACT accepts the same operands as ADD. Multiple concrete inputs
+  yield a signed result sized for the entire difference. For example,
+  uint<8> - uint<8> yields int<9>. Mixed payloads retain fractions.
+* MULTIPLY accepts the same operands as ADD. Sum the concrete widths
+  and offsets, so fixed<8,-2> * fixed<8,-3> yields fixed<16,-5>.
+  Integer payloads multiplied by real payloads now retain fractions.
+* Fully unconstrained arithmetic still requires operands of
+  a single numeric kind. Ordinary tidy preserves mixed unconstrained
+  integer and real pairs for checkTypes. Use an explicit cast or write
+  T<1.0 + 2.5> instead of T<1 + 2.5> to request a real sum.
+  Numeric payloads still use int64_t and double.
+
+Checked arithmetic and comparisons require an explicit cast to mix
+unconstrained integer and real operands. The checker validates both ternary branches and
+infers the result from the branches for either Boolean condition kind.
+For example, flag ? 1 : 2 yields INTEGER. Mixed literal kinds fail.
+Either numeric kind can bind to a concrete fixed-point branch. Binding a known constant to a
+fixed-point encoding now warns on precision loss. For example, 1.5 binds
+exactly to fixed<8,-1> and warns and becomes 1.0 for fixed<8>.
+Binding floors to the target grid and wraps in radix complement. For
+example, -1.75 becomes -2.0 at half steps and 128 becomes -128 in fixed<8>.
+Use a finer offset or a wider target to retain the original value.
+Integer and fixed-point bindings warn on overflow before rounding. Signed
+encodings use radix complement. For example, fixed<3,0,10> spans -500 to
+499. Binding 499.25 issues one combined precision and overflow warning.
+During evaluation and folding, a neutral, unknown or unstable condition
+propagates its state to the result. For example, U(BOOL) ? 1 : 3 used to
+select 3 and now yields U(INT).
+
+Explicit numeric casts floor and wrap silently during folding and runtime
+evaluation. For example, cast("ufixed", Expression::intOf(-1), {Expression::intOf(8)})
+yields 255. Implicit binding to that type still warns about overflow.
+Supply width, offset, radix and signedness on resolved numeric targets,
+including aliases. Use a positive width and a radix of at least two
+regardless of the declared name.
+
+Division, inverse and shifts
+----------------------------
+
+Division and remainder reject a known zero even with a runtime dividend.
+Concrete integer division truncates toward zero and remainder keeps the
+dividend's sign. For fixed-point division, use the finer input grid.
+The member evaluators supply the checked result signature automatically.
+Pass it as the final argument to static Operation::evaluate and
+Operation::evaluateConstExpr when a choice can select a coarser value.
+For example, dividing -1 by 3 with two fixed<8,-2> operands gives -0.5.
+Cast both to fixed<10,-4> before division to obtain -0.375 instead.
+Checked inv(x) requires a concrete fixed-point scalar and rejects known
+zero. Folding and runtime evaluation floor the reciprocal to the widened
+grid in docs/numeric-inference.md. For signed fixed<8,-2>, inv(3) gives
+10/32 and inv(-3) gives -11/32. A runtime zero reports division
+by zero and produces X. No extra cast is needed.
+
+Checked shifts preserve the left operand's concrete encoding.
+Counts move digits in that encoding's radix. A decimal shift by one
+scales by ten before wrapping or flooring to the input grid.
+For uint<8> x = 200, x << 1 gives 144. Use cast<uint<9>>(x) << 1
+to obtain 400. Cast a literal on the left to specify the shift width.
+Counts must be integers. Negative constants produce a compiler error
+and negative runtime counts produce X.
+
+Boolean gates, wires and synchronization
+----------------------------------------
+
+* The checker requires scalar Boolean operands for Boolean gates.
+  Wire gates operate on validity and accept mixed data shapes. Terms
+  have no validity. Identity preserves the complete signature.
+* Boolean cleanup preserves incompatible constants for checkTypes to
+  diagnose. For example, true && 1 no longer folds to true. Use a
+  Boolean literal or an explicit conversion. Wire gates retain their
+  validity semantics.
+
+Boolean AND, OR and XOR now require all inputs to be valid. They propagate
+X before N and N before U. For an early assertion on either true input,
+use isTrue(a) | isTrue(b) instead of isTrue(a || b).
+
+Boolean minimization keeps the validity dependency in a || !a, a && !a,
+true || a and false && a. It preserves Boolean gate input casts and no
+longer distributes isTrue across Boolean gates or drops b from
+(a && b) || a. Recheck symbolic Boolean casts before evaluation.
+
+Boolean absorption now retains the other input's validity. Boolean
+factoring, XOR and nested sync simplifications preserve gate states.
+Wire complements retain U and X through XOR. Check assignment locations
+before minimization, since sync(a, a) and sync(a, vdd) can reduce to a.
+See BUGS R13 for unconstrained runtime signatures after minimization.
+
+Checked isTrue(x) requires a scalar Boolean or wire. Use isTrue(x != 0)
+for an integer condition. The result follows the wire rule for isValid.
+
+Wire gates operate on physical states. N controls AND even with X and
+V controls OR even with X. Keep value constraints separate from gates.
+Use the same variable UID for repeated reads of one net end. Assign
+different UIDs to remote ends with independent arrival times. See BUGS
+R10 and R11 for limits of evaluating repeated unknown inputs.
+
+Use sync(data, dependency) to gate validity without changing the payload
+or forwarding a writable reference. Use sync(data, isTrue(flag)) when
+false should block the transfer. Wire AND now gives U for V and U.
+For arrays and structures, supply completion in the container state.
+wireOf reads that state instead of reducing member validity with AND.
+
+Value constraints
+-----------------
+
+Wire containment and union follow set inclusion and union. V and X are
+each subsets of themselves. Joining identical wire states preserves them.
+Scalar union checks the state before comparing payloads. For example,
+unionOf(Value::intOf(0), Value::gnd(Value::INT)) yields Value::U(Value::INT)
+in either order. Joins of distinct integers now produce unknown integers
+instead of unknown wires.
+
+Remote assignments
+------------------
+
+An incoming X now reaches remote ends even with stable = true. Ordinary
+changes to valid or neutral values still make remote observations U.
+
+Local assignments
+-----------------
+
+An unstable local write preserves slots already holding the requested
+value. A stable write of V or N to X is now nonvacuous, so a simulator
+using vacuousAssign can schedule recovery. Repeating the write is vacuous.
+
+Checked graph edits and simplification
+--------------------------------------
+
+* Operation equality and areSame(Expression, Expression) include the
+  result signature. Two unset signatures preserve structural comparison.
+  A populated signature differs from an unset one. Operation::set clears
+  the signature. checkTypes writes it on the surviving producers.
+* Use edge.signature(operations) for expression
+  inputs and roots. Read the updated root from the graph that owns it.
+  Variables and constants still support signature() without a graph.
+  Only variables cache signatures. After tidy, remap roots before lookup.
+* Operand::get and getConst supply signatures on temporary values,
+  including bare roots and arguments passed to term callbacks. State
+  may still have stale metadata. Checked operations return their result
+  signature with each value in the expression vector.
+* Both substitute overloads require a replacement with the same signature
+  for a checked input. An unchecked or incompatible replacement triggers
+  an internal failure. For example, migrate a checked variable replacement
+  from expr.substitute({0}, {Expression::varOf(1)}) to
+
+      Expression replacement = Expression::varOf(1);
+      checkTypes(replacement, variables, types);
+      expr.substitute({0}, {replacement});
+      checkTypes(expr, variables, types);
+
+  For a Mapping<Operand>, use replacement.top as the new operand.
+  substitute(from, to) clears matched operations' result signatures and
+  those of downstream consumers. Recheck all live roots. For a
+  type-preserving UID change, use renumberVars(mapping) instead.
+* After extract(ops, index, positions), recheck all live roots. The
+  original index is unchanged, but the edited operation, the new group
+  and all dependent results are now unchecked.
+* After replace, recheck all live roots even for partial matches. Variable,
+  literal and expression replacements clear the matched operation's result
+  signature and those of its downstream consumers. An empty Match::top
+  replaces the entire operation at the original index.
+* For optional verification on a checked graph, use
+  replace(ops, rules, match, roots, variables, types). Read the updated
+  roots after folding. Incompatible result changes produce internal
+  diagnostics and leave the rewritten graph in place.
+
+See BUGS R02, R04 and R10 through R13 before enabling optimization in a
+new lowering path. Rechecking detects type problems but cannot restore a
+lost synchronization dependency or reverse a rounding change.
+
+After checkTypes, tidy keeps constants separate in a concrete numeric
+operation with runtime inputs. For example, two typed constants in
+8 + 8 + x retain their encodings so the sum can be checked again.
+
+Matching and canonicalization
+-----------------------------
+
+* Operator::COMMUTATIVE permits sorting. Operator::ASSOCIATIVE permits
+  regrouping. Review custom operator flags independently. Use
+  preservesReference() to decide whether a location survives.
+* Intrinsic == and != are commutative. After tidy, x == 0 can appear
+  as 0 == x. Inspect operand kinds instead of assuming the literal is
+  on the right. search can return both bindings for a binary comparison.
+  Nested comparisons remain binary and rule direction is unchanged.
+* tidy sorts expression inputs of commutative operations by producer
+  index. Commuted comparisons can now share one node. Update structural
+  expectations to follow producer order and remap every live root.
+* Elastic replacement roots expand captured groups. For example, the rule
+  a * add(b) > add(a * b) now produces x*y + x*z for x * (y + z).
+  Each distinct group contributes one dimension to the expansion.
+* isReflexive() describes unary value behavior after conversion.
+  preservesReference() reports whether an operation forwards or refines
+  the first input's location. Cleanup can remove add(x * y) but retains
+  add(x) when x is writable. A single-input
+  wire AND, OR or XOR becomes isValid(x). Unary Boolean and arithmetic
+  reductions return values without locations. Rule patterns retain groups.
+* A same-type cast keeps [type, source] and returns only the value.
+  Use the original variable or selection when a writable location is needed.
+* tidy preserves left-to-right subtraction in a single multi-input node.
+  SUBTRACT(x, 3, 2) now keeps both subtrahends. To compute x - 1 using
+  the same literals, construct x - (3 - 2) explicitly.
+* search honors fwd and bwd. Omit both flags to keep the previous
+  behavior. search(ops, pins, rules, 0, true, false) now returns only
+  forward matches. Backward searches skip directed rules entirely.
+* search now requires exact arity and positional matching for operators
+  with neither commutativity nor associativity. A pattern a - b applied
+  to x - y binds only a=x and b=y. Write separate patterns for distinct
+  argument orders or arities that your rules explicitly support.
+
+Downstream integration checklist
+================================
+
+These tasks belong to the host registry, sublanguages and simulators.
+See TODO for work inside arithmetic.
+
+Source compatibility and round trips
+-------------------------------------
+
+[ ] Include arithmetic/template.h in ../chp/chp/graph.h for
+    InstanceTemplate. Migrate the applyVars sites in graph.cpp to
+    renumberVars when only the UID changes. Rebuild CHP and
+    interpret_chp even if simulator execution is deferred.
+[ ] Audit array(args) and raw INDEX construction in interpret_bok/import.cpp,
+    interpret_gc/import.cpp, interpret_verilog/import_verilog.cpp and
+    interpret_chp/import_astg.cpp, import_chp.cpp and import_cog.cpp.
+    Paths here are relative to each library's source directory. Also
+    update ../interpret_arithmetic/tests/import_expr.cpp and the exporter
+    in ../interpret_arithmetic/interpret_arithmetic/export.cpp.
+    Round-trip an empty typed array, a slice with a nonzero start, a
+    parameterized member call and a constructor. Check graphs after
+    resolution as well as source text. Checked IDs need the owning registry.
+[ ] Rebuild and link every consumer. A syntax check alone cannot catch
+    an argument vector whose first payload is now interpreted as a type.
+
+Production registry
+-------------------
+
+See proposals/registry.md and docs/call-resolution.md.
+
+[ ] H1. Bind supplied arguments to declaration-local UIDs in order.
+    Check arity, types and precision. Evaluate dependent defaults only
+    when omitted. Reject missing or circular bindings without caching a
+    partial result. Repeat the fixed-point specialization and warning
+    checks from HierarchicalRegistry against the production registry.
+
+[ ] H2. Verify aliases, overload rejection, defaults, receivers and stable
+    IDs through constant and runtime callers. Audit declaration consumers
+    before removing legacy APIs.
+
+Statement checking
+------------------
+
+[ ] Integrate checkWritable and checkRoot in sublanguage statement
+    checking before cleanup. See docs/type-checker.md for the order and
+    tests/check_integration.cpp for arithmetic-only examples.
+[ ] Test channel send and recv in the sublanguage independently of
+    assignment writability. See docs/call-resolution.md, Argument access.
+[ ] Validate assignments, writable destinations, guards, return values
+    and unpacking in the sublanguage. Cover wire assignments from vdd
+    and gnd and fixed<8> x assigned flag ? 1 : 2.
+
+Flow and other expression importers
+-----------------------------------
+
+[ ] Migrate the multi-output Bundle grouping in ../flow/flow/synthesize.cpp.
+    Use construct({x, y}) for an ordered tuple of concrete outputs.
+    Reserve ARRAY for homogeneous data with an explicit element type.
+[ ] Update ../flow/flow/synthesize.cpp for checked CAST targets and
+    constructor dispatch. It expects a label and source at index 1.
+    Respect numParams on unresolved casts and use the last operand for
+    the source. Migrate Boolean cast rewrite patterns.
+[ ] Audit sibling INDEX importers. Translate exclusive endpoints to
+    lengths where required.
+
+Simulation and guard lowering
+-----------------------------
+
+[ ] Advance aggregate completion in the simulator and supply it to arithmetic.
+    Test both phases with mixed members. See proposals/synchronization.md.
+    The sync operator reads completion without advancing it.
+
+Lower a wire guard [g]; x := y to x := sync(y, g).
+For a Boolean predicate p, use x := sync(y, isTrue(p)).
+Keep the destination unchanged.
+See proposals/synchronization.md for Boolean predicates and examples.
+
+[ ] Trace guard scope through sequences, parallel groups and choices.
+    Track every applicable dependency for each affected assignment.
+    Preserve branch-local guards and mutual exclusion or arbitration.
+    Verify guard-only paths and skip alternatives before removing any
+    separate guard representation.
+[ ] Trace the synchronized source through Parallel::guard, enabling
+    and firing. Verify that sync(7, g) retains the dependency on g.
+    Distinguish blocked writes from writes that return to spacer.
+[ ] Check lvalueBase, dynamic indexing, variable remapping and guard
+    propagation. A blocked assignment must not write or commit guard
+    knowledge. Test loss of a guard between enabling and firing.
+[ ] Compare traces before and after lowering, including return to spacer
+    and the CHP case where a state variable could record a guard passage.
+
+End-to-end verification
+-----------------------
+
+[ ] Verify a real sublanguage assignment from substitution through checking,
+    cleanup, dispatch and lowering. Include invalid inputs and shared roots.
+    Compare division and remainder by zero against the lowered circuit.
+    Arithmetic diagnoses both and returns X.
+
+Deferred physical lowering
+---------------------------
+
+[ ] Lower empty payloads to synchronization wires. Decide synchronization
+    granularity for nested empty arrays.

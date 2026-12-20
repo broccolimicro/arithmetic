@@ -88,4 +88,4 @@ gated signal without rewriting the members.
 One possible way to reason about equivalent CHP guard conditions uses
 quantifier elimination. This remains unimplemented. Account for the
 possibility of state insertion before applying HSE assumptions to CHP.
-See [SEMANTICS](../SEMANTICS) for simulator and guard checks and [TODO](../TODO) for rewrite checks.
+See [MIGRATION](../MIGRATION) for simulator and guard checks and [TODO](../TODO) for rewrite checks.

@@ -51,7 +51,7 @@ Keep accepted rules in place when retiring a proposal.
 [Design concepts](docs/concepts.md) explains the physical motivation.
 [Architecture](docs/architecture.md) maps the modules.
 
-- Keep [SEMANTICS](SEMANTICS) current with observable changes since
+- Keep [MIGRATION](MIGRATION) current with observable changes since
   `develop`, including migration examples for incompatible changes.
 - [BUGS](BUGS) tracks observed discrepancies and open investigations.
   [TODO](TODO) describes planned work. Recheck the current code and callers

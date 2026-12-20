@@ -101,6 +101,10 @@ See [architecture](architecture.md) and [integration](integration.md).
 - A remote group identifies ends of one net.
 - Intersecting end constraints can recover the global value.
 - A passing local guard resolves an observed U to the actual assigned value.
+- Combine observations from all passing guard alternatives into one guard action.
+- A passing wire OR acknowledges every passing input, even when one alone suffices.
+- A branch that does not contribute to the guard result adds no observations.
+- A passing guard action must agree with known global values.
 - A failed guard leaves the observation unresolved.
 - Resolving one end does not acknowledge the transition in other regions.
 - A guard cannot repair X.

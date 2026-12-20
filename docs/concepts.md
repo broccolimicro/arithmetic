@@ -540,8 +540,13 @@ combines the constraints from both passing terms. It returns both x and
 y asserted in the guard action. HSE applies that information at a stable,
 nonvacuous firing.
 
-The [guard proposal](../proposals/guards.md#guard-observations)
-discusses the extra dependency this can introduce.
+Arithmetic follows the [same observation policy](decisions.md#net-ends-and-guards).
+If global x is V and global y is N, only x passes. The action records
+x as V and leaves local y unknown. In `[x | (x & y)]` the second branch
+also fails in this case, so it contributes no observation of y.
+
+The current arithmetic walk can visit a nonpassing branch and overwrite
+an observation (G02, G03). See the [implementation plan](../proposals/guards.md#guard-observations).
 
 ### Passive, vacuous, and infeasible
 

@@ -842,6 +842,63 @@ ValRef evaluate(ConstOperationSet ops, Operand top, State values, TypeSet types,
 	return evaluate(ops, vector<Operand>{top}, std::move(values), types, caller).front();
 }
 
+ValRef evaluate(ConstOperationSet ops, Operand top, const State &local, const State &global,
+		State *observations, TypeSet types, Caller caller) {
+	vector<ValRef> expressions;
+	vector<ValRef> gexpressions;
+
+	for (ConstUpIterator i(ops, {top}); not i.done(); ++i) {
+		ValRef g = i->evaluate(global, gexpressions, types, caller);
+		ValRef l = i->evaluate(local, expressions, types, caller);
+
+		if (l.val.isUndef() or g.val.isUndef()) {
+			return Value::undef();
+		}
+		if (l.val.isUnstable() or g.val.isUnstable()
+			or (g.val.isNeutral() and l.val.isValid())
+			or (g.val.isValid() and l.val.isNeutral())
+			or (g.val.isValid() and l.val.isValid() and not sameData(g.val, l.val))) {
+			l.val.state = Value::UNSTABLE;
+		}
+
+		if (i->exprIndex >= expressions.size()) {
+			expressions.resize(i->exprIndex+1, Value::X());
+		}
+		if (i->exprIndex >= gexpressions.size()) {
+			gexpressions.resize(i->exprIndex+1, Value::X());
+		}
+		expressions[i->exprIndex] = l;
+		gexpressions[i->exprIndex] = g;
+	}
+
+	ValRef result = top.get(local, expressions);
+	ValRef assigned = top.get(global, gexpressions);
+	if (result.val.isNeutral() or result.val.isUnstable() or result.val.isUndef()) {
+		return result;
+	}
+	if (assigned.val.isUnstable() or (result.val.isValid() and not sameData(result.val, assigned.val))) {
+		result.val.state = Value::UNSTABLE;
+		return result;
+	}
+	if (not assigned.val.isValid()) {
+		return result;
+	}
+
+	if (observations != nullptr and top.isVar()) {
+		observations->set(top.index, assigned.val);
+	} else if (observations != nullptr and top.isExpr()) {
+		// A shared operation participates if any passing path reaches it.
+		vector<bool> participating(expressions.size(), false);
+		participating[top.index] = true;
+		for (ConstDownIterator i(ops, {top}); not i.done(); ++i) {
+			if (participating[i->exprIndex]) {
+				i->propagate(*observations, participating, local, global, expressions, gexpressions);
+			}
+		}
+	}
+	return assigned;
+}
+
 vector<ValRef> evaluate(ConstOperationSet ops, const vector<Operand> &roots, State values, TypeSet types, Caller caller) {
 	vector<ValRef> exprs;
 	for (auto i = ConstUpIterator(ops, roots); not i.done(); ++i) {

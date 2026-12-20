@@ -520,7 +520,8 @@ local and global states.
   of tied nonblocked pairs, clearing conflicting slots with `xoutnulls()`.
   A passing cube can therefore outweigh an unstable alternative.
 * CHP calls `arithmetic::passesGuard` in `arithmetic/expression.cpp`.
-  It evaluates each operation locally and globally, marking the local
+  It delegates to [two-state evaluation](evaluation.md#evaluate-a-synchronized-source),
+  which evaluates each operation locally and globally, marking the local
   result X for instability, opposite concrete phases or different valid
   payloads. A globally valid root can resolve a local U. On a valid
   result, `Operation::propagate` walks back through the graph to record

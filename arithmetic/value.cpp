@@ -1765,7 +1765,7 @@ void remoteAssign(Value &s0, Value s1, bool stable) {
 	if (not s1.isUndef()
 		and not s1.isUnknown()
 		and not sameData(s0, s1)) {
-		s0 = stable ? Value::U() : Value::X();
+		s0 = stable and not s1.isUnstable() ? Value::U() : Value::X();
 	}
 }
 

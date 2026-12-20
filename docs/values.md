@@ -248,7 +248,8 @@ argument. Both ignore undefined and unknown scalar writes.
 | Incoming scalar | Stable local | Unstable local | Stable remote | Unstable remote |
 | --- | --- | --- | --- | --- |
 | Same as current | unchanged | unchanged | unchanged | unchanged |
-| Different from current | incoming | X | U | X |
+| Different valid or neutral value | incoming | X | U | X |
+| X arriving at a non-X end | X | X | X | X |
 
 For an unknown aggregate write of the same aggregate kind, the functions
 recurse over overlapping elements. This permits partial updates.

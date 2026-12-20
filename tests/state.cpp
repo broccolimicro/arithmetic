@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <gtest/gtest.h>
 
 #include <arithmetic/state.h>
@@ -121,8 +122,33 @@ TEST(State, RemoteBroadcastsIntersectionToEveryEnd) {
 		Value meet = intersect(intersect(a, b), c);
 		State expected;
 		expected.values = {meet, meet, meet};
-		EXPECT_EQ(input.remote({{0, 1, 2}}), expected);
+		vector<int> group = {0, 1, 2};
+		do {
+			EXPECT_EQ(input.remote({group}), expected);
+		} while (std::next_permutation(group.begin(), group.end()));
 	}
+}
+
+TEST(State, RemoteCombinesSparsePatchesBeforeBroadcast) {
+	State input(1, Value::vdd());
+	Reference first(0), second(3);
+	first.slice.index(0);
+	second.slice.index(1);
+	input.svIntersect(first, 7);
+	input.svIntersect(second, 8);
+
+	State result = input.remote({{3, 2, 0, 5}, {6, 7}});
+	ASSERT_EQ(result.size(), 6u);
+	EXPECT_TRUE(result.get(1).isValid());
+	EXPECT_TRUE(result.get(4).isUndef());
+	for (int uid : {0, 2, 3, 5}) {
+		Value patch = result.get(uid);
+		EXPECT_TRUE(patch.isUnknown());
+		ASSERT_EQ(patch.arr.size(), 2u);
+		EXPECT_TRUE(sameData(patch.arr[0], Value::intOf(7)));
+		EXPECT_TRUE(sameData(patch.arr[1], Value::intOf(8)));
+	}
+	EXPECT_EQ(input.size(), 4u);
 }
 
 // S06
@@ -163,8 +189,31 @@ TEST(State, RepeatedUnstableDrivesAreNeverVacuous) {
 	}
 }
 
+TEST(State, VacuityChecksOnlyDrivenLeavesIncludingMissingDestinations) {
+	State current(0, Value::arrOf({7}));
+	State writes;
+	Reference first(0), second(0);
+	first.slice.index(0);
+	second.slice.index(1);
+	writes.svIntersect(first, 7);
+	EXPECT_TRUE(vacuousAssign(current, writes, true));
+	EXPECT_FALSE(vacuousAssign(current, writes, false));
+
+	writes.svIntersect(second, 8);
+	EXPECT_FALSE(vacuousAssign(current, writes, true));
+	EXPECT_FALSE(vacuousAssign(State(), writes, false));
+
+	State sparse(3, Value::U());
+	EXPECT_TRUE(vacuousAssign(current, sparse, false));
+	sparse.set(3, Value::vdd());
+	EXPECT_FALSE(vacuousAssign(current, sparse, true));
+	EXPECT_FALSE(vacuousAssign(current, sparse, false));
+}
+
 // V01
 TEST(Value, StringIntersectionIsIdempotent) {
 	Value s = Value::stringOf("s");
 	EXPECT_TRUE(sameData(intersect(s, s), s));
+	EXPECT_TRUE(intersect(s, Value::stringOf("other")).isUnstable());
+	EXPECT_TRUE(intersect(s, Value::gnd(Value::STRING)).isUnstable());
 }

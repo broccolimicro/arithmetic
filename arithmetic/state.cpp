@@ -205,22 +205,17 @@ Value State::operator[](Reference lhs) const {
 State State::remote(vector<vector<int> > groups)
 {
 	State result = *this;
-	for (int i = 0; i < (int)result.values.size(); i++) {
-		Value v = result.values[i];
-		if (v.isUnstable()) {
-			continue;
+	for (const auto &group : groups) {
+		Value common = Value::undef();
+		for (int uid : group) {
+			if (uid >= 0 and (size_t)uid < result.values.size()) {
+				common = intersect(common, result.values[uid]);
+			}
 		}
+		if (common.isUndef()) continue;
 
-		for (auto j = groups.begin(); j != groups.end(); j++) {
-			if (find(j->begin(), j->end(), i) == j->end()) {
-				continue;
-			}
-
-			for (auto k = j->begin(); k != j->end(); k++) {
-				if (*k != i) {
-					result.svIntersect(*k, v);
-				}
-			}
+		for (int uid : group) {
+			if (uid >= 0) result.set(uid, common);
 		}
 	}
 
@@ -447,8 +442,8 @@ State remoteAssign(State s0, State s1, bool stable)
 }
 
 bool vacuousAssign(const State &s0, const State &s1, bool stable) {
-	for (int i = 0; i < (int)s0.values.size() and i < (int)s1.values.size(); i++) {
-		if (not vacuousAssign(s0.values[i], s1.values[i], stable)) {
+	for (size_t i = 0; i < s1.values.size(); ++i) {
+		if (not vacuousAssign(i < s0.values.size() ? s0.values[i] : Value::undef(), s1.values[i], stable)) {
 			return false;
 		}
 	}

@@ -225,6 +225,8 @@ unless a state is shown explicitly.
 | Inputs | `intersect` | `unionOf` |
 | --- | --- | --- |
 | 3 and 3 | 3 | 3 |
+| `"a"` and `"a"` | `"a"` | `"a"` |
+| `"a"` and `"b"` | X | U |
 | 3 and 4 | X | U |
 | 3 and unknown integer | 3 | U |
 | 3 and unstable integer | X | 3 |
@@ -253,11 +255,10 @@ argument. Both ignore undefined and unknown scalar writes.
 
 For an unknown aggregate write of the same aggregate kind, the functions
 recurse over overlapping elements. This permits partial updates.
-`vacuousAssign` currently returns true for an absent scalar write, an
-unknown scalar write, or equal values. Equal values can hide a repeated
-unstable drive, which must count as nonvacuous (S08 in [BUGS](../BUGS)).
-A stable assignment of a known value to X is
-nonvacuous and restores the driven value.
+`vacuousAssign` ignores absent writes and unknown scalar writes.
+A stable drive is vacuous when the destination already holds the same
+value. A stable assignment of a known value to X restores the driven
+value. An unstable drive is always nonvacuous, even at X.
 
 The [execution model](architecture.md#assignments-and-alternatives) explains
 how actions collect writes before the simulator applies them.

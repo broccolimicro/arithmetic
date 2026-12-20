@@ -7,20 +7,8 @@ failures and docs/decisions.md for the design rules.
 Active work
 ===========
 
-Net ends, vacuity and guard observations
-----------------------------------------
-
-[ ] S05  Follow Boolean cube::remote in State::remote. Intersect every
-    end in a group before broadcasting the result to all its UIDs.
-    Test all 64 wire triples, permutations, sparse writes and unrelated
-    slots. Check partial aggregates separately. Preserve the distinction
-    between resolving a group and applying a delayed remote assignment.
-
-[ ] S08  Make every unstable drive nonvacuous across Value, State and
-    Region. Test repeated N, V and X, unstable writes into X, sparse
-    destinations and partial writes. Check stable repeats and recovery.
-    Distinguish absent writes from drives. Verify against Boolean B09
-    after both implementations change.
+Guard observations
+------------------
 
 [ ] G05  Match Boolean passes_guard for equivalent wire guards with an
     unrestricted assumption. Test both polarities across all 16 local

@@ -148,18 +148,14 @@ the same write becomes unstable. See [value-level assignment](values.md#applying
 
 ### Vacuity
 
-`vacuousAssign(current, writes, stable)` checks only UIDs present in both
-vectors. Every overlapping pair must pass the value-level test. An absent
-or unknown scalar write passes, as do equal values. A stable drive from
-X to V or N must fire to restore the slot. Repeating that drive is vacuous.
+`vacuousAssign(current, writes, stable)` checks every driven location,
+including UIDs and elements beyond the current state. Undefined slots and
+unknown scalar writes supply no drive. For a sparse aggregate, only the
+driven leaves count.
 
-The current check can also classify a repeated unstable drive as vacuous.
-The [transfer rules](decisions.md#transfers-and-interference) require a
-nonvacuous event because a fresh glitch can propagate (S08).
-
-Consequently, vacuity alone cannot predict whether applying a write will
-change the stored vector. A write beyond the end of `current` can pass the
-test and still extend the result.
+A stable drive from X to V or N must fire to restore the slot. Repeating
+that stable drive is vacuous. An unstable drive is always nonvacuous
+because another glitch can propagate even when the stored value stays X.
 
 ## Combining states and detecting interference
 
@@ -213,16 +209,16 @@ destination of old UID `i`. For example, applying `{2, -1, 0}` to
 - When changing layouts, update the [expression UIDs](expressions.md#transform-an-expression)
   that refer to those slots as well.
 
-`s.remote(groups)` propagates information among grouped UIDs in a copy.
-For each non-unstable slot, it intersects that value into the other members
-of every group containing the slot. For example, `State(0, 7).remote({{0, 1}})`
-places 7 at both UIDs. The scan reads the evolving copy in increasing UID
-order. Overlapping groups can propagate an update again later in the scan.
-There is no iteration to a fixed point.
+`s.remote(groups)` works on a copy. For each group it intersects the
+constraints at all present ends, then writes the result to every end.
+For example, `State(0, 7).remote({{0, 1}})` places 7 at both UIDs.
+A wire group containing N, V and U resolves to X at all three ends
+regardless of UID order. A group with no defined ends leaves the copy
+unchanged.
 
-This scan can leave conflicting ends with different values (S05).
-The [group rule](decisions.md#net-ends-and-guards) requires the same
-intersection at every end, including X when drives conflict.
+Groups run once in the supplied order. Overlapping groups see earlier
+results. This operation resolves constraints on one net. Use
+`remoteAssign` to model delayed knowledge after a write.
 
 ## Regions of alternatives
 

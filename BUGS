@@ -9,21 +9,6 @@ The batches give the review order before Bok integration. Some entries
 are investigations. A failing comparison identifies a difference, but
 does not by itself establish which behavior should change.
 
-Batch 2. Synchronization during arithmetic simplification
----------------------------------------------------------
-
-R02  arithmetic/rewrite.cpp, rewriteSimple()
-     Cancellation and zero rules discard synchronization dependencies.
-     x / x becomes valid 1 even when x is neutral. The loss of a possible
-     division by zero is allowed. Multiplication by zero can discard
-     an unstable input although zero is not controlling. Check the domain
-     before applying rules and compare validity as well as payloads.
-     With x neutral, x * 0 is neutral but the minimized literal is valid.
-     The same dependency loss affects x + (-x) and cancellation of a in
-     (a * b) / a. Retain synchronization when removing data dependencies.
-     At value level intOf(isValid(x)) preserves the integer example.
-     A graph CAST requires a resolved target before evaluation.
-
 Batch 3. Type preservation and unconstrained runtime arithmetic
 ---------------------------------------------------------------
 

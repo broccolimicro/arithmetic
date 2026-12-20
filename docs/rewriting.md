@@ -446,13 +446,21 @@ operation count.
 See [Symbolic equivalence and synchronization](concepts.md#symbolic-equivalence-and-synchronization)
 for the data-level rewrite contract and a synchronized zero example.
 
-The simple rule `a / a → 1` agrees with integer division for every nonzero
+The simple rule `a / a → sync(1, a)` agrees with integer division for every nonzero
 integer. Cancellation may remove a possible division by zero without
 proving that `a` is nonzero. A division that remains in the graph still
 reports an error and produces X at runtime for a zero divisor.
 
-Check synchronization separately. The literal 1 is already valid while
-`a` is neutral. The current rule drops that dependency (BUGS R02).
+The literal 1 is already valid while `a` is neutral. Synchronizing it
+with `a` preserves arrival, return to spacer, U and X. Likewise, `0 * a`
+and `a + (-a)` become `sync(0, a)`. Subtraction first goes through
+`rewriteCanonical()`. These patterns introduce integer literals. They
+do not recover a checked result encoding. See the type-dependent work in
+[TODO](../TODO) before using these rules on encoded graphs.
+
+Keep `(a * b) / a` intact. With neutral `a` and unstable `b`, the product
+is unstable while `sync(b, a)` is neutral. Cancellation can also bypass
+fixed-point rounding.
 
 Keep an original copy and evaluate both versions on representative inputs.
 Check the result kind, encoding state, and payload where valid. If the
@@ -520,7 +528,7 @@ integration tests also check both payloads, nested uses and result types.
 | Rule set | Findings |
 | --- | --- |
 | `rewriteCanonical()` | No state difference in the grid. |
-| `rewriteSimple()` | Four arithmetic cancellations lose dependencies (R02). Wire absorption can lose X (R10). Fourteen validity expansions can mask X (R12). |
+| `rewriteSimple()` | Arithmetic cancellations agree in the integer grid. Wire absorption can lose X (R10). Fourteen validity expansions can mask X (R12). |
 | `rewriteHuman()` | No state difference in the grid. |
 | `rewriteUndirected()` | Single-input patterns agree in the grid. The evaluator reports X after wire distribution for a shared unknown input (R11). |
 

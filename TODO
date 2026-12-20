@@ -22,19 +22,22 @@ Synchronization during simplification
 
 See docs/rewriting.md and proposals/synchronization.md.
 
-[ ] Compare data, validity, synchronization and glitch behavior across
+[ ] TASK001  Compare synchronization and glitches across complete traces
+    Compare data, validity, synchronization and glitch behavior across
     complete traces. Removing synchronization requires analysis of the
     surrounding program. Local rewrites must never introduce glitches.
 
 Bottom-up narrowing
 -------------------
 
-[ ] Implement optional bottom-up narrowing separately from tidy. Propagate
+[ ] TASK002  Implement bottom-up narrowing
+    Implement optional bottom-up narrowing separately from tidy. Propagate
     safe narrowing through all consumers and live roots.
     Follow "Narrowing a checked expression" in proposals/numeric-lowering.md.
     Test the eleven-bit nested sum and ten-bit flat sum. After narrowing,
     compare producer IDs and encodings with fresh inference in the same family.
-[ ] Restore the original encoding only at uses that need it. Test one
+[ ] TASK003  Restore encodings at uses that need them
+    Restore the original encoding only at uses that need it. Test one
     shared sum feeding arithmetic, a direct shift and shifts through
     existing implicit and explicit casts. Verify no stacked casts, no
     duplicated producer and unchanged results. Cover inverse rounding.
@@ -45,14 +48,16 @@ Evaluation refactoring
 
 See proposals/evaluation.md. Keep behavior and diagnostics stable.
 
-[ ] Share operator behavior in evaluate.cpp where constant and runtime
+[ ] TASK004  Share constant and runtime operator evaluation
+    Share operator behavior in evaluate.cpp where constant and runtime
     semantics agree. Preserve writable references, constant eligibility
     checks and separate caller dispatch.
 
 Documentation tests
 -------------------
 
-[ ] Add a documentation test target. Compile and run standalone C++
+[ ] TASK005  Compile and run documentation examples
+    Add a documentation test target. Compile and run standalone C++
     examples in README.md and docs/ against the rebuilt library with
     assertions enabled. Report the source location of each failure.
 
@@ -62,7 +67,8 @@ Deferred work
 Conditional rewrites
 --------------------
 
-[ ] Type-dependent rules. Use checked operand and result signatures to
+[ ] TASK006  Enable type-dependent rewrite rules
+    Type-dependent rules. Use checked operand and result signatures to
     admit safe matches inside protected unconstrained computations.
     Preserve concrete encodings, overload selection and references.
     Preserve the original numeric kind and encoding when introducing
@@ -71,7 +77,8 @@ Conditional rewrites
     Remove a Boolean input cast only when its source already has the
     required type. Test both wire and Boolean sources and recheck all
     live roots. Leave a cast in place if type information is missing.
-[ ] Analysis-dependent rules. Require proof from the surrounding program
+[ ] TASK007  Prove synchronization safety for conditional rewrites
+    Analysis-dependent rules. Require proof from the surrounding program
     before dropping a validity dependency or enabling early output.
     Examples include replacing (a && b) || a with a and distributing
     isTrue over && or ||. Check arrival, return to spacer, U and X.
@@ -82,24 +89,28 @@ Numeric precision and conversion
 
 See proposals/numeric-lowering.md for conversion and precision analysis.
 
-[ ] Implement unlimited-precision numerics from literal input through
+[ ] TASK008  Implement unlimited-precision numerics
+    Implement unlimited-precision numerics from literal input through
     intermediate operations and registry arguments. Current int64_t and
     double folding can overflow or round. Test (2^100 + 1) - 2^100 = 1
     in mathematical notation and explicitly cast operands. Verify that
     regrouping the real sum in BUGS R04 preserves its value. No multiprecision
     dependency has been selected.
-[ ] Implement top-down precision analysis as a separate function for
+[ ] TASK009  Implement top-down precision analysis
+    Implement top-down precision analysis as a separate function for
     lowering. Test with and without bottom-up narrowing. Combine all
     uses and compare against the full-width graph. Preserve the carry
     for (a + b) / 2 even when another use needs only the low bits.
-[ ] Add an Encoder interface for numeric conversion by resolved type ID.
+[ ] TASK010  Add numeric conversion by resolved type ID
+    Add an Encoder interface for numeric conversion by resolved type ID.
     Share conversion behavior across binding, folding and simulation.
     Physical wire encoding and decoding belong to sublanguage lowering.
 
 Template arguments
 ------------------
 
-[ ] Support term-valued template arguments once signatures include input types.
+[ ] TASK011  Support term-valued template arguments
+    Support term-valued template arguments once signatures include input types.
     See proposals/registry.md.
 
 Operand grouping
@@ -107,5 +118,6 @@ Operand grouping
 
 See docs/rewriting.md and proposals/operator-properties.md.
 
-[ ] Support contiguous groups in input order before registering an
+[ ] TASK012  Match contiguous operand groups in input order
+    Support contiguous groups in input order before registering an
     associative-only operator. Test full and partial matches.

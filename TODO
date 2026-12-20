@@ -19,10 +19,14 @@ Synchronization during simplification
 
 See docs/rewriting.md and proposals/synchronization.md.
 
-[ ] Audit every rewrite rule for lost synchronization during data arrival
-    and return to spacer. Track missing dependencies separately from
-    arithmetic equivalence, including when a possible division by zero
-    disappears. Start with BUGS R02 and R08.
+Audit results and coverage are in docs/rewriting.md. See BUGS R02 and
+R10–R13 for counterexamples.
+
+[ ] Prevent wire distribution from introducing X (R11).
+[ ] Protect wire absorption for U and X (R10).
+[ ] Review validity expansion when one operand is neutral and another
+    unstable (R12). Distinguish permitted glitch removal from an early
+    assertion or return to spacer.
 [ ] Replace rules that drop data dependencies with synchronized results.
     Candidate forms, subject to type and arithmetic preconditions, include
 
@@ -31,6 +35,8 @@ See docs/rewriting.md and proposals/synchronization.md.
         x / x       -> sync(1, x)
         (a * b) / a -> sync(b, a)       when cancellation is valid
 
+    Cancellation may remove a possible division by zero. Preserve the
+    divisor's synchronization independently of that arithmetic decision.
     Use constants of the result type. Check each rule against the
     original operator for U and X before enabling it.
 [ ] Compare data, validity, synchronization and glitch behavior across
@@ -69,6 +75,21 @@ Documentation tests
 
 Deferred work
 =============
+
+Conditional rewrites
+--------------------
+
+[ ] Type-dependent rules. Use checked operand and result signatures to
+    decide when a match is safe. Preserve unconstrained runtime results
+    (BUGS R13), concrete encodings, overload selection and references.
+    Remove a Boolean input cast only when its source already has the
+    required type. Test both wire and Boolean sources and recheck all
+    live roots. Leave a cast in place if type information is missing.
+[ ] Analysis-dependent rules. Require proof from the surrounding program
+    before dropping a validity dependency or enabling early output.
+    Examples include replacing (a && b) || a with a and distributing
+    isTrue over && or ||. Check arrival, return to spacer, U and X.
+    Keep strong indication when no such proof is available.
 
 Numeric precision and conversion
 ---------------------------------

@@ -9,26 +9,20 @@ The batches give the review order before Bok integration. Some entries
 are investigations. A failing comparison identifies a difference, but
 does not by itself establish which behavior should change.
 
-Batch 4. Regrouping, shared inputs and validity expansion
----------------------------------------------------------
-
-R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
-     Evaluate x + (y + z) with variable UIDs 0, 1, 2 and real values
-     1, 1e16, -1e16 respectively. The original graph returns 1. After
-     tidy and root remapping, the flat sum returns 0. Operand order is
-     unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
-     before cancellation. Exact arithmetic gives 1 in both groupings.
+Batch 4. Shared guard inputs and validity expansion
+---------------------------------------------------
 
 R10  Wire absorption in rewriteSimple()
      For a = U and b = X, (a & b) | a is X while isValid(a) is U.
-     See Rewrite.Basic.
+     This single-state difference is permitted. Verify guard status and
+     observations for both global resolutions of a. See Rewrite.Basic.
 
 R11  Shared input correlation in wire evaluation and passesGuard
      For a = U, b = V, c = X, a & (b | c) evaluates to U while
      (a & b) | (a & c) evaluates to X. Resolving both uses of a together
      gives matching results for N and V. With global (V,V,X), passesGuard
      returns 1 and 0 respectively. Boolean passes_guard returns 1 for
-     the cover ab + ac. See docs/rewriting.md for the comparison.
+     the cover ab + ac. The guard discrepancy is the defect. See docs/rewriting.md for the comparison.
      See Rewrite.WireDistributionMustNotExposeMaskedInstability.
 
 R12  Validity expansion in rewriteSimple() (investigation)
@@ -41,6 +35,13 @@ R12  Validity expansion in rewriteSimple() (investigation)
 
 Deferred bugs and investigations
 --------------------------------
+
+R04  arithmetic/algorithm.cpp, tidy and arithmetic/evaluate.cpp, ADD
+     Evaluate x + (y + z) with variable UIDs 0, 1, 2 and real values
+     1, 1e16, -1e16 respectively. The original graph returns 1. After
+     tidy and root remapping, the flat sum returns 0. Operand order is
+     unchanged, but left-to-right evaluation rounds 1 + 1e16 to 1e16
+     before cancellation. Exact arithmetic gives 1 in both groupings.
 
 W06  arithmetic/action.cpp and arithmetic/value.cpp, transfer conditions
      The guard builder only considers nonconstant sources. Stable local

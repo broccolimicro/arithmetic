@@ -202,7 +202,9 @@ are also commutative.
 The properties describe algebraic permissions. A rewrite must also preserve
 [synchronization](concepts.md#what-a-rewrite-must-preserve) and respect
 [checked encodings](numeric-inference.md#retaining-a-checked-encoding).
-Finite precision can make even addition sensitive to regrouping (R04).
+Host floating-point arithmetic can change a sum after regrouping (R04).
+The fix is deferred to arbitrary-precision evaluation. Symbolic addition
+retains its mathematical associativity.
 
 ## Write a directed rule
 
@@ -548,6 +550,14 @@ not prove equivalence for other payloads, concrete encodings, aggregate
 members, arbitrary group sizes or user-supplied rules.
 Zero divisors and nonvalid inputs require separate tests.
 
+### Validity expansion
+
+For neutral a and unstable b, `isValid(a + b)` produces X while
+`isValid(a) & isValid(b)` produces N. Masking X is allowed only if the
+rewrite preserves synchronization. In particular, negating N gives V
+and could enable a consumer. The R12 audit must check both polarities
+through arrival and reset before accepting a difference.
+
 ### Wire distribution and shared inputs
 
 Consider `a & (b | c)` and `(a & b) | (a & c)` with b = V and c = X.
@@ -562,8 +572,10 @@ Both occurrences of a refer to [one net end](decisions.md#net-ends-and-guards).
 With a = U, the distributed graph computes U and X on its two branches.
 The final OR has lost the fact that the same a enables both. Resolving a
 once per ID gives only N or V, summarized by U. The discrepancy alone
-cannot establish a physical glitch. Keep the distribution rule and its
-regression test while investigating correlated evaluation (BUGS R11).
+cannot establish a physical glitch. Single-state evaluation lacks the
+global assignment and may lose this correlation. For distribution and
+absorption, compare guard status and observations in two-state evaluation
+with each possible global assignment to a. Keep distinct IDs independent.
 
 With local (U, V, X) and global (V, V, X), the difference also affects
 [guard checking](concepts.md#how-the-simulators-check-a-guard). Arithmetic

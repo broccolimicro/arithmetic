@@ -90,7 +90,9 @@ See [architecture](architecture.md) and [integration](integration.md).
 - A net has an electrically connected end in each participating region.
 - Each end of a net has a distinct variable ID.
 - All uses of the same variable ID observe the same transition at the same time.
-- An unknown value at one net end must resolve consistently across all uses of its ID.
+- During simulation, U at a net end arises from an assignment in another region.
+- **Pending** Two-state guard evaluation resolves all uses of an unknown ID consistently against global state.
+- Single-state evaluation need not track correlations between repeated unknown inputs.
 - Delay between regions is arbitrary.
 - Global state records the assigned value of a net.
 - Each net end records its region's knowledge of that value.
@@ -600,7 +602,10 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 - Keep a validity dependency when simplification removes a required payload dependency.
 - Only analysis of the wider program can justify a synchronization change.
 - A rewrite may remove glitches and must never introduce one.
+- Validity expansion may mask X only if it preserves synchronization in both phases.
 - A rewrite must preserve observable rounding, conversion and overload selection.
+- Host floating-point rounding does not restrict symbolic associativity.
+- **Pending** Solve real regrouping errors with arbitrary precision.
 - Default minimization must preserve unconstrained runtime signatures.
 - Optional checked replacement verifies every affected downstream operation.
 - A changed concrete numeric scalar must fit its old encoding within the same family.

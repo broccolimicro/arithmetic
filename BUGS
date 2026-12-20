@@ -9,32 +9,6 @@ The batches give the review order before Bok integration. Some entries
 are investigations. A failing comparison identifies a difference, but
 does not by itself establish which behavior should change.
 
-Batch 1. Guard observations
----------------------------
-
-G01  arithmetic/expression.cpp, passesGuard on a bare variable
-     For guard [a], local U and global V, passesGuard returns 1 but
-     leaves an initially U guard action at U. A variable root has no
-     operation to visit in the propagation walk. Boolean passes_guard
-     records V for the same observation.
-
-G02  passesGuard can contradict the global value on a passing guard
-     With local a = U and global a = V, [a | ~a] passes and records N.
-     Intersecting that action with global V produces X. The OR records V
-     from a, then the downward walk visits ~a with local result U and
-     writes N over the observation. The equivalent [~(a ^ a)] passes
-     and records U. Boolean passes_guard on the explicit two-cube cover
-     passes and records V. These are direct helper checks before any
-     simulator preprocessing.
-
-G03  Nonpassing branches resolve unobserved inputs
-     With local (V,U,V) and global (V,N,V), both R11 forms pass.
-     The factored guard leaves b unknown. The distributed guard records
-     b = N even though c alone suffices for the OR. Similarly, with
-     local (V,U) and global (V,N), [a | (a & b)] records b = N while
-     [isValid(a)] leaves b unknown. In both examples the branch using b
-     fails, so b should remain U. See proposals/guards.md.
-
 Batch 2. Synchronization during arithmetic simplification
 ---------------------------------------------------------
 

@@ -621,58 +621,36 @@ Signature Operation::getSignature(const vector<Signature> &variables, const vect
 	return inferSignature(std::move(args), types);
 }
 
-// only used in arithemtic::Expression::passesGuard at the moment for CHP sim
-void Operation::propagate(State &result, const State &global, vector<ValRef> &expressions, const vector<ValRef> gexpressions, Value v) const {
-	if (v.isValid() or v.isUnknown()) {
-		if (func == Operation::WIRE_NOT) {
-			if (operands[0].isVar() or operands[0].isExpr()) {
-				Value v = operands[0].get(result, expressions).val;
-				operands[0].set(result, expressions, Value::gnd(v.type));
-			}
-		} else if (func == Operation::WIRE_OR) {
-			for (size_t i = 0; i < operands.size(); i++) {
-				if (operands[i].isVar() or operands[i].isExpr()) {
-					Value v0 = operands[i].get(global, gexpressions).val;
-					if (v0.isValid()) {
-						operands[i].set(result, expressions, v0);
-					}
-				}
-			}
-		} else {
-			for (size_t i = 0; i < operands.size(); i++) {
-				if (operands[i].isVar() or operands[i].isExpr()) {
-					operands[i].set(result, expressions, operands[i].get(global, gexpressions).val);
-				}
+// A passing guard observes every contributing input at its assigned value.
+void Operation::propagate(State &result, vector<bool> &participating, const State &encoding, const State &global,
+		const vector<ValRef> &expressions, const vector<ValRef> &gexpressions) const {
+	const Value &output = gexpressions[exprIndex].val;
+	for (size_t i = 0; i < operands.size(); i++) {
+		const Operand &arg = operands[i];
+		if (not arg.isVar() and not arg.isExpr()) {
+			continue;
+		}
+		if (func == TERNARY and i != 0) {
+			Value condition = operands[0].get(global, gexpressions).val;
+			if (not condition.isValid() or i != (condition.isTrue() ? 1u : 2u)) {
+				continue;
 			}
 		}
-	} else if (v.isNeutral()) {
-		if (func == Operation::WIRE_NOT) {
-			if (operands[0].isVar() or operands[0].isExpr()) {
-				operands[0].set(result, expressions, operands[0].get(global, gexpressions).val);
-			}
-		} else if (func == Operation::WIRE_OR or operands.size() == 1u) {
-			for (size_t i = 0; i < operands.size(); i++) {
-				if (operands[i].isVar() or operands[i].isExpr()) {
-					Value v = operands[0].get(result, expressions).val;
-					operands[i].set(result, expressions, Value::gnd(v.type));
-				}
-			}
-		} else {
-			for (size_t i = 0; i < operands.size(); i++) {
-				if (operands[i].isVar() or operands[i].isExpr()) {
-					Value v0 = operands[0].get(global, gexpressions).val;
-					if (v0.isNeutral()) {
-						operands[i].set(result, expressions, v0);
-					}
-				}
-			}
+
+		Value assigned = arg.get(global, gexpressions).val;
+		Value local = arg.get(encoding, expressions).val;
+		if (local.isUnstable() or (not local.isUnknown() and not sameData(local, assigned))) {
+			continue;
 		}
-	} else {
-		for (size_t i = 0; i < operands.size(); i++) {
-			if (operands[i].isVar() or operands[i].isExpr()) {
-				Value v = operands[0].get(result, expressions).val;
-				operands[i].set(result, expressions, Value::U(v.type));
-			}
+		// At a controlling output only inputs in that phase contributed.
+		if ((func == WIRE_OR and output.isValid() and not assigned.isValid())
+			or (func == WIRE_AND and output.isNeutral() and not assigned.isNeutral())) {
+			continue;
+		}
+		if (arg.isExpr()) {
+			participating[arg.index] = true;
+		} else {
+			result.set(arg.index, assigned);
 		}
 	}
 }

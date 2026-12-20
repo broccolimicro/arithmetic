@@ -658,38 +658,26 @@ int passesGuard(const State &encoding, const State &global, const Expression &gu
 
 	ValRef gtop = guard.top.get(global, gexpressions);
 	ValRef top = guard.top.get(encoding, expressions);
-	if (top.val.isUnknown() or top.val.isValid()) {
-		if (gtop.val.isNeutral() or gtop.val.isUnknown()) {
-			top.val = Value::X();
-		} else if (gtop.val.isValid()) {
-			top = gtop;
-		}
-	}
-
-	// If the final value in the Expression stack is valid, then we've passed the
-	// guard, and we can back propagate information back to individual variables.
-	// If it is neutral, then we have not yet passed the guard and therefore
-	// cannot propagate information back.
-
-	// If the guard passes, then we have waited for every transition on the
-	// variable. Therefore, we know not only that the input signals are valid or
-	// neutral, but we also know their value. This valid is copied over from the
-	// global state.
-
-	// This validity/neutrality information propagates differently through
-	// different operations.
-	if (total != nullptr and top.val.isValid()) {
-		for (ConstDownIterator i(guard.sub, {guard.top}); not i.done(); ++i) {
-			i->propagate(*total, global, expressions, gexpressions, expressions[i->exprIndex].val);
-		}
-	}
-
 	if (top.val.isNeutral()) {
 		return -1;
-	} else if (top.val.isUnstable()) {
+	}
+	if (top.val.isUnstable() or not gtop.val.isValid()
+		or (top.val.isValid() and not sameData(top.val, gtop.val))) {
 		return 0;
 	}
-	
+
+	if (total != nullptr and guard.top.isVar()) {
+		total->set(guard.top.index, gtop.val);
+	} else if (total != nullptr and guard.top.isExpr()) {
+		// A shared operation participates if any passing path reaches it.
+		vector<bool> participating(expressions.size(), false);
+		participating[guard.top.index] = true;
+		for (ConstDownIterator i(guard.sub, {guard.top}); not i.done(); ++i) {
+			if (participating[i->exprIndex]) {
+				i->propagate(*total, participating, encoding, global, expressions, gexpressions);
+			}
+		}
+	}
 	return 1;
 }
 

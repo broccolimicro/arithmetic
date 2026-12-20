@@ -719,6 +719,14 @@ Flow and other expression importers
 Simulation and guard lowering
 -----------------------------
 
+passesGuard keeps its calling convention. Start the guard action at U.
+A passing bare variable now records its global value. A passing compound
+guard records all contributing alternatives and leaves unobserved ends
+alone. For local (V,U) and global (V,N), [a | (a & b)] records (V,U).
+A globally unstable bare wire can no longer pass on a local U or V.
+Operation::propagate now takes a participation mask and both evaluation
+contexts. Call passesGuard for the complete walk.
+
 [ ] Advance aggregate completion in the simulator and supply it to arithmetic.
     Test both phases with mixed members. See proposals/synchronization.md.
     The sync operator reads completion without advancing it.

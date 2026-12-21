@@ -220,6 +220,8 @@ TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnc
 	Expression width = Expression::intOf(8);
 	for (Expression expr : {memberCall("send", {}, {width}), call("foo", {variable}, {variable}),
 			call("foo", {variable}, {Expression(Value::termOf("foo", 17))}),
+			call("foo", {Expression(Value::overload(17))}, {width}),
+			call("foo", {variable}, {Expression(Value::overload(17))}),
 			call("foo", {Expression(Value::typeOf("bool", 1))}, {width})}) {
 		EXPECT_TRUE(checkTypes(expr, {flag}, *this).empty());
 		EXPECT_FALSE(is_clean());
@@ -1179,6 +1181,7 @@ TEST_F(TermRegistry, RejectsUnresolvedCallsBeforeDispatch) {
 	RecordingCaller caller;
 	for (Expression expr : {call("ready", {}), call("foo", {}, {Expression::intOf(8)}),
 			memberCall(Expression::intOf(3), "twice", {}),
+			Expression(Operation::CALL, vector<Operand>{Value::overload(10)}),
 			Expression(Operation::CALL, vector<Operand>{Value::termOf("ready")})}) {
 		EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, caller).isUndef());
 		EXPECT_FALSE(is_clean());

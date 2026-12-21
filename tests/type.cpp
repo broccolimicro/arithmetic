@@ -82,6 +82,10 @@ TEST_F(BooleanTyping, CastDistinguishesInvalidOperandsFromMissingTypeInformation
 	Signature flag(Signature::BOOL, boolId);
 	Signature term(Signature::TERM, boolId);
 	Signature unknown(Signature::UNKNOWN);
+	Signature candidates(Signature::OVERLOAD, boolId);
+	expectFailure(cast(candidates, flag, *this), true);
+	expectFailure(cast(Signature(Signature::WIRE), candidates, *this), true);
+	expectFailure(isValid(candidates, *this), true);
 	expectFailure(cast(term, term, *this), true);
 	expectFailure(cast(term, flag, *this), true);
 	expectFailure(cast(Signature(Signature::WIRE), term, *this), true);

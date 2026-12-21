@@ -12,13 +12,8 @@ Module declarations and calls
 
 See proposals/unified-lookup.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
-Start TASK015 independently of Bok T20. Settle TASK016.1 with Bok T14.3b
+Settle TASK016.1 with Bok T14.3b
 before changing TypeSet. Keep TASK011 separate from callable lookup.
-
-[ ] TASK015  Represent an overload set as a compile-time identifier
-    2. Choose the identifier payload and test formatting, comparison, graph
-       remapping and duplicate elimination. A singleton set still needs
-       specialization. Reject unresolved sets as data or runtime targets.
 
 [ ] TASK016  Unify named lookup without changing positional data layout
     1. Agree with Bok T14.3b on the lookup result and diagnostics. Cover
@@ -39,7 +34,7 @@ before changing TypeSet. Keep TASK011 separate from callable lookup.
        named STRUCT and INVOKE without losing specialization IDs or bounds.
 
 [ ] TASK013  Resolve free, qualified and instance calls through CALL
-    1. After TASK015 and TASK016, add specializeTerm to TypeSet and a CALL
+    1. After TASK016, add specializeTerm to TypeSet and a CALL
        builder accepting a target expression. Keep numParams and optional
        parameters last. Verify operand order before and after checking.
     2. Resolve bare names and module or static selections by overload ID.

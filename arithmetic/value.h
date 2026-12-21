@@ -144,6 +144,7 @@ struct Value {
 	static Value labelOf(std::string tag, int index=-1);
 	static Value typeOf(std::string name, Signature signature);
 	static Value typeOf(std::string name, int id=-1, vector<int> bounds={});
+	static Value overload(int id);
 	static Value termOf(std::string name, int id=-1, vector<int> bounds={});
 
 	bool isSubsetOf(Value v) const;

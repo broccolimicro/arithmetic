@@ -357,6 +357,10 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 		if (input.empty()) {
 			return failed;
 		}
+		if (not input.isType()) {
+			error("", "expected a data argument", __FILE__, __LINE__);
+			return failed;
+		}
 		if (member and i == first) {
 			receiver = input;
 		} else {
@@ -365,7 +369,7 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 	}
 	Value castType;
 	if (func == CAST) {
-		if (args.size() != 1 or args.front().kind == Signature::TERM) {
+		if (args.size() != 1) {
 			error("", "cast requires one data source", __FILE__, __LINE__);
 			return failed;
 		}

@@ -87,7 +87,9 @@ Registry and signature identity
   outermost-first bounds. Equality includes all three. Comparing an empty
   signature or an unresolved type or term value is an internal failure.
 * Handle Signature::OVERLOAD in exhaustive kind switches. Its ID identifies
-  a candidate set and cannot be used to execute a term.
+  a candidate set and cannot be used to execute a term. Value::overload(id)
+  shares the Value::TERM tag with concrete terms. Check the signature kind
+  before dispatch or use Operation::termId().
 * Handle Signature::TYPE_TEMPLATE in exhaustive kind switches. Its ID
   identifies a declaration. Continue returning concrete specializations
   from resolveType.

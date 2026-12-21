@@ -253,6 +253,9 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - `Signature::OVERLOAD` identifies a callable name even when it has only one candidate.
 - An overload set requires a nonnegative registry ID.
 - An overload set is outside the data type classifications.
+- An overload identifier uses `Value::TERM` with a `Signature::OVERLOAD` signature.
+- An overload set cannot serve as a concrete template argument.
+- Only a selected term can execute, even for a singleton overload set.
 - Distinct overloads have distinct term IDs.
 - Comparing an empty signature is an internal failure.
 - Comparing unresolved types, terms or named structures is an internal failure.
@@ -335,7 +338,6 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** An absent lookup receiver delegates current-module and global lookup to the host.
 - **Pending** An explicitly qualified lookup never falls back to another owner.
 - **Pending** Only a data field has a positional index in a named lookup result.
-- **Pending** An overload set is compile-time lookup information, never runtime data.
 - **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
 - **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.

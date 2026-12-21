@@ -17,8 +17,8 @@ static bool hasValidity(const Signature &receiver) {
 	if (receiver.empty()) {
 		internal("", "cannot infer validity for an unresolved signature", __FILE__, __LINE__);
 		return false;
-	} else if (receiver.kind == Signature::TERM) {
-		error("", "validity is undefined for a term", __FILE__, __LINE__);
+	} else if (not receiver.isType()) {
+		error("", "validity requires data", __FILE__, __LINE__);
 		return false;
 	}
 	return true;
@@ -177,8 +177,8 @@ Signature cast(Signature target, Signature source, TypeSet) {
 		internal("", "cast requires resolved signatures", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (target.kind == Signature::TERM or source.kind == Signature::TERM) {
-		error("", "cannot cast to or from a term", __FILE__, __LINE__);
+	if (not target.isType() or not source.isType()) {
+		error("", "casts require data types", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	if (target == source) {

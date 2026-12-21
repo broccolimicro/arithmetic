@@ -360,6 +360,14 @@ Value Value::typeOf(std::string name, Signature signature) {
 	return v;
 }
 
+Value Value::overload(int id) {
+	Value v;
+	v.state = StateType::UNKNOWN;
+	v.type = ValType::TERM;
+	v.signature = Signature(Signature::OVERLOAD, id);
+	return v;
+}
+
 Value Value::termOf(std::string name, int id, vector<int> bounds) {
 	Value v;
 	v.state = StateType::UNKNOWN;
@@ -635,6 +643,8 @@ std::string Value::to_string(bool debug) const {
 			return "l:" + sval;
 		}
 		return sval;
+	} else if (type == Value::TERM and signature.kind == Signature::OVERLOAD) {
+		return "overload:" + ::to_string(signature.id);
 	} else if (type == Value::TYPE or type == Value::TERM) {
 		string result = (debug or sval.empty()) ? (type == Value::TYPE ? "t:" : "f:") + ::to_string(signature.id) : sval;
 		for (int bound : signature.bounds) {
@@ -681,7 +691,7 @@ bool Value::isConcreteParameter() const {
 		return signature.isConcrete();
 	}
 	if (type == TERM) {
-		return not signature.empty();
+		return signature.kind == Signature::TERM and not signature.empty();
 	}
 	if (not isValid() or isUndef() or isUnresolvedIdentity()) {
 		return false;

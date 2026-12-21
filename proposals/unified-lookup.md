@@ -57,8 +57,8 @@ Use `CALL(target, params..., args...)` with the existing `numParams`
 boundary. The target can be a bare name or an expression. Keep template
 values together with the call until argument signatures are available.
 A candidate set with one ordinary function takes the same path as an
-overloaded template. A possible representation is `Value::TERM` carrying
-`Signature::OVERLOAD` for a standalone compile-time target.
+overloaded template. Use [`Value::overload(id)`](../docs/values.md) for a
+standalone compile-time target.
 
 | Source | Before checking | After checking |
 | --- | --- | --- |

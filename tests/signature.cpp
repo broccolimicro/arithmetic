@@ -54,6 +54,45 @@ TEST(Identity, ComparesResolvedKindAndIndex) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(Identity, OverloadSetsRemainDistinctFromSelectedTerms) {
+	Value candidates = Value::overload(0);
+	Value copy = candidates;
+	EXPECT_EQ(candidates.type, Value::TERM);
+	EXPECT_TRUE(candidates.signature == Signature(Signature::OVERLOAD, 0));
+	EXPECT_EQ(candidates.to_string(), "overload:0");
+	EXPECT_EQ(candidates.to_string(true), "overload:0");
+	EXPECT_TRUE(areSame(candidates, copy));
+	EXPECT_EQ(order(candidates, copy), 0);
+	EXPECT_FALSE(candidates.isConcreteParameter());
+	EXPECT_TRUE(Value::overload(-1).isUnresolvedIdentity());
+	for (Value other : {Value::overload(1), Value::termOf("f", 0)}) {
+		EXPECT_FALSE(areSame(candidates, other));
+		EXPECT_NE(order(candidates, other), 0);
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST(Identity, TidyRemapsCallsByOverloadSetIdentity) {
+	SimpleOperationSet ops;
+	vector<Operand> roots;
+	vector<Value> targets = {Value::overload(0), Value::overload(1), Value::overload(0), Value::termOf("f", 0)};
+	for (const Value &target : targets) {
+		roots.push_back(ops.pushExpr(Operation(Operation::CALL, {target, Operand::varOf(0)})));
+	}
+	auto mapping = tidy(ops, roots);
+	ASSERT_EQ(ops.size(), 3u);
+	EXPECT_TRUE(mapping.map(roots[0]) == mapping.map(roots[2]));
+	for (size_t i = 0; i < roots.size(); ++i) {
+		Operand root = mapping.map(roots[i]);
+		ASSERT_TRUE(root.isExpr());
+		const Operation *op = ops.getExpr(root.index);
+		ASSERT_NE(op, nullptr);
+		EXPECT_EQ(op->termId(), i == 3 ? 0 : -1);
+		EXPECT_TRUE(areSame(op->operands.front().cnst, targets[i]));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
 TEST(Identity, IncludesBoundsAndIgnoresLabelPositions) {
 	Value row = Value::typeOf("word", 4, {8});
 	Value matrix = Value::typeOf("word", 4, {8, 2});

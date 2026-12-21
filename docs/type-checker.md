@@ -357,7 +357,7 @@ arguments remains deferred (see [TODO](../TODO) under Deferred work).
 
 The graph checker handles `INVOKE` directly because the registry needs
 the parameter values. A selected template uses `specializeType` with its
-declaration ID. Named targets use `resolveType`. The checker returns the resolved kind and ID
+declaration ID. Unqualified targets use [contextual lookup](types.md#resolve-an-unqualified-type). The checker returns the resolved kind and ID
 and replaces the operation with its resolved value. A missing registry,
 unresolved argument or failed lookup reports an internal failure and
 replaces the invocation with `UNDEF`. Failed dependencies suppress outer

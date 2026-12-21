@@ -20,7 +20,7 @@ fields. A `Value::TYPE` and a `Value::TERM` can have the same spelling
 and even the same numeric ID. The signature kind distinguishes their
 identities. Ordered array dimensions live in `signature.bounds`.
 
-`resolveType` supplies the built-in kind, registry ID and numeric fields
+The registry supplies the built-in kind, registry ID and numeric fields
 (`width`, `offset`, `radix`, `isSigned`) together. A width of zero means
 encoding details are unavailable. Binding and checked cast targets
 retain the signature. Equality and ordering include kind, ID, bounds

@@ -237,8 +237,111 @@ Expression fixedInvocation() {
 	return invoke(Expression(Value::typeOf("fixed")), {Expression::intOf(8)});
 }
 
+struct ContextLookup : ArithmeticType {
+	mutable vector<pair<int, string>> names;
+	vector<int> selected;
+
+	Signature specializeType(int id, vector<Value> params) {
+		selected.push_back(id);
+		return Signature(Signature::TYPE, 100 * id + (params.empty() ? 8 : params.front().ival));
+	}
+
+	Member resolveMember(int owner, string name) const {
+		names.emplace_back(owner, name);
+		if (owner == -1) {
+			if (name == "bool") return {Signature(Signature::TYPE, 10)};
+			if (name == "wire") return {Signature(Signature::TYPE, 11)};
+			if (name == "Vector") return {Signature(Signature::TYPE_TEMPLATE, 0)};
+			if (name == "Point") return {Signature(Signature::TYPE, 12)};
+		}
+		if (owner == 20 and name == "Vector") return {Signature(Signature::TYPE_TEMPLATE, 1)};
+		if (owner == 20 and name == "Point") return {Signature(Signature::TYPE, 21)};
+		if (owner == -2 and name == "bool") return {Signature(Signature::BOOL, 31)};
+		if (owner == -2 and name == "wire") return {Signature(Signature::WIRE, 32)};
+		error("", "missing name " + name, __FILE__, __LINE__);
+		return {};
+	}
+
+	Signature resolveType(string, vector<Value>) {
+		ADD_FAILURE() << "unexpected legacy name lookup";
+		return Signature(Signature::UNKNOWN);
+	}
+};
+
+TEST_F(ContextLookup, DefersDefaultsUntilUseAndPreservesQualifiedIdentity) {
+	Expression scope(Value::typeOf("geometry", 20));
+	Expression target = member(scope, "Vector");
+	ASSERT_TRUE(checkTypes(target, {}, *this) == Signature(Signature::TYPE_TEMPLATE, 1));
+	EXPECT_TRUE(selected.empty());
+	Expression bare = construct(target, {});
+	Expression explicitWidth = invoke(target, {Expression::intOf(16)});
+	ASSERT_TRUE(checkTypes(bare, {}, *this) == Signature(Signature::TYPE, 108));
+	ASSERT_TRUE(checkTypes(explicitWidth, {}, *this) == Signature(Signature::TYPE, 116));
+	EXPECT_EQ(selected, vector<int>({1, 1}));
+	ASSERT_EQ(names.size(), 1u);
+	EXPECT_EQ(names.front().first, 20);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, ResolvesUnqualifiedUsesAndPreservesBounds) {
+	Expression bare = construct("Vector", {});
+	ASSERT_TRUE(checkTypes(bare, {}, *this) == Signature(Signature::TYPE, 8));
+	Expression target(Value::typeOf("Vector", -1, {3}));
+	Expression expr = invoke(target, {Expression::intOf(16)});
+	Signature expected(Signature::TYPE, 16, {3});
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == expected);
+	EXPECT_TRUE(SignatureTemplate("Vector", {Expression::intOf(16)}, {Expression::intOf(3)}).evaluate({}, *this) == expected);
+	EXPECT_EQ(selected, vector<int>({0, 0, 0}));
+	ASSERT_EQ(names.size(), 3u);
+	for (const auto &lookup : names) EXPECT_EQ(lookup.first, -1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, NeverRetriesQualifiedConcreteTypesByName) {
+	Expression scope(Value::typeOf("geometry", 20));
+	Expression target = member(scope, "Point");
+	Expression applied = invoke(target, {Expression::intOf(8)});
+	EXPECT_TRUE(checkTypes(applied, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	ASSERT_EQ(names.size(), 1u);
+	EXPECT_EQ(names.front().first, 20);
+	EXPECT_TRUE(selected.empty());
+}
+
+TEST_F(ContextLookup, ReportsMissingNamesOnce) {
+	for (Expression expr : {construct("Missing", {}), invoke(Expression(Value::typeOf("Missing")), {})}) {
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(selected.empty());
+}
+
+TEST_F(ContextLookup, IntrinsicsBypassLocalShadowing) {
+	EXPECT_TRUE(boolSignature().evaluate({}, *this) == Signature(Signature::TYPE, 10));
+	EXPECT_TRUE(wireSignature().evaluate({}, *this) == Signature(Signature::TYPE, 11));
+	Signature point(Signature::TYPE, 12);
+	EXPECT_TRUE(arithmetic::equal(point, point, *this) == Signature(Signature::BOOL, 31));
+	EXPECT_TRUE(isValid(point, *this) == Signature(Signature::WIRE, 32));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, BareAndExplicitEmptyUsesShareDefaults) {
+	Expression bare = construct("Vector", {});
+	Expression explicitUse = invoke(Expression(Value::typeOf("Vector")), {});
+	Signature expected(Signature::TYPE, 8);
+	EXPECT_TRUE(checkTypes(bare, {}, *this) == expected);
+	EXPECT_TRUE(checkTypes(explicitUse, {}, *this) == expected);
+	EXPECT_TRUE(SignatureTemplate("Vector").evaluate({}, *this) == expected);
+	EXPECT_EQ(selected, vector<int>({0, 0, 0}));
+	EXPECT_TRUE(is_clean());
+}
+
 struct HierarchicalRegistry : ArithmeticRegistry {
-	enum { DeviceTemplate, BufferTemplate };
+	enum { DeviceTemplate = 100, BufferTemplate };
 	const Signature widthType = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	TypeTemplate device{"Device"}, buffer{"Buffer"};
 	std::map<int, int> devices;
@@ -281,7 +384,16 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		return BooleanTyping::resolveType(name, args);
 	}
 
+	Member resolveMember(int owner, string name) const {
+		if (owner == -1 and name == "Device") return {Signature(Signature::TYPE_TEMPLATE, DeviceTemplate)};
+		if (owner == -1 and name == "Buffer") return {Signature(Signature::TYPE_TEMPLATE, BufferTemplate)};
+		return ArithmeticRegistry::resolveMember(owner, name);
+	}
+
 	Signature specializeType(int templateId, vector<Value> args) {
+		if (templateId >= 0 and (size_t)templateId < declarations.size()) {
+			return ArithmeticType::specializeType(templateId, std::move(args));
+		}
 		if ((templateId != DeviceTemplate and templateId != BufferTemplate)
 				or args.empty() or args.size() > (templateId == DeviceTemplate ? 1u : 2u)) {
 			return Signature(Signature::UNKNOWN);

@@ -22,7 +22,9 @@ struct Member {
 // Query successful IDs only. Inputs follow execution order, receiver first
 // for methods and source only for constructors. Outputs follow declaration order.
 // specializeType binds a selected declaration without repeating name lookup.
-// Both lookup paths return the same concrete signature or UNKNOWN on failure.
+// The host diagnoses failed specializations and returns UNKNOWN.
+// resolveMember(-1, name) searches the referring module, then global on absence.
+// resolveMember(-2, name) searches only the global module.
 // resolveNumeric selects the family by typeId and the specialization by
 // encoding (kind, width, offset, radix, signedness). Return UNKNOWN on failure.
 _INTERFACE_ARG(TypeSet,

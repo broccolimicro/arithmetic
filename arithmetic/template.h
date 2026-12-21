@@ -71,6 +71,8 @@ TypeTemplate fixedType();
 bool isConcreteParameter(const Value &value);
 // Reject unsupported term values, including those nested in aggregates.
 bool checkTemplateParameters(const std::vector<Value> &params);
+// Bind a type use without mutating a shared declaration or repeating qualified lookup.
+Signature resolveSignature(const Value &target, std::vector<Value> params, TypeSet types);
 Value invoke(Value v0, std::vector<Value> params, TypeSet types);
 
 }

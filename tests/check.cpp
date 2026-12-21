@@ -826,11 +826,15 @@ struct StructTyping : TernaryTyping {
 	}
 
 	Member resolveMember(int type, string name) const {
+		if (type == -1 and name == "Missing") {
+			error("", "missing structure", __FILE__, __LINE__);
+			return {};
+		}
 		if (type == 50 and (name == "left" or name == "right")) {
 			int index = name == "left" ? 0 : 1;
 			return {memberType(type, index), index};
 		}
-		return ArithmeticType::resolveMember(type, name);
+		return TernaryTyping::resolveMember(type, name);
 	}
 
 	int memberCount(int type) const { return type == 50 ? 2 : 0; }
@@ -981,7 +985,14 @@ struct ModuleSelection : ArithmeticType {
 
 	Signature specializeType(int id, vector<Value> params) {
 		selections.push_back(id);
-		if ((id != 42 and id != 43) or params.size() != 1) return Signature(Signature::UNKNOWN);
+		if (params.empty()) {
+			error("", "missing Buffer width", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
+		if ((id != 42 and id != 43) or params.size() != 1) {
+			internal("", "invalid Buffer specialization", __FILE__, __LINE__);
+			return Signature(Signature::UNKNOWN);
+		}
 		expectInteger(params[0], 8);
 		EXPECT_TRUE(params[0].signature.empty());
 		return Signature(Signature::TYPE, id + 100);

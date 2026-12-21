@@ -57,8 +57,10 @@ static Signature scalarWire(TypeSet types) {
 	if (types.empty()) {
 		internal("", "cannot resolve wire without a type registry", __FILE__, __LINE__);
 	} else {
-		Signature wire = types.resolveType("wire", {});
-		if (wire.isConcrete() and wire.kind == Signature::WIRE and wire.isScalar()) {
+		Member member = types.resolveMember(-2, "wire");
+		Signature wire = member.type;
+		if (wire.empty()) return wire;
+		if (member.index < 0 and wire.isConcrete() and wire.kind == Signature::WIRE and wire.isScalar()) {
 			return wire;
 		}
 		internal("", "cannot resolve the built-in wire type", __FILE__, __LINE__);
@@ -124,8 +126,10 @@ static Signature scalarBool(TypeSet types) {
 		internal("", "cannot infer Boolean result without a type registry", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result = types.resolveType("bool", {});
-	if (not result.isConcrete() or result.kind != Signature::BOOL or not result.isScalar()) {
+	Member member = types.resolveMember(-2, "bool");
+	Signature result = member.type;
+	if (result.empty()) return result;
+	if (member.index >= 0 or not result.isConcrete() or result.kind != Signature::BOOL or not result.isScalar()) {
 		internal("", "cannot resolve the built-in bool type", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}

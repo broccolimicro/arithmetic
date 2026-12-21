@@ -96,12 +96,17 @@ Registry and signature identity
 * Store template identifiers as Value::TYPE with a TYPE_TEMPLATE signature.
   Use checkTypes to fold constant member selections. Calling tidy alone
   leaves the selection intact. INVOKE uses specializeType for a selected
-  template and never retries by name. Unqualified names use resolveType.
-* Add Signature specializeType(int templateId, std::vector<Value> params)
-  to every TypeSet provider. Look up the declaration directly by ID and
-  reuse the argument binding, defaults and specialization cache used by
-  resolveType. Return Signature(Signature::UNKNOWN) for unknown IDs,
-  invalid arguments or hosts without template declarations.
+  template and never retries by name. Named STRUCT, INVOKE and
+  SignatureTemplate now request resolveMember(-1, name). Search the
+  referring module first and try global only for an absent name.
+* Reserve receiver -2 for global-only lookup. Intrinsic bool and wire
+  use resolveMember(-2, name). Nonnegative receivers are owner type IDs.
+* Implement Signature specializeType(int templateId, std::vector<Value>
+  params). Bare Vector and explicit Vector<> both pass an empty list.
+  During registration, reject a concrete type competing with an independent
+  template that can be invoked with no arguments, even if never used.
+  Report lookup or specialization errors once in the host and return
+  an empty result. Keep resolveType for named casts during migration.
 * Include arithmetic/template.h for template declarations. The host
   assigns a distinct ID to each specialization. TypeSet in arithmetic/type.h
   replaces the old memberIndex(typeName, name) interface. See docs/types.md

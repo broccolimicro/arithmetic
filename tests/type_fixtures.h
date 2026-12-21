@@ -31,9 +31,10 @@ struct ArithmeticType : testing::Test {
 		vector<Value> params;
 	};
 
-	vector<Lookup> lookups;
+	mutable vector<Lookup> lookups;
+	mutable vector<string> declarations;
 
-	Signature resolveType(string name, vector<Value> params) {
+	virtual Signature resolveType(string name, vector<Value> params) {
 		if (name.empty()) {
 			return Signature(Signature::UNKNOWN);
 		}
@@ -47,7 +48,9 @@ struct ArithmeticType : testing::Test {
 		return Signature(name == "bool" ? Signature::BOOL : name == "wire" ? Signature::WIRE : Signature::TYPE, id);
 	}
 
-	Signature specializeType(int, vector<Value>) { return Signature(Signature::UNKNOWN); }
+	Signature specializeType(int id, vector<Value> params) {
+		return resolveType(declarations.at(id), std::move(params));
+	}
 	Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
 
 	int resolveTerm(Signature, string, vector<Value>, vector<Signature>) {
@@ -56,6 +59,16 @@ struct ArithmeticType : testing::Test {
 	}
 	int memberCount(int) const { return 0; }
 	Member resolveMember(int type, string name) const {
+		if (type == -1 and not name.empty()) {
+			auto pos = std::find(declarations.begin(), declarations.end(), name);
+			int id = pos - declarations.begin();
+			if (pos == declarations.end()) declarations.push_back(name);
+			return {Signature(Signature::TYPE_TEMPLATE, id)};
+		}
+		if (type == -2 and (name == "bool" or name == "wire")) {
+			lookups.push_back({name, {}});
+			return {Signature(name == "bool" ? Signature::BOOL : Signature::WIRE, lookups.size()-1)};
+		}
 		error("", "type " + std::to_string(type) + " has no member '" + name + "'", __FILE__, __LINE__);
 		return {};
 	}
@@ -192,6 +205,12 @@ struct TermRegistry : ArithmeticType {
 struct BooleanTyping : ArithmeticType {
 	int boolId = 42;
 	int wireId = 43;
+
+	Member resolveMember(int type, string name) const {
+		if (type == -2 and name == "bool") return {Signature(Signature::BOOL, boolId)};
+		if (type == -2 and name == "wire") return {Signature(Signature::WIRE, wireId)};
+		return ArithmeticType::resolveMember(type, name);
+	}
 
 	Signature resolveType(string name, vector<Value> params) {
 		if (name == "bool" and params.empty()) {

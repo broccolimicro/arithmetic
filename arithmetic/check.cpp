@@ -245,8 +245,11 @@ static Signature checkStruct(const Operation &original, Operation &curr, const v
 		target = Value::typeOf("", layout);
 		return layout;
 	}
-	if (target.type == Value::LABEL) {
-		target = Value::typeOf(target.sval, types.resolveType(target.sval, {}));
+	if (target.type == Value::LABEL or (target.type == Value::TYPE and
+			(target.signature.empty() or target.signature.kind == Signature::TYPE_TEMPLATE))) {
+		Signature resolved = resolveSignature(target, {}, types);
+		if (resolved.empty()) return failed;
+		target = Value::typeOf(target.sval, resolved);
 	}
 	const Signature &result = target.signature;
 	if (target.type != Value::TYPE or target.sval.empty() or result.kind != Signature::TYPE or not result.isConcrete() or not result.isScalar()) {

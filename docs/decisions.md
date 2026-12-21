@@ -341,20 +341,22 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Selection through a type folds a declaration to an identifier without reading data.
 - A selected declaration carries no writable reference or validity dependency.
 - Selecting a data field requires an instance.
-- **Pending** An absent lookup receiver delegates current-module and global lookup to the host.
-- **Pending** An explicitly qualified lookup never falls back to another owner.
-- **Pending** Only an absent unqualified name permits fallback to the global module.
-- **Pending** The host diagnoses missing, ambiguous or invalid names once and returns an empty signature.
+- Receiver `-1` delegates unqualified lookup to the host.
+- Receiver `-2` restricts lookup to the global module.
+- An explicitly qualified lookup never falls back to another owner.
+- Only an absent unqualified name permits fallback to the global module.
+- The host diagnoses missing, ambiguous or invalid names once and returns an empty signature.
 - Arithmetic propagates a failed named member lookup without a second diagnostic.
-- **Pending** Intrinsic requests for bool and wire explicitly select the global module.
+- Intrinsic requests for bool and wire explicitly select the global module.
 - **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
 - **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
 - **Pending** Checked calls carry a concrete term ID and runtime inputs only.
 - Selecting a type template preserves its declaration ID without specializing it.
-- **Pending** Implicitly specialize a bare template only when a use requires a concrete type.
-- **Pending** An explicit invocation supplies its arguments before defaults fill omitted parameters.
-- **Pending** A bare use matching both a defaulted template and an independent concrete type is ambiguous.
+- A bare structure target or signature declaration applies template defaults at use.
+- Bare and explicitly empty template uses request the same default specialization.
+- An explicit invocation supplies its arguments before defaults fill omitted parameters.
+- The host rejects an independent concrete type competing with a defaultable template at registration.
 - `TypeSet::specializeType` binds arguments to a declaration ID without repeating name lookup.
 - Equivalent bindings by name and by declaration ID share a specialization ID.
 - An invalid declaration ID or argument list returns an empty signature.

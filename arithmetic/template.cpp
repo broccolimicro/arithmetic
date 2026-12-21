@@ -55,18 +55,6 @@ bool checkTemplateParameters(const vector<Value> &params) {
 	return true;
 }
 
-static string typeName(const string &name, const vector<Value> &params) {
-	string invocation = name + "<";
-	for (size_t i = 0; i < params.size(); ++i) {
-		if (i != 0) {
-			invocation += ", ";
-		}
-		invocation += params[i].to_string(false);
-	}
-	invocation += ">";
-	return invocation;
-}
-
 // A temporary argument carries its literal kind. Registry keys use the
 // same implicit representation as literals in the original declaration.
 static void normalizeTypeParameters(vector<Value> &params) {
@@ -77,15 +65,40 @@ static void normalizeTypeParameters(vector<Value> &params) {
 	}
 }
 
-static Signature resolveSignature(const string &name, vector<Value> &params, TypeSet types) {
-	if (not checkTemplateParameters(params)) {
-		return Signature(Signature::UNKNOWN);
+Signature resolveSignature(const Value &target, vector<Value> params, TypeSet types) {
+	Signature failed(Signature::UNKNOWN);
+	if (types.empty()) {
+		internal("", "missing type registry", __FILE__, __LINE__);
+		return failed;
 	}
-	normalizeTypeParameters(params);
-	Signature result = types.resolveType(name, params);
+	if (not checkTemplateParameters(params)) return failed;
+
+	Signature result = target.signature;
+	if (result.empty()) {
+		Member member = types.resolveMember(-1, target.sval);
+		if (member.type.empty()) return failed;
+		if (member.index >= 0) {
+			error("", "expected a type, found field '" + target.sval + "'", __FILE__, __LINE__);
+			return failed;
+		}
+		result = member.type;
+	}
+	if (result.kind == Signature::TYPE_TEMPLATE) {
+		normalizeTypeParameters(params);
+		Signature specialized = types.specializeType(result.id, std::move(params));
+		if (specialized.empty()) return failed;
+		specialized.bounds.insert(specialized.bounds.begin(), result.bounds.begin(), result.bounds.end());
+		result = std::move(specialized);
+	} else if (not params.empty()) {
+		error("", "'" + target.sval + "' is not a type template", __FILE__, __LINE__);
+		return failed;
+	}
 	if (not result.isConcrete()) {
-		error("", "unable to resolve type '" + typeName(name, params) + "'", __FILE__, __LINE__);
-		return Signature(Signature::UNKNOWN);
+		error("", "expected a concrete type for '" + target.sval + "'", __FILE__, __LINE__);
+		return failed;
+	}
+	if (target.signature.empty()) {
+		result.bounds.insert(result.bounds.begin(), target.signature.bounds.begin(), target.signature.bounds.end());
 	}
 	return result;
 }
@@ -112,7 +125,7 @@ Signature SignatureTemplate::evaluate(const State &parameters, TypeSet types, Ca
 		}
 	}
 
-	Signature result = resolveSignature(name, params, types);
+	Signature result = resolveSignature(Value::typeOf(name), std::move(params), types);
 	if (result.empty()) {
 		return result;
 	}
@@ -270,21 +283,14 @@ TypeTemplate fixedType() {
 
 Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
 	if (not types.empty() and (v0.type == Value::TYPE or v0.type == Value::STRUCT)) {
-		if (not checkTemplateParameters(params)) {
+		if (v0.signature.empty() and v0.sval.empty()) {
+			internal("", "type invocation has no name or declaration", __FILE__, __LINE__);
 			return Value::undef();
 		}
-		normalizeTypeParameters(params);
-		Signature resolved = v0.type == Value::TYPE and v0.signature.kind == Signature::TYPE_TEMPLATE
-			? types.specializeType(v0.signature.id, params)
-			: types.resolveType(v0.sval, params);
-		if (resolved.isConcrete()) {
-			resolved.bounds.insert(resolved.bounds.begin(), v0.signature.bounds.begin(), v0.signature.bounds.end());
-			v0.signature = resolved;
-			return v0;
-		}
-
-		internal("", "type not found " + typeName(v0.sval, params), __FILE__, __LINE__);
-		return Value::undef();
+		Signature resolved = resolveSignature(v0, std::move(params), types);
+		if (resolved.empty()) return Value::undef();
+		v0.signature = resolved;
+		return v0;
 	}
 	error("", "template operator not defined for '" + v0.typeName() + "'", __FILE__, __LINE__);
 	return Value::X();

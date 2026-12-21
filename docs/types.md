@@ -324,7 +324,14 @@ no built-in meaning to that number.
 using namespace arithmetic;
 
 struct Registry {
-    Signature specializeType(int, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
+    Signature specializeType(int id, std::vector<Value> args) {
+        if (id == 1) {
+            Signature result = resolveType("fixed", args);
+            if (result.isConcrete()) return result;
+        }
+        error("", "invalid specialization", __FILE__, __LINE__);
+        return Signature(Signature::UNKNOWN);
+    }
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string name, std::vector<Value> args) {
         if (name == "fixed" && args.size() == 3 &&
@@ -346,7 +353,8 @@ struct Registry {
     std::vector<Signature> termOutputs(int) const { return {}; }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
-    Member resolveMember(int, std::string name) const {
+    Member resolveMember(int receiver, std::string name) const {
+        if (receiver == -1 && name == "fixed") return {Signature(Signature::TYPE_TEMPLATE, 1)};
         error("", "unknown member '" + name + "'", __FILE__, __LINE__);
         return {};
     }
@@ -382,8 +390,9 @@ The [signature evaluator](../arithmetic/template.cpp) performs three steps.
 1. Evaluate the parameter expressions in order. The registry receives
    `fixed` and the values `[12, -2, 2]`. The last value comes from the
    default radix.
-2. Call `resolveType`. On failure, report a compiler error and return
-   an empty signature. Skip bounds and never try a term lookup.
+2. Look up `fixed` with `resolveMember(-1, "fixed")` and pass declaration
+   ID 1 and the arguments to `specializeType`. On failure, propagate the
+   empty signature and skip bounds.
 3. Evaluate each bound in declaration order and append it to the signature.
    Here the binding at UID 1 supplies the length 8.
 
@@ -402,15 +411,15 @@ directly.
 
 | Method | Host responsibility |
 | --- | --- |
-| `resolveType(name, params)` | Return a concrete scalar signature or an empty signature on failure. |
-| `specializeType(templateId, params)` | Bind the selected declaration directly, applying defaults. Return its concrete signature or an empty signature on failure. |
+| `resolveType(name, params)` | Resolve a named cast target until casts migrate to declaration lookup. |
+| `specializeType(templateId, params)` | Bind the selected declaration by ID, applying defaults. Diagnose failure once and return an empty signature. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
 | `memberCount(type) const` | Return the number of fields in a resolved structure, including zero for an empty structure. |
-| `resolveMember(type, name) const` | Return `Member{signature, index}` for a field. Diagnose failure once and return `{}`. |
+| `resolveMember(type, name) const` | Return `Member{signature, index}` for a field or `Member{signature}` for a declaration. Use `-1` for contextual lookup and `-2` for global lookup. Diagnose failure once and return `{}`. |
 | `memberType(type, member) const` | Return the field signature at a zero-based position in declaration order. |
 
 Return the same kind, ID and numeric fields for each specialization
@@ -607,6 +616,24 @@ error. Terms and invalid conditions also produce compiler errors.
 Unresolved operands or failure to resolve a required concrete `bool` cause an
 internal failure. All failures return an empty signature.
 
+### Resolve an unqualified type
+
+For a named structure, invocation or signature declaration, arithmetic
+calls `resolveMember(-1, name)`. The host searches the referring module
+and falls back to the global module only when the name is absent. An
+invalid local match ends the search. Intrinsic operations request
+`bool` and `wire` through `resolveMember(-2, name)`
+so a local declaration cannot change their result types.
+
+A concrete result already supplies its ID. A template result keeps its
+declaration ID until a use requires a concrete type. Bare `Vector` and
+explicit `Vector<>` both pass an empty argument list to `specializeType`.
+The host rejects an independent concrete `Vector` competing with a
+defaultable template during registration, even if neither is used.
+A cached specialization of that template is the same declaration.
+Registry failures
+propagate without a second diagnostic.
+
 ### Resolve a member of a known type
 
 Given a resolved receiver signature and a populated registry, use the
@@ -788,13 +815,13 @@ See [MIGRATION](../MIGRATION) for migration from exclusive endpoints.
 
 `invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)
 of `TYPE` or `STRUCT`. A `TYPE` carrying a `TYPE_TEMPLATE` signature calls
-`specializeType` with the declaration ID. Other targets use `resolveType`
-with the name. The function returns a copy
+`specializeType` with the declaration ID. Unresolved targets use
+[unqualified lookup](#resolve-an-unqualified-type). A concrete target
+keeps its identity and rejects additional arguments. The function returns a copy
 with its `signature` resolved and any bounds preserved. Both invocation
 and declaration lookup reject term parameters, including terms nested
 in aggregates, before calling the registry. A failed lookup
-reports an internal failure with the name and arguments and returns
-`Value::undef()`. An unsupported kind
+returns `Value::undef()` after the host diagnostic. An unsupported kind
 or empty interface produces a diagnostic and an unstable wire.
 
 ## Evaluate instances and type definitions
@@ -907,7 +934,7 @@ the registry as a request for `fixed`.
 
 For `fixed<increment(7)>`, supply a `CallerConstExpr` and a registry that
 marks the selected term eligible. The checker selects and executes the
-call once, then passes the resulting `8` to `resolveType`. The original
+call once, then passes the resulting `8` to `specializeType`. The original
 declaration retains its call expression. A runtime-only call or missing
 constant caller leaves the parameter nonconstant and produces a compiler
 error. Nested type arguments such as `chan<fixed<8>>` resolve inside out.

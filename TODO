@@ -12,17 +12,10 @@ Module declarations and calls
 
 See proposals/unified-lookup.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
-Coordinate TASK016 with Bok T14.3b. Keep TASK011 separate from callable lookup.
-
-[ ] TASK016  Unify named lookup without changing positional data layout
-    4. Route unqualified names through the host without a receiver. Verify
-       explicit qualification never retries by name. Test bare versus
-       explicit specialization, ambiguity at use, single diagnostics,
-       failed lookups and intrinsic type selection under shadowing. Migrate
-       named STRUCT and INVOKE without losing specialization IDs or bounds.
+Keep TASK011 separate from callable lookup.
 
 [ ] TASK013  Resolve free, qualified and instance calls through CALL
-    1. After TASK016, add specializeTerm to TypeSet and a CALL
+    1. Add specializeTerm to TypeSet and a CALL
        builder accepting a target expression. Keep numParams and optional
        parameters last. Verify operand order before and after checking.
     2. Resolve bare names and module or static selections by overload ID.
@@ -52,7 +45,7 @@ Coordinate TASK016 with Bok T14.3b. Keep TASK011 separate from callable lookup.
         constructor through the concrete target ID with only the source.
         Test aliases, defaults, identity, failed conversions, checked
         layouts, rechecking and execution by term ID.
-    5c. After TASK016, support qualified declaration targets independently
+    5c. Support qualified declaration targets independently
         of 5b. Evaluate copies with dependent defaults and bounds. Reuse
         the original template for different enclosing specializations.
     6. Compare graph and declaration IDs for same-named templates with
@@ -63,7 +56,7 @@ Coordinate TASK016 with Bok T14.3b. Keep TASK011 separate from callable lookup.
        Audit checking, folding, runtime evaluation, formatting, matching,
        rewriting and operation tables. Verify old and new call examples
        select the same bodies and preserve receiver order.
-    2. After TASK014 and TASK016, remove name-based resolveType and
+    2. After TASK014, remove name-based resolveType and
        resolveTerm once all paths use named lookup and specialization.
        Check declarations, casts, intrinsic types, test registries and
        documentation examples. Record API and graph changes in MIGRATION.

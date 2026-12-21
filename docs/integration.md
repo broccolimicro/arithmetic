@@ -46,7 +46,7 @@ A host often needs three independent numbering systems.
 | --- | --- | --- |
 | Variable UID | State slots, references, and variable operands | `renumberVars` on expressions and actions, `apply` on states and regions |
 | Operation index | One operation set | `appendExpr` returns an index mapping. `tidy` and `minimize` return operand mappings. |
-| Type or term ID | A registry and signature kind | Use `resolveType` for types. Use `resolveTerm` to select calls by receiver, template values and argument signatures. |
+| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `resolveTerm` to select calls by receiver, template values and argument signatures. |
 
 For example, moving a variable from UID 0 to UID 4 requires moving its
 state slot and updating expressions that read it. A graph import alone
@@ -162,7 +162,10 @@ struct Functions {
 
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
-    Signature specializeType(int, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
+    Signature specializeType(int, std::vector<Value>) {
+        error("", "unknown type template", __FILE__, __LINE__);
+        return Signature(Signature::UNKNOWN);
+    }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
     Member resolveMember(int, std::string name) const {

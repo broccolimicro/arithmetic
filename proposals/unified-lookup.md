@@ -15,7 +15,7 @@ into [call checking](../arithmetic/check.cpp), which currently distinguishes
 
 ## Proposed TypeSet boundary
 
-Extend named lookup to unqualified names and instance methods. Keep the
+Extend [contextual type lookup](../docs/types.md#resolve-an-unqualified-type) to calls and instance methods. Keep the
 existing specialization path for types and add one for terms.
 
 ```cpp
@@ -24,7 +24,7 @@ Signature specializeType(int templateId, vector<Value> params);
 int specializeTerm(int overloadId, bool hasReceiver, vector<Value> params, vector<Signature> args);
 ```
 
-A receiver of -1 requests unqualified lookup. Bok searches the referring
+Receiver `-2` selects the global module. Receiver `-1` requests unqualified lookup. Bok searches the referring
 module and tries global only for an absent name. An explicit type ID fixes
 the namespace. A failed match in that namespace ends the search. Bok
 distinguishes absence from invalid or ambiguous matches internally. On
@@ -46,18 +46,6 @@ Only a field has a nonnegative position. Keep `memberCount` and `memberType`
 for positional layouts. Declaration selection must never read a field,
 forward a writable reference or affect aggregate validity. Numeric family
 resolution and concrete term input, output and folding queries stay separate.
-
-## When to apply defaults
-
-Selecting `geometry.Vector` preserves its template ID even if the width
-defaults to 8. In `geometry.Vector<16>`, the explicit invocation supplies
-16. In a declaration requiring a concrete `geometry.Vector`, the host
-applies defaults at that use. Neither use changes the shared selection.
-
-The host must distinguish a bare use from an explicit invocation when
-checking for an independent concrete declaration with the same name.
-If both match a bare use, diagnose ambiguity there. A cached specialization
-of the template counts only once.
 
 ## Follow a call through the graph
 

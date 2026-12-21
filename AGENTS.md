@@ -6,6 +6,10 @@ checkout, also consult `../../AGENTS.md` for project conventions.
 
 After each change, suggest a very short Git commit message. The maintainer reviews and commits the changes.
 
+When you ask the maintainer a design question, wait for their answer
+before continuing implementation. A recommendation or preselected option
+does not count as an answer.
+
 Keep library headers and implementations paired by basename in
 `arithmetic/`. Include the matching header first in each implementation.
 The `tests/` directory is exempt and may use shared headers.

@@ -629,14 +629,26 @@ which layout supplies `c`. The evaluator uses the saved positions to
 declared field and the second expression to the second field. This is
 positional construction. It does not call a conversion constructor.
 
-During `checkTypes`, the host resolves `Point` with an empty parameter
-list. The checker requires a named scalar structure and exactly
+For a qualified template, pass the type expression directly. Here
+`module` is a constant module expression and `data` supplies one field.
+
+```cpp
+auto type = invoke(member(module, "Buffer"), {Expression::intOf(8)});
+auto buffer = construct(type, {data});
+```
+
+One `checkTypes` pass selects the declaration, specializes it and checks
+the fields against that specialization. A concrete type expression
+also works directly. For the string form, the host resolves `Point`
+with an empty parameter list.
+
+The checker requires a named scalar structure and exactly
 `memberCount(id)` fields. An empty structure takes no arguments.
 For each field, `memberType(id, i)` supplies the expected signature.
 Concrete inputs must match exactly, including array bounds. An
 unconstrained input [binds at that use](contextual-inference.md).
 
-Checking replaces the leading label with a resolved type identifier.
+Checking leaves a resolved type identifier as the first operand.
 Rechecking uses that ID to validate the fields again without repeating
 name lookup. Constant folding and runtime evaluation both retain the ID.
 

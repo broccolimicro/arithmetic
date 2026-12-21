@@ -27,9 +27,11 @@ Module declarations and calls
     3. Done. TypeSet::specializeType binds a template by declaration ID.
     4. Done. INVOKE specializes selected templates by ID once arguments
        are concrete. Partial cleanup preserves the selected declaration.
-    5. Support qualified targets in STRUCT, CAST and declaration
-       evaluation. Test field validation, constructor selection and
-       dependent bounds. Keep concrete types usable directly by STRUCT.
+    5a. Done. STRUCT accepts a type expression and validates fields
+        against the selected specialization.
+    5b. Support qualified CAST targets and verify constructor selection.
+    5c. Support qualified targets in declaration evaluation and verify
+        dependent bounds.
     6. Test same-named templates in two modules with identical arguments.
        Verify distinct specialization IDs across modules and agreement
        between graph invocation and declaration evaluation within each.

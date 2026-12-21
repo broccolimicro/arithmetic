@@ -615,8 +615,12 @@ Expression construct(vector<Expression> args) {
 	return construct("", std::move(args));
 }
 
-Expression construct(string funcName, vector<Expression> args) {
-	args.insert(args.begin(), Expression::labelOf(funcName));
+Expression construct(string typeName, vector<Expression> args) {
+	return construct(Expression::labelOf(typeName), std::move(args));
+}
+
+Expression construct(Expression type, vector<Expression> args) {
+	args.insert(args.begin(), std::move(type));
 
 	Expression result;
 	return result.push(Operation::STRUCT, result.append(args));

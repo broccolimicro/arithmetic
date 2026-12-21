@@ -273,6 +273,7 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - A cached member position belongs to one resolved layout.
 - A failed member lookup clears any cached position.
 - Selecting a missing member is a user-facing compiler error.
+- A structure target expression must resolve to a concrete named scalar structure.
 - Structure construction checks field count and binds fields in declaration order.
 - Folding and runtime construction preserve the resolved structure signature.
 

@@ -186,6 +186,7 @@ Expression invoke(Expression target, vector<Expression> params);
 Expression cast(string typeName, Expression source, vector<Expression> params={});
 Expression construct(vector<Expression> args);
 Expression construct(string typeName, vector<Expression> args);
+Expression construct(Expression type, vector<Expression> args);
 Expression member(Expression e0, string memberName);
 Expression member(Expression e0, int64_t position);
 

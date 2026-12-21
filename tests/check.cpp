@@ -988,8 +988,13 @@ struct ModuleSelection : ArithmeticType {
 		return (module == 10 or module == 11) and name == "Buffer" ? 0 : -1;
 	}
 
+	int memberCount(int type) const {
+		return type == 142 or type == 143 ? 1 : 0;
+	}
+
 	Signature memberType(int module, int index) const {
 		EXPECT_EQ(index, 0);
+		if (module == 142 or module == 143) return numeric(Signature::INTEGER, 8, 0, 2, false, 7);
 		return Signature(Signature::TYPE_TEMPLATE, module == 10 ? 42 : 43);
 	}
 };
@@ -1061,6 +1066,53 @@ TEST_F(ModuleSelection, FailedSpecializationNeverFallsBackToLocalName) {
 	EXPECT_TRUE(is_clean());
 	EXPECT_TRUE(expr.top.isUndef());
 	EXPECT_EQ(selections, vector<int>({99}));
+	EXPECT_TRUE(lookups.empty());
+}
+
+TEST_F(ModuleSelection, ConstructsQualifiedStructuresWithConstantAndRuntimeFields) {
+	Signature field = numeric(Signature::INTEGER, 8, 0, 2, false, 7);
+	for (int module : {10, 11}) {
+		int id = module == 10 ? 42 : 43;
+		Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, id));
+		Value scope = Value::structOf(module == 10 ? "A" : "B", {buffer}, module);
+		Expression type = invoke(member(Expression(scope), "Buffer"), {Expression::intOf(8)});
+		Signature expected(Signature::TYPE, id + 100);
+
+		Expression folded = construct(type, {Expression::intOf(5)});
+		ASSERT_TRUE(checkTypes(folded, {}, *this) == expected);
+		ASSERT_TRUE(folded.top.isConst());
+		const Value &value = folded.top.cnst;
+		ASSERT_EQ(value.type, Value::STRUCT);
+		EXPECT_EQ(value.sval, "Buffer");
+		EXPECT_TRUE(value.signature == expected);
+		ASSERT_EQ(value.arr.size(), 1u);
+		EXPECT_TRUE(value.arr[0].signature == field);
+		expectInteger(value.arr[0], 5);
+
+		Expression runtime = construct(type, {Expression::varOf(0)});
+		ASSERT_TRUE(checkTypes(runtime, {field}, *this) == expected);
+		runtime.tidy(*this);
+		ASSERT_TRUE(checkTypes(runtime, {field}, *this) == expected);
+		ValRef result = evaluate(runtime, runtime.top, State(0, Value::intOf(5)));
+		EXPECT_TRUE(result.ref.isUndef());
+		EXPECT_TRUE(areSame(result.val, value));
+	}
+	EXPECT_EQ(selections, vector<int>({42, 42, 43, 43}));
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ModuleSelection, ValidatesFieldsOfSelectedSpecialization) {
+	Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 42));
+	Value scope = Value::structOf("A", {buffer}, 10);
+	Expression type = invoke(member(Expression(scope), "Buffer"), {Expression::intOf(8)});
+	for (Expression expr : {construct(type, {}), construct(type, {Expression::realOf(1.5)})}) {
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		EXPECT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selections, vector<int>({42, 42}));
 	EXPECT_TRUE(lookups.empty());
 }
 

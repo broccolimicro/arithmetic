@@ -317,6 +317,9 @@ positions. Separate calls to evaluate still execute independently.
 Structures, arrays and writable locations
 -----------------------------------------
 
+* Use construct(typeExpression, fields) for a qualified structure. For example,
+  construct(invoke(member(module, "Buffer"), {width}), {data}) keeps the
+  selected declaration through specialization. The string form still works.
 * checkTypes now validates positional structure construction. Graph readers
   should accept STRUCT [TYPE, fields...] after checking in place of
   STRUCT [LABEL, fields...]. Read the ID from the TYPE signature.

@@ -418,7 +418,7 @@ bool Operation::canFoldInvocation() const {
 	if (operands.empty() or not operands.front().isConst()) {
 		return false;
 	}
-	// The target supplies the lookup name. Only its arguments must already be resolved.
+	// The target supplies a name or declaration ID. Only its arguments must already be resolved.
 	const Value &target = operands.front().cnst;
 	if (target.type != Value::TYPE and target.type != Value::STRUCT) {
 		return false;

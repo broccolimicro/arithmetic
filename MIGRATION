@@ -91,7 +91,8 @@ Registry and signature identity
   from resolveType.
 * Store template identifiers as Value::TYPE with a TYPE_TEMPLATE signature.
   Use checkTypes to fold constant member selections. Calling tidy alone
-  leaves the selection intact. INVOKE still uses name lookup.
+  leaves the selection intact. INVOKE uses specializeType for a selected
+  template and never retries by name. Unqualified names use resolveType.
 * Add Signature specializeType(int templateId, std::vector<Value> params)
   to every TypeSet provider. Look up the declaration directly by ID and
   reuse the argument binding, defaults and specialization cache used by

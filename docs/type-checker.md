@@ -356,8 +356,8 @@ arguments remains deferred (see [TODO](../TODO) under Deferred work).
 ## Graph resolution
 
 The graph checker handles `INVOKE` directly because the registry needs
-the parameter values. It resolves concrete type and structure invocations
-through the current host interface. It returns the resolved kind and ID
+the parameter values. A selected template uses `specializeType` with its
+declaration ID. Named targets use `resolveType`. The checker returns the resolved kind and ID
 and replaces the operation with its resolved value. A missing registry,
 unresolved argument or failed lookup reports an internal failure and
 replaces the invocation with `UNDEF`. Failed dependencies suppress outer

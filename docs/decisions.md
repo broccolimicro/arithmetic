@@ -333,7 +333,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - `TypeSet::specializeType` binds arguments to a declaration ID without repeating name lookup.
 - Equivalent bindings by name and by declaration ID share a specialization ID.
 - An invalid declaration ID or argument list returns an empty signature.
-- **Pending** `INVOKE` specializes a selected template by declaration ID.
+- `INVOKE` specializes a selected template by declaration ID without falling back to name lookup.
 - **Pending** A module-qualified call uses its module receiver for overload resolution only.
 - **Pending** Type checking removes the module receiver from the resolved call.
 - Member lookup passes the receiver separately from the remaining argument signatures.

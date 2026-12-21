@@ -735,7 +735,9 @@ See [MIGRATION](../MIGRATION) for migration from exclusive endpoints.
 ### Resolving an existing value
 
 `invoke(value, params, types)` starts with a [value kind](values.md#constructing-a-value)
-of `TYPE` or `STRUCT` and calls `resolveType`. The function returns a copy
+of `TYPE` or `STRUCT`. A `TYPE` carrying a `TYPE_TEMPLATE` signature calls
+`specializeType` with the declaration ID. Other targets use `resolveType`
+with the name. The function returns a copy
 with its `signature` resolved and any bounds preserved. Both invocation
 and declaration lookup reject term parameters, including terms nested
 in aggregates, before calling the registry. A failed lookup
@@ -820,7 +822,9 @@ ID and a length of 17, while its declared default remains 16.
 Once the declaration ID is known, `types.specializeType(bufferId, {Value::intOf(8)})`
 uses that same binding and cache without searching for the name `Buffer`.
 The ID belongs to the template declaration. The returned signature carries
-the specialization ID. Graph `INVOKE` still uses name lookup.
+the specialization ID. For `A.Buffer<8>`, the checker folds the member
+selection before resolving `INVOKE`. A local `Buffer` cannot override
+the selected declaration, even when specialization fails.
 
 The same test registry normalizes `fixed<8>`, `fixed<8, 0>` and
 `fixed<8, 0, 2>` to one ID for both graph invocation and declaration

@@ -69,20 +69,20 @@ static string typeName(const string &name, const vector<Value> &params) {
 
 // A temporary argument carries its literal kind. Registry keys use the
 // same implicit representation as literals in the original declaration.
-static Signature lookupType(const string &name, vector<Value> &params, TypeSet types) {
+static void normalizeTypeParameters(vector<Value> &params) {
 	for (Value &param : params) {
 		if (param.signature.isUnconstrained() and param.signature.isScalar()) {
 			param.signature = Signature(Signature::UNKNOWN);
 		}
 	}
-	return types.resolveType(name, params);
 }
 
 static Signature resolveSignature(const string &name, vector<Value> &params, TypeSet types) {
 	if (not checkTemplateParameters(params)) {
 		return Signature(Signature::UNKNOWN);
 	}
-	Signature result = lookupType(name, params, types);
+	normalizeTypeParameters(params);
+	Signature result = types.resolveType(name, params);
 	if (not result.isConcrete()) {
 		error("", "unable to resolve type '" + typeName(name, params) + "'", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
@@ -273,7 +273,10 @@ Value invoke(Value v0, std::vector<Value> params, TypeSet types) {
 		if (not checkTemplateParameters(params)) {
 			return Value::undef();
 		}
-		Signature resolved = lookupType(v0.sval, params, types);
+		normalizeTypeParameters(params);
+		Signature resolved = v0.type == Value::TYPE and v0.signature.kind == Signature::TYPE_TEMPLATE
+			? types.specializeType(v0.signature.id, params)
+			: types.resolveType(v0.sval, params);
 		if (resolved.isConcrete()) {
 			resolved.bounds.insert(resolved.bounds.begin(), v0.signature.bounds.begin(), v0.signature.bounds.end());
 			v0.signature = resolved;

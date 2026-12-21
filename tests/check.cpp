@@ -974,6 +974,16 @@ TEST_F(StructTyping, RejectsUnknownTypeArityAndFieldMismatches) {
 }
 
 struct ModuleSelection : ArithmeticType {
+	vector<int> selections;
+
+	Signature specializeType(int id, vector<Value> params) {
+		selections.push_back(id);
+		if ((id != 42 and id != 43) or params.size() != 1) return Signature(Signature::UNKNOWN);
+		expectInteger(params[0], 8);
+		EXPECT_TRUE(params[0].signature.empty());
+		return Signature(Signature::TYPE, id + 100);
+	}
+
 	int resolveMember(int module, string name) const {
 		return (module == 10 or module == 11) and name == "Buffer" ? 0 : -1;
 	}
@@ -1006,6 +1016,52 @@ TEST_F(ModuleSelection, PreservesTemplateIdentityAcrossCheckingAndCleanup) {
 	}
 	EXPECT_TRUE(lookups.empty());
 	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ModuleSelection, InvokesSelectedTemplateWithoutLookingUpTheLocalName) {
+	for (int module : {10, 11}) {
+		int id = module == 10 ? 42 : 43;
+		Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, id));
+		Value scope = Value::structOf(module == 10 ? "A" : "B", {buffer}, module);
+		Expression expr = invoke(member(Expression(scope), "Buffer"), {Expression::intOf(4) + Expression::intOf(4)});
+		Signature expected(Signature::TYPE, id + 100);
+		EXPECT_TRUE(checkTypes(expr, {}, *this) == expected);
+		ASSERT_TRUE(expr.top.isConst());
+		EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("Buffer", expected)));
+		expr.tidy(*this);
+		EXPECT_TRUE(checkTypes(expr, {}, *this) == expected);
+	}
+	EXPECT_EQ(selections, vector<int>({42, 43}));
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ModuleSelection, PartialCleanupPreservesDeclarationAndBounds) {
+	Signature decl(Signature::TYPE_TEMPLATE, 42);
+	decl.bounds = {3};
+	Expression expr = invoke(Expression(Value::typeOf("Buffer", decl)), {Expression::varOf(0)});
+	expr.tidy(*this);
+	EXPECT_TRUE(expr.top.isExpr());
+	EXPECT_TRUE(selections.empty());
+	expr.substitute({0}, {Expression::intOf(8)});
+	expr.tidy(*this, true);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(expr.top.cnst, Value::typeOf("Buffer", 142, {3})));
+	EXPECT_EQ(selections, vector<int>({42}));
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ModuleSelection, FailedSpecializationNeverFallsBackToLocalName) {
+	Value target = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 99));
+	Expression expr = invoke(Expression(target), {Expression::intOf(8)});
+	EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(expr.top.isUndef());
+	EXPECT_EQ(selections, vector<int>({99}));
+	EXPECT_TRUE(lookups.empty());
 }
 
 TEST_F(ModuleSelection, RequiresSpecializationBeforeConstructingData) {

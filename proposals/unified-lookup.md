@@ -19,8 +19,7 @@ template defaults and overload matching in the registry.
 
 ## Proposed TypeSet boundary
 
-The following sketches replace the name-based paths. Exact C++ spelling
-and error reporting remain open.
+The following sketches replace the name-based paths. Exact C++ spelling remains open.
 
 ```cpp
 struct Member {
@@ -30,12 +29,17 @@ struct Member {
 
 Member resolveMember(int receiver, string name);
 Signature specializeType(int templateId, vector<Value> params);
-int specializeTerm(int overloadId, vector<Value> params, vector<Signature> args);
+int specializeTerm(int overloadId, bool hasReceiver, vector<Value> params, vector<Signature> args);
 ```
 
 A receiver of -1 requests unqualified lookup. Bok searches the referring
 module and tries global only for an absent name. An explicit type ID fixes
-the namespace. A failed match in that namespace ends the search.
+the namespace. A failed match in that namespace ends the search. Bok
+distinguishes absence from invalid or ambiguous matches internally. On
+final failure it reports the error once and returns an empty signature
+with index -1. Arithmetic propagates the failure. A local declaration
+called `bool` shadows the global name in source, while intrinsic requests
+for `bool` and `wire` explicitly select the global module.
 
 | Selection | What the checker receives | What survives |
 | --- | --- | --- |
@@ -51,6 +55,18 @@ for positional layouts. Declaration selection must never read a field,
 forward a writable reference or affect aggregate validity. Numeric family
 resolution and concrete term input, output and folding queries stay separate.
 
+## When to apply defaults
+
+Selecting `geometry.Vector` preserves its template ID even if the width
+defaults to 8. In `geometry.Vector<16>`, the explicit invocation supplies
+16. In a declaration requiring a concrete `geometry.Vector`, the host
+applies defaults at that use. Neither use changes the shared selection.
+
+The host must distinguish a bare use from an explicit invocation when
+checking for an independent concrete declaration with the same name.
+If both match a bare use, diagnose ambiguity there. A cached specialization
+of the template counts only once.
+
 ## Follow a call through the graph
 
 Use `CALL(target, params..., args...)` with the existing `numParams`
@@ -65,6 +81,22 @@ standalone compile-time target.
 | `f<8>(x)` | `CALL(f, 8, x)` | `CALL(TERM(12), x)` |
 | `geometry.distance(a,b)` | `CALL(MEMBER(geometry,distance), a, b)` | `CALL(TERM(23), a, b)` |
 | `point.distance(b)` | `CALL(MEMBER(point,distance), b)` | `CALL(TERM(34), point, b)` |
+
+Lookup of `point.distance` uses the concrete type of `point` and returns
+a different set from `geometry.distance`. The overload ID already identifies
+the owner. Pass only the explicit argument signatures to `specializeTerm`.
+
+`Point.distance` and `point.distance` share an owner and name. The sketch
+uses `hasReceiver` to tell Bok whether the selection carries an object.
+Bok filters candidates before matching arguments. A failed match never
+retries the other form.
+
+| Call | `hasReceiver` | Eligible candidates | Explicit arguments |
+| --- | --- | --- | --- |
+| `Point.distance(a, b)` | false | Static methods | `a, b` |
+| `point.distance(b)` | true | Instance methods | `b` |
+
+Free functions, module functions and constructors pass false.
 
 For an instance method, keep the object operand on the selection. The
 call reads that operand from the producer after remapping. Copy its graph
@@ -85,7 +117,8 @@ could lower to the new graph during migration.
 For `cast(invoke(member(geometry, "Vector"), {width}), x)`, resolve the
 type expression first. Ask the host for the concrete type's constructor
 set and specialize against the source alone. The host recovers the target
-bindings even if width was defaulted. Preserve the checked layouts
+bindings even if width was defaulted. An alias such as `Vec8` for
+`Vector<8>` selects the same constructors as `Vector<8>`. Preserve the checked layouts
 `CAST(TYPE, source)` and `CAST(TYPE, TERM, source)`. An identity conversion
 needs no constructor. Positional `STRUCT` continues to validate data fields.
 
@@ -102,8 +135,6 @@ argument order and identical folded and runtime results. Exercise a
 zero-input static function and a method with no explicit arguments.
 Verify that selecting a type or method leaves the data layout unchanged.
 
-The representation of a bare type name with both a defaulted template
-and a concrete candidate still needs a host contract. Preserve the
-ambiguity diagnostic without losing explicit specialization by ID.
-Also settle how the checker learns whether a selected callable needs an
-object and how constructors are located through aliases.
+Test static and instance methods with identical explicit argument
+signatures under one owner and name. Verify that each selection picks
+its own method and fails when only the other form matches.

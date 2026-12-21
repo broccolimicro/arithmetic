@@ -337,18 +337,29 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** Named lookup uses the same host operation for fields, aliases, types and callable names.
 - **Pending** An absent lookup receiver delegates current-module and global lookup to the host.
 - **Pending** An explicitly qualified lookup never falls back to another owner.
+- **Pending** Only an absent unqualified name permits fallback to the global module.
+- **Pending** The host diagnoses missing, ambiguous or invalid names once and returns an empty signature.
+- **Pending** Arithmetic propagates a failed lookup without a second diagnostic.
+- **Pending** Intrinsic requests for bool and wire explicitly select the global module.
 - **Pending** Only a data field has a positional index in a named lookup result.
 - **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
 - **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
 - **Pending** Checked calls carry a concrete term ID and runtime inputs only.
 - Selecting a type template preserves its declaration ID without specializing it.
+- **Pending** Implicitly specialize a bare template only when a use requires a concrete type.
+- **Pending** An explicit invocation supplies its arguments before defaults fill omitted parameters.
+- **Pending** A bare use matching both a defaulted template and an independent concrete type is ambiguous.
 - `TypeSet::specializeType` binds arguments to a declaration ID without repeating name lookup.
 - Equivalent bindings by name and by declaration ID share a specialization ID.
 - An invalid declaration ID or argument list returns an empty signature.
 - `INVOKE` specializes a selected template by declaration ID without falling back to name lookup.
 - **Pending** Module functions and static methods take no runtime receiver.
-- **Pending** The overload set identifies the owner separately from explicit call arguments.
+- **Pending** The receiver type and callable name select the overload set before argument matching.
+- **Pending** Selection through a type permits only static methods.
+- **Pending** Selection through an object permits only instance methods.
+- **Pending** The host filters candidates by selection form before matching arguments.
+- **Pending** The receiver is excluded from the explicit argument signatures passed to `specializeTerm`.
 - Concrete overload arguments must match exactly, including ordered bounds.
 - Report a missing or ambiguous overload once.
 - The selected term ID captures the template parameters.
@@ -385,6 +396,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - A conversion involving a user type resolves a constructor of the target type.
 - The constructor uses the target specialization's name and template parameters.
 - **Pending** `CAST` accepts a target type expression specialized through `INVOKE`.
+- **Pending** A cast through an alias uses the underlying concrete type's constructors.
 - **Pending** The host recovers constructor bindings from the concrete target type ID.
 - The constructor takes only the source value and returns exactly one value of the target type.
 - An identity conversion needs no constructor.

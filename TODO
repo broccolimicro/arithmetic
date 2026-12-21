@@ -12,14 +12,9 @@ Module declarations and calls
 
 See proposals/unified-lookup.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
-Settle TASK016.1 with Bok T14.3b
-before changing TypeSet. Keep TASK011 separate from callable lookup.
+Coordinate TASK016 with Bok T14.3b. Keep TASK011 separate from callable lookup.
 
 [ ] TASK016  Unify named lookup without changing positional data layout
-    1. Agree with Bok T14.3b on the lookup result and diagnostics. Cover
-       missing versus invalid names, a bare defaulted template competing
-       with a concrete type, static versus instance receivers, constructors
-       through aliases and intrinsic bool/wire under local shadowing.
     2. Return a signature and optional field position from resolveMember.
        Update TypeSet providers, fixtures and examples. Keep memberCount
        and memberType for data layout. Verify cached fields, missing names,
@@ -29,7 +24,8 @@ before changing TypeSet. Keep TASK011 separate from callable lookup.
        Ensure no data read, writable location or validity dependency is
        introduced. Retain ordinary constant structure selection tests.
     4. Route unqualified names through the host without a receiver. Verify
-       explicit qualification never retries by name. Exercise defaults,
+       explicit qualification never retries by name. Test bare versus
+       explicit specialization, ambiguity at use, single diagnostics,
        failed lookups and intrinsic type selection under shadowing. Migrate
        named STRUCT and INVOKE without losing specialization IDs or bounds.
 
@@ -45,6 +41,8 @@ before changing TypeSet. Keep TASK011 separate from callable lookup.
        operand once into the first input. Test identity wrappers, a method
        with no explicit arguments, partial cleanup and two overloads sharing
        one selection. A runtime receiver producer must execute only once.
+       Verify static and instance methods with the same name and explicit
+       argument types. Reject a match available only through the other form.
     4. Bind inputs by term ID and recheck without another name lookup.
        Compare folding and runtime input order, outputs and diagnostics.
        Reject unconsumed method selections before runtime evaluation.

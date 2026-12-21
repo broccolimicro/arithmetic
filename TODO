@@ -15,10 +15,6 @@ registries for arithmetic tests. Bok T14 owns integration with Program.
 Coordinate TASK016 with Bok T14.3b. Keep TASK011 separate from callable lookup.
 
 [ ] TASK016  Unify named lookup without changing positional data layout
-    3. Select declarations directly from type identifiers. Test modules
-       without structure payloads, nested types, aliases and TYPE_TEMPLATE.
-       Ensure no data read, writable location or validity dependency is
-       introduced. Retain ordinary constant structure selection tests.
     4. Route unqualified names through the host without a receiver. Verify
        explicit qualification never retries by name. Test bare versus
        explicit specialization, ambiguity at use, single diagnostics,

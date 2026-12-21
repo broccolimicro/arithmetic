@@ -326,6 +326,10 @@ positions. Separate calls to evaluate still execute independently.
 Structures, arrays and writable locations
 -----------------------------------------
 
+* Represent a module with Expression(Value::typeOf("geometry", moduleId)).
+  For a declaration, return Member{signature} from resolveMember. Leave
+  index at -1. checkTypes folds member(module, "Point") to an identifier
+  without a structure payload. Return a field position only for data.
 * Use construct(typeExpression, fields) for a qualified structure. For example,
   construct(invoke(member(module, "Buffer"), {width}), {data}) keeps the
   selected declaration through specialization. The string form still works.

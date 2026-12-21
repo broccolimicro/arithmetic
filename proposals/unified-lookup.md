@@ -6,22 +6,17 @@ change. The companion in Bok is `lib/bok/proposals/modules-as-types.md`.
 
 ## What changes
 
-Today [TypeSet](../arithmetic/type.h) resolves types and terms by name,
-and named field lookup returns a signature and position. [Call checking](../arithmetic/check.cpp)
-distinguishes `CALL` from `MEMBER_CALL`. Selected type templates already
-survive `MEMBER` and specialize by ID in `INVOKE`. The current module tests
-use constant structures containing identifiers.
-
-Under the proposed design, `geometry` is a `Value::TYPE` identifying a
-registered namespace. It has no array of declaration values. Arithmetic
-asks the host what a name denotes. This keeps namespace search, aliases,
-template defaults and overload matching in the registry.
+[Declaration selection](../docs/types.md#select-a-declaration-through-a-type)
+already resolves qualified names through type identifiers. The registry
+returns a signature and a position only for data fields. Selected templates
+specialize by ID in `INVOKE`. Selected overload sets still need a path
+into [call checking](../arithmetic/check.cpp), which currently distinguishes
+`CALL` from `MEMBER_CALL`.
 
 ## Proposed TypeSet boundary
 
-Extend [named field lookup](../docs/types.md#resolve-a-member-of-a-known-type)
-to return declarations with index −1. Keep the existing specialization
-path for types and add one for terms.
+Extend named lookup to unqualified names and instance methods. Keep the
+existing specialization path for types and add one for terms.
 
 ```cpp
 Member resolveMember(int receiver, string name) const;

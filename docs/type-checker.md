@@ -164,7 +164,7 @@ onto each temporary argument before dispatch.
 | [Digit selection](numeric-inference.md#scalar-digit-selection) | Check the numeric encoding, integer position and known bounds. Resolve one unsigned digit in the input radix. |
 | [Shifts](numeric-inference.md#shifts) | Preserve the concrete numeric input encoding. Require a scalar integer count and reject known negative counts after folding. |
 | [Ternary selection](types.md#infer-a-ternary-result) | Require a scalar Boolean condition and check both branches before folding. |
-| [Member](types.md#resolve-a-member-of-a-known-type) | Cache a named field’s position or check a constant anonymous position. |
+| [Member](types.md#resolve-a-member-of-a-known-type) | Fold [declarations](types.md#select-a-declaration-through-a-type) through type identifiers, cache named field positions or check constant anonymous positions. |
 | [Anonymous structure](evaluation.md#structure-construction) | Infer the ordered layout from concrete fields. |
 | [Named structure](types.md#construct-a-named-structure) | Resolve the type, check arity and bind fields in declaration order. |
 | [Typed array](types.md#construct-a-homogeneous-array) | Take the first operand as a type identifier and check each remaining operand against it. |

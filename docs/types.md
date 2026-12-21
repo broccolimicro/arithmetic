@@ -637,6 +637,32 @@ selection in dependency order. In `a.b.c`, the signature of `b` determines
 which layout supplies `c`. The evaluator uses the saved positions to
 [preserve writable references](evaluation.md#member-selection).
 
+### Select a declaration through a type
+
+Represent a module as a registered type identifier. For example, given
+module ID 10, build `geometry.Point` with the ordinary member operator.
+
+```cpp
+Expression geometry(Value::typeOf("geometry", 10));
+Expression point = member(geometry, "Point");
+Signature type = checkTypes(point, {}, types);
+```
+
+For a declaration, the host returns `Member{signature}`, leaving the
+position at −1. The checker replaces the selection with a constant
+identifier. No module fields, runtime reads or writable references are
+needed. A nonnegative position denotes a data field and requires an instance.
+
+| Registry signature | Folded identifier |
+| --- | --- |
+| Concrete type or alias | `Value::typeOf(name, signature)` with the underlying ID and bounds |
+| `TYPE_TEMPLATE` | `Value::typeOf(name, signature)` awaiting invocation |
+| `OVERLOAD` | `Value::overload(signature.id)` awaiting [call resolution](../proposals/unified-lookup.md) |
+
+The result can feed another selection, as in `geometry.Point.Row`.
+Use `checkTypes` to resolve declarations before evaluation. The free
+`resolveMember` helper above handles data access only.
+
 ### Construct a named structure
 
 `construct("Point", {x, y})` assigns the first expression to the first
@@ -644,7 +670,7 @@ declared field and the second expression to the second field. This is
 positional construction. It does not call a conversion constructor.
 
 For a qualified template, pass the type expression directly. Here
-`module` is a constant module expression and `data` supplies one field.
+`module` is a registered type identifier and `data` supplies one field.
 
 ```cpp
 auto type = invoke(member(module, "Buffer"), {Expression::intOf(8)});

@@ -336,8 +336,11 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Call builders take optional template parameters last.
 - Omitting call template parameters supplies an empty list.
 - `Operation::numParams` counts template operands immediately following the target.
-- **Pending** A module expression is a type identifier with no runtime payload.
-- **Pending** Named lookup uses the same host operation for fields, aliases, types and callable names.
+- A module expression is a type identifier with no runtime payload.
+- Named lookup uses the same host operation for fields, aliases, types and callable names.
+- Selection through a type folds a declaration to an identifier without reading data.
+- A selected declaration carries no writable reference or validity dependency.
+- Selecting a data field requires an instance.
 - **Pending** An absent lookup receiver delegates current-module and global lookup to the host.
 - **Pending** An explicitly qualified lookup never falls back to another owner.
 - **Pending** Only an absent unqualified name permits fallback to the global module.

@@ -989,27 +989,66 @@ struct ModuleSelection : ArithmeticType {
 
 	Member resolveMember(int module, string name) const {
 		if ((module == 10 or module == 11) and name == "Buffer") {
-			return {memberType(module, 0), 0};
+			return {Signature(Signature::TYPE_TEMPLATE, module == 10 ? 42 : 43)};
+		}
+		if (module == 10 and name == "Point") return {Signature(Signature::TYPE, 20)};
+		if (module == 10 and name == "distance") return {Signature(Signature::OVERLOAD, 0)};
+		if (module == 20 and name == "x") return {memberType(module, 0), 0};
+		if (module == 20 and name == "Row") {
+			return {Signature(Signature::TYPE, 21, {4, 8})};
 		}
 		return ArithmeticType::resolveMember(module, name);
 	}
 
 	int memberCount(int type) const {
-		return type == 142 or type == 143 ? 1 : 0;
+		return type == 20 or type == 142 or type == 143 ? 1 : 0;
 	}
 
 	Signature memberType(int module, int index) const {
 		EXPECT_EQ(index, 0);
-		if (module == 142 or module == 143) return numeric(Signature::INTEGER, 8, 0, 2, false, 7);
-		return Signature(Signature::TYPE_TEMPLATE, module == 10 ? 42 : 43);
+		EXPECT_TRUE(module == 20 or module == 142 or module == 143);
+		return numeric(Signature::INTEGER, 8, 0, 2, false, 7);
 	}
 };
+
+TEST_F(ModuleSelection, FoldsNestedTypesAliasesAndOverloadsWithoutStorage) {
+	Expression scope(Value::typeOf("A", 10));
+	Expression point = member(scope, "Point");
+	Expression row = member(point, "Row");
+	Expression distance = member(scope, "distance");
+	for (auto &expr : {&point, &row, &distance}) {
+		ASSERT_FALSE(checkTypes(*expr, {}, *this).empty());
+		ASSERT_TRUE(expr->top.isConst());
+		EXPECT_TRUE(expr->exprIndex().empty());
+		EXPECT_TRUE(evaluate(*expr, expr->top, State()).ref.isUndef());
+		EXPECT_FALSE(expr->top.cnst.isValid());
+	}
+	EXPECT_TRUE(areSame(point.top.cnst, Value::typeOf("Point", 20)));
+	EXPECT_TRUE(areSame(row.top.cnst, Value::typeOf("Matrix", 21, {4, 8})));
+	EXPECT_TRUE(areSame(distance.top.cnst, Value::overload(0)));
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ModuleSelection, RejectsFieldsWithoutInstancesAndReportsLookupFailureOnce) {
+	Expression scope(Value::typeOf("A", 10));
+	Expression missing = member(scope, "missing");
+	for (Expression expr : {member(member(scope, "Point"), "x"), member(missing, "Row"),
+			invoke(missing, {Expression::intOf(8)}), construct(missing, {})}) {
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(selections.empty());
+	EXPECT_TRUE(lookups.empty());
+}
 
 TEST_F(ModuleSelection, PreservesTemplateIdentityAcrossCheckingAndCleanup) {
 	for (int module : {10, 11}) {
 		Signature decl(Signature::TYPE_TEMPLATE, module == 10 ? 42 : 43);
 		Value buffer = Value::typeOf("Buffer", decl);
-		Value scope = Value::structOf(module == 10 ? "A" : "B", {buffer}, module);
+		Value scope = Value::typeOf(module == 10 ? "A" : "B", module);
 		for (bool tidyFirst : {false, true}) {
 			Expression expr = member(Expression(scope), "Buffer");
 			if (tidyFirst) expr.tidy(*this);
@@ -1032,8 +1071,7 @@ TEST_F(ModuleSelection, PreservesTemplateIdentityAcrossCheckingAndCleanup) {
 TEST_F(ModuleSelection, InvokesSelectedTemplateWithoutLookingUpTheLocalName) {
 	for (int module : {10, 11}) {
 		int id = module == 10 ? 42 : 43;
-		Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, id));
-		Value scope = Value::structOf(module == 10 ? "A" : "B", {buffer}, module);
+		Value scope = Value::typeOf(module == 10 ? "A" : "B", module);
 		Expression expr = invoke(member(Expression(scope), "Buffer"), {Expression::intOf(4) + Expression::intOf(4)});
 		Signature expected(Signature::TYPE, id + 100);
 		EXPECT_TRUE(checkTypes(expr, {}, *this) == expected);
@@ -1079,8 +1117,7 @@ TEST_F(ModuleSelection, ConstructsQualifiedStructuresWithConstantAndRuntimeField
 	Signature field = numeric(Signature::INTEGER, 8, 0, 2, false, 7);
 	for (int module : {10, 11}) {
 		int id = module == 10 ? 42 : 43;
-		Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, id));
-		Value scope = Value::structOf(module == 10 ? "A" : "B", {buffer}, module);
+		Value scope = Value::typeOf(module == 10 ? "A" : "B", module);
 		Expression type = invoke(member(Expression(scope), "Buffer"), {Expression::intOf(8)});
 		Signature expected(Signature::TYPE, id + 100);
 
@@ -1109,8 +1146,7 @@ TEST_F(ModuleSelection, ConstructsQualifiedStructuresWithConstantAndRuntimeField
 }
 
 TEST_F(ModuleSelection, ValidatesFieldsOfSelectedSpecialization) {
-	Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 42));
-	Value scope = Value::structOf("A", {buffer}, 10);
+	Value scope = Value::typeOf("A", 10);
 	Expression type = invoke(member(Expression(scope), "Buffer"), {Expression::intOf(8)});
 	for (Expression expr : {construct(type, {}), construct(type, {Expression::realOf(1.5)})}) {
 		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());

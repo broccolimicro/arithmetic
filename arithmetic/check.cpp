@@ -43,6 +43,11 @@ static Signature checkInvocation(const Operation &op, TypeSet types, Mapping<Ope
 }
 
 static Value foldCheckedConstant(const Operation &op, const Signature &result, TypeSet types) {
+	// A declaration has no field storage to read.
+	if (op.func == Operation::MEMBER and op.operands[0].cnst.type == Value::TYPE) {
+		if (result.kind == Signature::OVERLOAD) return Value::overload(result.id);
+		return Value::typeOf(op.operands[1].cnst.sval, result);
+	}
 	bool valid = all_of(op.operands.begin(), op.operands.end(), [](const Operand &arg) {
 		return arg.cnst.isValid();
 	});
@@ -216,6 +221,10 @@ static Signature checkArray(const Operation &original, Operation &curr, const ve
 static Signature checkStruct(const Operation &original, Operation &curr, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts) {
 	Signature failed(Signature::UNKNOWN);
+	if (not original.operands.empty() and original.operands.front().isExpr()
+			and expressions[original.operands.front().index].empty()) {
+		return failed;
+	}
 	if (curr.operands.empty() or not curr.operands.front().isConst()) {
 		error("", "structure construction requires a type", __FILE__, __LINE__);
 		return failed;
@@ -463,7 +472,7 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 	}
 
 	// A type identifier carries its specialization ID, but is not a data instance.
-	size_t firstData = (func == Operation::ARRAY or func == Operation::STRUCT) ? 1 : 0;
+	size_t firstData = (func == ARRAY or func == STRUCT or func == MEMBER) ? 1 : 0;
 	for (size_t i = firstData; i < operands.size(); ++i) {
 		const Operand &arg = operands[i];
 		if (func != Operation::IDENTITY and arg.isConst() and arg.cnst.type == Value::TYPE) {
@@ -487,6 +496,31 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 			return failed;
 		}
 		Value &label = operands[1].cnst;
+		if (operands[0].isConst() and operands[0].cnst.type == Value::TYPE) {
+			if (label.type == Value::LABEL) label.memberIndex = -1;
+			if (receiver.empty()) return failed;
+			if (label.type != Value::LABEL or not receiver.isConcrete() or not receiver.isScalar()
+					or receiver.kind == Signature::ANONYMOUS) {
+				error("", "declaration selection requires a named type and member name", __FILE__, __LINE__);
+				return failed;
+			}
+			if (types.empty()) {
+				internal("", "cannot select a declaration without a type registry", __FILE__, __LINE__);
+				return failed;
+			}
+			Member member = types.resolveMember(receiver.id, label.sval);
+			if (member.type.empty()) return failed;
+			if (member.index >= 0) {
+				error("", "field '" + label.sval + "' requires an instance", __FILE__, __LINE__);
+				return failed;
+			}
+			if (member.type.kind != Signature::OVERLOAD and member.type.kind != Signature::TYPE_TEMPLATE
+					and not member.type.isConcrete()) {
+				internal("", "invalid declaration signature for '" + label.sval + "'", __FILE__, __LINE__);
+				return failed;
+			}
+			return member.type;
+		}
 		if (not receiver.empty()) {
 			return resolveMember(receiver, label, types);
 		}

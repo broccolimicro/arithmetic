@@ -132,13 +132,15 @@ Registry and signature identity
 * Add int memberCount(int typeId) const to each TypeSet adapter. Return
   the number of fields in declaration order. Hosts without structure
   fields can implement int memberCount(int) const { return 0; }.
-* Free and static calls now require the following TypeSet method.
+* CALL now requires the following TypeSet method.
     int specializeTerm(int overloadId, bool hasReceiver,
                        std::vector<Value> params, std::vector<Signature> args)
   Return an OVERLOAD signature from resolveMember(-1, name) for a free
   function, or resolveMember(ownerId, name) for a qualified function.
-  Even a singleton uses an overload set. Match explicit arguments with
-  hasReceiver=false. Report a missing or ambiguous match once and return
+  Even a singleton uses an overload set. Filter by hasReceiver before
+  matching explicit arguments. Use true for an object and false for
+  free and static calls. Exclude the object from args and include it
+  first in termInputs(id). Report a missing or ambiguous match once and return
   a negative ID. See docs/integration.md for a complete adapter.
 * Registry adapters must implement resolveTerm(receiver, name, params, args),
   termInputs(id) const and termOutputs(id) const. Use resolveTerm for constructors
@@ -276,7 +278,8 @@ runtime arguments in the graph. P denotes the numParams template values.
 A checked call that folds can disappear entirely.
 
     Operation     Imported operands             Surviving checked operands
-    CALL          target, P..., args...         TERM, args...
+    CALL          name/set, P..., args...       TERM, args...
+    CALL          MEMBER(obj, f), P..., args... TERM, obj, args...
     MEMBER_CALL   label, P..., recv, args...    TERM, recv, args...
     CAST          label, P..., source           TYPE, source
     constructor   label, P..., source           TYPE, TERM, source
@@ -287,6 +290,12 @@ After resolution numParams is zero. Use argumentOffset() to locate
 runtime operands and termId() for dispatch on calls and constructors.
 Do not reconstruct a specialization from the printed name.
 
+* Direct callers of Operation::checkOperands now pass the read-only
+  operation set first so call resolution can inspect the remapped target.
+  For example, use curr.checkOperands(ops, original, vars, exprs, types, casts).
+* Replace memberCall(obj, "f", {x}, {width}) with
+  call(member(obj, "f"), {x}, {width}) to use overload sets. The old
+  builder still uses resolveTerm. Supply obj only in the selection.
 * Call builders accept an optional template list after runtime arguments.
   For example, call("f", {x}, {width}) represents f<width>(x). Existing
   builders default to zero template parameters. Cleanup preserves f().

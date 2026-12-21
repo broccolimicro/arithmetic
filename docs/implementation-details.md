@@ -71,12 +71,14 @@ every root. Only erase producers once no surviving consumer needs them.
 
 In [check.cpp](../arithmetic/check.cpp), `checkOperation` handles failed
 dependencies and type invocations. For other operations it calls
-`curr.checkOperands(original, variables, expressions, types, casts)`.
+`curr.checkOperands(operations, original, variables, expressions, types, casts)`.
 The copy still has the original operand positions at entry. A call can
 then discard its template operands or a cast can acquire a constructor ID.
-`Operation::resolveCall` reads template values from the copy and runtime
-argument signatures from the original edges. A previously selected term
-goes directly to output validation.
+`Operation::resolveCall` reads template values from the copy and explicit
+argument signatures from the original edges. For an instance call it uses
+the read-only operation set to find the remapped `MEMBER` producer and
+copies the object edge into the first runtime input. A previously selected
+term goes directly to output validation.
 
 Local checking can change the copy and record pending casts. Only the
 graph checker folds results, records replacements, inserts nodes and
@@ -183,7 +185,8 @@ remaining ordinary arguments.
 
 | Operation | Before resolution | After resolution, before folding |
 | --- | --- | --- |
-| `CALL` | `[LABEL, P…, A…]` | `[TERM, A…]` |
+| Free or static `CALL` | `[name or overload, P…, A…]` | `[TERM, A…]` |
+| Instance `CALL` | `[MEMBER(receiver, name), P…, A…]` | `[TERM, receiver, A…]` |
 | `MEMBER_CALL` | `[LABEL, P…, receiver, A…]` | `[TERM, receiver, A…]` |
 | Constructor `CAST` | `[LABEL, P…, source]` | `[TYPE, TERM, source]` |
 

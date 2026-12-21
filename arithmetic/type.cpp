@@ -430,13 +430,13 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 	} else if (receiver.empty() or types.empty()) {
 		internal("", "cannot resolve member '" + label.sval + "' without "
 			+ (receiver.empty() ? "a resolved receiver" : "a type registry"), __FILE__, __LINE__);
-	} else if (receiver.kind != Signature::TYPE or not receiver.isScalar()) {
+	} else if (not receiver.isConcrete() or not receiver.isScalar()) {
 		string kind = not receiver.isScalar() ? "an array" :
 			(receiver.kind == Signature::TERM ? "a function" : "a scalar literal");
 		error("", "cannot select member '" + label.sval + "' on " + kind, __FILE__, __LINE__);
 	} else {
 		Member member = types.resolveMember(receiver.id, label.sval);
-		if (member.type.empty()) {
+		if (member.type.empty() or member.type.kind == Signature::OVERLOAD) {
 			return member.type;
 		}
 		if (member.index < 0) {

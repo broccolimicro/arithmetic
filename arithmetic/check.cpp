@@ -307,14 +307,26 @@ static Signature callOutput(TypeSet types, int id, const string &name, Signature
 	return result;
 }
 
-Signature Operation::resolveCall(const Operation &original, const vector<Signature> &variables,
+Signature Operation::resolveCall(ConstOperationSet operations, const Operation &original, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types) {
 	Signature failed(Signature::UNKNOWN);
-	if (types.empty() or numParams >= operands.size() or not operands.front().isConst()) {
+	if (types.empty() or numParams >= operands.size()) {
 		internal("", "missing registry or malformed call " + to_string(), __FILE__, __LINE__);
 		return failed;
 	}
-	const Value &target = operands.front().cnst;
+	const Operation *method = nullptr;
+	if (func == CALL and operands.front().isExpr() and not operations.empty()) {
+		method = operations.getExpr(operands.front().index);
+		if (method and (method->func != MEMBER or method->signature.kind != Signature::OVERLOAD)) {
+			error("", "expected a callable target", __FILE__, __LINE__);
+			return failed;
+		}
+	}
+	if (not method and not operands.front().isConst()) {
+		internal("", "missing call target " + to_string(), __FILE__, __LINE__);
+		return failed;
+	}
+	const Value &target = method ? method->operands[1].cnst : operands.front().cnst;
 	size_t first = argumentOffset();
 	bool member = func == Operation::MEMBER_CALL;
 	if (member and first == operands.size()) {
@@ -418,13 +430,16 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 	int id;
 	if (func == CALL) {
 		// A qualified selection already identifies the owner. Never retry it by name.
-		Signature set = overload ? target.signature : types.resolveMember(-1, target.sval).type;
+		Signature set = method ? method->signature : target.signature;
+		if (not method and not overload) {
+			set = types.resolveMember(-1, target.sval).type;
+		}
 		if (set.empty()) return failed;
 		if (set.kind != Signature::OVERLOAD) {
 			error("", "expected a callable target", __FILE__, __LINE__);
 			return failed;
 		}
-		id = types.specializeTerm(set.id, false, params, args);
+		id = types.specializeTerm(set.id, method != nullptr, params, args);
 		if (id < 0) return failed;
 	} else {
 		id = types.resolveTerm(receiver, target.sval, params, args);
@@ -439,7 +454,9 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 	}
 	operands.front() = Operand(Value::termOf(target.sval, id));
 	operands.erase(operands.begin() + 1, operands.begin() + first);
-	if (func == CAST) {
+	if (method) {
+		operands.insert(operands.begin() + 1, method->operands.front());
+	} else if (func == CAST) {
 		operands.insert(operands.begin(), Operand(castType));
 	}
 	numParams = 0;
@@ -455,14 +472,14 @@ void Operation::cacheInputs(const vector<Signature> &variables) {
 	}
 }
 
-Signature Operation::checkOperands(const Operation &original, const vector<Signature> &variables,
+Signature Operation::checkOperands(ConstOperationSet operations, const Operation &original, const vector<Signature> &variables,
 		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges) {
 	if (func != original.func or operands.size() != original.operands.size()) {
 		internal("", "expected a remapped copy of the original operation", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	if (isCall() or func == CAST) {
-		Signature result = resolveCall(original, variables, expressions, types);
+		Signature result = resolveCall(operations, original, variables, expressions, types);
 		if (result.empty() or isIntrinsicCast()) {
 			return result;
 		}
@@ -470,7 +487,8 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 		// Resolution removes template arguments and adds a term ID to constructors.
 		// Read types from the original edges, but bind at the final execution positions.
 		size_t first = argumentOffset();
-		size_t originalFirst = original.argumentOffset();
+		size_t nextInput = original.argumentOffset();
+		bool capturedReceiver = operands.size() - first > original.operands.size() - nextInput;
 		vector<Signature> inputs = types.termInputs(termId());
 		Signature failed(Signature::UNKNOWN);
 		if (inputs.size() != operands.size() - first) {
@@ -482,7 +500,10 @@ Signature Operation::checkOperands(const Operation &original, const vector<Signa
 				internal("", "expected concrete input signature for " + to_string(), __FILE__, __LINE__);
 				return failed;
 			}
-			Signature source = original.operands[originalFirst + i].getSignature(variables, expressions);
+			// Only a newly captured receiver has no corresponding input on the original call.
+			const Operand &edge = capturedReceiver and i == 0 ? operands[first]
+				: original.operands[nextInput++];
+			Signature source = edge.getSignature(variables, expressions);
 			if (source.isUnconstrained()) {
 				source = bindOperand(*this, first + i, source, inputs[i], types, casts);
 			}
@@ -693,7 +714,7 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 	}
 
 	vector<pair<size_t, Signature>> casts;
-	Signature result = curr.checkOperands(original, variables, expressions, types, casts, ranges);
+	Signature result = curr.checkOperands(operations, original, variables, expressions, types, casts, ranges);
 	if (result.empty()) {
 		// Retain remapped call inputs and cleared member positions on failure.
 		bool member = curr.func == Operation::MEMBER and curr.operands.size() == 2 and curr.operands[1].isConst();
@@ -703,7 +724,13 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 		return result;
 	}
 	curr.cacheInputs(variables);
-	if (call) {
+	if (result.kind == Signature::OVERLOAD and curr.func == Operation::IDENTITY) {
+		replacements.set(curr.op(), curr.operands.front());
+	} else if (result.kind == Signature::OVERLOAD and curr.func == Operation::MEMBER
+			and curr.operands.front().cnst.type != Value::TYPE) {
+		// Even a constant object must remain available to every consuming call.
+		return result;
+	} else if (call) {
 		result = foldCheckedCall(curr, result, types, caller, replacements);
 	} else if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
 		curr.signature = result;

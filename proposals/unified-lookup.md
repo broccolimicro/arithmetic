@@ -4,40 +4,12 @@
 the agreed behavior. This proposal describes the arithmetic side of the
 change. The companion in Bok is `lib/bok/proposals/modules-as-types.md`.
 
-## Capture an instance receiver
+## Finish migrating instance calls
 
-[Free and static calls](../docs/call-resolution.md) already specialize
-selected overloads by ID. Extend that path to instance methods.
-
-Lookup of `point.distance` uses the concrete type of `point` and returns
-a different set from `geometry.distance`. The overload ID already identifies
-the owner. Pass only the explicit argument signatures to `specializeTerm`.
-
-`Point.distance` and `point.distance` share an owner and name. The sketch
-uses `hasReceiver` to tell Bok whether the selection carries an object.
-Bok filters candidates before matching arguments. A failed match never
-retries the other form.
-
-| Call | `hasReceiver` | Eligible candidates | Explicit arguments |
-| --- | --- | --- | --- |
-| `Point.distance(a, b)` | false | Static methods | `a, b` |
-| `point.distance(b)` | true | Instance methods | `b` |
-
-Free functions, module functions and constructors pass false.
-
-For an instance method, keep the object operand on the selection. The
-call reads that operand from the producer after remapping. Copy its graph
-reference into the first runtime input without evaluating the producer twice.
-An identity wrapper must preserve access to the original selection. Preserve
-a shared selection until every consumer has been checked. Two calls can
-select different terms from that same set. Never overwrite the shared
-selection with the first call's chosen term.
-
-Use the selected ID to validate and bind inputs in execution order.
-Remove template operands and reset `numParams`. Rechecking, folding and
-runtime evaluation use the concrete ID. An unresolved method cannot escape
-as a runtime value. No bound-method object is needed. Existing builders
-could lower to the new graph during migration.
+[Call resolution](../docs/call-resolution.md) captures the object when a
+call consumes a method selection. Reject unconsumed instance selections
+before runtime evaluation. Migrate the legacy builders and retire
+`MEMBER_CALL` after callers use the unified layout.
 
 ## Casts and construction
 

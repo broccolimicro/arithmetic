@@ -66,8 +66,18 @@ even for a single function. The host matches static candidates, applies
 defaults and diagnoses missing or ambiguous matches once. A negative ID
 ends lookup. The module or type contributes no runtime input.
 
-Use `memberCall` for instance methods until [receiver capture](../proposals/unified-lookup.md)
-is available. These calls still use `resolveTerm(receiver, name, params, args)`
+For `call(member(point, "distance"), {other})`, the checker looks up
+`distance` on the concrete type of `point`. The host receives the same
+overload ID as for `Point.distance`, with `hasReceiver=true`. It filters
+for instance methods before matching the signature of `other`. A failed
+match never retries static methods.
+
+The checker keeps the remapped object on the selection, even for a
+constant object. Each call copies the object edge into its first input.
+Two calls sharing a selection can choose different terms while sharing
+one evaluation of the object. Identity wrappers forward the selection.
+
+The legacy `memberCall` builder still uses `resolveTerm(receiver, name, params, args)`
 with the first runtime input as receiver, excluded from `args`.
 On success `termOutputs(id)` returns the ordered result signatures.
 

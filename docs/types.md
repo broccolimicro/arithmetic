@@ -417,7 +417,7 @@ directly.
 | `specializeType(templateId, params)` | Bind the selected declaration by ID, applying defaults. Diagnose failure once and return an empty signature. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. Diagnose a failed match once and return a negative ID. |
-| `resolveTerm(receiver, name, params, args)` (instance calls and constructors) | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
+| `resolveTerm(receiver, name, params, args)` (legacy member calls and constructors) | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
@@ -447,8 +447,8 @@ registry IDs. Compare their original signatures for type equality.
 Array dimensions belong to the signature and are checked separately.
 
 For free and static calls, pass `false` for `hasReceiver` in `specializeTerm`.
-For a member call, pass the receiver separately and exclude it from
-`args`. The host uses the template values and argument signatures to
+For an instance call, pass `true` and exclude the receiver from `args`.
+The selected term lists the receiver first in `termInputs`. The host uses the template values and argument signatures to
 select the overload. Query outputs only after a successful lookup.
 An empty output vector means the selected term produces no outputs.
 
@@ -647,7 +647,9 @@ Value label = Value::labelOf("data");
 Signature field = arithmetic::resolveMember(receiver, label, types);
 ```
 
-The helper looks up the name in the receiver's layout each time. On success,
+The helper looks up the name on the receiver's type each time. A method
+returns an `OVERLOAD` signature and leaves the index at −1 for
+[receiver capture](call-resolution.md). For a data field,
 `label.memberIndex` holds the member position and `field` contains the complete
 member signature, including array bounds. On failure the signature is empty
 and the label's index is cleared.

@@ -367,8 +367,9 @@ lookups and duplicate diagnostics. For partial specialization use
 A term target stays symbolic during partial cleanup and fails final
 checking. Use `CALL` or `MEMBER_CALL` to represent a parameterized call.
 The checker folds template operands and passes their values and the
-explicit input signatures to `specializeTerm` for free and static calls.
-The overload ID comes from contextual lookup or a selected declaration.
+explicit input signatures to `specializeTerm` for `CALL`. The overload ID
+comes from contextual lookup or a selected declaration. An instance
+selection supplies the first runtime operand after specialization.
 Instance calls through `MEMBER_CALL` still use `resolveTerm`.
 A failed selection skips the output query and suppresses enclosing lookups.
 

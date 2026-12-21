@@ -124,6 +124,108 @@ TEST_F(StaticCalls, StopsAtFirstFailedLookupWithoutFallback) {
 	EXPECT_TRUE(queries.empty());
 }
 
+struct InstanceCalls : TermRegistry {
+	vector<int> calls;
+	mutable int lookups = 0;
+
+	void SetUp() override {
+		entries = {
+			{60, freeCall, "make", {}, {}, {port}},
+			{61, port, "read", {}, {}, {flag}},
+			{62, port, "read", {}, {flag}, {flag}},
+			{63, freeCall, "read", {}, {flag}, {flag}},
+			{64, freeCall, "read", {}, {word}, {flag}},
+			{65, port, "read", {Value::intOf(8)}, {flag}, {flag}},
+		};
+	}
+
+	Member resolveMember(int owner, string name) const {
+		EXPECT_EQ(owner, port.id);
+		EXPECT_EQ(name, "read");
+		++lookups;
+		return {Signature(Signature::OVERLOAD, 0)};
+	}
+
+	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
+		EXPECT_EQ(set, 0);
+		int id = resolveTerm(hasReceiver ? port : freeCall, "read", params, args);
+		if (id < 0) error("", "no matching overload", __FILE__, __LINE__);
+		return id;
+	}
+
+	ValRef evaluateCall(int id, vector<ValRef> args) {
+		calls.push_back(id);
+		if (id == 60) return Value::structOf("Port", {Value::boolOf(true)}, port.id);
+		EXPECT_TRUE(args.at(0).val.signature == port);
+		EXPECT_EQ(args.size(), id == 61 ? 1u : 2u);
+		return id == 61 ? args.at(0).val.arr.at(0) : args.at(1).val;
+	}
+};
+
+TEST_F(InstanceCalls, CapturesSharedProducerOnceAcrossOverloads) {
+	SimpleOperationSet ops;
+	Operand object = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("make", 60)}));
+	Operand method = ops.pushExpr(Operation(Operation::MEMBER, {object, Operand::labelOf("read")}));
+	Operand wrapped = ops.pushExpr(Operation(method));
+	Operand first = ops.pushExpr(Operation(Operation::CALL, {wrapped}));
+	Operand second = ops.pushExpr(Operation(Operation::CALL, {method, Operand::varOf(0)}));
+	vector<Operand> roots = {first, second};
+	for (int pass = 0; pass < 2; ++pass) {
+		ASSERT_TRUE(checkTypes(ops, roots, {flag}, *this) == vector<Signature>({flag, flag}));
+		EXPECT_EQ(lookups, 1);
+		EXPECT_EQ(selections, 2);
+		for (int i = 0; i < 2; ++i) {
+			const Operation &op = *ops.getExpr(roots[i].index);
+			EXPECT_EQ(op.termId(), 61 + i);
+			ASSERT_EQ(op.operands.size(), 2u + i);
+			EXPECT_TRUE(op.operands[1] == object);
+		}
+	}
+	auto values = evaluate(ops, roots, State(0, Value::boolOf(false)), *this, *this);
+	ASSERT_EQ(values.size(), 2u);
+	ASSERT_EQ(calls.size(), 3u);
+	EXPECT_EQ(calls.front(), 60);
+	EXPECT_EQ(std::count(calls.begin(), calls.end(), 61), 1);
+	EXPECT_EQ(std::count(calls.begin(), calls.end(), 62), 1);
+	ASSERT_TRUE(values[0].val.isValid() and values[1].val.isValid());
+	EXPECT_TRUE(values[0].val.bval);
+	EXPECT_FALSE(values[1].val.bval);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(InstanceCalls, PreservesRemappedConstantReceiverThroughPartialCleanup) {
+	Value object = Value::structOf("Port", {Value::boolOf(true)}, port.id);
+	Expression target = member(Expression::varOf(1), "read");
+	Expression expr = call(ident(ident(target)), {Expression::varOf(0)}, {Expression::intOf(8)});
+	expr.tidy(*this, false);
+	ASSERT_TRUE(checkTypes(expr, {flag}, *this, {}, State(1, object)) == flag);
+	const Operation &op = *expr.getExpr(expr.top.index);
+	EXPECT_EQ(op.termId(), 65);
+	EXPECT_EQ(op.numParams, 0u);
+	ASSERT_EQ(op.operands.size(), 3u);
+	EXPECT_TRUE(areSame(op.operands[1].cnst, object));
+	EXPECT_TRUE(op.operands[2] == Operand::varOf(0));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(InstanceCalls, FiltersStaticAndInstanceCandidatesBeforeMatching) {
+	Expression object = member(Expression::varOf(0), "read");
+	Expression type = member(Expression(Value::typeOf("Port", port.id)), "read");
+	Expression x = Expression::varOf(1);
+	Expression instance = call(object, {x}), shared = call(type, {x});
+	ASSERT_TRUE(checkTypes(instance, {port, flag}, *this) == flag);
+	ASSERT_TRUE(checkTypes(shared, {port, flag}, *this) == flag);
+	EXPECT_EQ(instance.getExpr(instance.top.index)->termId(), 62);
+	EXPECT_EQ(shared.getExpr(shared.top.index)->termId(), 63);
+	for (Expression bad : {call(type, {}), call(object, {x})}) {
+		EXPECT_TRUE(checkTypes(bad, {port, word}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selections, 4);
+}
+
 TEST_F(TermRegistry, ChecksLabelTargetsLikeNamedCalls) {
 	Expression expr = call(Expression::labelOf("foo"), {Expression::varOf(0)}, {Expression::intOf(8)});
 	ASSERT_TRUE(checkTypes(expr, {flag}, *this) == flag);
@@ -232,7 +334,7 @@ TEST_F(TermRegistry, ResolvesCopyWithFoldedParametersAndOriginalArgumentSignatur
 	// The payload alone would infer an unconstrained bool instead of the registered flag.
 	curr.operands[2] = Operand::boolOf(true);
 	vector<pair<size_t, Signature>> casts;
-	Signature result = curr.checkOperands(original, {}, {{Signature::INTEGER}, flag}, *this, casts);
+	Signature result = curr.checkOperands(ConstOperationSet(), original, {}, {{Signature::INTEGER}, flag}, *this, casts);
 	ASSERT_FALSE(result.empty());
 	EXPECT_TRUE(result == flag);
 	EXPECT_TRUE(casts.empty());

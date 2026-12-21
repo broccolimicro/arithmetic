@@ -15,12 +15,6 @@ registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
 [ ] TASK013  Resolve free, qualified and instance calls through CALL
-    3. Preserve an instance MEMBER until CALL copies its remapped object
-       operand once into the first input. Test identity wrappers, a method
-       with no explicit arguments, partial cleanup and two overloads sharing
-       one selection. A runtime receiver producer must execute only once.
-       Verify static and instance methods with the same name and explicit
-       argument types. Reject a match available only through the other form.
     4. Bind inputs by term ID and recheck without another name lookup.
        Compare folding and runtime input order, outputs and diagnostics.
        Reject unconsumed method selections before runtime evaluation.

@@ -47,6 +47,7 @@ struct ArithmeticType : testing::Test {
 		return Signature(name == "bool" ? Signature::BOOL : name == "wire" ? Signature::WIRE : Signature::TYPE, id);
 	}
 
+	Signature specializeType(int, vector<Value>) { return Signature(Signature::UNKNOWN); }
 	Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
 
 	int resolveTerm(Signature, string, vector<Value>, vector<Signature>) {

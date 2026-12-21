@@ -330,6 +330,9 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - An unqualified free call supplies an empty receiver.
 - **Pending** A module is a compile-time constant structure with a registered type.
 - Selecting a type template preserves its declaration ID without specializing it.
+- `TypeSet::specializeType` binds arguments to a declaration ID without repeating name lookup.
+- Equivalent bindings by name and by declaration ID share a specialization ID.
+- An invalid declaration ID or argument list returns an empty signature.
 - **Pending** `INVOKE` specializes a selected template by declaration ID.
 - **Pending** A module-qualified call uses its module receiver for overload resolution only.
 - **Pending** Type checking removes the module receiver from the resolved call.

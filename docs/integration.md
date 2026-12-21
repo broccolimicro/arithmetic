@@ -161,6 +161,7 @@ struct Functions {
 
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
+    Signature specializeType(int, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
     int resolveMember(int, std::string) const { return -1; }

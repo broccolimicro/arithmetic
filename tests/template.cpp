@@ -238,6 +238,7 @@ Expression fixedInvocation() {
 }
 
 struct HierarchicalRegistry : ArithmeticRegistry {
+	enum { DeviceTemplate, BufferTemplate };
 	const Signature widthType = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
 	TypeTemplate device{"Device"}, buffer{"Buffer"};
 	std::map<int, int> devices;
@@ -275,12 +276,20 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 			int radix = args.size() > 2 ? args[2].ival : 2;
 			return resolveNumeric(2, numeric(Signature::REAL, w, offset, radix, true));
 		}
-		if (name != "Device" and name != "Buffer") return BooleanTyping::resolveType(name, args);
+		if (name == "Device") return specializeType(DeviceTemplate, std::move(args));
+		if (name == "Buffer") return specializeType(BufferTemplate, std::move(args));
+		return BooleanTyping::resolveType(name, args);
+	}
 
-		Value width = args.at(0);
-		if (width.signature.empty()) bindConstant(width, widthType, *this);
+	Signature specializeType(int templateId, vector<Value> args) {
+		if ((templateId != DeviceTemplate and templateId != BufferTemplate)
+				or args.empty() or args.size() > (templateId == DeviceTemplate ? 1u : 2u)) {
+			return Signature(Signature::UNKNOWN);
+		}
+		Value width = args[0];
+		if (width.signature.empty() and bindConstant(width, widthType, *this).empty()) return Signature(Signature::UNKNOWN);
 		if (width.signature != widthType) return Signature(Signature::UNKNOWN);
-		if (name == "Device") {
+		if (templateId == DeviceTemplate) {
 			int &id = devices[width.ival];
 			if (id == 0) {
 				Type layout = device.evaluate(State(1, width), *this);
@@ -293,7 +302,7 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		State parameters(0, width);
 		Instance depth = buffer.params[1].evaluate(parameters, *this);
 		Value d = args.size() == 1 ? depth.defaultValue : args[1];
-		if (d.signature.empty()) bindConstant(d, depth.type, *this);
+		if (d.signature.empty() and bindConstant(d, depth.type, *this).empty()) return Signature(Signature::UNKNOWN);
 		if (d.signature != depth.type) return Signature(Signature::UNKNOWN);
 		parameters.push_back(d);
 		int &id = buffers[{width.ival, d.ival}];
@@ -307,6 +316,32 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		return Signature(Signature::TYPE, id);
 	}
 };
+
+TEST_F(HierarchicalRegistry, SpecializesSelectedDeclarationWithDependentDefaults) {
+	TypeSet types(*this);
+	Value width = Value::intOf(8);
+	Signature implicit = types.specializeType(BufferTemplate, {width});
+	ASSERT_TRUE(implicit.isConcrete());
+	EXPECT_TRUE(types.specializeType(BufferTemplate, {width, Value::intOf(16)}) == implicit);
+	EXPECT_TRUE(types.resolveType("Buffer", {width}) == implicit);
+	Signature overridden = types.specializeType(BufferTemplate, {width, Value::intOf(32)});
+	ASSERT_TRUE(overridden.isConcrete());
+	EXPECT_NE(overridden.id, implicit.id);
+	EXPECT_EQ(layouts.at(implicit.id).members.at(0).type.bounds, vector<int>({16}));
+	EXPECT_EQ(layouts.at(overridden.id).members.at(0).type.bounds, vector<int>({32}));
+	EXPECT_EQ(layouts.size(), 2u);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(HierarchicalRegistry, RejectsInvalidSpecializationBeforeRegistration) {
+	TypeSet types(*this);
+	Value width = Value::intOf(8);
+	EXPECT_TRUE(types.specializeType(BufferTemplate, {}).empty());
+	EXPECT_TRUE(types.specializeType(BufferTemplate, {width, width, width}).empty());
+	EXPECT_TRUE(types.specializeType(99, {width}).empty());
+	EXPECT_TRUE(layouts.empty());
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(HierarchicalRegistry, GraphAndDeclarationShareFixedSpecializations) {
 	Signature expected = SignatureTemplate("fixed", {Expression::intOf(8)}).evaluate({}, *this);

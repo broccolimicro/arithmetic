@@ -91,7 +91,12 @@ Registry and signature identity
   from resolveType.
 * Store template identifiers as Value::TYPE with a TYPE_TEMPLATE signature.
   Use checkTypes to fold constant member selections. Calling tidy alone
-  leaves the selection intact. Specialization by declaration ID is pending.
+  leaves the selection intact. INVOKE still uses name lookup.
+* Add Signature specializeType(int templateId, std::vector<Value> params)
+  to every TypeSet provider. Look up the declaration directly by ID and
+  reuse the argument binding, defaults and specialization cache used by
+  resolveType. Return Signature(Signature::UNKNOWN) for unknown IDs,
+  invalid arguments or hosts without template declarations.
 * Include arithmetic/template.h for template declarations. The host
   assigns a distinct ID to each specialization. TypeSet in arithmetic/type.h
   replaces the old memberIndex(typeName, name) interface. See docs/types.md

@@ -24,9 +24,7 @@ Module declarations and calls
     Keep the selected declaration until INVOKE has concrete parameters.
     1. Done. Signature::TYPE_TEMPLATE identifies a declaration.
     2. Done. Folding MEMBER preserves the declaration ID in Value::TYPE.
-    3. Extend TypeSet to specialize a template by declaration ID. Test
-       explicit arguments, omitted defaults, missing required arguments
-       and stable specialization IDs for equivalent bindings.
+    3. Done. TypeSet::specializeType binds a template by declaration ID.
     4. Use the selected declaration ID in INVOKE. Verify that checking
        and tidy never repeat name lookup in the caller's module. Retain
        symbolic invocations until their arguments become concrete.

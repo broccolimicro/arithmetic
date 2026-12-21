@@ -317,6 +317,7 @@ no built-in meaning to that number.
 using namespace arithmetic;
 
 struct Registry {
+    Signature specializeType(int, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
     Signature resolveType(std::string name, std::vector<Value> args) {
         if (name == "fixed" && args.size() == 3 &&
@@ -392,6 +393,7 @@ directly.
 | Method | Host responsibility |
 | --- | --- |
 | `resolveType(name, params)` | Return a concrete scalar signature or an empty signature on failure. |
+| `specializeType(templateId, params)` | Bind the selected declaration directly, applying defaults. Return its concrete signature or an empty signature on failure. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
@@ -814,6 +816,11 @@ scope and `D` in the inner scope. Resolving `Device<8>` gives the buffer
 16 elements while the next member of the device still sees 8. An explicit
 `Buffer<8, 16>` reuses that buffer's ID. `Buffer<8, 17>` gets a different
 ID and a length of 17, while its declared default remains 16.
+
+Once the declaration ID is known, `types.specializeType(bufferId, {Value::intOf(8)})`
+uses that same binding and cache without searching for the name `Buffer`.
+The ID belongs to the template declaration. The returned signature carries
+the specialization ID. Graph `INVOKE` still uses name lookup.
 
 The same test registry normalizes `fixed<8>`, `fixed<8, 0>` and
 `fixed<8, 0, 2>` to one ID for both graph invocation and declaration

@@ -16,10 +16,12 @@ struct Signature {
 		BOOL = 4,
 		WIRE = 5,
 		ANONYMOUS = 6,
+		TYPE_TEMPLATE = 7,
 	};
 
 	Kind kind;
-	// Named types, concrete built-ins and terms have registry IDs. Unconstrained built-ins use -1.
+	// TYPE_TEMPLATE identifies a declaration. Concrete types and terms use specialization IDs.
+	// Unconstrained built-ins use -1.
 	int id;
 	// Array dimensions, outermost first. Scalars have no bounds.
 	std::vector<int> bounds;

@@ -243,6 +243,9 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - Compare signatures by kind, ID, ordered bounds and recursive anonymous members.
 - Numeric encoding fields do not participate in signature identity.
 - Each specialization has a stable registry ID.
+- `Signature::TYPE_TEMPLATE` identifies a template declaration by registry ID.
+- A template declaration requires a nonnegative ID.
+- A template declaration is outside the data type classifications.
 - Aliases of a specialization share its ID.
 - Distinct overloads have distinct term IDs.
 - Comparing an empty signature is an internal failure.
@@ -324,8 +327,6 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - An unqualified free call supplies an empty receiver.
 - **Pending** A module is a compile-time constant structure with a registered type.
 - **Pending** Selecting a type template preserves its declaration until invocation.
-- **Pending** `Signature::TYPE_TEMPLATE` identifies a template declaration by registry ID.
-- **Pending** A type template is not a concrete data type.
 - **Pending** `INVOKE` specializes a selected template by declaration ID.
 - **Pending** A module-qualified call uses its module receiver for overload resolution only.
 - **Pending** Type checking removes the module receiver from the resolved call.

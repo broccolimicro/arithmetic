@@ -86,6 +86,9 @@ Registry and signature identity
   concrete signature now stores its classification, a host registry ID and
   outermost-first bounds. Equality includes all three. Comparing an empty
   signature or an unresolved type or term value is an internal failure.
+* Handle Signature::TYPE_TEMPLATE in exhaustive kind switches. Its ID
+  identifies a declaration. Continue returning concrete specializations
+  from resolveType.
 * Include arithmetic/template.h for template declarations. The host
   assigns a distinct ID to each specialization. TypeSet in arithmetic/type.h
   replaces the old memberIndex(typeName, name) interface. See docs/types.md

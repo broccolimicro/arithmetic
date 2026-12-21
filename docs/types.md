@@ -26,10 +26,14 @@ The [template declarations](../arithmetic/template.h) use [expressions](expressi
 for arguments, bounds, and defaults. The [concrete descriptions](../arithmetic/type.h)
 use resolved signatures and [values](values.md).
 
-A `TYPE` or `TERM` signature needs a registry ID in the corresponding
-host namespace. Constructing either with a negative ID produces an empty
+A `TYPE`, `TYPE_TEMPLATE` or `TERM` signature needs a registry ID in the corresponding
+host namespace. Constructing one with a negative ID produces an empty
 `UNKNOWN` signature. Keep the template if you also need the original
 name or argument expressions.
+
+`Signature(TYPE_TEMPLATE, 7)` identifies a declaration such as `Buffer<W>`.
+`Signature(TYPE, 7)` identifies a concrete type such as `Buffer<8>`.
+These signatures compare unequal even when the registry uses the same ID.
 
 Built-ins keep their kind (`INTEGER`, `REAL`, `BOOL` or `WIRE`) through
 resolution. An ID of −1 means the encoding is unconstrained. A nonnegative
@@ -39,7 +43,7 @@ registered fixed-point type. Runtime expressions can also be
 [unconstrained](contextual-inference.md#encoding-and-constancy).
 
 Use `isType()` for data, `isConcrete()` for fully specified data and
-`isUnconstrained()` for open built-in encodings. Terms and empty
+`isUnconstrained()` for open built-in encodings. Template declarations, terms and empty
 signatures return false for all three. Use `empty()` to detect failure.
 
 Array shape is independent of element encoding. For example,

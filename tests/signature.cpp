@@ -255,6 +255,23 @@ TEST(SignatureIdentity, ClassifiesDataSeparatelyFromTermsAndFailedLookups) {
 	}
 }
 
+TEST(SignatureIdentity, IdentifiesTemplateDeclarationsIndependentlyOfDataTypes) {
+	Signature decl(Signature::TYPE_TEMPLATE, 0);
+	EXPECT_FALSE(decl.empty());
+	EXPECT_FALSE(decl.isType());
+	EXPECT_FALSE(decl.isConcrete());
+	EXPECT_FALSE(decl.isUnconstrained());
+	EXPECT_TRUE(decl == Signature(Signature::TYPE_TEMPLATE, 0));
+	EXPECT_TRUE(decl != Signature(Signature::TYPE_TEMPLATE, 1));
+	EXPECT_TRUE(decl != Signature(Signature::TYPE, 0));
+
+	Signature missing(Signature::TYPE_TEMPLATE);
+	EXPECT_TRUE(missing.empty());
+	EXPECT_EQ(missing.kind, Signature::UNKNOWN);
+	decl.id = -1;
+	EXPECT_TRUE(decl.empty());
+}
+
 TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
 	Signature literal(Signature::INTEGER);
 	EXPECT_TRUE(literal.isScalar());

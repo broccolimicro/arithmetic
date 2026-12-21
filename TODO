@@ -22,10 +22,7 @@ Module declarations and calls
 
 [ ] TASK014  Preserve type template identity through module selection
     Keep the selected declaration until INVOKE has concrete parameters.
-    1. Add Signature::TYPE_TEMPLATE. Test valid and missing IDs, equal
-       declaration IDs and distinct declarations. A valid template is
-       nonempty, fails isType(), isConcrete() and isUnconstrained(),
-       and compares unequal to TYPE with the same numeric ID.
+    1. Done. Signature::TYPE_TEMPLATE identifies a declaration.
     2. Represent template identifiers in Value. Verify that folding
        MEMBER on a constant module preserves the declaration ID without
        specializing the template or treating it as concrete data.

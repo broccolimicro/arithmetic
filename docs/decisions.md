@@ -324,6 +324,9 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - An unqualified free call supplies an empty receiver.
 - **Pending** A module is a compile-time constant structure with a registered type.
 - **Pending** Selecting a type template preserves its declaration until invocation.
+- **Pending** `Signature::TYPE_TEMPLATE` identifies a template declaration by registry ID.
+- **Pending** A type template is not a concrete data type.
+- **Pending** `INVOKE` specializes a selected template by declaration ID.
 - **Pending** A module-qualified call uses its module receiver for overload resolution only.
 - **Pending** Type checking removes the module receiver from the resolved call.
 - Member lookup passes the receiver separately from the remaining argument signatures.

@@ -22,11 +22,25 @@ Module declarations and calls
 
 [ ] TASK014  Preserve type template identity through module selection
     Keep the selected declaration until INVOKE has concrete parameters.
-    Compare a TYPE_TEMPLATE signature with other ways to carry the
-    declaration ID. Avoid resolving the bare name in the caller's module.
-    Check two same-named templates in different modules through both
-    declaration evaluation and graph invocation. Keep concrete types
-    usable directly by STRUCT.
+    1. Add Signature::TYPE_TEMPLATE. Test valid and missing IDs, equal
+       declaration IDs and distinct declarations. A valid template is
+       nonempty, fails isType(), isConcrete() and isUnconstrained(),
+       and compares unequal to TYPE with the same numeric ID.
+    2. Represent template identifiers in Value. Verify that folding
+       MEMBER on a constant module preserves the declaration ID without
+       specializing the template or treating it as concrete data.
+    3. Extend TypeSet to specialize a template by declaration ID. Test
+       explicit arguments, omitted defaults, missing required arguments
+       and stable specialization IDs for equivalent bindings.
+    4. Use the selected declaration ID in INVOKE. Verify that checking
+       and tidy never repeat name lookup in the caller's module. Retain
+       symbolic invocations until their arguments become concrete.
+    5. Support qualified targets in STRUCT, CAST and declaration
+       evaluation. Test field validation, constructor selection and
+       dependent bounds. Keep concrete types usable directly by STRUCT.
+    6. Test same-named templates in two modules with identical arguments.
+       Verify distinct specialization IDs across modules and agreement
+       between graph invocation and declaration evaluation within each.
 
 Guard observations
 ------------------

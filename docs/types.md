@@ -347,6 +347,8 @@ struct Registry {
         return Signature(Signature::UNKNOWN);
     }
 
+    int specializeTerm(int, bool, std::vector<Value>,
+                       std::vector<Signature>) { return -1; }
     int resolveTerm(Signature, std::string, std::vector<Value>,
                     std::vector<Signature>) { return -1; }
     std::vector<Signature> termInputs(int) const { return {}; }
@@ -414,6 +416,7 @@ directly.
 | `resolveType(name, params)` | Resolve a named cast target until casts migrate to declaration lookup. |
 | `specializeType(templateId, params)` | Bind the selected declaration by ID, applying defaults. Diagnose failure once and return an empty signature. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
+| `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. The checker still uses `resolveTerm`. |
 | `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |

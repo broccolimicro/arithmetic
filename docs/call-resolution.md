@@ -43,6 +43,21 @@ The current [Type and Instance definitions](../arithmetic/type.h) and
 The registry interface exposes signatures and IDs while these structures
 remain available to declaration consumers.
 
+## Build a call with an expression target
+
+`call(target, args, params)` accepts a name or an expression. Both forms
+store the target first, then the optional template parameters counted by
+`numParams`, then the explicit inputs. For example, the following builds
+`geometry.distance<8>(a, b)`.
+
+```cpp
+auto target = member(Expression::labelOf("geometry"), "distance");
+auto expr = call(target, {a, b}, {Expression::intOf(8)});
+```
+
+This example builds the graph only. Label targets use the existing checker.
+Checking a selected overload through `specializeTerm` is [pending](../proposals/unified-lookup.md).
+
 ## Resolve a call and query its outputs
 
 The checker asks `resolveTerm(receiver, name, params, args)` to validate

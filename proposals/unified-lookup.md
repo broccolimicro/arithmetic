@@ -13,16 +13,10 @@ specialize by ID in `INVOKE`. Selected overload sets still need a path
 into [call checking](../arithmetic/check.cpp), which currently distinguishes
 `CALL` from `MEMBER_CALL`.
 
-## Proposed TypeSet boundary
+## Connect the checker to the registry
 
-Extend [contextual type lookup](../docs/types.md#resolve-an-unqualified-type) to calls and instance methods. Keep the
-existing specialization path for types and add one for terms.
-
-```cpp
-Member resolveMember(int receiver, string name) const;
-Signature specializeType(int templateId, vector<Value> params);
-int specializeTerm(int overloadId, bool hasReceiver, vector<Value> params, vector<Signature> args);
-```
+Use the existing [specializeTerm interface](../docs/types.md#provide-a-typeset)
+after selecting the target of an [expression-based call](../docs/call-resolution.md#build-a-call-with-an-expression-target).
 
 Receiver `-2` selects the global module. Receiver `-1` requests unqualified lookup. Bok searches the referring
 module and tries global only for an absent name. An explicit type ID fixes

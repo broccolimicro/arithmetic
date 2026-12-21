@@ -132,6 +132,15 @@ Registry and signature identity
 * Add int memberCount(int typeId) const to each TypeSet adapter. Return
   the number of fields in declaration order. Hosts without structure
   fields can implement int memberCount(int) const { return 0; }.
+* Add this method to TypeSet adapters. Until the checker switches from
+  resolveTerm, adapters can use this stub.
+    int specializeTerm(int, bool, std::vector<Value>,
+                       std::vector<Signature>) { return -1; }
+  The first argument identifies the overload set. The flag indicates
+  an instance receiver, excluded from the explicit argument signatures.
+  Existing call builders remain available. The new call(Expression, args,
+  params) overload builds graphs with arbitrary targets. Selected overload
+  sets still require checker support.
 * Registry adapters must implement resolveTerm(receiver, name, params, args),
   termInputs(id) const and termOutputs(id) const. Use an empty receiver
   for free calls and exclude member receivers from args. Return a stable

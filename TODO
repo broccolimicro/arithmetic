@@ -15,9 +15,6 @@ registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
 [ ] TASK013  Resolve free, qualified and instance calls through CALL
-    1. Add specializeTerm to TypeSet and a CALL
-       builder accepting a target expression. Keep numParams and optional
-       parameters last. Verify operand order before and after checking.
     2. Resolve bare names and module or static selections by overload ID.
        Check two modules with the same name for a function, a singleton,
        zero inputs, defaults and ambiguous or missing matches. Report each

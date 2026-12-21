@@ -141,6 +141,8 @@ one host for both interfaces. Term 17 doubles a value of type 1.
 using namespace arithmetic;
 
 struct Functions {
+    int specializeTerm(int, bool, std::vector<Value>,
+                       std::vector<Signature>) { return -1; }
     int resolveTerm(Signature receiver, std::string name,
                     std::vector<Value> params, std::vector<Signature> args) {
         if (receiver.empty() && name == "twice" && params.empty() &&

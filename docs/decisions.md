@@ -348,7 +348,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - The host diagnoses missing, ambiguous or invalid names once and returns an empty signature.
 - Arithmetic propagates a failed named member lookup without a second diagnostic.
 - Intrinsic requests for bool and wire explicitly select the global module.
-- **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
+- `CALL` accepts a target expression before template parameters and explicit inputs.
+- **Pending** `CALL` replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
 - **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
 - **Pending** Checked calls carry a concrete term ID and runtime inputs only.

@@ -581,9 +581,9 @@ Expression wireXor(vector<Expression> e0) { Expression e; return e.push(Operatio
 Expression add(vector<Expression> e0)        { Expression e; return e.push(Operation::ADD,         e.append(e0)); }
 Expression mult(vector<Expression> e0)       { Expression e; return e.push(Operation::MULTIPLY,    e.append(e0)); }
 
-static Expression buildCall(Operation::OpType func, const string &name, const vector<Expression> &args, vector<Expression> params) {
+static Expression buildCall(Operation::OpType func, const Expression &target, const vector<Expression> &args, vector<Expression> params) {
 	size_t numParams = params.size();
-	params.insert(params.begin(), Expression::labelOf(name));
+	params.insert(params.begin(), target);
 	params.insert(params.end(), args.begin(), args.end());
 	Expression result;
 	return result.push(func, result.append(params), numParams);
@@ -595,11 +595,15 @@ Expression memberCall(Expression recv, string funcName, vector<Expression> args,
 }
 
 Expression memberCall(string funcName, vector<Expression> args, vector<Expression> params) {
-	return buildCall(Operation::MEMBER_CALL, funcName, args, std::move(params));
+	return buildCall(Operation::MEMBER_CALL, Expression::labelOf(funcName), args, std::move(params));
 }
 
 Expression call(string funcName, vector<Expression> args, vector<Expression> params) {
-	return buildCall(Operation::CALL, funcName, args, std::move(params));
+	return call(Expression::labelOf(funcName), std::move(args), std::move(params));
+}
+
+Expression call(Expression target, vector<Expression> args, vector<Expression> params) {
+	return buildCall(Operation::CALL, target, args, std::move(params));
 }
 
 Expression invoke(Expression target, vector<Expression> params) {
@@ -608,7 +612,7 @@ Expression invoke(Expression target, vector<Expression> params) {
 }
 
 Expression cast(string typeName, Expression source, vector<Expression> params) {
-	return buildCall(Operation::CAST, typeName, {std::move(source)}, std::move(params));
+	return buildCall(Operation::CAST, Expression::labelOf(typeName), {std::move(source)}, std::move(params));
 }
 
 Expression construct(vector<Expression> args) {

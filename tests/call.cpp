@@ -3,6 +3,58 @@
 
 namespace arithmetic_test {
 
+TEST(CallBuilder, KeepsTargetParametersAndInputsInOrder) {
+	Expression target = member(Expression::labelOf("geometry"), "distance");
+	Expression expr = call(target, {Expression::varOf(1), Expression::varOf(0)},
+		{Expression::intOf(8), Expression::intOf(2)});
+	ASSERT_TRUE(expr.top.isExpr());
+	const Operation &op = *expr.getExpr(expr.top.index);
+	EXPECT_EQ(op.func, Operation::CALL);
+	EXPECT_EQ(op.numParams, 2u);
+	ASSERT_EQ(op.operands.size(), 5u);
+	ASSERT_TRUE(op.operands[0].isExpr());
+	const Operation &selection = *expr.getExpr(op.operands[0].index);
+	EXPECT_EQ(selection.func, Operation::MEMBER);
+	EXPECT_TRUE(selection.operands == vector<Operand>({Operand::labelOf("geometry"), Operand::labelOf("distance")}));
+	EXPECT_TRUE(op.operands[1] == Operand::intOf(8));
+	EXPECT_TRUE(op.operands[2] == Operand::intOf(2));
+	EXPECT_TRUE(op.operands[3] == Operand::varOf(1));
+	EXPECT_TRUE(op.operands[4] == Operand::varOf(0));
+}
+
+TEST(CallBuilder, RemapsSharedTargetForZeroInputCall) {
+	Expression target = member(Expression::varOf(0), "ready");
+	target.push(Operation::IDENTITY, {target.top});
+	Expression source = call(target, {});
+	Expression graph = member(Expression::varOf(1), "other");
+	Operand root = graph.append(source);
+	ASSERT_TRUE(root.isExpr());
+	const Operation &op = *graph.getExpr(root.index);
+	EXPECT_EQ(op.numParams, 0u);
+	ASSERT_EQ(op.operands.size(), 1u);
+	const Operand shared = op.operands[0];
+	ASSERT_TRUE(shared.isExpr());
+	const Operation &identity = *graph.getExpr(shared.index);
+	ASSERT_EQ(identity.func, Operation::IDENTITY);
+	ASSERT_EQ(identity.operands.size(), 1u);
+	ASSERT_TRUE(identity.operands[0].isExpr());
+	const Operation &selection = *graph.getExpr(identity.operands[0].index);
+	EXPECT_TRUE(selection.operands == vector<Operand>({Operand::varOf(0), Operand::labelOf("ready")}));
+	graph.push(Operation::CALL, {shared, Operand::varOf(2)});
+	EXPECT_TRUE(graph.getExpr(graph.top.index)->operands[0] == graph.getExpr(root.index)->operands[0]);
+}
+
+TEST_F(TermRegistry, ChecksLabelTargetsLikeNamedCalls) {
+	Expression expr = call(Expression::labelOf("foo"), {Expression::varOf(0)}, {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(expr, {flag}, *this) == flag);
+	ASSERT_TRUE(expr.top.isExpr());
+	const Operation &op = *expr.getExpr(expr.top.index);
+	EXPECT_EQ(op.termId(), 17);
+	EXPECT_EQ(op.numParams, 0u);
+	ASSERT_EQ(op.operands.size(), 2u);
+	EXPECT_TRUE(op.operands[1] == Operand::varOf(0));
+}
+
 TEST_F(TermRegistry, SelectsSpecializationsFromBoundTemplateValues) {
 	Value eight = Value::intOf(8), sixteen = Value::intOf(16);
 	eight.signature = sixteen.signature = sample(UnsignedInteger);

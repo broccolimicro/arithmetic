@@ -7,6 +7,27 @@ failures and docs/decisions.md for the design rules.
 Active work
 ===========
 
+Module declarations and calls
+-----------------------------
+
+[ ] TASK013  Resolve module-qualified calls during type checking
+    Let the registry identify a compile-time module receiver. Resolve
+    its term by name, template values and ordered argument signatures
+    before folding. Rewrite the selected MEMBER_CALL to CALL with the
+    resolved term ID. Remove the module and template operands only from
+    that call. Keep ordinary method receivers exactly once.
+    Test overloaded names in two modules, a shared module constant,
+    missing and ambiguous calls, rechecking, constant folding and runtime
+    argument order. No overload set needs to travel through evaluation.
+
+[ ] TASK014  Preserve type template identity through module selection
+    Keep the selected declaration until INVOKE has concrete parameters.
+    Compare a TYPE_TEMPLATE signature with other ways to carry the
+    declaration ID. Avoid resolving the bare name in the caller's module.
+    Check two same-named templates in different modules through both
+    declaration evaluation and graph invocation. Keep concrete types
+    usable directly by STRUCT.
+
 Guard observations
 ------------------
 

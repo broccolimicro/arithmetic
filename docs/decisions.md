@@ -321,7 +321,11 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Omitting call template parameters supplies an empty list.
 - `Operation::numParams` counts template operands immediately following the target.
 - `resolveTerm` selects one term ID using the receiver, name, template values and input signatures.
-- A free call supplies an empty receiver.
+- An unqualified free call supplies an empty receiver.
+- **Pending** A module is a compile-time constant structure with a registered type.
+- **Pending** Selecting a type template preserves its declaration until invocation.
+- **Pending** A module-qualified call uses its module receiver for overload resolution only.
+- **Pending** Type checking removes the module receiver from the resolved call.
 - Member lookup passes the receiver separately from the remaining argument signatures.
 - Concrete overload arguments must match exactly, including ordered bounds.
 - Report a missing or ambiguous overload once.

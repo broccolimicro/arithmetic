@@ -20,7 +20,7 @@ Signature::~Signature() {
 }
 
 bool Signature::empty() const {
-	return kind == UNKNOWN or ((kind == TYPE or kind == TERM or kind == TYPE_TEMPLATE) and id < 0);
+	return kind == UNKNOWN or ((kind == TYPE or kind == TERM or kind == TYPE_TEMPLATE or kind == OVERLOAD) and id < 0);
 }
 
 bool Signature::isType() const {

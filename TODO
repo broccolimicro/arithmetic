@@ -16,9 +16,6 @@ Start TASK015 independently of Bok T20. Settle TASK016.1 with Bok T14.3b
 before changing TypeSet. Keep TASK011 separate from callable lookup.
 
 [ ] TASK015  Represent an overload set as a compile-time identifier
-    1. Add Signature::OVERLOAD. Verify valid ID zero, invalid IDs, identity
-       across copies and distinctness from TERM and TYPE_TEMPLATE with the
-       same integer ID. Exclude overloads from data classifications.
     2. Choose the identifier payload and test formatting, comparison, graph
        remapping and duplicate elimination. A singleton set still needs
        specialization. Reject unresolved sets as data or runtime targets.

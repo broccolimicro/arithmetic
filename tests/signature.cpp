@@ -255,6 +255,27 @@ TEST(SignatureIdentity, ClassifiesDataSeparatelyFromTermsAndFailedLookups) {
 	}
 }
 
+TEST(SignatureIdentity, IdentifiesOverloadSetsIndependentlyOfTermsAndTemplates) {
+	Signature candidates(Signature::OVERLOAD, 0);
+	EXPECT_FALSE(candidates.empty());
+	EXPECT_FALSE(candidates.isType());
+	EXPECT_FALSE(candidates.isConcrete());
+	EXPECT_FALSE(candidates.isUnconstrained());
+	EXPECT_FALSE(candidates.isNumeric());
+
+	Signature copy = candidates;
+	EXPECT_TRUE(copy == candidates);
+	EXPECT_TRUE(candidates != Signature(Signature::OVERLOAD, 1));
+	EXPECT_TRUE(candidates != Signature(Signature::TERM, 0));
+	EXPECT_TRUE(candidates != Signature(Signature::TYPE_TEMPLATE, 0));
+
+	Signature missing(Signature::OVERLOAD, -2);
+	EXPECT_TRUE(missing.empty());
+	EXPECT_EQ(missing.kind, Signature::UNKNOWN);
+	candidates.id = -1;
+	EXPECT_TRUE(candidates.empty());
+}
+
 TEST(SignatureIdentity, IdentifiesTemplateDeclarationsIndependentlyOfDataTypes) {
 	Signature decl(Signature::TYPE_TEMPLATE, 0);
 	EXPECT_FALSE(decl.empty());

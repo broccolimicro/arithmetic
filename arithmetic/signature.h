@@ -17,10 +17,12 @@ struct Signature {
 		WIRE = 5,
 		ANONYMOUS = 6,
 		TYPE_TEMPLATE = 7,
+		OVERLOAD = 8,
 	};
 
 	Kind kind;
-	// TYPE_TEMPLATE identifies a declaration. Concrete types and terms use specialization IDs.
+	// TYPE_TEMPLATE identifies a declaration and OVERLOAD a candidate set.
+	// Concrete types and terms use specialization IDs.
 	// Unconstrained built-ins use -1.
 	int id;
 	// Array dimensions, outermost first. Scalars have no bounds.

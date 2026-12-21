@@ -250,6 +250,9 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - A type argument must identify a concrete type even inside an aggregate.
 - Type checking resolves constant member selections before folding them.
 - Aliases of a specialization share its ID.
+- `Signature::OVERLOAD` identifies a callable name even when it has only one candidate.
+- An overload set requires a nonnegative registry ID.
+- An overload set is outside the data type classifications.
 - Distinct overloads have distinct term IDs.
 - Comparing an empty signature is an internal failure.
 - Comparing unresolved types, terms or named structures is an internal failure.
@@ -332,7 +335,6 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** An absent lookup receiver delegates current-module and global lookup to the host.
 - **Pending** An explicitly qualified lookup never falls back to another owner.
 - **Pending** Only a data field has a positional index in a named lookup result.
-- **Pending** `Signature::OVERLOAD` identifies a callable name even when it has only one candidate.
 - **Pending** An overload set is compile-time lookup information, never runtime data.
 - **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.

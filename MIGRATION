@@ -86,6 +86,8 @@ Registry and signature identity
   concrete signature now stores its classification, a host registry ID and
   outermost-first bounds. Equality includes all three. Comparing an empty
   signature or an unresolved type or term value is an internal failure.
+* Handle Signature::OVERLOAD in exhaustive kind switches. Its ID identifies
+  a candidate set and cannot be used to execute a term.
 * Handle Signature::TYPE_TEMPLATE in exhaustive kind switches. Its ID
   identifies a declaration. Continue returning concrete specializations
   from resolveType.

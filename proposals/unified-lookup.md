@@ -7,7 +7,7 @@ change. The companion in Bok is `lib/bok/proposals/modules-as-types.md`.
 ## What changes
 
 Today [TypeSet](../arithmetic/type.h) resolves types and terms by name,
-and named field lookup returns a position. [Call checking](../arithmetic/check.cpp)
+and named field lookup returns a signature and position. [Call checking](../arithmetic/check.cpp)
 distinguishes `CALL` from `MEMBER_CALL`. Selected type templates already
 survive `MEMBER` and specialize by ID in `INVOKE`. The current module tests
 use constant structures containing identifiers.
@@ -19,15 +19,12 @@ template defaults and overload matching in the registry.
 
 ## Proposed TypeSet boundary
 
-The following sketches replace the name-based paths. Exact C++ spelling remains open.
+Extend [named field lookup](../docs/types.md#resolve-a-member-of-a-known-type)
+to return declarations with index −1. Keep the existing specialization
+path for types and add one for terms.
 
 ```cpp
-struct Member {
-	Signature type;
-	int index = -1;
-};
-
-Member resolveMember(int receiver, string name);
+Member resolveMember(int receiver, string name) const;
 Signature specializeType(int templateId, vector<Value> params);
 int specializeTerm(int overloadId, bool hasReceiver, vector<Value> params, vector<Signature> args);
 ```

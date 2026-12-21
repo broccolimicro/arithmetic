@@ -156,10 +156,15 @@ Registry and signature identity
   examines matching shapes recursively. A payload mismatch cannot hide
   a later unstable, neutral or unknown member.
 
-In addition to type and term lookup, implement resolveMember(typeId, name)
-for the zero-based field position, memberType(typeId, position) for its signature and
-isConstExpr(termId) for compile-time eligibility. Return a negative
-position for a missing member. Provide the registered bool and wire
+Change TypeSet adapters from int resolveMember(int, string) const to
+arithmetic::Member resolveMember(int receiver, string name) const.
+For a field at position i, return {memberType(receiver, i), i} instead
+of i. Report missing names in the adapter and return {} instead of -1.
+Arithmetic uses the returned signature directly and propagates failure
+without another diagnostic. Keep memberType for positional construction
+and isConstExpr(termId) for compile-time eligibility.
+
+Provide the registered bool and wire
 types when a concrete operation needs those results. Numeric families
 come from the supplied classification and encoding, not name parsing.
 

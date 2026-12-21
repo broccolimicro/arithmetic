@@ -135,6 +135,7 @@ one host for both interfaces. Term 17 doubles a value of type 1.
 
 ```cpp
 #include <arithmetic/algorithm.h>
+#include <common/message.h>
 #include <cassert>
 
 using namespace arithmetic;
@@ -164,7 +165,10 @@ struct Functions {
     Signature specializeType(int, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
-    int resolveMember(int, std::string) const { return -1; }
+    Member resolveMember(int, std::string name) const {
+        error("", "unknown member '" + name + "'", __FILE__, __LINE__);
+        return {};
+    }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 
     ValRef evaluateCall(int id, std::vector<ValRef> args) {

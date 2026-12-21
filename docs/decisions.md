@@ -276,6 +276,9 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - An out-of-bounds member position is a compiler error.
 - A member label compares by name.
 - Resolve the containing type before looking up a member.
+- Named field lookup returns the full signature and zero-based position together.
+- Only a data field has a positional index in a named lookup result.
+- The host diagnoses missing fields once and returns an empty member result.
 - A cached member position belongs to one resolved layout.
 - A failed member lookup clears any cached position.
 - Selecting a missing member is a user-facing compiler error.
@@ -339,9 +342,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** An explicitly qualified lookup never falls back to another owner.
 - **Pending** Only an absent unqualified name permits fallback to the global module.
 - **Pending** The host diagnoses missing, ambiguous or invalid names once and returns an empty signature.
-- **Pending** Arithmetic propagates a failed lookup without a second diagnostic.
+- Arithmetic propagates a failed named member lookup without a second diagnostic.
 - **Pending** Intrinsic requests for bool and wire explicitly select the global module.
-- **Pending** Only a data field has a positional index in a named lookup result.
 - **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
 - **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.

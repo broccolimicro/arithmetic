@@ -431,17 +431,15 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 			(receiver.kind == Signature::TERM ? "a function" : "a scalar literal");
 		error("", "cannot select member '" + label.sval + "' on " + kind, __FILE__, __LINE__);
 	} else {
-		int index = types.resolveMember(receiver.id, label.sval);
-		if (index < 0) {
-			error("", "type " + std::to_string(receiver.id) + " has no member '" + label.sval + "'", __FILE__, __LINE__);
+		Member member = types.resolveMember(receiver.id, label.sval);
+		if (member.type.empty()) {
+			return member.type;
+		}
+		if (member.index < 0) {
+			error("", "'" + label.sval + "' is not a data field", __FILE__, __LINE__);
 		} else {
-			Signature member = receiver.memberType(index, types);
-			if (not member.empty()) {
-				label.memberIndex = index;
-				return member;
-			}
-			internal("", "missing signature for member '" + label.sval + "' of type "
-				+ std::to_string(receiver.id), __FILE__, __LINE__);
+			label.memberIndex = member.index;
+			return member.type;
 		}
 	}
 	return Signature(Signature::UNKNOWN);

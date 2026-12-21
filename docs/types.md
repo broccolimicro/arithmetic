@@ -318,6 +318,7 @@ no built-in meaning to that number.
 
 ```cpp
 #include <arithmetic/template.h>
+#include <common/message.h>
 #include <cassert>
 
 using namespace arithmetic;
@@ -345,7 +346,10 @@ struct Registry {
     std::vector<Signature> termOutputs(int) const { return {}; }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
-    int resolveMember(int, std::string) const { return -1; }
+    Member resolveMember(int, std::string name) const {
+        error("", "unknown member '" + name + "'", __FILE__, __LINE__);
+        return {};
+    }
     Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 };
 
@@ -406,7 +410,7 @@ directly.
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
 | `memberCount(type) const` | Return the number of fields in a resolved structure, including zero for an empty structure. |
-| `resolveMember(type, name) const` | Look up a member position in a known type. |
+| `resolveMember(type, name) const` | Return `Member{signature, index}` for a field. Diagnose failure once and return `{}`. |
 | `memberType(type, member) const` | Return the field signature at a zero-based position in declaration order. |
 
 Return the same kind, ID and numeric fields for each specialization
@@ -618,11 +622,15 @@ The helper looks up the name in the receiver's layout each time. On success,
 member signature, including array bounds. On failure the signature is empty
 and the label's index is cleared.
 
-A missing member produces a user-facing compiler error. Selecting directly
+The host supplies both fields of `Member` in one query. Named selection
+does not call `memberType` again. Positional construction still uses it.
+
+The host reports a missing member as a user-facing compiler error and
+returns `{}` (empty signature and index −1). Arithmetic propagates the
+failure without another diagnostic. Selecting directly
 from a function or array also produces a compiler error. Index an array
-down to its element first. For named lookup, an unresolved receiver,
-missing registry or missing signature for a known member indicates an
-internal failure.
+down to its element first. For named lookup, an unresolved receiver or
+missing registry indicates an internal failure.
 
 For an expression graph, `checkTypes` performs this lookup for each
 selection in dependency order. In `a.b.c`, the signature of `b` determines

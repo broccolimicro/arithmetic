@@ -55,7 +55,10 @@ struct ArithmeticType : testing::Test {
 		return -1;
 	}
 	int memberCount(int) const { return 0; }
-	int resolveMember(int, string) const { return -1; }
+	Member resolveMember(int type, string name) const {
+		error("", "type " + std::to_string(type) + " has no member '" + name + "'", __FILE__, __LINE__);
+		return {};
+	}
 	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed, Real };
 	Signature sample(int id) const {

@@ -825,9 +825,12 @@ struct StructTyping : TernaryTyping {
 		return name == "Missing" ? Signature(Signature::UNKNOWN) : TernaryTyping::resolveType(name, params);
 	}
 
-	int resolveMember(int type, string name) const {
-		if (type != 50) return -1;
-		return name == "left" ? 0 : name == "right" ? 1 : -1;
+	Member resolveMember(int type, string name) const {
+		if (type == 50 and (name == "left" or name == "right")) {
+			int index = name == "left" ? 0 : 1;
+			return {memberType(type, index), index};
+		}
+		return ArithmeticType::resolveMember(type, name);
 	}
 
 	int memberCount(int type) const { return type == 50 ? 2 : 0; }
@@ -984,8 +987,11 @@ struct ModuleSelection : ArithmeticType {
 		return Signature(Signature::TYPE, id + 100);
 	}
 
-	int resolveMember(int module, string name) const {
-		return (module == 10 or module == 11) and name == "Buffer" ? 0 : -1;
+	Member resolveMember(int module, string name) const {
+		if ((module == 10 or module == 11) and name == "Buffer") {
+			return {memberType(module, 0), 0};
+		}
+		return ArithmeticType::resolveMember(module, name);
 	}
 
 	int memberCount(int type) const {
@@ -1142,14 +1148,15 @@ struct MemberResolution : ArithmeticType {
 		}
 	}
 
-	int resolveMember(int type, string name) const {
+	Member resolveMember(int type, string name) const {
 		if (type == 12 and name == "inner") {
-			return 1;
+			return {memberType(type, 1), 1};
 		}
 		if (name == "data" and (type == 10 or type == 11)) {
-			return type == 10 ? 0 : 2;
+			int index = type == 10 ? 0 : 2;
+			return {memberType(type, index), index};
 		}
-		return -1;
+		return ArithmeticType::resolveMember(type, name);
 	}
 
 	Signature memberType(int type, int index) const {
@@ -1165,6 +1172,29 @@ struct MemberResolution : ArithmeticType {
 		return Signature(Signature::UNKNOWN);
 	}
 };
+
+struct NamedSelection : ArithmeticType {
+	Member resolveMember(int receiver, string name) const {
+		EXPECT_EQ(receiver, 10);
+		EXPECT_EQ(name, "data");
+		return {Signature(Signature::TYPE, 20, {4, 8}), 0};
+	}
+
+	Signature memberType(int, int) const {
+		ADD_FAILURE() << "named selection repeated the positional lookup";
+		return Signature(Signature::UNKNOWN);
+	}
+};
+
+TEST_F(NamedSelection, UsesOnlyTheReturnedSignatureAndPosition) {
+	Expression field = member(Expression::varOf(0), "data");
+	Signature result = arithmetic::checkTypes(field, {{Signature::TYPE, 10}}, *this);
+	ASSERT_FALSE(result.empty());
+	EXPECT_TRUE(result == Signature(Signature::TYPE, 20, {4, 8}));
+	ASSERT_TRUE(field.top.isExpr());
+	EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.memberIndex, 0);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(MemberResolution, CountsMembersByResolvedType) {
 	const TypeSet types(*this);

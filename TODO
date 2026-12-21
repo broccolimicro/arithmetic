@@ -15,10 +15,6 @@ registries for arithmetic tests. Bok T14 owns integration with Program.
 Coordinate TASK016 with Bok T14.3b. Keep TASK011 separate from callable lookup.
 
 [ ] TASK016  Unify named lookup without changing positional data layout
-    2. Return a signature and optional field position from resolveMember.
-       Update TypeSet providers, fixtures and examples. Keep memberCount
-       and memberType for data layout. Verify cached fields, missing names,
-       nested writable references and unchanged positional construction.
     3. Select declarations directly from type identifiers. Test modules
        without structure payloads, nested types, aliases and TYPE_TEMPLATE.
        Ensure no data read, writable location or validity dependency is

@@ -10,6 +10,13 @@
 
 namespace arithmetic {
 
+// Named lookup returns the full signature and the field position in the
+// receiver's layout. The host diagnoses a failed lookup and returns {}.
+struct Member {
+	Signature type{Signature::UNKNOWN};
+	int index = -1;
+};
+
 // A free call has an empty receiver. For methods, args excludes the receiver.
 // The host validates inputs and returns a stable term ID or a negative ID on failure.
 // Query successful IDs only. Inputs follow execution order, receiver first
@@ -28,7 +35,7 @@ _INTERFACE_ARG(TypeSet,
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
 	(bool, isConstExpr, (int termId) const, (termId)),
 	(int, memberCount, (int type) const, (type)),
-	(int, resolveMember, (int type, string name) const, (type, name)),
+	(Member, resolveMember, (int receiver, string name) const, (receiver, name)),
 	(Signature, memberType, (int type, int member) const, (type, member))
 );
 

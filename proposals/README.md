@@ -15,6 +15,7 @@ plans after documenting verified behavior in the [guides](../docs/README.md).
 | When may cleanup and matching reorder or regroup operands? | [Operator properties](operator-properties.md) |
 | How can folding and simulation share operator behavior? | [Evaluation](evaluation.md) |
 | When can cleanup replace typed arithmetic inputs with a literal? | [Numeric constant folding](numeric-folding.md) |
+| How do qualified calls and casts use the same lookup as fields? | [Unified lookup and calls](unified-lookup.md) |
 | How should the host handle template binding and custom operators? | [Registry extensions](registry.md) |
 | How do bottom-up narrowing and top-down precision analysis differ? | [Numeric narrowing and lowering](numeric-lowering.md) |
 | How should the host lower guards and track aggregate completion? | [Synchronization and guards](synchronization.md) |

@@ -327,23 +327,30 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Call builders take optional template parameters last.
 - Omitting call template parameters supplies an empty list.
 - `Operation::numParams` counts template operands immediately following the target.
-- `resolveTerm` selects one term ID using the receiver, name, template values and input signatures.
-- An unqualified free call supplies an empty receiver.
-- **Pending** A module is a compile-time constant structure with a registered type.
+- **Pending** A module expression is a type identifier with no runtime payload.
+- **Pending** Named lookup uses the same host operation for fields, aliases, types and callable names.
+- **Pending** An absent lookup receiver delegates current-module and global lookup to the host.
+- **Pending** An explicitly qualified lookup never falls back to another owner.
+- **Pending** Only a data field has a positional index in a named lookup result.
+- **Pending** `Signature::OVERLOAD` identifies a callable name even when it has only one candidate.
+- **Pending** An overload set is compile-time lookup information, never runtime data.
+- **Pending** `CALL` accepts a target expression and replaces `MEMBER_CALL`.
+- **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
+- **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
+- **Pending** Checked calls carry a concrete term ID and runtime inputs only.
 - Selecting a type template preserves its declaration ID without specializing it.
 - `TypeSet::specializeType` binds arguments to a declaration ID without repeating name lookup.
 - Equivalent bindings by name and by declaration ID share a specialization ID.
 - An invalid declaration ID or argument list returns an empty signature.
 - `INVOKE` specializes a selected template by declaration ID without falling back to name lookup.
-- **Pending** A module-qualified call uses its module receiver for overload resolution only.
-- **Pending** Type checking removes the module receiver from the resolved call.
-- Member lookup passes the receiver separately from the remaining argument signatures.
+- **Pending** Module functions and static methods take no runtime receiver.
+- **Pending** The overload set identifies the owner separately from explicit call arguments.
 - Concrete overload arguments must match exactly, including ordered bounds.
 - Report a missing or ambiguous overload once.
 - The selected term ID captures the template parameters.
 - Resolution removes template operands and resets `numParams` to zero.
 - `termInputs(id)` gives the parameter signatures in runtime argument order.
-- A method receives its receiver exactly once as its first runtime argument.
+- An instance method receives its receiver exactly once as its first runtime argument.
 - Bind compatible unconstrained arguments to the selected parameters at their uses.
 - Rechecking validates arguments against the selected term ID.
 - `termOutputs(id)` gives the output signatures in declaration order.
@@ -373,6 +380,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - User-defined conversions require an explicit cast in either direction.
 - A conversion involving a user type resolves a constructor of the target type.
 - The constructor uses the target specialization's name and template parameters.
+- **Pending** `CAST` accepts a target type expression specialized through `INVOKE`.
+- **Pending** The host recovers constructor bindings from the concrete target type ID.
 - The constructor takes only the source value and returns exactly one value of the target type.
 - An identity conversion needs no constructor.
 - A same-type cast copies the value without forwarding its location.
@@ -389,7 +398,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** Custom operators use the same registry and overload selection as other terms.
 - **Pending** A structure's custom equality term overrides intrinsic field comparison.
 
-See [templates](types.md), [calls](call-resolution.md), [operand layouts](implementation-details.md) and [registry extensions](../proposals/registry.md).
+See [templates](types.md), [calls](call-resolution.md), [operand layouts](implementation-details.md), [registry extensions](../proposals/registry.md) and [unified lookup](../proposals/unified-lookup.md).
 
 ## Context, encodings and numeric results
 
@@ -588,7 +597,7 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 - A checked variable read overrides stale simulator metadata with the cached declaration.
 - A computed value receives its producer's checked signature.
 - Evaluation obtains encodings from values without a separate signature vector.
-- A resolved named member uses its cached position during evaluation.
+- A resolved named data member uses its cached position during evaluation.
 - Checked structure and array constructors require resolved type operands.
 - A complete constant fold preserves the producer's result signature.
 - Graph-level `evaluateConstExpr` can follow identity chains to names before checking.

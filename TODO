@@ -10,18 +10,54 @@ Active work
 Module declarations and calls
 -----------------------------
 
-[ ] TASK013  Resolve module-qualified calls during type checking
-    Let the registry identify a compile-time module receiver. Resolve
-    its term by name, template values and ordered argument signatures
-    before folding. Rewrite the selected MEMBER_CALL to CALL with the
-    resolved term ID. Remove the module and template operands only from
-    that call. Keep ordinary method receivers exactly once.
-    Test overloaded names in two modules, a shared module constant,
-    missing and ambiguous calls, rechecking, constant folding and runtime
-    argument order. No overload set needs to travel through evaluation.
+See proposals/unified-lookup.md and docs/decisions.md. Use fixture
+registries for arithmetic tests. Bok T14 owns integration with Program.
+Start TASK015 independently of Bok T20. Settle TASK016.1 with Bok T14.3b
+before changing TypeSet. Keep TASK011 separate from callable lookup.
+
+[ ] TASK015  Represent an overload set as a compile-time identifier
+    1. Add Signature::OVERLOAD. Verify valid ID zero, invalid IDs, identity
+       across copies and distinctness from TERM and TYPE_TEMPLATE with the
+       same integer ID. Exclude overloads from data classifications.
+    2. Choose the identifier payload and test formatting, comparison, graph
+       remapping and duplicate elimination. A singleton set still needs
+       specialization. Reject unresolved sets as data or runtime targets.
+
+[ ] TASK016  Unify named lookup without changing positional data layout
+    1. Agree with Bok T14.3b on the lookup result and diagnostics. Cover
+       missing versus invalid names, a bare defaulted template competing
+       with a concrete type, static versus instance receivers, constructors
+       through aliases and intrinsic bool/wire under local shadowing.
+    2. Return a signature and optional field position from resolveMember.
+       Update TypeSet providers, fixtures and examples. Keep memberCount
+       and memberType for data layout. Verify cached fields, missing names,
+       nested writable references and unchanged positional construction.
+    3. Select declarations directly from type identifiers. Test modules
+       without structure payloads, nested types, aliases and TYPE_TEMPLATE.
+       Ensure no data read, writable location or validity dependency is
+       introduced. Retain ordinary constant structure selection tests.
+    4. Route unqualified names through the host without a receiver. Verify
+       explicit qualification never retries by name. Exercise defaults,
+       failed lookups and intrinsic type selection under shadowing. Migrate
+       named STRUCT and INVOKE without losing specialization IDs or bounds.
+
+[ ] TASK013  Resolve free, qualified and instance calls through CALL
+    1. After TASK015 and TASK016, add specializeTerm to TypeSet and a CALL
+       builder accepting a target expression. Keep numParams and optional
+       parameters last. Verify operand order before and after checking.
+    2. Resolve bare names and module or static selections by overload ID.
+       Check two modules with the same name for a function, a singleton,
+       zero inputs, defaults and ambiguous or missing matches. Report each
+       failure once. Drop compile-time operands and reset numParams.
+    3. Preserve an instance MEMBER until CALL copies its remapped object
+       operand once into the first input. Test identity wrappers, a method
+       with no explicit arguments, partial cleanup and two overloads sharing
+       one selection. A runtime receiver producer must execute only once.
+    4. Bind inputs by term ID and recheck without another name lookup.
+       Compare folding and runtime input order, outputs and diagnostics.
+       Reject unconsumed method selections before runtime evaluation.
 
 [ ] TASK014  Preserve type template identity through module selection
-    Keep the selected declaration until INVOKE has concrete parameters.
     1. Done. Signature::TYPE_TEMPLATE identifies a declaration.
     2. Done. Folding MEMBER preserves the declaration ID in Value::TYPE.
     3. Done. TypeSet::specializeType binds a template by declaration ID.
@@ -29,12 +65,28 @@ Module declarations and calls
        are concrete. Partial cleanup preserves the selected declaration.
     5a. Done. STRUCT accepts a type expression and validates fields
         against the selected specialization.
-    5b. Support qualified CAST targets and verify constructor selection.
-    5c. Support qualified targets in declaration evaluation and verify
-        dependent bounds.
-    6. Test same-named templates in two modules with identical arguments.
-       Verify distinct specialization IDs across modules and agreement
-       between graph invocation and declaration evaluation within each.
+    5b. After TASK013.2, accept a type expression in CAST. Distinguish a
+        newly folded target from a checked intrinsic cast. Resolve the
+        constructor through the concrete target ID with only the source.
+        Test aliases, defaults, identity, failed conversions, checked
+        layouts, rechecking and execution by term ID.
+    5c. After TASK016, support qualified declaration targets independently
+        of 5b. Evaluate copies with dependent defaults and bounds. Reuse
+        the original template for different enclosing specializations.
+    6. Compare graph and declaration IDs for same-named templates with
+       identical arguments in two modules. Test before and after cleanup.
+
+[ ] TASK017  Retire superseded call and registry paths
+    1. After TASK013, migrate member call builders and remove MEMBER_CALL.
+       Audit checking, folding, runtime evaluation, formatting, matching,
+       rewriting and operation tables. Verify old and new call examples
+       select the same bodies and preserve receiver order.
+    2. After TASK014 and TASK016, remove name-based resolveType and
+       resolveTerm once all paths use named lookup and specialization.
+       Check declarations, casts, intrinsic types, test registries and
+       documentation examples. Record API and graph changes in MIGRATION.
+    3. Run the full suite against the existing failure list. Coordinate
+       end-to-end verification with Bok T14.5 without adding a Bok dependency.
 
 Guard observations
 ------------------

@@ -47,8 +47,8 @@ specialized type identifier. Its signature identifies declaration 42, so
 Use `Value::overload(7)` for a callable name before selection. It prints as
 `overload:7` and carries `Signature(OVERLOAD, 7)` under the `Value::TERM` tag.
 It compares distinctly from `Value::termOf("f", 7)`. Even a singleton set
-needs selection before execution. The [lookup proposal](../proposals/unified-lookup.md)
-describes how calls will select a term.
+needs selection before execution. See [call resolution](call-resolution.md)
+for selection by overload ID.
 
 Simulator state may carry stale signatures. The [evaluator](evaluation.md#input-encodings)
 refreshes each temporary argument from the graph before dispatch.

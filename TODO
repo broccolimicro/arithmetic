@@ -15,10 +15,6 @@ registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
 [ ] TASK013  Resolve free, qualified and instance calls through CALL
-    2. Resolve bare names and module or static selections by overload ID.
-       Check two modules with the same name for a function, a singleton,
-       zero inputs, defaults and ambiguous or missing matches. Report each
-       failure once. Drop compile-time operands and reset numParams.
     3. Preserve an instance MEMBER until CALL copies its remapped object
        operand once into the first input. Test identity wrappers, a method
        with no explicit arguments, partial cleanup and two overloads sharing

@@ -51,20 +51,25 @@ store the target first, then the optional template parameters counted by
 `geometry.distance<8>(a, b)`.
 
 ```cpp
-auto target = member(Expression::labelOf("geometry"), "distance");
+auto target = member(Expression(Value::typeOf("geometry", moduleId)), "distance");
 auto expr = call(target, {a, b}, {Expression::intOf(8)});
 ```
 
-This example builds the graph only. Label targets use the existing checker.
-Checking a selected overload through `specializeTerm` is [pending](../proposals/unified-lookup.md).
+The module expression must resolve to a type identifier.
 
 ## Resolve a call and query its outputs
 
-The checker asks `resolveTerm(receiver, name, params, args)` to validate
-the inputs and select a term. A free call uses an empty receiver.
-A member call takes its receiver from the first runtime argument and
-excludes it from `args`. A negative ID ends lookup. On success
-`termOutputs(id)` returns the ordered result signatures.
+For a bare name the checker requests `resolveMember(-1, name)`. A qualified
+selection such as `geometry.distance` already supplies an overload ID.
+The checker passes that ID to `specializeTerm(id, false, params, args)`
+even for a single function. The host matches static candidates, applies
+defaults and diagnoses missing or ambiguous matches once. A negative ID
+ends lookup. The module or type contributes no runtime input.
+
+Use `memberCall` for instance methods until [receiver capture](../proposals/unified-lookup.md)
+is available. These calls still use `resolveTerm(receiver, name, params, args)`
+with the first runtime input as receiver, excluded from `args`.
+On success `termOutputs(id)` returns the ordered result signatures.
 
 | Call | Receiver | Template values | Arguments | ID | Outputs by ID |
 | --- | --- | --- | --- | --- | --- |

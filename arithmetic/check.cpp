@@ -322,8 +322,18 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 		return failed;
 	}
 
+	bool overload = func == CALL and target.type == Value::TERM and target.signature.kind == Signature::OVERLOAD;
+	if (func == CALL and target.type != Value::LABEL and target.type != Value::TERM) {
+		error("", "expected a callable target", __FILE__, __LINE__);
+		return failed;
+	}
+	if (overload and target.signature.empty()) {
+		internal("", "invalid overload set ID", __FILE__, __LINE__);
+		return failed;
+	}
+
 	// A checked call already selected its overload and discarded its parameters.
-	if (target.type != Value::LABEL) {
+	if (target.type != Value::LABEL and not overload) {
 		int id = termId();
 		if (func == CAST and target.type == Value::TYPE) {
 			if (not target.signature.isConcrete() or (not isIntrinsicCast() and not isConstructor())) {
@@ -405,10 +415,23 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 			return receiver;
 		}
 	}
-	int id = types.resolveTerm(receiver, target.sval, params, args);
-	if (id < 0) {
-		error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
-		return failed;
+	int id;
+	if (func == CALL) {
+		// A qualified selection already identifies the owner. Never retry it by name.
+		Signature set = overload ? target.signature : types.resolveMember(-1, target.sval).type;
+		if (set.empty()) return failed;
+		if (set.kind != Signature::OVERLOAD) {
+			error("", "expected a callable target", __FILE__, __LINE__);
+			return failed;
+		}
+		id = types.specializeTerm(set.id, false, params, args);
+		if (id < 0) return failed;
+	} else {
+		id = types.resolveTerm(receiver, target.sval, params, args);
+		if (id < 0) {
+			error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
+			return failed;
+		}
 	}
 	Signature result = callOutput(types, id, target.sval, castType.signature);
 	if (result.empty()) {

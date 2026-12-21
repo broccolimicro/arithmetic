@@ -366,11 +366,11 @@ lookups and duplicate diagnostics. For partial specialization use
 
 A term target stays symbolic during partial cleanup and fails final
 checking. Use `CALL` or `MEMBER_CALL` to represent a parameterized call.
-The checker folds template operands and passes their values, the
-receiver signature and the remaining runtime argument signatures to
-`resolveTerm`. A free call has an empty receiver. A negative ID produces
-a compiler error and skips the output query. Failed dependencies also
-suppress selection of the enclosing call.
+The checker folds template operands and passes their values and the
+explicit input signatures to `specializeTerm` for free and static calls.
+The overload ID comes from contextual lookup or a selected declaration.
+Instance calls through `MEMBER_CALL` still use `resolveTerm`.
+A failed selection skips the output query and suppresses enclosing lookups.
 
 For example, `call("foo", {x}, {width})` with `width = 7 + 1` and a
 Boolean variable `x` can resolve to term 17. After `termOutputs(17)`

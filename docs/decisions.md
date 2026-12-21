@@ -351,8 +351,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - `CALL` accepts a target expression before template parameters and explicit inputs.
 - **Pending** `CALL` replaces `MEMBER_CALL`.
 - **Pending** Preserve an instance method's `MEMBER` producer until its call captures the receiver.
-- **Pending** `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
-- **Pending** Checked calls carry a concrete term ID and runtime inputs only.
+- `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
+- Checked calls carry a concrete term ID and runtime inputs only.
 - Selecting a type template preserves its declaration ID without specializing it.
 - A bare structure target or signature declaration applies template defaults at use.
 - Bare and explicitly empty template uses request the same default specialization.
@@ -362,12 +362,12 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Equivalent bindings by name and by declaration ID share a specialization ID.
 - An invalid declaration ID or argument list returns an empty signature.
 - `INVOKE` specializes a selected template by declaration ID without falling back to name lookup.
-- **Pending** Module functions and static methods take no runtime receiver.
+- Module functions and static methods take no runtime receiver.
 - **Pending** The receiver type and callable name select the overload set before argument matching.
-- **Pending** Selection through a type permits only static methods.
+- Selection through a type permits only static methods.
 - **Pending** Selection through an object permits only instance methods.
 - **Pending** The host filters candidates by selection form before matching arguments.
-- **Pending** The receiver is excluded from the explicit argument signatures passed to `specializeTerm`.
+- The receiver is excluded from the explicit argument signatures passed to `specializeTerm`.
 - Concrete overload arguments must match exactly, including ordered bounds.
 - Report a missing or ambiguous overload once.
 - The selected term ID captures the template parameters.

@@ -38,8 +38,8 @@ These signatures compare unequal even when the registry uses the same ID.
 `Signature(OVERLOAD, 0)` identifies a set of candidates for a callable name.
 Even a single candidate has a set identity distinct from `Signature(TERM, 0)`,
 which identifies a selected term. Overload sets are compile-time identifiers
-outside the data type classifications. Using them in call resolution is
-[planned](../proposals/unified-lookup.md).
+outside the data type classifications. [Free and static calls](call-resolution.md)
+specialize these sets by ID.
 
 Built-ins keep their kind (`INTEGER`, `REAL`, `BOOL` or `WIRE`) through
 resolution. An ID of −1 means the encoding is unconstrained. A nonnegative
@@ -416,8 +416,8 @@ directly.
 | `resolveType(name, params)` | Resolve a named cast target until casts migrate to declaration lookup. |
 | `specializeType(templateId, params)` | Bind the selected declaration by ID, applying defaults. Diagnose failure once and return an empty signature. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
-| `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. The checker still uses `resolveTerm`. |
-| `resolveTerm(receiver, name, params, args)` | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
+| `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. Diagnose a failed match once and return a negative ID. |
+| `resolveTerm(receiver, name, params, args)` (instance calls and constructors) | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
@@ -446,7 +446,7 @@ For example, `fixed<8>` and `ufixed<8>` share a classification but retain distin
 registry IDs. Compare their original signatures for type equality.
 Array dimensions belong to the signature and are checked separately.
 
-For a free call, pass `Signature(Signature::UNKNOWN)` as the receiver.
+For free and static calls, pass `false` for `hasReceiver` in `specializeTerm`.
 For a member call, pass the receiver separately and exclude it from
 `args`. The host uses the template values and argument signatures to
 select the overload. Query outputs only after a successful lookup.
@@ -687,7 +687,7 @@ needed. A nonnegative position denotes a data field and requires an instance.
 | --- | --- |
 | Concrete type or alias | `Value::typeOf(name, signature)` with the underlying ID and bounds |
 | `TYPE_TEMPLATE` | `Value::typeOf(name, signature)` awaiting invocation |
-| `OVERLOAD` | `Value::overload(signature.id)` awaiting [call resolution](../proposals/unified-lookup.md) |
+| `OVERLOAD` | `Value::overload(signature.id)` awaiting [call resolution](call-resolution.md) |
 
 The result can feed another selection, as in `geometry.Point.Row`.
 Use `checkTypes` to resolve declarations before evaluation. The free

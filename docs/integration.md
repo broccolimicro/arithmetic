@@ -46,7 +46,7 @@ A host often needs three independent numbering systems.
 | --- | --- | --- |
 | Variable UID | State slots, references, and variable operands | `renumberVars` on expressions and actions, `apply` on states and regions |
 | Operation index | One operation set | `appendExpr` returns an index mapping. `tidy` and `minimize` return operand mappings. |
-| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `resolveTerm` to select calls by receiver, template values and argument signatures. |
+| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `specializeTerm` for free and static calls. Legacy member calls and constructors use `resolveTerm`. |
 
 For example, moving a variable from UID 0 to UID 4 requires moving its
 state slot and updating expressions that read it. A graph import alone
@@ -141,16 +141,18 @@ one host for both interfaces. Term 17 doubles a value of type 1.
 using namespace arithmetic;
 
 struct Functions {
-    int specializeTerm(int, bool, std::vector<Value>,
-                       std::vector<Signature>) { return -1; }
-    int resolveTerm(Signature receiver, std::string name,
-                    std::vector<Value> params, std::vector<Signature> args) {
-        if (receiver.empty() && name == "twice" && params.empty() &&
+    int specializeTerm(int set, bool hasReceiver, std::vector<Value> params,
+                       std::vector<Signature> args) {
+        if (set == 0 && !hasReceiver && params.empty() &&
             args.size() == 1 && args[0] == Signature(Signature::TYPE, 1)) {
             return 17;
         }
+        error("", "no matching overload", __FILE__, __LINE__);
         return -1;
     }
+
+    int resolveTerm(Signature, std::string, std::vector<Value>,
+                    std::vector<Signature>) { return -1; }
 
     std::vector<Signature> termInputs(int id) const {
         assert(id == 17);
@@ -170,7 +172,8 @@ struct Functions {
     }
     bool isConstExpr(int) const { return false; }
     int memberCount(int) const { return 0; }
-    Member resolveMember(int, std::string name) const {
+    Member resolveMember(int owner, std::string name) const {
+        if (owner == -1 && name == "twice") return {Signature(Signature::OVERLOAD, 0)};
         error("", "unknown member '" + name + "'", __FILE__, __LINE__);
         return {};
     }

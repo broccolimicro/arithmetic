@@ -44,6 +44,86 @@ TEST(CallBuilder, RemapsSharedTargetForZeroInputCall) {
 	EXPECT_TRUE(graph.getExpr(graph.top.index)->operands[0] == graph.getExpr(root.index)->operands[0]);
 }
 
+struct StaticCalls : TermRegistry {
+	mutable vector<int> owners;
+	vector<int> sets;
+
+	Member resolveMember(int owner, string name) const {
+		owners.push_back(owner);
+		if ((owner == -1 or owner == 10) and name == "Widget") return {Signature(Signature::TYPE, 11)};
+		if (name == "read" and (owner == -1 or owner == 10 or owner == 11)) {
+			return {Signature(Signature::OVERLOAD, owner == 11 ? 1 : 0)};
+		}
+		error("", "unknown function", __FILE__, __LINE__);
+		return {};
+	}
+
+	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
+		sets.push_back(set);
+		EXPECT_FALSE(hasReceiver);
+		if (params.empty()) params.push_back(Value::intOf(8));
+		if (args == vector<Signature>{flag} and params.size() == 1 and areSame(params[0], Value::intOf(8))) {
+			return set == 0 ? 17 : 24;
+		}
+		error("", args.empty() ? "no matching overload" : "ambiguous overload", __FILE__, __LINE__);
+		return -1;
+	}
+};
+
+TEST_F(StaticCalls, UsesSelectedOwnerAndDefaultsOnce) {
+	Expression a(Value::typeOf("A", 10)), b(Value::typeOf("B", 11));
+	Expression x = Expression::varOf(0);
+	vector<Expression> calls = {
+		call("read", {x}),
+		call(member(a, "read"), {x}, {Expression::intOf(7) + Expression::intOf(1)}),
+		call(ident(member(b, "read")), {x}),
+		call(member(member(a, "Widget"), "read"), {x}),
+		call(Expression(Value::overload(1)), {x})
+	};
+	for (int pass = 0; pass < 2; ++pass) {
+		for (size_t i = 0; i < calls.size(); ++i) {
+			Expression &expr = calls[i];
+			ASSERT_TRUE(checkTypes(expr, {flag}, *this) == flag);
+			ASSERT_TRUE(expr.top.isExpr());
+			const Operation &op = *expr.getExpr(expr.top.index);
+			EXPECT_EQ(op.termId(), i < 2 ? 17 : 24);
+			EXPECT_EQ(op.numParams, 0u);
+			ASSERT_EQ(op.operands.size(), 2u);
+			EXPECT_TRUE(op.operands[1] == x.top);
+		}
+	}
+	EXPECT_EQ(owners, vector<int>({-1, 10, 11, 10, 11}));
+	EXPECT_EQ(sets, vector<int>({0, 0, 1, 1, 1}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(StaticCalls, RejectsTypeNamesBeforeSpecialization) {
+	Expression scope(Value::typeOf("A", 10));
+	for (Expression expr : {call("Widget", {}), call(member(scope, "Widget"), {})}) {
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		ASSERT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(sets.empty());
+	EXPECT_TRUE(queries.empty());
+}
+
+TEST_F(StaticCalls, StopsAtFirstFailedLookupWithoutFallback) {
+	Expression scope(Value::typeOf("B", 11));
+	Expression target = member(scope, "read");
+	for (Expression expr : {call(member(scope, "missing"), {}), call(target, {}),
+			call(target, {Expression::varOf(0)})}) {
+		EXPECT_TRUE(checkTypes(expr, {word}, *this).empty());
+		ASSERT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(owners, vector<int>({11, 11, 11}));
+	EXPECT_EQ(sets, vector<int>({1, 1}));
+	EXPECT_TRUE(queries.empty());
+}
+
 TEST_F(TermRegistry, ChecksLabelTargetsLikeNamedCalls) {
 	Expression expr = call(Expression::labelOf("foo"), {Expression::varOf(0)}, {Expression::intOf(8)});
 	ASSERT_TRUE(checkTypes(expr, {flag}, *this) == flag);
@@ -281,8 +361,14 @@ TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnc
 		ASSERT_TRUE(is_clean());
 	}
 	EXPECT_EQ(selections, 0);
-	Expression nested = call("foo", {call("missing", {})}, {width});
-	EXPECT_TRUE(checkTypes(nested, {}, *this).empty());
+	Expression missing = call("foo", {call("missing", {})}, {width});
+	EXPECT_TRUE(checkTypes(missing, {}, *this).empty());
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	EXPECT_EQ(selections, 0);
+	Expression nested = call("foo", {call("ready", {variable})}, {width});
+	EXPECT_TRUE(checkTypes(nested, {flag}, *this).empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	EXPECT_TRUE(is_clean());
@@ -297,12 +383,24 @@ struct CallBinding : BooleanTyping {
 	int selections = 0;
 	int executions = 0;
 
+	Member resolveMember(int owner, string name) const {
+		if (owner == -1 and name == "take") return {Signature(Signature::OVERLOAD, 1)};
+		return BooleanTyping::resolveMember(owner, name);
+	}
+
+	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
+		EXPECT_EQ(set, 1);
+		EXPECT_FALSE(hasReceiver);
+		++selections;
+		return params.empty() and args.size() == 1 ? 52 : -1;
+	}
+
 	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
 		++selections;
 		if (name == "store" and not receiver.empty() and receiver == port and params.size() == 1 and args.size() == 2) {
 			return 51;
 		}
-		return name == "take" and receiver.empty() and args.size() == 1 ? 52 : -1;
+		return -1;
 	}
 
 	vector<Signature> termInputs(int id) const {

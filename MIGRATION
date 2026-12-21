@@ -132,18 +132,17 @@ Registry and signature identity
 * Add int memberCount(int typeId) const to each TypeSet adapter. Return
   the number of fields in declaration order. Hosts without structure
   fields can implement int memberCount(int) const { return 0; }.
-* Add this method to TypeSet adapters. Until the checker switches from
-  resolveTerm, adapters can use this stub.
-    int specializeTerm(int, bool, std::vector<Value>,
-                       std::vector<Signature>) { return -1; }
-  The first argument identifies the overload set. The flag indicates
-  an instance receiver, excluded from the explicit argument signatures.
-  Existing call builders remain available. The new call(Expression, args,
-  params) overload builds graphs with arbitrary targets. Selected overload
-  sets still require checker support.
+* Free and static calls now require the following TypeSet method.
+    int specializeTerm(int overloadId, bool hasReceiver,
+                       std::vector<Value> params, std::vector<Signature> args)
+  Return an OVERLOAD signature from resolveMember(-1, name) for a free
+  function, or resolveMember(ownerId, name) for a qualified function.
+  Even a singleton uses an overload set. Match explicit arguments with
+  hasReceiver=false. Report a missing or ambiguous match once and return
+  a negative ID. See docs/integration.md for a complete adapter.
 * Registry adapters must implement resolveTerm(receiver, name, params, args),
-  termInputs(id) const and termOutputs(id) const. Use an empty receiver
-  for free calls and exclude member receivers from args. Return a stable
+  termInputs(id) const and termOutputs(id) const. Use resolveTerm for constructors
+  and MEMBER_CALL. Exclude member receivers from args. Return a stable
   ID per overload and specialization, or a negative ID on failure.
 * Implement std::vector<Signature> termInputs(int termId) const in each
   TypeSet adapter. Return parameter signatures in execution order. For
@@ -277,7 +276,7 @@ runtime arguments in the graph. P denotes the numParams template values.
 A checked call that folds can disappear entirely.
 
     Operation     Imported operands             Surviving checked operands
-    CALL          label, P..., args...          TERM, args...
+    CALL          target, P..., args...         TERM, args...
     MEMBER_CALL   label, P..., recv, args...    TERM, recv, args...
     CAST          label, P..., source           TYPE, source
     constructor   label, P..., source           TYPE, TERM, source

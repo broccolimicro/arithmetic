@@ -4,57 +4,10 @@
 the agreed behavior. This proposal describes the arithmetic side of the
 change. The companion in Bok is `lib/bok/proposals/modules-as-types.md`.
 
-## What changes
+## Capture an instance receiver
 
-[Declaration selection](../docs/types.md#select-a-declaration-through-a-type)
-already resolves qualified names through type identifiers. The registry
-returns a signature and a position only for data fields. Selected templates
-specialize by ID in `INVOKE`. Selected overload sets still need a path
-into [call checking](../arithmetic/check.cpp), which currently distinguishes
-`CALL` from `MEMBER_CALL`.
-
-## Connect the checker to the registry
-
-Use the existing [specializeTerm interface](../docs/types.md#provide-a-typeset)
-after selecting the target of an [expression-based call](../docs/call-resolution.md#build-a-call-with-an-expression-target).
-
-Receiver `-2` selects the global module. Receiver `-1` requests unqualified lookup. Bok searches the referring
-module and tries global only for an absent name. An explicit type ID fixes
-the namespace. A failed match in that namespace ends the search. Bok
-distinguishes absence from invalid or ambiguous matches internally. On
-final failure it reports the error once and returns an empty signature
-with index -1. Arithmetic propagates the failure. A local declaration
-called `bool` shadows the global name in source, while intrinsic requests
-for `bool` and `wire` explicitly select the global module.
-
-| Selection | What the checker receives | What survives |
-| --- | --- | --- |
-| `point.x` | Field signature and position | An indexed data access with its reference |
-| `geometry.Point` | Concrete type ID | A type identifier |
-| `geometry.Vector` | Type template ID | A declaration for specialization |
-| `Vector<8>.Element` | Resolved alias signature | The underlying type identity |
-| `geometry.distance` | Overload set ID | A compile-time call target |
-| `point.distance` | Overload set ID | The selection and its object until call checking |
-
-Only a field has a nonnegative position. Keep `memberCount` and `memberType`
-for positional layouts. Declaration selection must never read a field,
-forward a writable reference or affect aggregate validity. Numeric family
-resolution and concrete term input, output and folding queries stay separate.
-
-## Follow a call through the graph
-
-Use `CALL(target, params..., args...)` with the existing `numParams`
-boundary. The target can be a bare name or an expression. Keep template
-values together with the call until argument signatures are available.
-A candidate set with one ordinary function takes the same path as an
-overloaded template. Use [`Value::overload(id)`](../docs/values.md) for a
-standalone compile-time target.
-
-| Source | Before checking | After checking |
-| --- | --- | --- |
-| `f<8>(x)` | `CALL(f, 8, x)` | `CALL(TERM(12), x)` |
-| `geometry.distance(a,b)` | `CALL(MEMBER(geometry,distance), a, b)` | `CALL(TERM(23), a, b)` |
-| `point.distance(b)` | `CALL(MEMBER(point,distance), b)` | `CALL(TERM(34), point, b)` |
+[Free and static calls](../docs/call-resolution.md) already specialize
+selected overloads by ID. Extend that path to instance methods.
 
 Lookup of `point.distance` uses the concrete type of `point` and returns
 a different set from `geometry.distance`. The overload ID already identifies

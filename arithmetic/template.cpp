@@ -44,6 +44,10 @@ bool isConcreteParameter(const Value &value) {
 }
 
 bool checkTemplateParameters(const vector<Value> &params) {
+	if (not all_of(params.begin(), params.end(), std::mem_fn(&Value::isConcreteParameter))) {
+		error("", "expected concrete template arguments", __FILE__, __LINE__);
+		return false;
+	}
 	if (any_of(params.begin(), params.end(), std::mem_fn(&Value::containsTerm))) {
 		error("", "terms are not supported as template parameters", __FILE__, __LINE__);
 		return false;

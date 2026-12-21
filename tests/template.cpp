@@ -664,6 +664,27 @@ TEST_F(ArithmeticType, DeclarationLookupNeverFallsBackToTerms) {
 	ASSERT_TRUE(is_clean());
 }
 
+TEST_F(ArithmeticType, RequiresSpecializationBeforePassingTypeParameters) {
+	Value decl = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 42));
+	EXPECT_FALSE(decl.isUnresolvedIdentity());
+	EXPECT_TRUE(Value::typeOf("Buffer", 42).isConcreteParameter());
+	for (Value param : {decl, Value::arrOf({decl})}) {
+		EXPECT_FALSE(param.isConcreteParameter());
+		Expression pending = invoke(Expression(Value::typeOf("chan")), {Expression(param)});
+		pending.tidy(*this);
+		ASSERT_TRUE(pending.top.isExpr());
+		EXPECT_EQ(pending.getExpr(pending.top.index)->func, Operation::INVOKE);
+		SignatureTemplate channel("chan", {Expression(param)});
+		EXPECT_TRUE(channel.evaluate({}, *this).empty());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+		EXPECT_TRUE(arithmetic::invoke(Value::typeOf("chan"), {param}, *this).isUndef());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_TRUE(lookups.empty());
+}
+
 TEST_F(ArithmeticType, RejectsTermsAsTypeParameters) {
 	Value term = Value::termOf("foo", 42);
 	for (Value param : {term, Value::arrOf({term})}) {

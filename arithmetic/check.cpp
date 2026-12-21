@@ -314,7 +314,7 @@ Signature Operation::resolveCall(const Operation &original, const vector<Signatu
 	if (target.type != Value::LABEL) {
 		int id = termId();
 		if (func == CAST and target.type == Value::TYPE) {
-			if (target.signature.empty() or (not isIntrinsicCast() and not isConstructor())) {
+			if (not target.signature.isConcrete() or (not isIntrinsicCast() and not isConstructor())) {
 				internal("", "invalid resolved cast", __FILE__, __LINE__);
 				return failed;
 			}

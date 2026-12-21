@@ -89,6 +89,9 @@ Registry and signature identity
 * Handle Signature::TYPE_TEMPLATE in exhaustive kind switches. Its ID
   identifies a declaration. Continue returning concrete specializations
   from resolveType.
+* Store template identifiers as Value::TYPE with a TYPE_TEMPLATE signature.
+  Use checkTypes to fold constant member selections. Calling tidy alone
+  leaves the selection intact. Specialization by declaration ID is pending.
 * Include arithmetic/template.h for template declarations. The host
   assigns a distinct ID to each specialization. TypeSet in arithmetic/type.h
   replaces the old memberIndex(typeName, name) interface. See docs/types.md

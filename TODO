@@ -23,9 +23,7 @@ Module declarations and calls
 [ ] TASK014  Preserve type template identity through module selection
     Keep the selected declaration until INVOKE has concrete parameters.
     1. Done. Signature::TYPE_TEMPLATE identifies a declaration.
-    2. Represent template identifiers in Value. Verify that folding
-       MEMBER on a constant module preserves the declaration ID without
-       specializing the template or treating it as concrete data.
+    2. Done. Folding MEMBER preserves the declaration ID in Value::TYPE.
     3. Extend TypeSet to specialize a template by declaration ID. Test
        explicit arguments, omitted defaults, missing required arguments
        and stable specialization IDs for equivalent bindings.

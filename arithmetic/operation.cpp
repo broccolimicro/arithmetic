@@ -144,7 +144,7 @@ void Operation::loadOperators() {
 		set(OpType::INDEX, Operator("", "[", ":", "]", Operator::STRUCTURED | Operator::PRESERVES_REFERENCE));
 
 		set(OpType::STRUCT, Operator("", "{", ",", "}", Operator::STRUCTURED));
-		set(OpType::MEMBER, Operator("", ".", "", "", Operator::PRESERVES_REFERENCE));
+		set(OpType::MEMBER, Operator("", ".", "", "", Operator::STRUCTURED | Operator::PRESERVES_REFERENCE));
 	
 		set(OpType::INVOKE, Operator("", "<", ",", ">", Operator::STRUCTURED));
 

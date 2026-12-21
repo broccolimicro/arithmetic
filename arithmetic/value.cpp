@@ -677,7 +677,10 @@ bool Value::hasUnresolvedIdentity() const {
 }
 
 bool Value::isConcreteParameter() const {
-	if (type == TYPE or type == TERM) {
+	if (type == TYPE) {
+		return signature.isConcrete();
+	}
+	if (type == TERM) {
 		return not signature.empty();
 	}
 	if (not isValid() or isUndef() or isUnresolvedIdentity()) {

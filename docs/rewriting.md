@@ -100,6 +100,8 @@ assign different indices to the same subexpressions, so their operand
 order can still differ when compared with `areSame()`.
 
 Structured operations skip constant folding in this pass.
+For example, `tidy()` leaves `MEMBER` intact so `checkTypes()` can resolve
+the selector against the receiver before reading a constant field.
 For other operators, cleanup folds a leading run of constants from left
 to right. Folding a later pair independently requires associativity.
 

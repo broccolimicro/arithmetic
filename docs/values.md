@@ -39,6 +39,11 @@ bound literal or folded selection can carry a concrete signature including
 all array dimensions. The value tag still determines how to read the
 payload. An integer literal bound to `fixed<8>` still uses `ival`.
 
+Use `Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 42))`
+for a template declaration. The value has the same `Value::TYPE` tag as a
+specialized type identifier. Its signature identifies declaration 42, so
+`areSame` can compare it but `isConcreteParameter()` returns false.
+
 Simulator state may carry stale signatures. The [evaluator](evaluation.md#input-encodings)
 refreshes each temporary argument from the graph before dispatch.
 The simulator need not maintain signatures in stored values. Compare

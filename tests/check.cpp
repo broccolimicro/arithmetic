@@ -973,6 +973,57 @@ TEST_F(StructTyping, RejectsUnknownTypeArityAndFieldMismatches) {
 	}
 }
 
+struct ModuleSelection : ArithmeticType {
+	int resolveMember(int module, string name) const {
+		return (module == 10 or module == 11) and name == "Buffer" ? 0 : -1;
+	}
+
+	Signature memberType(int module, int index) const {
+		EXPECT_EQ(index, 0);
+		return Signature(Signature::TYPE_TEMPLATE, module == 10 ? 42 : 43);
+	}
+};
+
+TEST_F(ModuleSelection, PreservesTemplateIdentityAcrossCheckingAndCleanup) {
+	for (int module : {10, 11}) {
+		Signature decl(Signature::TYPE_TEMPLATE, module == 10 ? 42 : 43);
+		Value buffer = Value::typeOf("Buffer", decl);
+		Value scope = Value::structOf(module == 10 ? "A" : "B", {buffer}, module);
+		for (bool tidyFirst : {false, true}) {
+			Expression expr = member(Expression(scope), "Buffer");
+			if (tidyFirst) expr.tidy(*this);
+			ASSERT_TRUE(checkTypes(expr, {}, *this) == decl);
+			ASSERT_TRUE(expr.top.isConst());
+			EXPECT_TRUE(areSame(expr.top.cnst, buffer));
+			expr.tidy(*this);
+			EXPECT_TRUE(checkTypes(expr, {}, *this) == decl);
+			ASSERT_TRUE(expr.top.isConst());
+			EXPECT_EQ(expr.top.cnst.type, Value::TYPE);
+			EXPECT_EQ(expr.top.cnst.sval, "Buffer");
+			EXPECT_TRUE(areSame(expr.top.cnst, buffer));
+			EXPECT_FALSE(areSame(expr.top.cnst, Value::typeOf("Buffer", decl.id)));
+		}
+	}
+	EXPECT_TRUE(lookups.empty());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ModuleSelection, RequiresSpecializationBeforeConstructingData) {
+	Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 42));
+	for (Expression expr : {Expression(Operation::STRUCT, vector<Operand>{buffer}),
+			arithmetic::array(Expression(buffer), {})}) {
+		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	// A pre-resolved cast must carry the specialization, even with no arguments to bind.
+	Expression castExpr(Operation::CAST, vector<Operand>{buffer, Value::intOf(1)});
+	EXPECT_TRUE(checkTypes(castExpr, {}, *this).empty());
+	flag_internal(-1);
+	EXPECT_TRUE(is_clean());
+	EXPECT_TRUE(lookups.empty());
+}
+
 struct MemberResolution : ArithmeticType {
 	int memberCount(int type) const {
 		switch (type) {

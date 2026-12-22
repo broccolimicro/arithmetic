@@ -379,11 +379,13 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Report a missing or ambiguous overload once.
 - The selected term ID captures the template parameters.
 - Resolution removes template operands and resets `numParams` to zero.
-- `termInputs(id)` gives the parameter signatures in runtime argument order.
+- The registry exposes parameter signatures in runtime argument order.
+- **Pending** `TypeSet::typeSignature(typeId)` returns a `TypeSignature` with data fields in declaration order.
+- **Pending** `TypeSet::termSignature(termId)` returns a `TermSignature` with inputs, outputs and constant-expression eligibility.
 - An instance method receives its receiver exactly once as its first runtime argument.
 - Bind compatible unconstrained arguments to the selected parameters at their uses.
 - Rechecking validates arguments against the selected term ID.
-- `termOutputs(id)` gives the output signatures in declaration order.
+- The registry exposes output signatures in declaration order.
 - Specialized term inputs have concrete signatures.
 - Specialized term outputs must have concrete signatures.
 - Term arguments connect wires or buses and may participate in communication protocols.
@@ -413,7 +415,11 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - `CAST` accepts a target type expression specialized through `INVOKE`.
 - A cast through an alias uses the underlying concrete type's constructors.
 - The host recovers constructor bindings from the concrete target type ID.
-- `TypeSet::resolveConstructor(int typeId)` returns the constructor overload set ID for a concrete target type.
+- Constructor lookup returns the overload set for the concrete target type.
+- **Pending** `TypeSet::resolveMember(typeId, "")` selects the constructor overload set without a field position.
+- **Pending** Only cast checking may request an empty member name on a concrete target type.
+- **Pending** Object and type member expressions reject empty names before registry lookup.
+- **Pending** The host rejects empty names for unqualified (`-1`) and global (`-2`) lookup.
 - Casts to type expressions select constructors with `specializeTerm` using only the source signature.
 - Named casts use the same constructor selection as casts to type expressions.
 - The constructor takes only the source value and returns exactly one value of the target type.

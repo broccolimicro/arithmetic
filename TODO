@@ -14,6 +14,34 @@ See docs/call-resolution.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
+Follow proposals/typeset.md for TASK018–020. For each change, migrate
+fixture registries, update the guides, examples and MIGRATION, rebuild
+all arithmetic adapters and compare the full suite with the baseline.
+
+[ ] TASK018  Resolve constructor overload sets through resolveMember
+    Replace resolveConstructor with resolveMember(targetId, "") in cast
+    checking. Require OVERLOAD with index -1 and specialize by source.
+    Reject empty object and type labels before lookup. Verify the host
+    rejects empty names on -1 and -2. Test aliases, distinct target
+    specializations, two overloads in one set, malformed results and
+    single diagnostics for missing or ambiguous matches. Verify intrinsic
+    casts, identity casts and checked casts skip constructor lookup.
+
+[ ] TASK019  Return ordered data fields through TypeSignature
+    Replace TypeSet memberCount and memberType with typeSignature(id).
+    Fetch members once per named construction and bind in field order.
+    Verify empty and multi-field layouts, count and type errors, and
+    agreement with named field indices. Keep anonymous layouts local
+    and verify named selection needs no full layout lookup.
+
+[ ] TASK020  Return call metadata through TermSignature
+    Replace termInputs, termOutputs and isConstExpr with termSignature(id).
+    Share one result for input binding and output checking per call or cast.
+    Update eligibility queries in checking, folding and evaluation. Test
+    receiver order, zero inputs, zero and multiple outputs, constructor
+    results, caller availability, runtime dispatch and rechecking after
+    registry growth. Check the cost of eligibility-only queries.
+
 [ ] TASK017  Verify unified registry integration with Bok T14.5
     Once Bok's Resolver is available, compare declaration and graph IDs,
     ordered inputs, folded and runtime calls, and rechecking after registry

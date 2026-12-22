@@ -569,6 +569,10 @@ It performs no value conversion. Use `bindConstant` for implicit binding.
 | Any data value to scalar wire | Take validity, including aggregate completion |
 | Different array shapes, other aggregate conversions or terms | Compiler error |
 
+An anonymous tuple has no array bounds, so `isScalar()` alone cannot
+identify a built-in scalar. Casting a tuple to a wire reads its validity.
+Casting it to a Boolean or number is a compiler error.
+
 For example, converting `fixed<16>` to `fixed<8>` explicitly returns
 the ID of `fixed<8>`. This grants no implicit conversion between the
 two types. The helper reads the kind directly from each signature.

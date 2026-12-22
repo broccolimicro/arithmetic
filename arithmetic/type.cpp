@@ -189,13 +189,13 @@ Signature cast(Signature target, Signature source, TypeSet) {
 		return target;
 	}
 	if (target.isScalar()) {
-		auto to = target.kind;
 		// A wire cast takes validity, including for arrays and structures.
-		if (to == Signature::WIRE) {
+		if (target.kind == Signature::WIRE) {
 			return target;
 		}
-		auto from = source.kind;
-		if (source.isScalar() and to != Signature::TYPE and from != Signature::TYPE) {
+		if ((target.isNumeric() or target.kind == Signature::BOOL)
+				and source.isScalar()
+				and (source.isNumeric() or source.kind == Signature::BOOL or source.kind == Signature::WIRE)) {
 			return target;
 		}
 	}

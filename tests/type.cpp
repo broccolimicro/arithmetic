@@ -68,11 +68,17 @@ TEST_F(BooleanTyping, AggregateCastsPreserveIdentityOrTakeValidity) {
 	Signature matrix(Signature::TYPE, point.id, {2, 0});
 	Signature wire(Signature::WIRE, wireId);
 	Signature flag(Signature::BOOL, boolId);
-	for (Signature data : {point, matrix}) {
+	Signature tuple(Signature::ANONYMOUS);
+	tuple.members = {wire, wire};
+	for (Signature data : {point, matrix, tuple}) {
 		EXPECT_TRUE(cast(data, data, TypeSet()) == data);
 		EXPECT_TRUE(cast(wire, data, *this) == wire);
 		expectFailure(cast(flag, data, *this), true);
 		expectFailure(cast(data, flag, *this), true);
+		for (Signature number : {Signature(Signature::INTEGER), Signature(Signature::REAL)}) {
+			expectFailure(cast(number, data, *this), true);
+			expectFailure(cast(data, number, *this), true);
+		}
 	}
 	expectFailure(cast(matrix, Signature(Signature::TYPE, point.id, {0, 2}), *this), true);
 	EXPECT_TRUE(is_clean());

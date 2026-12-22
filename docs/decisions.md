@@ -422,6 +422,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - A checked constructor conversion remains a `CAST` with target and term IDs.
 - An intrinsic cast retains its resolved target signature.
 - Explicit intrinsic casts can convert among numeric, Boolean and wire scalars.
+- An intrinsic cast from an aggregate to a scalar wire reads its validity.
+- Anonymous tuples cannot be cast intrinsically to or from Boolean or numeric scalars.
 - `isValid` reads data validity without selecting a constructor.
 - A user-written invalid cast or call produces a compiler error.
 - Executing a checked call or cast with an unresolved target is an internal failure.

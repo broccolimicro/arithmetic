@@ -284,7 +284,9 @@ individual uses. See tests/check_integration.cpp for working examples.
 
 The standalone cast(target, source, types) helper preserves the requested
 signature for explicit scalar conversions, exact data matches and validity
-casts to wire. Implicit binding stays strict. Equality, inequality,
+casts to wire. Anonymous tuples cannot convert directly to Boolean or
+numeric scalars. Select a member first to convert its payload.
+Implicit binding stays strict. Equality, inequality,
 ternary branches, typed arrays and structure fields now insert resolved
 CAST nodes on compatible unconstrained runtime inputs. A shared producer keeps its original signature. Consumers
 of the graph should read the target signature even when the target name

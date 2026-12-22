@@ -13,7 +13,6 @@ changing logic.
 
 | Current code | Proposed home | What belongs there |
 | --- | --- | --- |
-| Repeated initialization in `Value::X`, `U` and `gnd` in [value.cpp](../arithmetic/value.cpp) | One private static Value factory | Initialize state, payload kind and the active scalar union field once. Keep all three named factories. Leave UNDEF and valid values separate. |
 | Repeated destination checks in `State::set`, `setUndef`, `setU` and `setX` | Private `State::writableSlot` | Validate a direct reference, grow storage and return the slot or null. Use the pointer immediately. Preserve the slot type for U and X, slice selection and the define flag. Reads must never grow storage. |
 
 Keep binary relations such as `commonType`,

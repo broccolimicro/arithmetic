@@ -255,9 +255,9 @@ Value Value::undef() {
 	return Value();
 }
 
-Value Value::X(Value::ValType type) {
+Value Value::signal(ValType type, StateType state) {
 	Value v;
-	v.state = StateType::UNSTABLE;
+	v.state = state;
 	v.type = type;
 	if (type == BOOL) {
 		v.bval = false;
@@ -269,32 +269,16 @@ Value Value::X(Value::ValType type) {
 	return v;
 }
 
-Value Value::U(Value::ValType type) {
-	Value v;
-	v.state = StateType::UNKNOWN;
-	v.type = type;
-	if (type == BOOL) {
-		v.bval = false;
-	} else if (type == INT) {
-		v.ival = 0;
-	} else if (type == REAL) {
-		v.rval = 0.0;
-	}
-	return v;
+Value Value::X(ValType type) {
+	return signal(type, UNSTABLE);
 }
 
-Value Value::gnd(Value::ValType type) {
-	Value v;
-	v.state = StateType::NEUTRAL;
-	v.type = type;
-	if (type == BOOL) {
-		v.bval = false;
-	} else if (type == INT) {
-		v.ival = 0;
-	} else if (type == REAL) {
-		v.rval = 0.0;
-	}
-	return v;
+Value Value::U(ValType type) {
+	return signal(type, UNKNOWN);
+}
+
+Value Value::gnd(ValType type) {
+	return signal(type, NEUTRAL);
 }
 
 Value Value::vdd() {

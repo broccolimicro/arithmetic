@@ -160,6 +160,9 @@ struct Value {
 	Value get(Slice slice) const;
 
 	std::string to_string(bool debug=false) const;
+
+private:
+	static Value signal(ValType type, StateType state);
 };
 
 struct ValRef {

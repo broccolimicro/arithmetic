@@ -71,6 +71,10 @@ unknown.** An unstable signal can indicate an illegal encoding or a failed
 operation. A default-constructed value has kind `UNDEF` and state `UNSTABLE`,
 so check `isUndef()` first when absence has a separate meaning.
 
+All three factories preserve the requested kind. They initialize Boolean
+storage to false, numeric storage to zero and aggregates with no members.
+Check the state before interpreting the payload.
+
 ## Validity and truthiness
 
 Use member predicates for C++ control flow. Use free functions to carry

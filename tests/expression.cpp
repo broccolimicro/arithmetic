@@ -221,6 +221,31 @@ TEST(Expression, OperatorsValidateOperandCounts) {
 	EXPECT_TRUE(areSame(Operation::evaluateConstExpr(Operation::TERNARY, {true, 2}), Value(2)));
 }
 
+TEST(ValueLattice, SignalFactoriesPreserveKindAndInitializePayload) {
+	auto check = [](const Value &value, Value::ValType type, Value::StateType state) {
+		ASSERT_EQ(value.type, type);
+		EXPECT_EQ(value.state, state);
+		if (type == Value::BOOL) {
+			EXPECT_FALSE(value.bval);
+		} else if (type == Value::INT) {
+			EXPECT_EQ(value.ival, 0);
+		} else if (type == Value::REAL) {
+			EXPECT_EQ(value.rval, 0.0);
+		} else if (type == Value::ARRAY or type == Value::STRUCT) {
+			EXPECT_TRUE(value.arr.empty());
+		}
+	};
+
+	check(Value::X(), Value::WIRE, Value::UNSTABLE);
+	check(Value::U(), Value::WIRE, Value::UNKNOWN);
+	check(Value::gnd(), Value::WIRE, Value::NEUTRAL);
+	for (auto type : {Value::BOOL, Value::INT, Value::REAL, Value::ARRAY, Value::STRUCT}) {
+		check(Value::X(type), type, Value::UNSTABLE);
+		check(Value::U(type), type, Value::UNKNOWN);
+		check(Value::gnd(type), type, Value::NEUTRAL);
+	}
+}
+
 TEST(ValueLattice, WireConstraintsMatchMembershipBits) {
 	// Bit 0 admits neutral, bit 1 admits asserted.
 	const Value wires[] = {Value::X(), Value::gnd(), Value::vdd(), Value::U()};

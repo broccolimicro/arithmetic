@@ -5,6 +5,86 @@
 
 using namespace arithmetic;
 
+TEST(State, DirectSettersRejectMissingAndGroupedDestinations) {
+	State state(0, Value::intOf(7));
+	Reference group;
+	group.members = {Reference(0), Reference(3)};
+	for (Reference ref : {Reference(), group}) {
+		state.set(ref, Value::intOf(9), true);
+		state.setUndef(ref);
+		state.setU(ref, true);
+		state.setX(ref, true);
+		ASSERT_EQ(state.size(), 1u);
+		ASSERT_EQ(state[0].type, Value::INT);
+		ASSERT_TRUE(state[0].isValid());
+		EXPECT_EQ(state[0].ival, 7);
+	}
+}
+
+TEST(State, OnlyWritesGrowDirectSlots) {
+	State state;
+	EXPECT_TRUE(state.get(4).isUnknown());
+	EXPECT_TRUE(state[4].isUnknown());
+	EXPECT_EQ(state.size(), 0u);
+
+	state.set(1, Value::realOf(1.5));
+	ASSERT_EQ(state.size(), 2u);
+	EXPECT_TRUE(state[0].isUndef());
+	state.setU(1);
+	EXPECT_EQ(state[1].type, Value::REAL);
+	EXPECT_TRUE(state[1].isUnknown());
+	state.setX(1);
+	EXPECT_EQ(state[1].type, Value::REAL);
+	EXPECT_TRUE(state[1].isUnstable());
+
+	state.setUndef(2);
+	ASSERT_EQ(state.size(), 3u);
+	EXPECT_TRUE(state[2].isUndef());
+	state.setU(3);
+	ASSERT_EQ(state.size(), 4u);
+	EXPECT_TRUE(state[3].isUndef());
+	EXPECT_TRUE(state[3].isUnknown());
+	state.setX(4);
+	ASSERT_EQ(state.size(), 5u);
+	EXPECT_TRUE(state[4].isUndef());
+	EXPECT_TRUE(state[4].isUnstable());
+}
+
+TEST(State, DirectSettersRespectSelectionAndDefine) {
+	State state(0, Value::arrOf({Value::intOf(7)}));
+	Reference tail(0);
+	ASSERT_TRUE(tail.slice.slice(1, 1));
+	Value patch = Value::arrOf({Value::intOf(8)});
+	state.set(tail, patch);
+	EXPECT_EQ(state[0].arr.size(), 1u);
+	state.set(tail, patch, true);
+	ASSERT_EQ(state[0].arr.size(), 2u);
+	EXPECT_EQ(state[0].arr[1].ival, 8);
+
+	Reference element(0);
+	ASSERT_TRUE(element.slice.index(1));
+	state.setUndef(element);
+	EXPECT_TRUE(state[element].isUndef());
+	for (bool unknown : {true, false}) {
+		Reference next(0);
+		size_t end = state[0].arr.size();
+		ASSERT_TRUE(next.slice.index(end));
+		if (unknown) {
+			state.setU(next);
+			EXPECT_EQ(state[0].arr.size(), end);
+			state.setU(next, true);
+		} else {
+			state.setX(next);
+			EXPECT_EQ(state[0].arr.size(), end);
+			state.setX(next, true);
+		}
+		ASSERT_EQ(state[0].arr.size(), end + 1);
+		EXPECT_EQ(state[next].type, Value::ARRAY);
+		EXPECT_EQ(state[next].state, unknown ? Value::UNKNOWN : Value::UNSTABLE);
+	}
+	EXPECT_EQ(state[0].arr[0].ival, 7);
+}
+
 TEST(State, EqualityWithTrailingSlots) {
 	for (State prefix : {State(), State(0, Value::vdd())}) {
 		for (Value tail : {Value::U(), Value::undef(), Value::vdd()}) {

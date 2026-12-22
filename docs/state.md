@@ -48,6 +48,12 @@ four slots. Slots 0 through 2 are undefined and slot 3 holds 8. A write
 to a higher UID grows the vector and fills intervening slots with default
 values. `size()` counts every slot, including gaps.
 
+The four direct setters (`set`, `setUndef`, `setU` and `setX`) use
+`writableSlot` to check the reference and grow the vector. A missing or
+grouped reference produces a diagnostic and leaves storage unchanged.
+Reads never grow the vector. The `define` flag controls creation of a path
+inside the slot, independently of UID growth.
+
 | Method | Effect on storage |
 | --- | --- |
 | `push_back(v)` | Appends one value. |

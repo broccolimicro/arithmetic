@@ -9,12 +9,6 @@ and the next has to reconstruct its history. Start with local examples
 where we can verify the change independently. Move files separately from
 changing logic.
 
-## Give small operations a clear owner
-
-| Current code | Proposed home | What belongs there |
-| --- | --- | --- |
-| Repeated destination checks in `State::set`, `setUndef`, `setU` and `setX` | Private `State::writableSlot` | Validate a direct reference, grow storage and return the slot or null. Use the pointer immediately. Preserve the slot type for U and X, slice selection and the define flag. Reads must never grow storage. |
-
 Keep binary relations such as `commonType`,
 `sameData` and `areSame` free. They compare peers and have distinct
 semantics.
@@ -118,7 +112,7 @@ invalidates cached signatures and which imported operations it skips.
 
 ## Review order and acceptance
 
-1. Review the small predicates, factories and destination handling independently.
+1. Clarify public declarations and diagnostic boundaries.
 2. Move traversal, then matching, with no algorithm edits.
 3. Simplify call checking with before-and-after operand tests.
 4. Reduce evaluator duplication one operator family at a time.

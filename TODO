@@ -14,10 +14,6 @@ See proposals/code-organization.md. Keep each change independently
 reviewable. Preserve public entry points and diagnostics. Compare full
 test results by name with a fresh baseline, including known failures.
 
-[ ] TASK025  Share direct destination handling in State
-    Use a private writableSlot for set, setUndef, setU and setX. Test
-    invalid references, growth, typed slots, slices and define flags.
-    Verify reads never grow storage.
 [ ] TASK026  Clarify public declarations and diagnostic boundaries
     Group Operation declarations by task and point to implementation files.
     Group guard queries and mark weakestGuard as a stub. Document the

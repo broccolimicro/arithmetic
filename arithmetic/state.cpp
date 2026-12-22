@@ -57,51 +57,39 @@ Value State::get(Reference lhs) const {
 	return values[lhs.uid].get(lhs.slice);
 }
 
-void State::set(Reference lhs, Value rhs, bool define) {
+Value *State::writableSlot(const Reference &lhs) {
 	if (not lhs.isDirect()) {
 		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
-		return;
+		return nullptr;
 	}
 	if (lhs.uid >= values.size()) {
 		values.resize(lhs.uid+1);
 	}
-	values[lhs.uid].set(lhs.slice, rhs, define);
+	return &values[lhs.uid];
+}
+
+void State::set(Reference lhs, Value rhs, bool define) {
+	if (Value *slot = writableSlot(lhs)) {
+		slot->set(lhs.slice, rhs, define);
+	}
 }
 
 void State::setUndef(Reference lhs) {
-	if (not lhs.isDirect()) {
-		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
-		return;
+	if (Value *slot = writableSlot(lhs)) {
+		slot->set(lhs.slice, Value::undef(), false);
 	}
-	if (lhs.uid >= values.size()) {
-		values.resize(lhs.uid+1);
-	}
-	Value rhs = Value::undef();
-	values[lhs.uid].set(lhs.slice, rhs, false);
 }
 
 void State::setU(Reference lhs, bool define) {
-	if (not lhs.isDirect()) {
-		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
-		return;
+	if (Value *slot = writableSlot(lhs)) {
+		slot->set(lhs.slice, Value::U(slot->type), define);
 	}
-	if (lhs.uid >= values.size()) {
-		values.resize(lhs.uid+1);
-	}
-	Value rhs = Value::U(values[lhs.uid].type);
-	values[lhs.uid].set(lhs.slice, rhs, define);
 }
 
 void State::setX(Reference lhs, bool define) {
-	if (not lhs.isDirect()) {
-		printf("error:%s:%d: variable not defined\n", __FILE__, __LINE__);
-		return;
+	if (Value *slot = writableSlot(lhs)) {
+		slot->set(lhs.slice, Value::X(slot->type), define);
 	}
-	if (lhs.uid >= values.size()) {
-		values.resize(lhs.uid+1);
-	}
-	Value rhs = Value::X(values[lhs.uid].type);
-	values[lhs.uid].set(lhs.slice, rhs, define);
 }
 
 void State::svIntersect(Reference lhs, Value rhs) {

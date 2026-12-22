@@ -52,6 +52,7 @@ struct State
 	void apply(vector<int> uidMap);
 
 private:
+	Value *writableSlot(const Reference &lhs);
 	void accumulate(const Reference &lhs, const Value &rhs);
 };
 

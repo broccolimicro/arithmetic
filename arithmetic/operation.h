@@ -153,7 +153,8 @@ struct Operation {
 	// Check a remapped copy against the original edges. Only commit staged
 	// (operand index, target signature) casts after the whole operation succeeds.
 	Signature checkOperands(ConstOperationSet operations, const Operation &original, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges={});
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges={},
+		bool *canFoldTerm=nullptr);
 	void cacheInputs(const vector<Signature> &variables);
 
 	static ValRef evaluate(int func, vector<ValRef> args, TypeSet types=TypeSet(), Caller caller=Caller(), const Signature &output=Signature(Signature::UNKNOWN));
@@ -182,7 +183,7 @@ private:
 	Signature inferSignature(vector<Signature> args, TypeSet types, const NumericContext *context=nullptr) const;
 	Signature resolveNumeric(Signature encoding, const vector<Signature> &args, TypeSet types) const;
 	Signature resolveCall(ConstOperationSet operations, const Operation &original, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types);
+		const vector<Signature> &expressions, TypeSet types, TermSignature &term);
 };
 
 bool operator==(Operation o0, Operation o1);

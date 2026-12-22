@@ -363,7 +363,7 @@ failure. The host remains responsible for the payload types.
 For `call(member(obj, "f"), {x}, {width})` the host receives the selected
 ID and the arguments `[obj, x]`. The ID identifies the method and its
 specialization. Runtime dispatch needs no registry. Direct constant
-evaluation requires a registry and checks `isConstExpr(termId)` before
+evaluation requires a registry and checks `termSignature(termId).isConstExpr` before
 dispatch. A missing registry is an internal failure. A term that requires
 runtime execution produces a compiler error in a constant expression.
 See the [host example](integration.md#execute-a-host-function).

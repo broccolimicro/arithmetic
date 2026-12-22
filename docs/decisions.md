@@ -383,7 +383,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Resolution removes template operands and resets `numParams` to zero.
 - The registry exposes parameter signatures in runtime argument order.
 - `TypeSet::typeSignature(typeId)` returns a `TypeSignature` with data fields in declaration order.
-- **Pending** `TypeSet::termSignature(termId)` returns a `TermSignature` with inputs, outputs and constant-expression eligibility.
+- `TypeSet::termSignature(termId)` returns a `TermSignature` with inputs, outputs and constant-expression eligibility.
 - An instance method receives its receiver exactly once as its first runtime argument.
 - Bind compatible unconstrained arguments to the selected parameters at their uses.
 - Rechecking validates arguments against the selected term ID.

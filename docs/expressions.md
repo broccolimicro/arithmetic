@@ -308,7 +308,7 @@ updates roots.
   the stored graph for variables, undefined operands and unstable literals.
   A graph like `x - x` still contains a variable before simplification.
   Use `expr.isConstant(types)` for calls. Each target must be resolved,
-  the registry must approve its ID through `isConstExpr`, and all inputs
+  the registry must approve its ID through `termSignature(id).isConstExpr`, and all inputs
   including a receiver must be constant. This query does not execute any
   calls. Execution also requires a
   [constant caller](evaluation.md#calls-and-type-services).

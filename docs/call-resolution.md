@@ -83,7 +83,9 @@ signature. The second still captures `point` and resolves normally.
 A static selection such as `geometry.distance` can remain a compile-time
 overload identifier because it carries no object.
 
-On success `termOutputs(id)` returns the ordered result signatures.
+On success the checker fetches `termSignature(id)` once. It validates the
+ordered `outputs`, binds `inputs` and uses `isConstExpr` to decide whether
+the host may fold the call. Rechecking fetches a fresh record by ID.
 
 | Call | Receiver | Template values | Arguments | ID | Outputs by ID |
 | --- | --- | --- | --- | --- | --- |
@@ -107,7 +109,7 @@ input and output signatures for a specialized term. A caller can supply
 an unconstrained literal or a runtime choice between literals. The checker
 reports an internal error if the registry supplies an open signature.
 
-After a successful lookup, `termInputs(id)` returns the selected parameter
+The `inputs` vector lists the selected parameter
 signatures in the order the caller receives values. For the examples above,
 term 17 returns `[bool]`, term 23 returns `[fixed<8>]`, and term 31 returns
 `[Channel, fixed<8>]`. Include a method receiver exactly once, first.
@@ -115,7 +117,7 @@ A constructor takes only its source value because the target type is lookup
 metadata. A free call with no arguments returns an empty list. Template
 parameters are already captured by the ID.
 
-After validating the output, the checker uses `termInputs` to bind each
+After validating the output, the checker uses `inputs` to bind each
 argument before folding or executing the call. Exact matches pass through.
 For an unconstrained argument and a compatible concrete parameter, the
 checker converts a literal copy or inserts a [cast at that use](contextual-inference.md#explicit-conversions-at-each-use).

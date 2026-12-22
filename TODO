@@ -14,18 +14,6 @@ See docs/call-resolution.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
-Follow proposals/typeset.md for TASK020. Migrate
-fixture registries, update the guides, examples and MIGRATION, rebuild
-all arithmetic adapters and compare the full suite with the baseline.
-
-[ ] TASK020  Return call metadata through TermSignature
-    Replace termInputs, termOutputs and isConstExpr with termSignature(id).
-    Share one result for input binding and output checking per call or cast.
-    Update eligibility queries in checking, folding and evaluation. Test
-    receiver order, zero inputs, zero and multiple outputs, constructor
-    results, caller availability, runtime dispatch and rechecking after
-    registry growth. Check the cost of eligibility-only queries.
-
 [ ] TASK017  Verify unified registry integration with Bok T14.5
     Once Bok's Resolver is available, compare declaration and graph IDs,
     ordered inputs, folded and runtime calls, and rechecking after registry

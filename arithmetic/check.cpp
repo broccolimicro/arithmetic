@@ -284,9 +284,8 @@ static Signature checkStruct(const Operation &original, Operation &curr, const v
 	return result;
 }
 
-static Signature callOutput(TypeSet types, int id, const string &name, Signature constructor = Signature(Signature::UNKNOWN)) {
+static Signature callOutput(vector<Signature> outputs, const string &name, Signature constructor = Signature(Signature::UNKNOWN)) {
 	Signature failed(Signature::UNKNOWN);
-	vector<Signature> outputs = types.termOutputs(id);
 	if (outputs.empty()) {
 		error("", "term '" + name + "' has no output for an expression", __FILE__, __LINE__);
 		return failed;
@@ -309,7 +308,7 @@ static Signature callOutput(TypeSet types, int id, const string &name, Signature
 }
 
 Signature Operation::resolveCall(ConstOperationSet operations, const Operation &original, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types) {
+		const vector<Signature> &expressions, TypeSet types, TermSignature &term) {
 	Signature failed(Signature::UNKNOWN);
 	if (types.empty() or numParams >= operands.size()) {
 		internal("", "missing registry or malformed call " + to_string(), __FILE__, __LINE__);
@@ -362,13 +361,15 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 				internal("", "invalid constructor target", __FILE__, __LINE__);
 				return failed;
 			}
-			return callOutput(types, id, target.sval, target.signature);
+			term = types.termSignature(id);
+			return callOutput(std::move(term.outputs), target.sval, target.signature);
 		}
 		if (id < 0) {
 			internal("", "invalid call target " + to_string(), __FILE__, __LINE__);
 			return failed;
 		}
-		return callOutput(types, id, target.sval);
+		term = types.termSignature(id);
+		return callOutput(std::move(term.outputs), target.sval);
 	}
 
 	vector<Value> params;
@@ -446,7 +447,8 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		id = types.specializeTerm(set.type.id, false, {}, args);
 	}
 	if (id < 0) return failed;
-	Signature result = callOutput(types, id, target.sval, castType.signature);
+	term = types.termSignature(id);
+	Signature result = callOutput(std::move(term.outputs), target.sval, castType.signature);
 	if (result.empty()) {
 		return failed;
 	}
@@ -471,13 +473,16 @@ void Operation::cacheInputs(const vector<Signature> &variables) {
 }
 
 Signature Operation::checkOperands(ConstOperationSet operations, const Operation &original, const vector<Signature> &variables,
-		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges) {
+		const vector<Signature> &expressions, TypeSet types, vector<pair<size_t, Signature>> &casts, const vector<Range> &ranges,
+		bool *canFoldTerm) {
+	if (canFoldTerm) *canFoldTerm = false;
 	if (func != original.func or operands.size() != original.operands.size()) {
 		internal("", "expected a remapped copy of the original operation", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
 	if (isCall() or func == CAST) {
-		Signature result = resolveCall(operations, original, variables, expressions, types);
+		TermSignature term;
+		Signature result = resolveCall(operations, original, variables, expressions, types, term);
 		if (result.empty() or isIntrinsicCast()) {
 			return result;
 		}
@@ -487,7 +492,7 @@ Signature Operation::checkOperands(ConstOperationSet operations, const Operation
 		size_t first = argumentOffset();
 		size_t nextInput = original.argumentOffset();
 		bool capturedReceiver = operands.size() - first > original.operands.size() - nextInput;
-		vector<Signature> inputs = types.termInputs(termId());
+		const auto &inputs = term.inputs;
 		Signature failed(Signature::UNKNOWN);
 		if (inputs.size() != operands.size() - first) {
 			internal("", "wrong input count for " + to_string(), __FILE__, __LINE__);
@@ -513,6 +518,7 @@ Signature Operation::checkOperands(ConstOperationSet operations, const Operation
 				return failed;
 			}
 		}
+		if (canFoldTerm) *canFoldTerm = term.isConstExpr;
 		return result;
 	}
 
@@ -677,7 +683,7 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 		args.push_back(arg.getConst());
 	}
 	int id = curr.termId();
-	if (id < 0 or not types.isConstExpr(id)) {
+	if (id < 0) {
 		return result;
 	}
 	Value value = caller.evaluateCallConstExpr(id, std::move(args));
@@ -729,7 +735,8 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 	}
 
 	vector<pair<size_t, Signature>> casts;
-	Signature result = curr.checkOperands(operations, original, variables, expressions, types, casts, ranges);
+	bool canFoldTerm = false;
+	Signature result = curr.checkOperands(operations, original, variables, expressions, types, casts, ranges, &canFoldTerm);
 	if (result.empty()) {
 		// Retain remapped call inputs and cleared member positions on failure.
 		bool member = curr.func == Operation::MEMBER and curr.operands.size() == 2 and curr.operands[1].isConst();
@@ -748,7 +755,9 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 		replacements.set(curr.op(), curr.op());
 		return result;
 	} else if (call) {
-		result = foldCheckedCall(curr, result, types, caller, replacements);
+		if (curr.isIntrinsicCast() or canFoldTerm) {
+			result = foldCheckedCall(curr, result, types, caller, replacements);
+		}
 	} else if (all_of(curr.operands.begin(), curr.operands.end(), [](const Operand &arg) { return arg.isConst(); })) {
 		curr.signature = result;
 		Value value = foldCheckedConstant(curr, result, types);

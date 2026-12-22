@@ -151,8 +151,8 @@ folds those arguments and uses them to specialize the target.
 2. `specializeType(declaration.id, {8})` selects type 70.
 3. `resolveMember(70, "")` returns the overload set for that specialization.
 4. `specializeTerm(set, false, {}, {sourceSignature})` selects constructor 102.
-5. `termOutputs(102)` must return exactly one signature matching the
-   target, including its bounds.
+5. `termSignature(102)` must list only the source as input and exactly
+   one output matching the target, including its bounds.
 
 For `cast(typeExpression, source)`, the target expression can fold to
 `TYPE` before the checker reaches the cast. At this point `[TYPE, source]`

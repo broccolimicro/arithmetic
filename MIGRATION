@@ -162,7 +162,7 @@ Registry and signature identity
   Even a singleton uses an overload set. Filter by hasReceiver before
   matching explicit arguments. Use true for an object and false for
   free and static calls. Exclude the object from args and include it
-  first in termInputs(id). Report a missing or ambiguous match once and return
+  first in termSignature(id).inputs. Report a missing or ambiguous match once and return
   a negative ID. See docs/integration.md for a complete adapter.
 * Replace resolveConstructor(typeId) with resolveMember(typeId, "").
   Return Member{Signature(Signature::OVERLOAD, setId)} with index -1.
@@ -171,13 +171,18 @@ Registry and signature identity
   Rebuild all TypeSet adapters. For cast("Buffer", source, {width}),
   bind width in specializeType. Recover the bindings from the target ID
   and select the overload with specializeTerm(setId, false, {}, {sourceSignature}).
-* Implement termOutputs(id) const. A constructor returns exactly one
-  output matching the concrete target.
-* Implement std::vector<Signature> termInputs(int termId) const in each
-  TypeSet adapter. Return parameter signatures in execution order. For
-  channel.peek<8>(word), return {channelType, wordType}. Omit template
-  parameters. Constructors return only the source signature.
-  Return concrete signatures from termInputs and termOutputs. For example,
+* Replace termInputs, termOutputs and isConstExpr with one method in
+  each TypeSet adapter and rebuild all adapters. For example, for
+  channel.peek<8>(word) returning a runtime-only Boolean, use
+
+      TermSignature termSignature(int id) const {
+          return {{channelType, wordType}, {boolType}, false};
+      }
+
+  Return inputs in execution order and outputs in declaration order.
+  Omit template parameters. Constructors take only the source and return
+  exactly one output matching the concrete target.
+  Return concrete input and output signatures. For example,
   replace Signature(Signature::BOOL) with Signature(Signature::BOOL, boolId)
   for a declared Boolean parameter. Literal arguments may still be open.
   checkTypes now binds arguments before call folding or execution.
@@ -203,7 +208,7 @@ arithmetic::Member resolveMember(int receiver, string name) const.
 For a field at position i, return {field.type, i} instead
 of i. Report missing names in the adapter and return {} instead of -1.
 Arithmetic uses the returned signature directly and propagates failure
-without another diagnostic. Keep isConstExpr(termId) for compile-time eligibility.
+without another diagnostic.
 
 Provide the registered bool and wire
 types when a concrete operation needs those results. Numeric families
@@ -365,7 +370,7 @@ Do not reconstruct a specialization from the printed name.
 * Runtime function and method results are read-only. Arithmetic discards
   any reference in the returned ValRef. Return args[0].val when forwarding
   an input value. Use channel operations for communication.
-* Add bool isConstExpr(int termId) const to registry adapters. Return
+* Set TermSignature::isConstExpr for eligible terms. Its default is
   false for runtime-only terms. Pass the registry to isConstant(types),
   template isConst(types) and constant evaluation. Call folding requires
   an eligible ID, constant inputs including the receiver, and a

@@ -380,14 +380,14 @@ The checker folds template operands and passes their values and the
 explicit input signatures to `specializeTerm` for `CALL`. The overload ID
 comes from contextual lookup or a selected declaration. An instance
 selection supplies the first runtime operand after specialization.
-A failed selection skips the output query and suppresses enclosing lookups.
+A failed selection skips the term signature query and suppresses enclosing lookups.
 
 For example, `call("foo", {x}, {width})` with `width = 7 + 1` and a
-Boolean variable `x` can resolve to term 17. After `termOutputs(17)`
-returns one signature, the checker stores `[TERM(17), x]` and clears
+Boolean variable `x` can resolve to term 17. If `termSignature(17)`
+lists one output, the checker stores `[TERM(17), x]` and clears
 `numParams`. A member receiver stays first among the runtime operands.
 The checker [binds runtime arguments](call-resolution.md#resolve-a-call-and-query-its-outputs)
-using `termInputs(17)`. Rechecking queries inputs and outputs by ID
+using the same record’s `inputs`. Rechecking queries inputs and outputs by ID
 without selecting an overload again.
 
 A zero-input call such as `ready()` can produce a value. Using a term
@@ -399,7 +399,7 @@ with zero outputs in an expression is a compiler error. Multiple outputs form an
 Pass a `CallerConstExpr` as the last argument to either `checkTypes`
 overload to enable call folding. For example, given a registry and caller,
 `checkTypes(expr, {}, types, caller)` can resolve `fixed<increment(7)>`
-in one pass. The checker selects `increment`, asks `types.isConstExpr(id)`,
+in one pass. The checker selects `increment`, checks the record’s `isConstExpr` flag,
 and calls the host with `7` only if the host permits constant execution.
 The returned `8` keeps the selected output signature and feeds the
 enclosing type lookup. A shared call executes once per checking pass.

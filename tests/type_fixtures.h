@@ -81,13 +81,8 @@ struct ArithmeticType : testing::Test {
 		default: return Signature(Signature::UNKNOWN);
 		}
 	}
-	bool isConstExpr(int) const { return false; }
-	vector<Signature> termInputs(int) const {
-		ADD_FAILURE() << "unexpected term input query";
-		return {};
-	}
-	vector<Signature> termOutputs(int) const {
-		ADD_FAILURE() << "unexpected term output query";
+	TermSignature termSignature(int) const {
+		ADD_FAILURE() << "unexpected term query";
 		return {};
 	}
 
@@ -124,16 +119,17 @@ struct TermRegistry : ArithmeticType {
 		vector<Value> params;
 		vector<Signature> args;
 		vector<Signature> outputs;
+		bool isConstExpr = false;
 	};
 
 	int selections = 0;
 	mutable vector<int> queries;
 	vector<Entry> entries = {
-		{7, freeCall, "increment", {}, {{Signature::INTEGER}}, {word}},
-		{8, word, "twice", {}, {}, {word}},
-		{10, freeCall, "ready", {}, {}, {flag}},
+		{7, freeCall, "increment", {}, {{Signature::INTEGER}}, {word}, true},
+		{8, word, "twice", {}, {}, {word}, true},
+		{10, freeCall, "ready", {}, {}, {flag}, true},
 		{11, freeCall, "test", {}, {{Signature::INTEGER}}, {flag}},
-		{17, freeCall, "foo", {Value::intOf(8)}, {flag}, {flag}},
+		{17, freeCall, "foo", {Value::intOf(8)}, {flag}, {flag}, true},
 		{23, freeCall, "foo", {Value::intOf(8)}, {word}, {word, flag}},
 		{24, freeCall, "foo", {Value::intOf(16)}, {flag}, {flag}},
 		{31, channel, "send", {Value::intOf(8)}, {word}, {}},
@@ -182,11 +178,8 @@ struct TermRegistry : ArithmeticType {
 		return -1;
 	}
 
-	bool isConstExpr(int id) const {
-		return id == 7 or id == 8 or id == 10 or id == 17;
-	}
-
-	vector<Signature> termInputs(int id) const {
+	TermSignature termSignature(int id) const {
+		queries.push_back(id);
 		for (const Entry &entry : entries) {
 			if (entry.id == id) {
 				// Lookup accepts an open literal. The selected parameter is concrete.
@@ -199,18 +192,7 @@ struct TermRegistry : ArithmeticType {
 				if (not entry.receiver.empty()) {
 					inputs.insert(inputs.begin(), entry.receiver);
 				}
-				return inputs;
-			}
-		}
-		ADD_FAILURE() << "unknown term ID " << id;
-		return {};
-	}
-
-	vector<Signature> termOutputs(int id) const {
-		queries.push_back(id);
-		for (const Entry &entry : entries) {
-			if (entry.id == id) {
-				return entry.outputs;
+				return {std::move(inputs), entry.outputs, entry.isConstExpr};
 			}
 		}
 		ADD_FAILURE() << "unknown term ID " << id;

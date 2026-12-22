@@ -256,7 +256,7 @@ bool Expression::isConstant(TypeSet types) const {
 		}
 		if (expr->isCall() or expr->isConstructor()) {
 			int id = expr->termId();
-			if (id < 0 or types.empty() or not types.isConstExpr(id)) {
+			if (id < 0 or types.empty() or not types.termSignature(id).isConstExpr) {
 				return false;
 			}
 		}

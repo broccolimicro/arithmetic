@@ -344,9 +344,7 @@ struct Registry {
 
     int specializeTerm(int, bool, std::vector<Value>,
                        std::vector<Signature>) { return -1; }
-    std::vector<Signature> termInputs(int) const { return {}; }
-    std::vector<Signature> termOutputs(int) const { return {}; }
-    bool isConstExpr(int) const { return false; }
+    TermSignature termSignature(int) const { return {}; }
     TypeSignature typeSignature(int) const { return {}; }
     Member resolveMember(int receiver, std::string name) const {
         if (receiver == -1 && name == "fixed") return {Signature(Signature::TYPE_TEMPLATE, 1)};
@@ -409,11 +407,14 @@ directly.
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveMember(typeId, "") const` | Return the concrete target’s constructor overload set as `Member{Signature(Signature::OVERLOAD, setId)}`. Reject negative receivers. Diagnose failure once and return `{}`. |
 | `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. Diagnose a failed match once and return a negative ID. |
-| `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
-| `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
-| `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
+| `termSignature(termId) const` | Return a `TermSignature` with inputs in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs), outputs in declaration order and explicit constant-expression eligibility. |
 | `typeSignature(typeId) const` | Return a `TypeSignature` by value. Its `members` vector contains only data field signatures in declaration order. |
 | `resolveMember(type, name) const` | Return `Member{signature, index}` for a field or `Member{signature}` for a declaration. Use `-1` for contextual lookup and `-2` for global lookup. Diagnose failure once and return `{}`. |
+
+Both signature queries return records by value so the host can grow its
+registry during checking. Set `TermSignature::isConstExpr` only when
+compile-time execution preserves state and synchronization behavior.
+It defaults to false.
 
 Return the same kind, ID and numeric fields for each specialization
 through type resolution, member queries, term outputs and variable
@@ -438,7 +439,7 @@ Array dimensions belong to the signature and are checked separately.
 
 For free and static calls, pass `false` for `hasReceiver` in `specializeTerm`.
 For an instance call, pass `true` and exclude the receiver from `args`.
-The selected term lists the receiver first in `termInputs`. The host uses the template values and argument signatures to
+The selected term lists the receiver first in `TermSignature::inputs`. The host uses the template values and argument signatures to
 select the overload. Query outputs only after a successful lookup.
 An empty output vector means the selected term produces no outputs.
 

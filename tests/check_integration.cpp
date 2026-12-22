@@ -581,14 +581,10 @@ TEST_F(TypeChecking, RejectsEqualWidthDifferentFamiliesAfterConstantCondition) {
 }
 
 struct SpecializedCall : BooleanTyping {
-	vector<Signature> termInputs(int id) const {
-		if (id == 81) return {Signature(Signature::INTEGER)};
-		return {};
-	}
-
-	vector<Signature> termOutputs(int id) const {
-		if (id == 82) return {Signature(Signature::INTEGER)};
-		return {Signature(Signature::BOOL, boolId)};
+	TermSignature termSignature(int id) const {
+		if (id == 81) return {{{Signature::INTEGER}}, {{Signature::BOOL, boolId}}};
+		if (id == 82) return {{}, {{Signature::INTEGER}}};
+		return {{}, {{Signature::BOOL, boolId}}};
 	}
 };
 

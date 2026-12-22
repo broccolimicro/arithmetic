@@ -496,10 +496,9 @@ TEST_F(BooleanTyping, ChecksEqualityWithSharedConstantInEitherTraversalOrder) {
 }
 
 struct RuntimeBinding : BooleanTyping {
-	vector<Signature> termInputs(int) const { return {}; }
-	vector<Signature> termOutputs(int id) const {
+	TermSignature termSignature(int id) const {
 		EXPECT_EQ(id, 81);
-		return {{Signature::BOOL, boolId}};
+		return {{}, {{Signature::BOOL, boolId}}};
 	}
 
 	int executions = 0;
@@ -782,9 +781,8 @@ TEST_F(RuntimeBinding, BindsOnlyTheOpenTernaryBranch) {
 }
 
 struct TernaryTyping : BooleanTyping {
-	vector<Signature> termInputs(int) const { return {}; }
 	int executions = 0;
-	vector<Signature> termOutputs(int) const { return {{Signature::BOOL, boolId}}; }
+	TermSignature termSignature(int) const { return {{}, {{Signature::BOOL, boolId}}}; }
 	ValRef evaluateCall(int, vector<ValRef>) {
 		++executions;
 		return Value::boolOf(true);

@@ -151,15 +151,10 @@ struct Functions {
         return -1;
     }
 
-
-    std::vector<Signature> termInputs(int id) const {
+    TermSignature termSignature(int id) const {
         assert(id == 17);
-        return {{Signature::TYPE, 1}};
-    }
-
-    std::vector<Signature> termOutputs(int id) const {
-        assert(id == 17);
-        return {{Signature::TYPE, 1}};
+        Signature word(Signature::TYPE, 1);
+        return {{word}, {word}, false};
     }
 
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
@@ -167,7 +162,6 @@ struct Functions {
         error("", "unknown type template", __FILE__, __LINE__);
         return Signature(Signature::UNKNOWN);
     }
-    bool isConstExpr(int) const { return false; }
     TypeSignature typeSignature(int) const { return {}; }
     Member resolveMember(int owner, std::string name) const {
         if (owner == -1 && name == "twice") return {Signature(Signature::OVERLOAD, 0)};
@@ -210,7 +204,7 @@ Check the entry point before relying on host dispatch.
 - Constant graph, operation and template evaluators accept a
   `CallerConstExpr` that implements
   `Value evaluateCallConstExpr(int, std::vector<Value>)`. Supply a registry
-  with `isConstExpr(id)` returning true for each eligible term. The example
+  with `termSignature(id).isConstExpr` returning true for each eligible term. The example
   above opts out of constant execution.
 - A `TypeSet` supplies lookup services. A `Caller` executes a function.
   See [Types and templates](types.md#provide-a-typeset) for a registry

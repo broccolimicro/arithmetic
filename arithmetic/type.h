@@ -15,6 +15,13 @@ struct TypeSignature {
 	std::vector<Signature> members;
 };
 
+// Metadata for one selected specialization, in execution and declaration order.
+struct TermSignature {
+	std::vector<Signature> inputs;
+	std::vector<Signature> outputs;
+	bool isConstExpr = false;
+};
+
 // Named lookup returns the full signature and the field position in the
 // receiver's layout. The host diagnoses a failed lookup and returns {}.
 struct Member {
@@ -40,9 +47,7 @@ _INTERFACE_ARG(TypeSet,
 	// The overload ID identifies the owner. args contains only explicit inputs.
 	(int, specializeTerm, (int overloadId, bool hasReceiver, std::vector<Value> params, std::vector<Signature> args),
 		(overloadId, hasReceiver, params, args)),
-	(std::vector<Signature>, termInputs, (int termId) const, (termId)),
-	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
-	(bool, isConstExpr, (int termId) const, (termId)),
+	(TermSignature, termSignature, (int termId) const, (termId)),
 	(TypeSignature, typeSignature, (int typeId) const, (typeId)),
 	(Member, resolveMember, (int receiver, string name) const, (receiver, name))
 );

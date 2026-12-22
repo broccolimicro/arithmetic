@@ -752,7 +752,7 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			internal("", "constant call requires a term registry", __FILE__, __LINE__);
 			return Value::undef();
 		}
-		if (not types.isConstExpr(termId)) {
+		if (not types.termSignature(termId).isConstExpr) {
 			error("", "term '" + target->sval + "' cannot be evaluated at compile time", __FILE__, __LINE__);
 			return Value::undef();
 		}

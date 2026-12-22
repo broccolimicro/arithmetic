@@ -135,7 +135,7 @@ struct InstanceCalls : TermRegistry {
 			{62, port, "read", {}, {flag}, {flag}},
 			{63, freeCall, "read", {}, {flag}, {flag}},
 			{64, freeCall, "read", {}, {word}, {flag}},
-			{65, port, "read", {Value::intOf(8)}, {flag}, {flag}},
+			{65, port, "read", {Value::intOf(8)}, {flag}, {flag}, true},
 		};
 	}
 
@@ -152,8 +152,6 @@ struct InstanceCalls : TermRegistry {
 		if (id < 0) error("", "no matching overload", __FILE__, __LINE__);
 		return id;
 	}
-
-	bool isConstExpr(int id) const { return id == 65; }
 
 	Value evaluateCallConstExpr(int id, vector<Value> args) {
 		calls.push_back(id);
@@ -232,6 +230,7 @@ TEST_F(InstanceCalls, FoldingAndRuntimeUseTheSameSpecializedInputs) {
 	EXPECT_TRUE(runtime.isValid());
 	EXPECT_FALSE(runtime.bval);
 	EXPECT_EQ(calls, vector<int>({65, 65}));
+	EXPECT_EQ(queries, vector<int>({65, 65}));
 	EXPECT_EQ(lookups, 1);
 	EXPECT_EQ(selections, 1);
 	EXPECT_TRUE(is_clean());
@@ -368,8 +367,8 @@ TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
 	EXPECT_EQ(second, 23);
 	EXPECT_EQ(types.specializeTerm(set, false, {Value::intOf(16)}, {flag}), 24);
 	EXPECT_EQ(types.specializeTerm(set, false, width, {flag}), first);
-	EXPECT_TRUE(types.termOutputs(first) == vector<Signature>({flag}));
-	EXPECT_TRUE(types.termOutputs(second) == vector<Signature>({word, flag}));
+	EXPECT_TRUE(types.termSignature(first).outputs == vector<Signature>({flag}));
+	EXPECT_TRUE(types.termSignature(second).outputs == vector<Signature>({word, flag}));
 	EXPECT_TRUE(is_clean());
 }
 
@@ -380,9 +379,9 @@ TEST_F(TermRegistry, ReturnsInputsInExecutionOrder) {
 	int foo = types.specializeTerm(types.resolveMember(-1, "foo").type.id, false, width, {word});
 	int set = types.resolveMember(channel.id, "send").type.id;
 	int send = types.specializeTerm(set, true, width, {word});
-	EXPECT_TRUE(types.termInputs(ready).empty());
-	EXPECT_TRUE(types.termInputs(foo) == vector<Signature>({word}));
-	EXPECT_TRUE(types.termInputs(send) == vector<Signature>({channel, word}));
+	EXPECT_TRUE(types.termSignature(ready).inputs.empty());
+	EXPECT_TRUE(types.termSignature(foo).inputs == vector<Signature>({word}));
+	EXPECT_TRUE(types.termSignature(send).inputs == vector<Signature>({channel, word}));
 	EXPECT_EQ(selections, 3);
 	EXPECT_TRUE(is_clean());
 }
@@ -393,7 +392,7 @@ TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
 	int set = types.resolveMember(channel.id, "send").type.id;
 	int send = types.specializeTerm(set, true, width, {word});
 	EXPECT_EQ(send, 31);
-	EXPECT_TRUE(types.termOutputs(send).empty());
+	EXPECT_TRUE(types.termSignature(send).outputs.empty());
 	EXPECT_EQ(types.specializeTerm(types.resolveMember(port.id, "send").type.id, true, width, {word}), 32);
 	EXPECT_NE(types.resolveMember(-1, "send").type.kind, Signature::OVERLOAD);
 	EXPECT_LT(types.specializeTerm(set, true, width, {channel, word}), 0);
@@ -502,6 +501,7 @@ TEST_F(TermRegistry, RechecksOrderedOutputsByTermId) {
 	Signature triple(Signature::ANONYMOUS);
 	triple.members = {flag, matrix, word};
 	for (int pass = 0; pass < 2; ++pass) {
+		if (pass == 1) entries.reserve(entries.capacity() + 1);
 		ASSERT_TRUE(checkTypes(free, {port, word}, *this) == pair);
 		ASSERT_TRUE(checkTypes(method, {port, word}, *this) == triple);
 		const Operation &fn = *free.getExpr(free.top.index);
@@ -582,15 +582,10 @@ struct CallBinding : BooleanTyping {
 		return params.empty() and args.size() == 1 ? 52 : -1;
 	}
 
-	vector<Signature> termInputs(int id) const {
-		if (id == 50) return {};
-		if (id == 51) return {port, byte, word};
-		return {byte};
-	}
-
-	vector<Signature> termOutputs(int id) const {
-		if (id == 50) return {{Signature::BOOL, boolId}};
-		return {byte};
+	TermSignature termSignature(int id) const {
+		if (id == 50) return {{}, {{Signature::BOOL, boolId}}};
+		if (id == 51) return {{port, byte, word}, {byte}};
+		return {{byte}, {byte}};
 	}
 
 	ValRef evaluateCall(int id, vector<ValRef> args) {
@@ -728,27 +723,22 @@ struct CastRegistry : BooleanTyping {
 		return -1;
 	}
 
-	vector<Signature> termInputs(int id) const {
+	mutable vector<int> queries;
+	TermSignature termSignature(int id) const {
+		queries.push_back(id);
+		Signature output = id == 101 or id == 104 ? large : small;
+		vector<Signature> outputs(outputCount, output);
 		switch (id) {
 		case 100:
-		case 101: return {numeric(Signature::INTEGER, 8, 0, 2, false, 72)};
-		case 102: return {large};
-		case 103: return {small};
-		case 104: return {{Signature::BOOL, boolId}};
+		case 101: return {{numeric(Signature::INTEGER, 8, 0, 2, false, 72)}, outputs, id == 100};
+		case 102: return {{large}, outputs};
+		case 103: return {{small}, {{Signature::WIRE, wireId}}};
+		case 104: return {{{Signature::BOOL, boolId}}, outputs};
 		default:
 			ADD_FAILURE() << "unknown constructor ID " << id;
 			return {};
 		}
 	}
-
-	vector<Signature> termOutputs(int id) const {
-		if (id == 103) {
-			return {Signature(Signature::WIRE, wireId)};
-		}
-		return vector<Signature>(outputCount, id == 101 or id == 104 ? large : small);
-	}
-
-	bool isConstExpr(int id) const { return id == 100; }
 };
 
 TEST_F(CastRegistry, ConstructorSetFollowsConcreteTarget) {
@@ -771,8 +761,8 @@ TEST_F(CastRegistry, ConstructorSetFollowsConcreteTarget) {
 	EXPECT_EQ(types.specializeTerm(second, false, {}, {literal}), 101);
 	int id = types.specializeTerm(first, false, {}, {large});
 	ASSERT_EQ(id, 102);
-	EXPECT_TRUE(types.termInputs(id) == vector<Signature>({large}));
-	EXPECT_TRUE(types.termOutputs(id) == vector<Signature>({small}));
+	EXPECT_TRUE(types.termSignature(id).inputs == vector<Signature>({large}));
+	EXPECT_TRUE(types.termSignature(id).outputs == vector<Signature>({small}));
 	EXPECT_TRUE(is_clean());
 }
 
@@ -817,7 +807,7 @@ TEST_F(CastRegistry, ConstructorInputsIncludeOnlySource) {
 	TypeSet types(*this);
 	int id = types.specializeTerm(types.resolveMember(small.id, "").type.id, false, {}, {large});
 	ASSERT_EQ(id, 102);
-	EXPECT_TRUE(types.termInputs(id) == vector<Signature>({large}));
+	EXPECT_TRUE(types.termSignature(id).inputs == vector<Signature>({large}));
 	EXPECT_EQ(selections, 1);
 	EXPECT_TRUE(is_clean());
 }
@@ -1087,9 +1077,12 @@ TEST_F(CastRegistry, UsesSpecializationEligibilityAndFoldsOnlyWithCaller) {
 	expr.tidy();
 	EXPECT_FALSE(expr.isConstant(*this));
 	ASSERT_TRUE(checkTypes(expr, {}, *this) == small);
+	EXPECT_EQ(queries, vector<int>({100}));
 	EXPECT_TRUE(expr.isConstant(*this));
 	EXPECT_EQ(evaluateConstExpr(expr, expr.top, *this, caller).type, Value::STRUCT);
+	queries.clear();
 	ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == small);
+	EXPECT_EQ(queries, vector<int>({100}));
 	ASSERT_TRUE(expr.top.isConst());
 	EXPECT_TRUE(expr.top.cnst.signature == small);
 	ASSERT_EQ(expr.top.cnst.arr.size(), 1u);
@@ -1322,12 +1315,10 @@ struct TupleCalls : TermRegistry {
 	void SetUp() override {
 		nested.members = {flag, row};
 		result.members = {word, nested};
-		entries = {{61, freeCall, "read", {}, {}, result.members},
-			{62, port, "read", {}, {}, result.members}};
+		entries = {{61, freeCall, "read", {}, {}, result.members, true},
+			{62, port, "read", {}, {}, result.members, true}};
 		payload.arr[0].signature = integer;
 	}
-
-	bool isConstExpr(int id) const { return id == 61 or id == 62; }
 
 	Value evaluateCallConstExpr(int id, vector<Value> args) {
 		calls.push_back(id);
@@ -1601,8 +1592,7 @@ TEST_F(TermRegistry, RuntimeFreeCallReadsIndexedValueAfterCleanup) {
 struct ValueArgument : ArithmeticRegistry {
 	Signature input = resolveNumeric(7, numeric(Signature::INTEGER, 9));
 
-	vector<Signature> termInputs(int) const { return {input}; }
-	vector<Signature> termOutputs(int) const { return {input}; }
+	TermSignature termSignature(int) const { return {{input}, {input}}; }
 
 	ValRef evaluateCall(int id, vector<ValRef> args) {
 		EXPECT_EQ(id, 83);

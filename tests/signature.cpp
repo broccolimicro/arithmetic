@@ -336,11 +336,14 @@ TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
 	Signature literal(Signature::INTEGER);
 	EXPECT_TRUE(literal.isScalar());
 	EXPECT_TRUE(literal.isNumeric());
+	EXPECT_TRUE(literal.isNumericScalar());
+	EXPECT_TRUE(numericScalar(literal));
 	EXPECT_FALSE(literal.hasNumericEncoding());
 
 	Signature array(Signature::REAL, 1, {0});
 	EXPECT_FALSE(array.isScalar());
 	EXPECT_TRUE(array.isNumeric());
+	EXPECT_FALSE(array.isNumericScalar());
 	EXPECT_FALSE(numericScalar(array));
 
 	array.width = 8;
@@ -348,6 +351,8 @@ TEST(SignatureIdentity, ClassifiesShapeKindAndEncodingIndependently) {
 
 	for (auto kind : {Signature::INTEGER, Signature::REAL, Signature::BOOL, Signature::WIRE, Signature::TYPE, Signature::TERM}) {
 		Signature encoding(kind, 42);
+		EXPECT_EQ(encoding.isNumericScalar(), kind == Signature::INTEGER or kind == Signature::REAL);
+		EXPECT_EQ(numericScalar(encoding), encoding.isNumericScalar());
 		encoding.width = 1;
 		EXPECT_EQ(encoding.hasNumericEncoding(), kind == Signature::INTEGER or kind == Signature::REAL);
 		encoding.radix = 1;

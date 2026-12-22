@@ -13,16 +13,11 @@ changing logic.
 
 | Current code | Proposed home | What belongs there |
 | --- | --- | --- |
-| `numericScalar(sig)` in [numeric.cpp](../arithmetic/numeric.cpp) | `Signature::isNumericScalar() const` | Combine the existing scalar and numeric predicates. An unconstrained integer qualifies. A numeric array does not. Keep the free function as a forwarding API. |
 | Two interpretations of `match.top` in [replace](../arithmetic/algorithm.cpp) | `Match::coversAll(size_t arity) const` | An empty position list or a list covering the full arity means a whole match. Keep extraction, insertion and invalidation in replace. Test malformed oversized lists before using the inverse predicate in both branches. |
 | Repeated initialization in `Value::X`, `U` and `gnd` in [value.cpp](../arithmetic/value.cpp) | One private static Value factory | Initialize state, payload kind and the active scalar union field once. Keep all three named factories. Leave UNDEF and valid values separate. |
 | Repeated destination checks in `State::set`, `setUndef`, `setU` and `setX` | Private `State::writableSlot` | Validate a direct reference, grow storage and return the slot or null. Use the pointer immediately. Preserve the slot type for U and X, slice selection and the define flag. Reads must never grow storage. |
 
-Keep predicates that issue diagnostics visibly different from queries.
-For example, `hasValidity` in type.cpp and `hasCastEncoding` in check.cpp
-report errors. Rename them locally to `checkValidityOperand` and
-`checkCastEncoding`. Keep the pure `Signature::hasNumericEncoding`
-available for calculations. Keep binary relations such as `commonType`,
+Keep binary relations such as `commonType`,
 `sameData` and `areSame` free. They compare peers and have distinct
 semantics.
 

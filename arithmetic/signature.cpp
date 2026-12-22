@@ -61,6 +61,10 @@ bool Signature::isNumeric() const {
 	return kind == INTEGER or kind == REAL;
 }
 
+bool Signature::isNumericScalar() const {
+	return isScalar() and isNumeric();
+}
+
 bool Signature::hasNumericEncoding() const {
 	return isNumeric() and width > 0 and radix >= 2;
 }

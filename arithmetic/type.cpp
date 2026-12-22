@@ -13,7 +13,7 @@ Signature ident(Signature receiver) {
 	return receiver;
 }
 
-static bool hasValidity(const Signature &receiver) {
+static bool checkValidityOperand(const Signature &receiver) {
 	if (receiver.empty()) {
 		internal("", "cannot infer validity for an unresolved signature", __FILE__, __LINE__);
 		return false;
@@ -69,14 +69,14 @@ static Signature scalarWire(TypeSet types) {
 }
 
 Signature sync(Signature data, Signature dependency) {
-	if (not hasValidity(data) or not hasValidity(dependency)) {
+	if (not checkValidityOperand(data) or not checkValidityOperand(dependency)) {
 		return Signature(Signature::UNKNOWN);
 	}
 	return data;
 }
 
 Signature isValid(Signature receiver, TypeSet types) {
-	if (not hasValidity(receiver)) {
+	if (not checkValidityOperand(receiver)) {
 		return Signature(Signature::UNKNOWN);
 	}
 	return receiver.isUnconstrained() ? Signature(Signature::WIRE) : scalarWire(types);
@@ -101,7 +101,7 @@ static Signature wireGate(const std::vector<Signature> &args, TypeSet types) {
 	}
 	bool allUnconstrained = true;
 	for (const Signature &arg : args) {
-		if (not hasValidity(arg)) {
+		if (not checkValidityOperand(arg)) {
 			return Signature(Signature::UNKNOWN);
 		}
 		allUnconstrained = allUnconstrained and arg.isUnconstrained();
@@ -168,7 +168,7 @@ Signature bindConstant(Value &constant, Signature target, TypeSet types) {
 		return literal;
 	}
 	Signature bound = bindConstant(literal, target, types);
-	if (numericScalar(bound)) {
+	if (bound.isNumericScalar()) {
 		bindNumeric(constant, bound);
 	} else if (not bound.empty()) {
 		constant.signature = bound;
@@ -255,7 +255,7 @@ Signature ordering(Signature lhs, Signature rhs, TypeSet types) {
 		internal("", "unresolved ordering operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not numericScalar(lhs) or not numericScalar(rhs)) {
+	if (not lhs.isNumericScalar() or not rhs.isNumericScalar()) {
 		error("", "ordering requires two numeric scalars", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -277,7 +277,7 @@ Signature isNegative(Signature receiver, TypeSet types) {
 		internal("", "unresolved sign test operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not numericScalar(receiver)) {
+	if (not receiver.isNumericScalar()) {
 		error("", "sign test requires a numeric scalar", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}

@@ -61,6 +61,11 @@ The array constructor still requires an explicit concrete element type,
 even for an empty array. Contextual binding applies to individual scalar
 elements. Binding an entire unconstrained array is deferred.
 
+Use `isNumeric()` to check the element kind and `isNumericScalar()` to
+require a single integer or real. An unconstrained integer literal passes
+both checks. An array of integers passes only the first, even if its length
+is one. The free function `numericScalar(sig)` forwards to the scalar check.
+
 `hasNumericEncoding()` requires an `INTEGER` or `REAL` signature with
 positive width and radix at least two. It applies to array elements as
 well as scalars. A request for a nine-bit sum can satisfy this predicate

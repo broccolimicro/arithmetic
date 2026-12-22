@@ -14,11 +14,6 @@ See proposals/code-organization.md. Keep each change independently
 reviewable. Preserve public entry points and diagnostics. Compare full
 test results by name with a fresh baseline, including known failures.
 
-[ ] TASK022  Put scalar numeric classification on Signature
-    Add isNumericScalar(), migrate internal callers and retain numericScalar
-    as a forwarding API. Test unconstrained and concrete numbers, arrays
-    and nonnumeric scalars. Rename local diagnostic checks to
-    checkValidityOperand and checkCastEncoding. Verify errors are unchanged.
 [ ] TASK023  Centralize whole-match detection on Match
     Characterize empty, full, partial and oversized position lists in both
     replacement paths before introducing coversAll. Preserve unmatched

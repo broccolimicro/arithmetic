@@ -78,7 +78,7 @@ static bool checkIndexOperand(Signature position, const Operand &operand) {
 	return true;
 }
 
-static bool hasCastEncoding(const Signature &target) {
+static bool checkCastEncoding(const Signature &target) {
 	if (target.isNumeric() and (not target.isConcrete() or not target.hasNumericEncoding())) {
 		internal("", "missing numeric encoding for cast to type " + std::to_string(target.id), __FILE__, __LINE__);
 		return false;
@@ -92,7 +92,7 @@ static Signature bindOperand(Operand &operand, Signature source, Signature targe
 		return bindConstant(operand.cnst, target, types);
 	}
 	Signature bound = bindConstant(source, target, types);
-	if (bound.empty() or not hasCastEncoding(bound)) {
+	if (bound.empty() or not checkCastEncoding(bound)) {
 		return Signature(Signature::UNKNOWN);
 	}
 	return bound;
@@ -166,8 +166,8 @@ Signature checkRoot(OperationSet operations, Operand &root, Signature inferred, 
 		root.cacheSignature(inferred);
 		return target;
 	}
-	if (inferred.isConcrete() and target.isConcrete() and numericScalar(inferred) and numericScalar(target)) {
-		if (not hasCastEncoding(inferred) or not hasCastEncoding(target)) {
+	if (inferred.isConcrete() and target.isConcrete() and inferred.isNumericScalar() and target.isNumericScalar()) {
+		if (not checkCastEncoding(inferred) or not checkCastEncoding(target)) {
 			return Signature(Signature::UNKNOWN);
 		}
 		if (inferred.radix == target.radix) {
@@ -416,7 +416,7 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		Signature source = args.front();
 		bool exact = source == receiver;
 		if (exact or (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE)) {
-			if (not exact and (cast(receiver, source, types).empty() or not hasCastEncoding(receiver))) {
+			if (not exact and (cast(receiver, source, types).empty() or not checkCastEncoding(receiver))) {
 				return failed;
 			}
 			operands = {Operand(castType), operands.back()};

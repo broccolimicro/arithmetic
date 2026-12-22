@@ -94,8 +94,7 @@ Range Range::get(const Operand &arg, const std::vector<Range> &expressions) {
 }
 
 Range Range::infer(const Operation &op, const std::vector<Range> &expressions) {
-	if (not op.signature.isNumeric() or not op.signature.isUnconstrained()
-			or not op.signature.isScalar()) {
+	if (not op.signature.isNumericScalar() or not op.signature.isUnconstrained()) {
 		return {};
 	}
 	if ((op.func == Operation::IDENTITY and op.operands.size() == 1)
@@ -254,7 +253,7 @@ void bindNumeric(Value &value, const Signature &target) {
 }
 
 bool numericScalar(const Signature &sig) {
-	return sig.isScalar() and sig.isNumeric();
+	return sig.isNumericScalar();
 }
 
 Signature inv(Signature receiver) {
@@ -284,7 +283,7 @@ Signature negation(Signature receiver) {
 		internal("", "unresolved negation operand", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
-	if (not numericScalar(receiver)) {
+	if (not receiver.isNumericScalar()) {
 		error("", "negation requires a numeric scalar", __FILE__, __LINE__);
 		return Signature(Signature::UNKNOWN);
 	}
@@ -376,7 +375,7 @@ static Signature numericInputs(std::vector<Signature> &args, const std::string &
 			internal("", "unresolved " + name + " operand", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}
-		if (not numericScalar(arg)) {
+		if (not arg.isNumericScalar()) {
 			error("", name + " requires numeric scalars", __FILE__, __LINE__);
 			return Signature(Signature::UNKNOWN);
 		}

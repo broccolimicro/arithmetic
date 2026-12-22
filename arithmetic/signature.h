@@ -48,6 +48,7 @@ struct Signature {
 	Signature memberType(int index, TypeSet types) const;
 	bool isScalar() const;
 	bool isNumeric() const;
+	bool isNumericScalar() const;
 	// Numeric kind with usable width and radix, even before registry lookup.
 	bool hasNumericEncoding() const;
 	// Can this same-radix scalar encoding represent every value of other?

@@ -22,11 +22,18 @@ Keep TASK011 separate from callable lookup.
        are concrete. Partial cleanup preserves the selected declaration.
     5a. Done. STRUCT accepts a type expression and validates fields
         against the selected specialization.
-    5b. Accept a type expression in CAST. Distinguish a
-        newly folded target from a checked intrinsic cast. Resolve the
-        constructor through the concrete target ID with only the source.
-        Test aliases, defaults, identity, failed conversions, checked
-        layouts, rechecking and execution by term ID.
+    5b. Unify constructor lookup and CAST targets in three changes.
+        1. Add int TypeSet::resolveConstructor(int typeId). Verify that
+           aliases and defaulted bindings of the same concrete type
+           select the same overload set. Use specializeTerm to match
+           only the source signature.
+        2. Accept cast(typeExpression, source). Test MEMBER and INVOKE
+           targets, identity conversions and failed conversions. Ensure
+           a newly folded target cannot bypass constructor lookup as
+           an already checked intrinsic cast.
+        3. Route named casts through the same path. Compare checked
+           layouts, folding and runtime dispatch by term ID for both
+           forms. Verify rechecking reuses the selected term.
     5c. Support qualified declaration targets independently
         of 5b. Evaluate copies with dependent defaults and bounds. Reuse
         the original template for different enclosing specializations.

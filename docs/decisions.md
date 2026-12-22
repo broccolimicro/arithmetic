@@ -409,6 +409,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** `CAST` accepts a target type expression specialized through `INVOKE`.
 - **Pending** A cast through an alias uses the underlying concrete type's constructors.
 - **Pending** The host recovers constructor bindings from the concrete target type ID.
+- **Pending** `TypeSet::resolveConstructor(int typeId)` returns the constructor overload set ID for a concrete target type.
+- **Pending** Constructor selection uses `specializeTerm` with the source signature as its only argument signature.
 - The constructor takes only the source value and returns exactly one value of the target type.
 - An identity conversion needs no constructor.
 - A same-type cast copies the value without forwarding its location.

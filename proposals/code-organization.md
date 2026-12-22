@@ -13,6 +13,53 @@ Keep binary relations such as `commonType`,
 `sameData` and `areSame` free. They compare peers and have distinct
 semantics.
 
+## Consolidate repeated checks
+
+The review from `v0.1.0` through `b0fdb23` found both new duplication and
+older code moved into new files. For example, both evaluators already
+existed in operation.cpp. Measure each change by the behavior a developer
+can now update in one place. File moves and shorter tests alone do not
+demonstrate that.
+
+### Local cleanup
+
+- **TASK034** Remove abandoned implementations and debug output in comments
+  after checking the live path. In [Value::set](../arithmetic/value.cpp),
+  distinguish the old type-checking experiment from the active slice logic.
+  Keep useful explanations and transfer unresolved issues to the trackers.
+- **TASK035** In [type.cpp](../arithmetic/type.cpp), both scalar lookups
+  resolve a global declaration and require a concrete scalar of the expected
+  kind without a field position. Share that check. Keep the registry's
+  failure diagnostic and each missing-registry message. The name selects
+  a declaration. Its signature determines its kind.
+- **TASK036** In [template.cpp](../arithmetic/template.cpp), share the
+  parameter declarations for fixed and ufixed. Both accept width, offset
+  and radix in that order, with defaults of zero and two for the last
+  two. Keep their names and specialization identities distinct.
+
+### Operand checking
+
+For **TASK037**, collect signatures from original edges after the operations
+with special layouts have been handled. Equality and ternary binding may
+modify that local vector. General inference still needs remapped values
+and ranges. Preserve the order of diagnostics for invalid operands.
+Consider a private collection helper only if standalone inference can use
+the same contract without collecting unused inputs.
+
+For **TASK038**, follow one parameter from extraction to lookup in
+[check.cpp](../arithmetic/check.cpp) and [template.cpp](../arithmetic/template.cpp).
+A constant operand can contain an illegal parameter. Check concreteness
+and nested term restrictions at the appropriate boundary, preserving
+the first diagnostic. Test direct registry-facing helpers independently
+of graph checking. Keep declaration checks on a copy of the template.
+
+For **TASK039**, use the existing `bindOperand` overloads to bind a source
+to a known target. Compare arrays and named structures before changing
+calls. The caller knows whether to identify a field, element or argument
+in a diagnostic. Keep standalone `array()` validation for direct callers.
+Remove the temporary element vector only if the same checks and error
+order survive. Keep anonymous tuple inference and peer binding separate.
+
 ## Make call checking readable in one direction
 
 In [check.cpp](../arithmetic/check.cpp), `Operation::resolveCall` selects a
@@ -110,12 +157,40 @@ invalidates cached signatures and which imported operations it skips.
   as moves land. Keep descriptive local names such as original, remapped
   and runtimeInput where several index spaces coexist.
 
+## Test organization
+
+For **TASK040**, reuse [test fixtures](../tests/type_fixtures.h) when
+registries have the same identity and lookup behavior. Some fixtures
+deliberately allocate fresh IDs while others must preserve them. Share
+assertions for complete numeric encodings without using production
+inference to compute expected results. Use tables for repetitive boundaries
+within existing tests and identify each row on failure. Keep graph inputs,
+expected expressions and shared-root checks visible in integration tests.
+
+## Deferred reviews
+
+- **TASK041** Empty destructors on Signature, Operand and declaration
+  types may suppress implicit moves. Check ownership, exported symbols
+  and callers that reuse moved objects before proposing removal. An
+  explicitly defaulted destructor is still user-declared.
+- **TASK042** Inventory callers of the free `numericScalar` and
+  `isConcreteParameter` wrappers and the static and instance forms of
+  `Operation::getSignature`. Preserve compatibility until a separate
+  review approves a migration. Keep the inference, graph checking and
+  root binding contracts distinct.
+- **TASK043** Compare operand counts across execution and symbolic paths
+  before adding arity metadata. Include unary elastic patterns, empty
+  inputs, parameter boundaries and checked call layouts. A shared property
+  needs a consistent meaning across its consumers.
+
 ## Review order and acceptance
 
-1. Clarify public declarations and diagnostic boundaries.
-2. Move traversal, then matching, with no algorithm edits.
-3. Simplify call checking with before-and-after operand tests.
-4. Reduce evaluator duplication one operator family at a time.
+1. Start with TASK026 and TASK034. TASK033 is an independent evaluator cleanup.
+2. Review TASK035–039 individually. Keep TASK027–029 as independent file
+   moves, with traversal before matching.
+3. Follow TASK030–032 for calls, then compare call binding with TASK039.
+4. Follow TASK004 and the [evaluation plan](evaluation.md) one family at a time.
+5. Review TASK040 separately so test refactoring never obscures a production change.
 
 For every batch, compare the full test results by name against a fresh
 baseline. Keep known failures visible. For header moves, compile direct

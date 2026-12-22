@@ -20,6 +20,34 @@ test results by name with a fresh baseline, including known failures.
     Value::isConcreteParameter member and keep its free wrapper. Put the
     verifyRuleFormat declaration and default in rewrite.h only. Compile
     through both headers. Leave the plural API in BUGS A01 separate.
+[ ] TASK034  Remove obsolete implementation fragments
+    Start with commented-out type checking in Value::set and abandoned
+    debugging statements. Check stale TODOs against decisions, BUGS and
+    this plan. Preserve open work and comments explaining invariants.
+[ ] TASK035  Share global Boolean and wire scalar lookup
+    Consolidate scalarBool and scalarWire validation in type.cpp. Test
+    global-only lookup, absent registries, failed lookups, fields, arrays
+    and wrong kinds. Preserve each diagnostic and lookup count.
+[ ] TASK036  Share fixed-point template parameter declarations
+    Build the common fixed and ufixed parameter list in template.cpp.
+    Check names, order, parameter types, defaults and explicit arguments
+    through both declaration evaluation and graph invocation.
+
+Operand checking
+----------------
+
+[ ] TASK037  Collect original operand signatures once per inference path
+    Share collection for equality, ternary and general inference in
+    checkOperands. Preserve early failures, original edge signatures,
+    remapped constants and numeric context. Compare standalone inference.
+[ ] TASK038  Avoid repeated template argument validation
+    Trace CALL, CAST, INVOKE and declaration evaluation. Separate constant
+    extraction from parameter legality. Keep standalone checks and verify
+    contextual diagnostics, nested terms and no lookup on failure.
+[ ] TASK039  Consolidate binding against a known destination
+    Compare array elements and named fields first. Reuse bindOperand
+    where validation agrees. Preserve standalone array checks, indexed
+    errors and cast positions. Leave call integration to TASK032.
 
 File organization
 -----------------
@@ -60,7 +88,8 @@ See proposals/code-organization.md and docs/implementation-details.md.
     at final runtime positions using remapped values. Verify the receiver
     appears once, parameters disappear, and a shared folded argument keeps
     independent bindings. Check outputs and fold eligibility before graph
-    insertion and preserve failed-check behavior.
+    insertion and preserve failed-check behavior. Compare the resulting
+    input binding with TASK039 before sharing any further checks.
 
 Module declarations and calls
 -----------------------------
@@ -125,6 +154,15 @@ See proposals/evaluation.md. Keep behavior and diagnostics stable.
     checks and separate caller dispatch. Review one operator family at a
     time. Compare payloads, signatures and locations across both paths.
 
+Test organization
+-----------------
+
+[ ] TASK040  Consolidate repetitive test setup
+    Start with shared registry setup and numeric encoding assertions in
+    tests/type_fixtures.h. Review one suite at a time. Keep test names,
+    explicit integration expressions and independent expected results.
+    Compare the full test inventory, failure names and case diagnostics.
+
 Documentation tests
 -------------------
 
@@ -135,6 +173,26 @@ Documentation tests
 
 Deferred work
 =============
+
+Compatibility and architecture reviews
+---------------------------------------
+
+See proposals/code-organization.md. These reviews do not authorize API
+removal or changes to operator behavior.
+
+[ ] TASK041  Review empty destructors and generated special members
+    Inventory ownership and external uses before removing any destructor.
+    Check copy and move behavior, moved-from uses and binary compatibility
+    separately for each candidate. Require a clean downstream rebuild.
+[ ] TASK042  Review compatibility wrappers and inference entry points
+    Trace numericScalar, free isConcreteParameter and both Operation
+    getSignature overloads through library and downstream callers. Keep
+    standalone inference available. Document migration before retirement.
+    Track the missing verifyRulesFormat definition separately in BUGS A01.
+[ ] TASK043  Assess shared operator arity metadata
+    Compare accepted arities in checking, folding, runtime evaluation and
+    rule patterns. Document exceptions before proposing shared properties.
+    Keep differing diagnostics and unary pattern behavior explicit.
 
 Conditional rewrites
 --------------------

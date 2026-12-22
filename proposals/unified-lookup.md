@@ -4,12 +4,6 @@
 the agreed behavior. This proposal describes the arithmetic side of the
 change. The companion in Bok is `lib/bok/proposals/modules-as-types.md`.
 
-## Finish migrating instance calls
-
-[Call resolution](../docs/call-resolution.md) captures the object when a
-call consumes a method selection. Migrate the legacy builders and retire
-`MEMBER_CALL` after callers use the unified layout.
-
 ## Casts and construction
 
 For `cast(invoke(member(geometry, "Vector"), {width}), x)`, resolve the

@@ -136,7 +136,6 @@ void Operation::loadOperators() {
 		set(OpType::INTDIV, Operator("", "", "/", ""));
 		set(OpType::INTMOD, Operator("", "", "%", ""));
 
-		set(OpType::MEMBER_CALL, Operator("", "(", ",", ")", Operator::STRUCTURED));
 		set(OpType::CALL, Operator("", "(", ",", ")", Operator::STRUCTURED));
 		set(OpType::CAST, Operator("(", ")", ",", "", Operator::STRUCTURED));
 
@@ -382,7 +381,7 @@ bool Operation::isStructured() const {
 }
 
 bool Operation::isCall() const {
-	return func == CALL or func == MEMBER_CALL;
+	return func == CALL;
 }
 
 bool Operation::isConstructor() const {

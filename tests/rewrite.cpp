@@ -184,7 +184,7 @@ TEST(Rewrite, ReflexiveCleanupRespectsReferenceSources) {
 	ASSERT_TRUE(sum.top.isExpr());
 	EXPECT_EQ(sum.getExpr(sum.top.index)->func, Operation::MULTIPLY);
 
-	for (Expression source : {x, call("lookup", {x}), memberCall(x, "lookup", {})}) {
+	for (Expression source : {x, call("lookup", {x}), call(member(x, "lookup"), {})}) {
 		Expression wrapper(Operation::ADD, vector<Expression>{source});
 		wrapper.tidy();
 		ASSERT_TRUE(wrapper.top.isExpr());

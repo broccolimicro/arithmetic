@@ -147,7 +147,7 @@ Registry and signature identity
   a negative ID. See docs/integration.md for a complete adapter.
 * Registry adapters must implement resolveTerm(receiver, name, params, args),
   termInputs(id) const and termOutputs(id) const. Use resolveTerm for constructors
-  and MEMBER_CALL. Exclude member receivers from args. Return a stable
+  only. Pass the target type as receiver and the source as the sole argument. Return a stable
   ID per overload and specialization, or a negative ID on failure.
 * Implement std::vector<Signature> termInputs(int termId) const in each
   TypeSet adapter. Return parameter signatures in execution order. For
@@ -283,7 +283,6 @@ A checked call that folds can disappear entirely.
     Operation     Imported operands             Surviving checked operands
     CALL          name/set, P..., args...       TERM, args...
     CALL          MEMBER(obj, f), P..., args... TERM, obj, args...
-    MEMBER_CALL   label, P..., recv, args...    TERM, recv, args...
     CAST          label, P..., source           TYPE, source
     constructor   label, P..., source           TYPE, TERM, source
 
@@ -296,9 +295,17 @@ Do not reconstruct a specialization from the printed name.
 * Direct callers of Operation::checkOperands now pass the read-only
   operation set first so call resolution can inspect the remapped target.
   For example, use curr.checkOperands(ops, original, vars, exprs, types, casts).
-* Replace memberCall(obj, "f", {x}, {width}) with
-  call(member(obj, "f"), {x}, {width}) to use overload sets. The old
-  builder still uses resolveTerm. Supply obj only in the selection.
+* Both memberCall builders and the MEMBER_CALL opcode were removed.
+  Replace memberCall(obj, "f", {x}, {width}) or
+  memberCall("f", {obj, x}, {width}) with
+  call(member(obj, "f"), {x}, {width}). Supply obj only in the selection.
+  Graph importers should build MEMBER(obj, f) as the CALL target and
+  preserve numParams. Already resolved calls use CALL(TERM, obj, args...).
+  Rebuild consumers because the subsequent opcode numbers changed.
+  Importers that already parse obj.f as MEMBER can pass that expression
+  directly to call. Remove the step that extracts f and prepends obj to
+  the arguments. Audit references in chp, flow, interpret_arithmetic,
+  interpret_bok, interpret_chp, interpret_gc and interpret_verilog.
 * Call builders accept an optional template list after runtime arguments.
   For example, call("f", {x}, {width}) represents f<width>(x). Existing
   builders default to zero template parameters. Cleanup preserves f().

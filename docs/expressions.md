@@ -84,18 +84,16 @@ still applies, so parenthesize comparisons before combining them.
 | Wire logic | `~a`, `a & b`, `a \| b`, `a ^ b` |
 | Boolean logic | `!a`, `a && b`, `a \|\| b`, `booleanXor(a, b)` |
 | Signal tests | `isValid(a)`, `isTrue(a)` |
-| Named calls | `call("f", {a, b})`, `memberCall(a, "f", {b})` |
-| Parameterized calls | `call("f", {a, b}, {width})`, `memberCall(a, "f", {b}, {width})` |
+| Named calls | `call("f", {a, b})`, `call(member(a, "f"), {b})` |
+| Parameterized calls | `call("f", {a, b}, {width})`, `call(member(a, "f"), {b}, {width})` |
 | Conversion | `cast("real", a)`, `cast("Buffer", a, {width})` |
 
 Pass runtime arguments first. The optional final template parameter list
-defaults to `{}`. Both `memberCall(a, "f", {b}, {width})` and
-`memberCall("f", {a, b}, {width})` store `[f, width, a, b]`.
-`Operation::numParams` counts only the operands between the target and
-the first runtime argument. The receiver occupies that first argument
-slot. The formatter prints both forms as `(f<width>(a,b))` when those
-names are available. [Graph checking](type-checker.md#graph-resolution) consumes the
-parameters when it selects a term. Both evaluators dispatch by ID.
+defaults to `{}`. For `call(member(a, "f"), {b}, {width})`, the graph
+stores `[MEMBER(a, f), width, b]`. The target owns the receiver until
+[graph checking](type-checker.md#graph-resolution) selects a term.
+The checked call stores `[TERM, a, b]` and resets `numParams` from one
+to zero. Both evaluators dispatch by ID.
 
 The [operator implementations](../arithmetic/expression.cpp) map division
 to `Operation::INTDIV` and remainder to `Operation::INTMOD`. For multiple

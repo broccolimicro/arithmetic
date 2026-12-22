@@ -349,7 +349,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Arithmetic propagates a failed named member lookup without a second diagnostic.
 - Intrinsic requests for bool and wire explicitly select the global module.
 - `CALL` accepts a target expression before template parameters and explicit inputs.
-- **Pending** `CALL` replaces `MEMBER_CALL`.
+- Free, static and instance calls use the same `CALL` operation.
+- Build an instance call with `call(member(object, name), args, params)`.
 - An instance method selection must reach a call target through zero or more identity operations.
 - A static overload identifier may remain a compile-time root.
 - Preserve an instance method's `MEMBER` producer until its call captures the receiver.

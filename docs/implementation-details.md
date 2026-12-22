@@ -179,7 +179,7 @@ even for a literal source.
 
 ## Calls and template arguments
 
-The same parameter boundary applies to all three builders. In this table
+Calls and casts use the same parameter boundary. In this table
 `P…` means exactly `numParams` template operands and `A…` means the
 remaining ordinary arguments.
 
@@ -187,14 +187,13 @@ remaining ordinary arguments.
 | --- | --- | --- |
 | Free or static `CALL` | `[name or overload, P…, A…]` | `[TERM, A…]` |
 | Instance `CALL` | `[MEMBER(receiver, name), P…, A…]` | `[TERM, receiver, A…]` |
-| `MEMBER_CALL` | `[LABEL, P…, receiver, A…]` | `[TERM, receiver, A…]` |
 | Constructor `CAST` | `[LABEL, P…, source]` | `[TYPE, TERM, source]` |
 
-`Operation::isCall()` covers CALL and MEMBER_CALL. A constructor stays a
+`Operation::isCall()` recognizes `CALL`. A constructor stays a
 CAST. Use `isConstructor()` and `isIntrinsicCast()` to distinguish cast
 layouts. Resolution still validates the IDs. For calls and casts,
 `argumentOffset()` skips the target and template parameters or constructor
-metadata. It points to the receiver for a member call and equals the
+metadata. It points to the receiver for a checked instance call and equals the
 operand count for a call with no runtime inputs.
 
 Use `Operation::termId()` to read the selected term ID from a call or

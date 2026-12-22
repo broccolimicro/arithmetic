@@ -328,11 +328,6 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 	}
 	const Value &target = method ? method->operands[1].cnst : operands.front().cnst;
 	size_t first = argumentOffset();
-	bool member = func == Operation::MEMBER_CALL;
-	if (member and first == operands.size()) {
-		error("", "member call requires a receiver", __FILE__, __LINE__);
-		return failed;
-	}
 
 	bool overload = func == CALL and target.type == Value::TERM and target.signature.kind == Signature::OVERLOAD;
 	if (func == CALL and target.type != Value::LABEL and target.type != Value::TERM) {
@@ -395,11 +390,7 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 			error("", "expected a data argument", __FILE__, __LINE__);
 			return failed;
 		}
-		if (member and i == first) {
-			receiver = input;
-		} else {
-			args.push_back(input);
-		}
+		args.push_back(input);
 	}
 	Value castType;
 	if (func == CAST) {
@@ -745,7 +736,9 @@ static Signature checkOperation(OperationSet operations, Operation &curr, const 
 		replacements.set(curr.op(), curr.operands.front());
 	} else if (result.kind == Signature::OVERLOAD and curr.func == Operation::MEMBER
 			and curr.operands.front().cnst.type != Value::TYPE) {
-		// Even a constant object must remain available to every consuming call.
+		// Keep the receiver available to every call. The self mapping lets
+		// eraseFoldedOperations discard the selection once no use remains.
+		replacements.set(curr.op(), curr.op());
 		return result;
 	} else if (call) {
 		result = foldCheckedCall(curr, result, types, caller, replacements);
@@ -848,6 +841,7 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 		results.push_back(root.getSignature(variables, expressions));
 		root = replacements.map(root);
 		if (uncalledMethod(root, expressions)) {
+			replacements.fwd.erase(root);
 			results.back() = Signature(Signature::UNKNOWN);
 		}
 		root.cacheSignature(results.back());

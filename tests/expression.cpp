@@ -19,9 +19,9 @@ TEST(Expression, UnresolvedCallsAreNotConstant) {
 	EXPECT_FALSE(call("foo", {variable}).isConstant());
 	EXPECT_FALSE(call("foo", {call("bar", {literal})}).isConstant());
 	EXPECT_FALSE(call("foo", {call("bar", {variable})}).isConstant());
-	EXPECT_FALSE(memberCall(receiver, "foo", {literal}).isConstant());
-	EXPECT_FALSE(memberCall(variable, "foo", {literal}).isConstant());
-	EXPECT_FALSE(memberCall(receiver, "foo", {variable}).isConstant());
+	EXPECT_FALSE(call(member(receiver, "foo"), {literal}).isConstant());
+	EXPECT_FALSE(call(member(variable, "foo"), {literal}).isConstant());
+	EXPECT_FALSE(call(member(receiver, "foo"), {variable}).isConstant());
 	EXPECT_FALSE(invoke(fixed, {call("foo", {literal})}).isConstant());
 	EXPECT_FALSE(invoke(fixed, {call("foo", {variable})}).isConstant());
 }
@@ -59,16 +59,16 @@ TEST(Expression, MemberCallTemplateSubstitution) {
 	Expression width = Expression::varOf(0);
 	Expression receiver = Expression::intOf(3);
 	Expression arg = Expression::intOf(4);
-	Expression expr = memberCall(receiver, "send", {arg}, {width});
-	EXPECT_TRUE(areSame(expr, memberCall("send", {receiver, arg}, {width})));
+	Expression expr = call(member(receiver, "send"), {arg}, {width});
+	ASSERT_EQ(expr.getExpr(expr.top.index)->numParams, 1u);
 	EXPECT_FALSE(expr.isConstant());
 	Expression copy = expr;
 	copy.substitute({0}, {Expression::intOf(8)});
 	copy.tidy();
 	EXPECT_FALSE(copy.isConstant());
-	EXPECT_EQ(copy.to_string(), "(send<8>(3,4))");
+	EXPECT_EQ(copy.to_string(), "((3.send)<8>(4))");
 	EXPECT_FALSE(expr.isConstant());
-	EXPECT_EQ(memberCall(receiver, "send", {arg}).to_string(), "(send(3,4))");
+	EXPECT_EQ(call(member(receiver, "send"), {arg}).to_string(), "((3.send)(4))");
 }
 
 TEST(Expression, CallParameterRewriteMatching) {
@@ -605,7 +605,7 @@ TEST(Expression, TidyFlattensAndFoldsOnlyCompatibleOperations) {
 TEST(Expression, TidyPreservesArgumentRoles) {
 	Expression a = Expression::varOf(0), b = Expression::varOf(1), c = Expression::varOf(2);
 	expectTidy(call("f", {c, ident(b), b+a}), call("f", {c, b, a+b}));
-	expectTidy(memberCall(ident(c), "f", {b+a, a}), memberCall(c, "f", {a+b, a}));
+	expectTidy(call(member(ident(c), "f"), {b+a, a}), call(member(c, "f"), {a+b, a}));
 	expectTidy(member(ident(a), "data"), member(a, "data"));
 	expectTidy(construct("Pair", {ident(b), ident(a)}), construct("Pair", {b, a}));
 	expectTidy(cast("Buffer", ident(a), {Expression::intOf(2)+Expression::intOf(6)}),

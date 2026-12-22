@@ -85,7 +85,6 @@ struct Operation {
 
 		// Type operations
 		CALL,
-		MEMBER_CALL,
 		CAST,
 
 		// Group operations
@@ -112,7 +111,7 @@ struct Operation {
 	static void loadOperators();
 
 	OpType func;
-	// CALL, MEMBER_CALL and CAST store template parameters immediately after the target.
+	// CALL and CAST store template parameters immediately after the target.
 	size_t numParams = 0;
 	// Result type. Empty until checked.
 	Signature signature{Signature::UNKNOWN};

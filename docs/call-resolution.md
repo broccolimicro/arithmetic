@@ -83,8 +83,6 @@ signature. The second still captures `point` and resolves normally.
 A static selection such as `geometry.distance` can remain a compile-time
 overload identifier because it carries no object.
 
-The legacy `memberCall` builder still uses `resolveTerm(receiver, name, params, args)`
-with the first runtime input as receiver, excluded from `args`.
 On success `termOutputs(id)` returns the ordered result signatures.
 
 | Call | Receiver | Template values | Arguments | ID | Outputs by ID |

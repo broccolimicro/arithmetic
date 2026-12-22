@@ -589,15 +589,6 @@ static Expression buildCall(Operation::OpType func, const Expression &target, co
 	return result.push(func, result.append(params), numParams);
 }
 
-Expression memberCall(Expression recv, string funcName, vector<Expression> args, vector<Expression> params) {
-	args.insert(args.begin(), recv);
-	return memberCall(funcName, std::move(args), std::move(params));
-}
-
-Expression memberCall(string funcName, vector<Expression> args, vector<Expression> params) {
-	return buildCall(Operation::MEMBER_CALL, Expression::labelOf(funcName), args, std::move(params));
-}
-
 Expression call(string funcName, vector<Expression> args, vector<Expression> params) {
 	return call(Expression::labelOf(funcName), std::move(args), std::move(params));
 }

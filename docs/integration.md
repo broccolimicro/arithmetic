@@ -46,7 +46,7 @@ A host often needs three independent numbering systems.
 | --- | --- | --- |
 | Variable UID | State slots, references, and variable operands | `renumberVars` on expressions and actions, `apply` on states and regions |
 | Operation index | One operation set | `appendExpr` returns an index mapping. `tidy` and `minimize` return operand mappings. |
-| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `specializeTerm` for all `CALL` targets. Legacy member calls and constructors use `resolveTerm`. |
+| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `specializeTerm` for all `CALL` targets. Constructors use `resolveTerm`. |
 
 For example, moving a variable from UID 0 to UID 4 requires moving its
 state slot and updating expressions that read it. A graph import alone

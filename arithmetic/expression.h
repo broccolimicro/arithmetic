@@ -179,8 +179,6 @@ Expression wireXor(vector<Expression> e0);
 Expression add(vector<Expression> e0);
 Expression mult(vector<Expression> e0);
 
-Expression memberCall(Expression recv, string funcName, vector<Expression> args, vector<Expression> params={});
-Expression memberCall(string funcName, vector<Expression> args, vector<Expression> params={});
 Expression call(Expression target, vector<Expression> args, vector<Expression> params={});
 Expression call(string funcName, vector<Expression> args, vector<Expression> params={});
 Expression invoke(Expression target, vector<Expression> params);

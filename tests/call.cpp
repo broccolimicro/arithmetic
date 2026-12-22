@@ -184,10 +184,26 @@ TEST_F(InstanceCalls, RejectsEscapingSelectionsWithoutInvalidatingSharedCalls) {
 	ASSERT_EQ(results.size(), 3u);
 	EXPECT_TRUE(results[0].empty());
 	EXPECT_TRUE(results[1].empty());
+	ASSERT_NE(ops.getExpr(method.index), nullptr);
+	EXPECT_TRUE(roots[0] == method and roots[1] == method);
 	EXPECT_TRUE(results[2] == flag);
 	EXPECT_EQ(ops.getExpr(roots[2].index)->termId(), 61);
 	EXPECT_FALSE(is_clean());
 	flag_errors(-2);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(InstanceCalls, PreservesSelectionForUncheckedConsumer) {
+	SimpleOperationSet ops;
+	Operand method = ops.pushExpr(Operation(Operation::MEMBER, {Operand::varOf(0), Operand::labelOf("read")}));
+	Operand first = ops.pushExpr(Operation(Operation::CALL, {method}));
+	Operand second = ops.pushExpr(Operation(Operation::CALL, {method}));
+	for (Operand call : {first, second}) {
+		vector<Operand> roots = {call};
+		ASSERT_TRUE(checkTypes(ops, roots, {port}, *this).front() == flag);
+		EXPECT_EQ(ops.getExpr(call.index)->termId(), 61);
+		EXPECT_EQ(ops.getExpr(method.index) != nullptr, call == first);
+	}
 	EXPECT_TRUE(is_clean());
 }
 
@@ -439,15 +455,15 @@ TEST_F(TermRegistry, KeepsFoldedRuntimeArgumentsWithoutExecutingCall) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(TermRegistry, PreservesMemberReceiverOnceForBothBuilders) {
+TEST_F(TermRegistry, PreservesMemberReceiverOnce) {
 	Expression recv = Expression::varOf(0);
 	Expression data = Expression::varOf(1);
 	Expression width = Expression::intOf(8);
-	for (Expression expr : {memberCall(recv, "send", {data}, {width}),
-			memberCall("send", {recv, data}, {width})}) {
+	Expression expr = call(member(recv, "send"), {data}, {width});
+	for (int pass = 0; pass < 2; ++pass) {
 		EXPECT_TRUE(checkTypes(expr, {port, word}, *this) == flag);
 		const Operation &op = *expr.getExpr(expr.top.index);
-		EXPECT_EQ(op.func, Operation::MEMBER_CALL);
+		EXPECT_EQ(op.func, Operation::CALL);
 		EXPECT_EQ(op.numParams, 0u);
 		ASSERT_EQ(op.operands.size(), 3u);
 		EXPECT_TRUE(areSame(op.operands[0].cnst, Value::termOf("send", 32)));
@@ -458,14 +474,15 @@ TEST_F(TermRegistry, PreservesMemberReceiverOnceForBothBuilders) {
 }
 
 TEST_F(TermRegistry, RejectsZeroOutputs) {
-	Expression expr = memberCall(Expression::varOf(0), "send", {Expression::varOf(1)}, {Expression::intOf(8)});
+	Expression expr = call(member(Expression::varOf(0), "send"), {Expression::varOf(1)}, {Expression::intOf(8)});
 	EXPECT_TRUE(checkTypes(expr, {channel, word}, *this).empty());
 	EXPECT_FALSE(is_clean());
 	flag_errors(-1);
 	ASSERT_TRUE(is_clean());
 	const Operation &op = *expr.getExpr(expr.top.index);
 	EXPECT_EQ(op.numParams, 1u);
-	EXPECT_EQ(op.operands[0].cnst.type, Value::LABEL);
+	ASSERT_TRUE(op.operands[0].isExpr());
+	EXPECT_EQ(expr.getExpr(op.operands[0].index)->func, Operation::MEMBER);
 	EXPECT_EQ(queries, vector<int>({31}));
 }
 
@@ -475,7 +492,7 @@ TEST_F(TermRegistry, RechecksOrderedOutputsByTermId) {
 	Expression recv = Expression::varOf(0);
 	Expression data = Expression::varOf(1);
 	Expression free = call("foo", {data}, {Expression::intOf(8)});
-	Expression method = memberCall(recv, "read", {});
+	Expression method = call(member(recv, "read"), {});
 	Signature pair(Signature::ANONYMOUS);
 	pair.members = {word, flag};
 	Signature triple(Signature::ANONYMOUS);
@@ -511,7 +528,7 @@ TEST_F(TermRegistry, RejectsNonConcreteLaterOutputBeforeRewritingCall) {
 TEST_F(TermRegistry, RejectsBadInputsBeforeSelectionAndPropagatesFailedLookupOnce) {
 	Expression variable = Expression::varOf(0);
 	Expression width = Expression::intOf(8);
-	for (Expression expr : {memberCall("send", {}, {width}), call("foo", {variable}, {variable}),
+	for (Expression expr : {call("send", {}, {width}), call("foo", {variable}, {variable}),
 			call("foo", {variable}, {Expression(Value::termOf("foo", 17))}),
 			call("foo", {Expression(Value::overload(17))}, {width}),
 			call("foo", {variable}, {Expression(Value::overload(17))}),
@@ -545,23 +562,20 @@ struct CallBinding : BooleanTyping {
 	int executions = 0;
 
 	Member resolveMember(int owner, string name) const {
+		if (owner == port.id and name == "store") return {Signature(Signature::OVERLOAD, 2)};
 		if (owner == -1 and name == "take") return {Signature(Signature::OVERLOAD, 1)};
 		return BooleanTyping::resolveMember(owner, name);
 	}
 
 	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
+		++selections;
+		if (set == 2) {
+			EXPECT_TRUE(hasReceiver);
+			return params.size() == 1 and args.size() == 2 ? 51 : -1;
+		}
 		EXPECT_EQ(set, 1);
 		EXPECT_FALSE(hasReceiver);
-		++selections;
 		return params.empty() and args.size() == 1 ? 52 : -1;
-	}
-
-	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
-		++selections;
-		if (name == "store" and not receiver.empty() and receiver == port and params.size() == 1 and args.size() == 2) {
-			return 51;
-		}
-		return -1;
 	}
 
 	vector<Signature> termInputs(int id) const {
@@ -610,8 +624,8 @@ TEST_F(CallBinding, BindsSharedMemberArgumentsAfterRemovingTemplateParameters) {
 	SimpleOperationSet ops;
 	Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 50)}));
 	Operand source = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(257), Operand::intOf(1)}));
-	Operation store(Operation::MEMBER_CALL, {Value::labelOf("store"), Operand::intOf(8),
-		Operand::varOf(0), source, source});
+	Operand method = ops.pushExpr(Operation(Operation::MEMBER, {Operand::varOf(0), Operand::labelOf("store")}));
+	Operation store(Operation::CALL, {method, Operand::intOf(8), source, source});
 	store.numParams = 1;
 	vector<Operand> roots = {ops.pushExpr(store), source};
 	vector<Signature> expected = {byte, Signature(Signature::INTEGER)};
@@ -644,7 +658,7 @@ TEST_F(CallBinding, RejectsMismatchedResolvedInputsBeforeInsertingCasts) {
 	SimpleOperationSet ops;
 	Operand flag = ops.pushExpr(Operation(Operation::CALL, {Value::termOf("flag", 50)}));
 	Operand source = ops.pushExpr(Operation(Operation::TERNARY, {flag, Operand::intOf(257), Operand::intOf(1)}));
-	Operand store = ops.pushExpr(Operation(Operation::MEMBER_CALL,
+	Operand store = ops.pushExpr(Operation(Operation::CALL,
 		{Value::termOf("store", 51), Operand::varOf(0), source, Operand::varOf(1)}));
 	vector<Operand> roots = {store};
 	EXPECT_TRUE(checkTypes(ops, roots, {port, byte}, *this).front().empty());
@@ -765,7 +779,7 @@ TEST(OperationLayout, SeparatesTemplateArgumentsFromRuntimeInputs) {
 	Operand source = Operand::varOf(0);
 	Operand type = Value::typeOf("Buffer", 70);
 	Operand term = Value::termOf("Buffer", 102);
-	for (auto func : {Operation::CALL, Operation::MEMBER_CALL, Operation::CAST}) {
+	for (auto func : {Operation::CALL, Operation::CAST}) {
 		Operation op(func, {label, Value::intOf(8), source});
 		op.numParams = 1;
 		EXPECT_EQ(op.isCall(), func != Operation::CAST);
@@ -777,7 +791,7 @@ TEST(OperationLayout, SeparatesTemplateArgumentsFromRuntimeInputs) {
 	Operation call(Operation::CALL, {term});
 	EXPECT_TRUE(call.isCall());
 	EXPECT_EQ(call.argumentOffset(), call.operands.size());
-	Operation member(Operation::MEMBER_CALL, {term, source});
+	Operation member(Operation::CALL, {term, source});
 	EXPECT_TRUE(member.isCall());
 	EXPECT_EQ(member.argumentOffset(), 1u);
 
@@ -800,7 +814,7 @@ TEST(OperationLayout, ReadsOnlyResolvedTermIdsWithoutDiagnostics) {
 	Operand type = Value::typeOf("Buffer", 70);
 	Operand term = Value::termOf("Buffer", 102);
 	EXPECT_EQ(Operation(Operation::CALL, {Value::termOf("f", 0)}).termId(), 0);
-	EXPECT_EQ(Operation(Operation::MEMBER_CALL, {term, source}).termId(), 102);
+	EXPECT_EQ(Operation(Operation::CALL, {term, source}).termId(), 102);
 	EXPECT_EQ(Operation(Operation::CAST, {type, term, source}).termId(), 102);
 
 	Operation pending(Operation::CAST, {Value::labelOf("Buffer"), term, source});
@@ -808,7 +822,7 @@ TEST(OperationLayout, ReadsOnlyResolvedTermIdsWithoutDiagnostics) {
 	EXPECT_EQ(pending.termId(), -1);
 	EXPECT_EQ(Operation(Operation::CALL, vector<Operand>{}).termId(), -1);
 	EXPECT_EQ(Operation(Operation::CALL, {Value::termOf("f")}).termId(), -1);
-	EXPECT_EQ(Operation(Operation::MEMBER_CALL, {Value::labelOf("f"), source}).termId(), -1);
+	EXPECT_EQ(Operation(Operation::CALL, {Value::labelOf("f"), source}).termId(), -1);
 	EXPECT_EQ(Operation(Operation::CAST, {type, source}).termId(), -1);
 	EXPECT_EQ(Operation(Operation::CAST, {type, type, source}).termId(), -1);
 	EXPECT_EQ(Operation(term).termId(), -1);
@@ -871,8 +885,8 @@ TEST_F(CastRegistry, SubstitutionPreservesConstructorSelection) {
 TEST_F(TermRegistry, SubstitutionChecksFreeArgumentsAndMemberReceivers) {
 	Expression x = Expression::varOf(0), width = Expression::intOf(8);
 	for (Expression expr : {call("foo", {x}, {width}),
-			memberCall(x, "send", {Expression::varOf(1)}, {width})}) {
-		bool member = expr.getExpr(expr.top.index)->func == Operation::MEMBER_CALL;
+			call(member(x, "send"), {Expression::varOf(1)}, {width})}) {
+		bool member = expr.getExpr(expr.top.index)->operands.front().isExpr();
 		vector<Signature> vars = {member ? port : flag, word};
 		ASSERT_TRUE(checkTypes(expr, vars, *this) == flag);
 		Operand other = Operand::varOf(1);
@@ -1125,7 +1139,8 @@ TEST_F(TermRegistry, FoldsSharedMemberCallBeforeEnclosingInvocation) {
 	SimpleOperationSet ops;
 	Operand three = Operand::intOf(3);
 	Operand four = ops.pushExpr(Operation(Operation::CALL, {Operand::labelOf("increment"), three}));
-	Operand width = ops.pushExpr(Operation(Operation::MEMBER_CALL, {Operand::labelOf("twice"), four}));
+	Operand twice = ops.pushExpr(Operation(Operation::MEMBER, {four, Operand::labelOf("twice")}));
+	Operand width = ops.pushExpr(Operation(Operation::CALL, {twice}));
 	Operand fixed = ops.pushExpr(Operation(Operation::INVOKE, {Value::typeOf("fixed"), width}));
 	vector<Operand> roots = {fixed, width, width};
 	auto results = checkTypes(ops, roots, {}, *this, caller);
@@ -1183,7 +1198,7 @@ struct TupleCalls : TermRegistry {
 
 TEST_F(TupleCalls, PreservesNestedOutputsAcrossDispatchAndFolding) {
 	Expression receiver(Value::structOf("Port", {}, port.id));
-	for (Expression expr : {call("read", {}), memberCall(receiver, "read", {})}) {
+	for (Expression expr : {call("read", {}), call(member(receiver, "read"), {})}) {
 		ASSERT_TRUE(checkTypes(expr, {}, *this) == result);
 		ValRef runtime = evaluate(expr, expr.top, State(), TypeSet(), *this);
 		EXPECT_TRUE(runtime.ref.isUndef());
@@ -1399,7 +1414,7 @@ TEST_F(TermRegistry, CollectsBareRootsAndWritableSelections) {
 
 TEST_F(TermRegistry, EvaluatesReceiverBeforeMemberCall) {
 	RecordingCaller caller;
-	Expression expr = memberCall(call("increment", {Expression::intOf(3)}), "twice", {});
+	Expression expr = call(member(call("increment", {Expression::intOf(3)}), "twice"), {});
 	ASSERT_TRUE(checkTypes(expr, {}, *this) == word);
 	expectInteger(evaluateConstExpr(expr, expr.top, *this, caller), 8);
 	expectInteger(evaluate(expr, expr.top, State(), TypeSet(), caller).val, 8);
@@ -1477,7 +1492,7 @@ TEST_F(ValueArgument, IndexingReturnedArrayDoesNotRecoverArgumentStorage) {
 
 TEST_F(TermRegistry, RuntimeMemberDispatchReturnsOnlyValue) {
 	RecordingCaller caller;
-	Expression expr = memberCall(Expression::varOf(0), "select", {Expression::varOf(1)}, {Expression::intOf(8)});
+	Expression expr = call(member(Expression::varOf(0), "select"), {Expression::varOf(1)}, {Expression::intOf(8)});
 	ASSERT_TRUE(checkTypes(expr, {port, word}, *this) == word);
 	State inputs(0, Value::intOf(9));
 	inputs.push_back(Value::intOf(4));
@@ -1491,7 +1506,7 @@ TEST_F(TermRegistry, RuntimeMemberDispatchReturnsOnlyValue) {
 TEST_F(TermRegistry, RejectsUnresolvedCallsBeforeDispatch) {
 	RecordingCaller caller;
 	for (Expression expr : {call("ready", {}), call("foo", {}, {Expression::intOf(8)}),
-			memberCall(Expression::intOf(3), "twice", {}),
+			call(member(Expression::intOf(3), "twice"), {}),
 			Expression(Operation::CALL, vector<Operand>{Value::overload(10)}),
 			Expression(Operation::CALL, vector<Operand>{Value::termOf("ready")})}) {
 		EXPECT_TRUE(evaluateConstExpr(expr, expr.top, *this, caller).isUndef());
@@ -1510,7 +1525,7 @@ TEST_F(TermRegistry, RejectsUnresolvedCallsBeforeDispatch) {
 TEST_F(TermRegistry, FailedCallStopsEnclosingLookupAndDispatch) {
 	RecordingCaller caller;
 	Expression bad = call("missing", {});
-	Expression nested(Operation::MEMBER_CALL, vector<Expression>{Expression(Value::termOf("twice", 8)), bad});
+	Expression nested(Operation::CALL, vector<Expression>{Expression(Value::termOf("twice", 8)), bad});
 	SignatureTemplate declaration("buffer", {nested});
 	EXPECT_TRUE(declaration.evaluate({}, *this, caller).empty());
 	EXPECT_FALSE(is_clean());

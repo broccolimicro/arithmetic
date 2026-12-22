@@ -156,19 +156,19 @@ struct TermRegistry : ArithmeticType {
 	}
 
 	Member resolveMember(int owner, string name) const {
-		if (owner == -1) {
-			for (size_t i = 0; i < entries.size(); ++i) {
-				if (entries[i].receiver.empty() and entries[i].name == name) {
-					return {Signature(Signature::OVERLOAD, i)};
-				}
+		for (size_t i = 0; i < entries.size(); ++i) {
+			const Entry &entry = entries[i];
+			if ((entry.receiver.empty() ? -1 : entry.receiver.id) == owner and entry.name == name) {
+				return {Signature(Signature::OVERLOAD, i)};
 			}
 		}
 		return ArithmeticType::resolveMember(owner, name);
 	}
 
 	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
-		EXPECT_FALSE(hasReceiver);
-		int id = resolveTerm(freeCall, entries.at(set).name, params, args);
+		const Entry &entry = entries.at(set);
+		EXPECT_EQ(hasReceiver, not entry.receiver.empty());
+		int id = resolveTerm(entry.receiver, entry.name, params, args);
 		if (id < 0) error("", "no matching overload", __FILE__, __LINE__);
 		return id;
 	}

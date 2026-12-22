@@ -34,15 +34,11 @@ Keep TASK011 separate from callable lookup.
        identical arguments in two modules. Test before and after cleanup.
 
 [ ] TASK017  Retire superseded call and registry paths
-    1. Migrate member call builders and remove MEMBER_CALL.
-       Audit checking, folding, runtime evaluation, formatting, matching,
-       rewriting and operation tables. Verify old and new call examples
-       select the same bodies and preserve receiver order.
-    2. After TASK014, remove name-based resolveType and
+    1. After TASK014, remove name-based resolveType and
        resolveTerm once all paths use named lookup and specialization.
        Check declarations, casts, intrinsic types, test registries and
        documentation examples. Record API and graph changes in MIGRATION.
-    3. Run the full suite against the existing failure list. Coordinate
+    2. Run the full suite against the existing failure list. Coordinate
        end-to-end verification with Bok T14.5 without adding a Bok dependency.
 
 Guard observations

@@ -50,14 +50,14 @@ static bool validStructTarget(const Value *target, size_t arity) {
 	return true;
 }
 
-static bool validCall(const Value *target, bool missingReceiver, bool missingCaller) {
+static bool validCall(const Value *target, bool missingCaller) {
 	if (target == nullptr or target->type != Value::TERM or target->signature.kind != Signature::TERM
 		or target->signature.empty()) {
 		internal("", "expected a resolved term before call evaluation", __FILE__, __LINE__);
 		return false;
 	}
-	if (missingReceiver or missingCaller) {
-		internal("", missingReceiver ? "missing member call receiver" : "missing caller for " + target->sval,
+	if (missingCaller) {
+		internal("", "missing caller for " + target->sval,
 			__FILE__, __LINE__);
 		return false;
 	}
@@ -372,9 +372,9 @@ ValRef Operation::evaluate(int func, vector<ValRef> args, TypeSet types, Caller 
 			return args[0].val;
 		}
 		return (args[0].val %  args[1].val);
-	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
+	} else if (func == Operation::CALL) {
 		const Value *target = args.empty() ? nullptr : &args.front().val;
-		if (not validCall(target, func == Operation::MEMBER_CALL and args.size() < 2, caller.empty())) {
+		if (not validCall(target, caller.empty())) {
 			return Value::undef();
 		}
 		int termId = target->signature.id;
@@ -742,9 +742,9 @@ Value Operation::evaluateConstExpr(int func, vector<Value> args, TypeSet types, 
 			return args[0];
 		}
 		return (args[0] %  args[1]);
-	} else if (func == Operation::CALL or func == Operation::MEMBER_CALL) {
+	} else if (func == Operation::CALL) {
 		const Value *target = args.empty() ? nullptr : &args.front();
-		if (not validCall(target, func == Operation::MEMBER_CALL and args.size() < 2, caller.empty())) {
+		if (not validCall(target, caller.empty())) {
 			return Value::undef();
 		}
 		int termId = target->signature.id;

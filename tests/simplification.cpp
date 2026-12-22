@@ -43,8 +43,8 @@ TEST_F(Simplification, TidyPreservesNestedComparisonBoundaries) {
 }
 
 TEST_F(Simplification, TidySimplifiesArgumentsWithoutMovingParameters) {
-	Expression input = memberCall(ident(d), "read", {c-(three-two), (b+two)+(three+a)}, {two*(one+three)});
-	Expression expected = memberCall(d, "read", {c-one, add({Expression::intOf(5), a, b})}, {Expression::intOf(8)});
+	Expression input = call(member(ident(d), "read"), {c-(three-two), (b+two)+(three+a)}, {two*(one+three)});
+	Expression expected = call(member(d, "read"), {c-one, add({Expression::intOf(5), a, b})}, {Expression::intOf(8)});
 	input.tidy();
 	expectResult(input, expected);
 }

@@ -14,10 +14,6 @@ See proposals/code-organization.md. Keep each change independently
 reviewable. Preserve public entry points and diagnostics. Compare full
 test results by name with a fresh baseline, including known failures.
 
-[ ] TASK021  Move unpack validation to Reference::canUnpack
-    Keep direct writes and diagnostics in State. Validate the complete
-    destination before accumulation. Test nested tuples, named structures,
-    undefined leaves and a wrong final slice length. Verify no partial write.
 [ ] TASK022  Put scalar numeric classification on Signature
     Add isNumericScalar(), migrate internal callers and retain numericScalar
     as a forwarding API. Test unconstrained and concrete numbers, arrays

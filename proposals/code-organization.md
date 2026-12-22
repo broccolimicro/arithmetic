@@ -14,18 +14,9 @@ changing logic.
 | Current code | Proposed home | What belongs there |
 | --- | --- | --- |
 | `numericScalar(sig)` in [numeric.cpp](../arithmetic/numeric.cpp) | `Signature::isNumericScalar() const` | Combine the existing scalar and numeric predicates. An unconstrained integer qualifies. A numeric array does not. Keep the free function as a forwarding API. |
-| `canUnpack(lhs, rhs)` in [state.cpp](../arithmetic/state.cpp) | `Reference::canUnpack(const Value &) const` beside `isWritable` | Check the entire evaluated destination tree against the payload, including slice lengths. Forward declare Value in value.h. Leave the direct-write bypass, diagnostic and accumulation in State. |
 | Two interpretations of `match.top` in [replace](../arithmetic/algorithm.cpp) | `Match::coversAll(size_t arity) const` | An empty position list or a list covering the full arity means a whole match. Keep extraction, insertion and invalidation in replace. Test malformed oversized lists before using the inverse predicate in both branches. |
 | Repeated initialization in `Value::X`, `U` and `gnd` in [value.cpp](../arithmetic/value.cpp) | One private static Value factory | Initialize state, payload kind and the active scalar union field once. Keep all three named factories. Leave UNDEF and valid values separate. |
 | Repeated destination checks in `State::set`, `setUndef`, `setU` and `setX` | Private `State::writableSlot` | Validate a direct reference, grow storage and return the slot or null. Use the pointer immediately. Preserve the slot type for U and X, slice selection and the define flag. Reads must never grow storage. |
-
-Start with **Reference::canUnpack**. It depends only on the reference and
-the supplied value. A developer can then find both questions about a
-destination together. Is every leaf writable? Does this payload fit those
-leaves? Check nested tuples, named structures, a wrong final slice length
-and an undefined leaf. In each rejected unpack, verify the first destination
-remains untouched. Use [unpack tests](../tests/unpack.cpp) and
-[state tests](../tests/state.cpp).
 
 Keep predicates that issue diagnostics visibly different from queries.
 For example, `hasValidity` in type.cpp and `hasCastEncoding` in check.cpp
@@ -134,11 +125,10 @@ invalidates cached signatures and which imported operations it skips.
 
 ## Review order and acceptance
 
-1. Move the unpack predicate and pin its failure behavior.
-2. Review the small predicates, factories and destination handling independently.
-3. Move traversal, then matching, with no algorithm edits.
-4. Simplify call checking with before-and-after operand tests.
-5. Reduce evaluator duplication one operator family at a time.
+1. Review the small predicates, factories and destination handling independently.
+2. Move traversal, then matching, with no algorithm edits.
+3. Simplify call checking with before-and-after operand tests.
+4. Reduce evaluator duplication one operator family at a time.
 
 For every batch, compare the full test results by name against a fresh
 baseline. Keep known failures visible. For header moves, compile direct

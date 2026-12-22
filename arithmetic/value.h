@@ -29,6 +29,8 @@ struct Slice {
 
 ostream &operator<<(ostream &os, Slice slice);
 
+struct Value;
+
 struct Reference {
 	Reference(size_t uid=std::numeric_limits<size_t>::max());
 	~Reference();
@@ -40,6 +42,7 @@ struct Reference {
 	bool isDirect() const;
 	bool isUndef() const;
 	bool isWritable() const;
+	bool canUnpack(const Value &rhs) const;
 
 	std::string to_string(ucs::ConstNetlist nets=ucs::ConstNetlist()) const;
 };

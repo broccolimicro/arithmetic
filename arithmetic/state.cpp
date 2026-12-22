@@ -104,24 +104,8 @@ void State::setX(Reference lhs, bool define) {
 	values[lhs.uid].set(lhs.slice, rhs, define);
 }
 
-// The checker compares signatures. Here the evaluated addresses and payload
-// shape must agree before even the first leaf reaches the pending state.
-static bool canUnpack(const Reference &lhs, const Value &rhs) {
-	if (lhs.isUndef() or rhs.isUndef()) return false;
-	if (lhs.isDirect()) {
-		return not lhs.slice.isSlice() or (rhs.type == Value::ARRAY and rhs.arr.size() == lhs.slice.length);
-	}
-	if (rhs.type != Value::STRUCT or not rhs.sval.empty() or rhs.arr.size() != lhs.members.size()) {
-		return false;
-	}
-	for (size_t i = 0; i < lhs.members.size(); ++i) {
-		if (not canUnpack(lhs.members[i], rhs.arr[i])) return false;
-	}
-	return true;
-}
-
 void State::svIntersect(Reference lhs, Value rhs) {
-	if (not lhs.isDirect() and not canUnpack(lhs, rhs)) {
+	if (not lhs.isDirect() and not lhs.canUnpack(rhs)) {
 		error("", "cannot unpack assignment into the evaluated destinations", __FILE__, __LINE__);
 		return;
 	}

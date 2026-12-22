@@ -116,6 +116,11 @@ the original index even when the first output changes `i`. The caller runs
 once and supplies both outputs. Nested anonymous destinations work the same
 way. A stored aggregate with a direct reference receives one whole value.
 
+Before writing any member, `State::svIntersect` calls `Reference::canUnpack`
+on the whole destination tree. Each tuple must be anonymous and match the
+destination arity. Each slice must receive an array of the selected length.
+Direct writes bypass this tuple check.
+
 A missing location, failed call or malformed tuple leaves earlier pending
 writes intact and contributes no writes from this action. Conflicting
 writes to valid locations still intersect. Separate actions in a parallel

@@ -306,6 +306,26 @@ TEST_F(TypeChecking, InvalidNestedWriteLeavesPendingStateIntact) {
 	expectInteger(pending.get(0), 42);
 }
 
+TEST_F(TypeChecking, WrongFinalSliceLengthRejectsEntireUnpack) {
+	Reference tail(2), nested, dest;
+	ASSERT_TRUE(tail.slice.slice(1, 2));
+	nested.members = {Reference(1), tail};
+	dest.members = {Reference(0), nested};
+	Value payload = Value::structOf("", {1, Value::structOf("", {2, Value::arrOf({3})})});
+
+	State pending(0, Value::intOf(42));
+	EXPECT_FALSE(dest.canUnpack(payload));
+	pending.svIntersect(dest, payload);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	ASSERT_TRUE(is_clean());
+	ASSERT_EQ(pending.size(), 1u);
+	expectInteger(pending.get(0), 42);
+
+	payload.arr[1].arr[1] = Value::arrOf({3, 4});
+	EXPECT_TRUE(dest.canUnpack(payload));
+}
+
 TEST_F(TypeChecking, UnpackingIntersectsRepeatedAndOverlappingWrites) {
 	Signature row = byte;
 	row.bounds = {3};

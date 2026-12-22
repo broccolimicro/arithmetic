@@ -14,11 +14,6 @@ See proposals/unified-lookup.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
-[ ] TASK013  Resolve free, qualified and instance calls through CALL
-    4. Bind inputs by term ID and recheck without another name lookup.
-       Compare folding and runtime input order, outputs and diagnostics.
-       Reject unconsumed method selections before runtime evaluation.
-
 [ ] TASK014  Preserve type template identity through module selection
     1. Done. Signature::TYPE_TEMPLATE identifies a declaration.
     2. Done. Folding MEMBER preserves the declaration ID in Value::TYPE.
@@ -27,7 +22,7 @@ Keep TASK011 separate from callable lookup.
        are concrete. Partial cleanup preserves the selected declaration.
     5a. Done. STRUCT accepts a type expression and validates fields
         against the selected specialization.
-    5b. After TASK013.2, accept a type expression in CAST. Distinguish a
+    5b. Accept a type expression in CAST. Distinguish a
         newly folded target from a checked intrinsic cast. Resolve the
         constructor through the concrete target ID with only the source.
         Test aliases, defaults, identity, failed conversions, checked
@@ -39,7 +34,7 @@ Keep TASK011 separate from callable lookup.
        identical arguments in two modules. Test before and after cleanup.
 
 [ ] TASK017  Retire superseded call and registry paths
-    1. After TASK013, migrate member call builders and remove MEMBER_CALL.
+    1. Migrate member call builders and remove MEMBER_CALL.
        Audit checking, folding, runtime evaluation, formatting, matching,
        rewriting and operation tables. Verify old and new call examples
        select the same bodies and preserve receiver order.

@@ -350,6 +350,8 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Intrinsic requests for bool and wire explicitly select the global module.
 - `CALL` accepts a target expression before template parameters and explicit inputs.
 - **Pending** `CALL` replaces `MEMBER_CALL`.
+- An instance method selection must reach a call target through zero or more identity operations.
+- A static overload identifier may remain a compile-time root.
 - Preserve an instance method's `MEMBER` producer until its call captures the receiver.
 - `specializeTerm` selects a term by overload set ID, template values and ordered argument signatures.
 - Checked calls carry a concrete term ID and runtime inputs only.

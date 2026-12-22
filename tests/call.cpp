@@ -153,6 +153,18 @@ struct InstanceCalls : TermRegistry {
 		return id;
 	}
 
+	bool isConstExpr(int id) const { return id == 65; }
+
+	Value evaluateCallConstExpr(int id, vector<Value> args) {
+		calls.push_back(id);
+		EXPECT_EQ(id, 65);
+		EXPECT_EQ(args.size(), 2u);
+		EXPECT_TRUE(args.at(0).signature == port);
+		EXPECT_TRUE(args.at(0).arr.at(0).bval);
+		EXPECT_TRUE(args.at(1).signature == flag);
+		return args.at(1);
+	}
+
 	ValRef evaluateCall(int id, vector<ValRef> args) {
 		calls.push_back(id);
 		if (id == 60) return Value::structOf("Port", {Value::boolOf(true)}, port.id);
@@ -161,6 +173,53 @@ struct InstanceCalls : TermRegistry {
 		return id == 61 ? args.at(0).val.arr.at(0) : args.at(1).val;
 	}
 };
+
+TEST_F(InstanceCalls, RejectsEscapingSelectionsWithoutInvalidatingSharedCalls) {
+	SimpleOperationSet ops;
+	Operand method = ops.pushExpr(Operation(Operation::MEMBER, {Operand::varOf(0), Operand::labelOf("read")}));
+	Operand wrapped = ops.pushExpr(Operation(method));
+	Operand read = ops.pushExpr(Operation(Operation::CALL, {wrapped}));
+	vector<Operand> roots = {method, wrapped, read};
+	auto results = checkTypes(ops, roots, {port}, *this);
+	ASSERT_EQ(results.size(), 3u);
+	EXPECT_TRUE(results[0].empty());
+	EXPECT_TRUE(results[1].empty());
+	EXPECT_TRUE(results[2] == flag);
+	EXPECT_EQ(ops.getExpr(roots[2].index)->termId(), 61);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-2);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(InstanceCalls, RejectsMethodAsExplicitInputBeforeOverloadMatching) {
+	Expression method = member(Expression::varOf(0), "read");
+	Expression expr = call(method, {ident(method)});
+	EXPECT_TRUE(checkTypes(expr, {port}, *this).empty());
+	EXPECT_EQ(selections, 0);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(InstanceCalls, FoldingAndRuntimeUseTheSameSpecializedInputs) {
+	Value object = Value::structOf("Port", {Value::boolOf(true)}, port.id);
+	Value arg = Value::boolOf(false);
+	arg.signature = flag;
+	Expression expr = call(member(Expression(object), "read"), {Expression(arg)}, {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(expr, {}, *this) == flag);
+	ASSERT_TRUE(expr.top.isExpr());
+	Value runtime = evaluate(expr, expr.top, State(), *this, *this).val;
+	ASSERT_TRUE(checkTypes(expr, {}, *this, *this) == flag);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(areSame(runtime, expr.top.cnst));
+	EXPECT_TRUE(runtime.signature == flag);
+	EXPECT_TRUE(runtime.isValid());
+	EXPECT_FALSE(runtime.bval);
+	EXPECT_EQ(calls, vector<int>({65, 65}));
+	EXPECT_EQ(lookups, 1);
+	EXPECT_EQ(selections, 1);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(InstanceCalls, CapturesSharedProducerOnceAcrossOverloads) {
 	SimpleOperationSet ops;

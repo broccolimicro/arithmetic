@@ -691,10 +691,27 @@ static Signature foldCheckedCall(const Operation &curr, Signature result, TypeSe
 	return result;
 }
 
+// After remapping, static overloads are constants. Only instance selections
+// still need an expression edge to carry their receiver.
+static bool uncalledMethod(const Operand &arg, const vector<Signature> &expressions) {
+	if (arg.isExpr() and arg.index < expressions.size() and expressions[arg.index].kind == Signature::OVERLOAD) {
+		error("", "instance method selection requires a call", __FILE__, __LINE__);
+		return true;
+	}
+	return false;
+}
+
 static Signature checkOperation(OperationSet operations, Operation &curr, const Operation &original,
 		const vector<Signature> &variables, const vector<Signature> &expressions,
 		const vector<Range> &ranges, TypeSet types, CallerConstExpr caller, Mapping<Operand> &replacements) {
 	curr.remapOperands(replacements);
+	if (curr.func != Operation::IDENTITY) {
+		for (size_t i = curr.func == Operation::CALL ? 1 : 0; i < curr.operands.size(); ++i) {
+			if (uncalledMethod(curr.operands[i], expressions)) {
+				return Signature(Signature::UNKNOWN);
+			}
+		}
+	}
 	bool call = curr.isCall() or curr.func == Operation::CAST;
 	if (call or curr.func == Operation::INVOKE) {
 		bool failed = any_of(original.operands.begin(), original.operands.end(), [&](const Operand &arg) {
@@ -830,6 +847,9 @@ std::vector<Signature> checkTypes(OperationSet operations, std::vector<Operand> 
 	for (Operand &root : roots) {
 		results.push_back(root.getSignature(variables, expressions));
 		root = replacements.map(root);
+		if (uncalledMethod(root, expressions)) {
+			results.back() = Signature(Signature::UNKNOWN);
+		}
 		root.cacheSignature(results.back());
 	}
 	eraseFoldedOperations(operations, replacements);

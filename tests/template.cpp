@@ -255,6 +255,7 @@ struct ContextLookup : ArithmeticType {
 			if (name == "Point") return {Signature(Signature::TYPE, 12)};
 		}
 		if (owner == 20 and name == "Vector") return {Signature(Signature::TYPE_TEMPLATE, 1)};
+		if (owner == 30 and name == "Vector") return {Signature(Signature::TYPE_TEMPLATE, 2)};
 		if (owner == 20 and name == "Point") return {Signature(Signature::TYPE, 21)};
 		if (owner == -2 and name == "bool") return {Signature(Signature::BOOL, 31)};
 		if (owner == -2 and name == "wire") return {Signature(Signature::WIRE, 32)};
@@ -280,6 +281,80 @@ TEST_F(ContextLookup, DefersDefaultsUntilUseAndPreservesQualifiedIdentity) {
 	EXPECT_EQ(selected, vector<int>({1, 1}));
 	ASSERT_EQ(names.size(), 1u);
 	EXPECT_EQ(names.front().first, 20);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, QualifiedDeclarationsMatchInvocationsAcrossModules) {
+	for (int owner : {20, 30}) {
+		Expression scope(Value::typeOf("module", owner));
+		Expression target = member(scope, "Vector");
+		Expression width = Expression::intOf(16);
+		Signature expected(Signature::TYPE, owner == 20 ? 116 : 216);
+		SignatureTemplate declaration(target, {width});
+		EXPECT_TRUE(declaration.isConst(*this));
+		EXPECT_TRUE(declaration.evaluate({}, *this) == expected);
+		Expression graph = invoke(target, {width});
+		ASSERT_TRUE(checkTypes(graph, {}, *this) == expected);
+		graph.tidy(*this);
+		EXPECT_TRUE(checkTypes(graph, {}, *this) == expected);
+		target.tidy(*this);
+		EXPECT_TRUE(SignatureTemplate(target, {width}).evaluate({}, *this) == expected);
+	}
+	for (const auto &lookup : names) EXPECT_NE(lookup.first, -1);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, ReusesDependentDeclarationTargetsAndBounds) {
+	Expression target = member(Expression::varOf(0), "Vector");
+	Expression size = Expression::varOf(1);
+	SignatureTemplate declaration(target, {size}, {size});
+	EXPECT_FALSE(SignatureTemplate(target).isConst(*this));
+	for (int owner : {20, 30, 20}) {
+		int width = owner == 20 ? 4 : 8;
+		State bindings(0, Value::typeOf("module", owner));
+		Value value = Value::intOf(width);
+		value.signature = numeric(Signature::INTEGER, 8, 0, 2, false, 42);
+		bindings.push_back(value);
+		Signature expected(Signature::TYPE, owner == 20 ? 104 : 208, {width});
+		EXPECT_TRUE(declaration.evaluate(bindings, *this) == expected);
+	}
+	EXPECT_TRUE(declaration.target.top.isExpr());
+	EXPECT_TRUE(declaration.params.front().top.isVar());
+	EXPECT_TRUE(declaration.bounds.front().top.isVar());
+	EXPECT_EQ(selected, vector<int>({1, 2, 1}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, ReusesQualifiedDeclarationsWithDependentDefaults) {
+	SignatureTemplate vectorType(member(Expression::varOf(0), "Vector"));
+	InstanceTemplate instance("data", vectorType, Expression::varOf(1));
+	for (int owner : {20, 30}) {
+		int id = owner == 20 ? 108 : 208;
+		State bindings(0, Value::typeOf("module", owner));
+		Value initial = Value::structOf("Vector", {}, id);
+		bindings.push_back(initial);
+		Instance result = instance.evaluate(bindings, *this);
+		EXPECT_TRUE(result.type == Signature(Signature::TYPE, id));
+		EXPECT_TRUE(areSame(result.defaultValue, initial));
+	}
+	EXPECT_TRUE(instance.defaultValue.top.isVar());
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(ContextLookup, QualifiedDeclarationsApplyDefaultsAndRejectInvalidTargets) {
+	Expression scope(Value::typeOf("geometry", 20));
+	SignatureTemplate bare(member(scope, "Vector"));
+	EXPECT_TRUE(bare.evaluate({}, *this) == Signature(Signature::TYPE, 108));
+	SignatureTemplate point(member(scope, "Point"));
+	EXPECT_TRUE(point.evaluate({}, *this) == Signature(Signature::TYPE, 21));
+	for (Expression target : {member(scope, "Missing"), Expression::intOf(3)}) {
+		SignatureTemplate invalid(target, {}, {Expression::intOf(-1)});
+		EXPECT_TRUE(invalid.evaluate({}, *this).empty());
+		EXPECT_FALSE(is_clean());
+		flag_errors(-1);
+		ASSERT_TRUE(is_clean());
+	}
+	EXPECT_EQ(selected, vector<int>({1}));
 	EXPECT_TRUE(is_clean());
 }
 

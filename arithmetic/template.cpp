@@ -6,13 +6,19 @@
 
 namespace arithmetic {
 
-SignatureTemplate::SignatureTemplate(std::string name, std::vector<Expression> params, std::vector<Expression> bounds) : name(name), params(params), bounds(bounds) {
+SignatureTemplate::SignatureTemplate(std::string name, std::vector<Expression> params, std::vector<Expression> bounds)
+	: SignatureTemplate(Expression(Value::typeOf(name)), std::move(params), std::move(bounds)) {
+}
+
+SignatureTemplate::SignatureTemplate(Expression target, std::vector<Expression> params, std::vector<Expression> bounds)
+	: target(std::move(target)), params(std::move(params)), bounds(std::move(bounds)) {
 }
 
 SignatureTemplate::~SignatureTemplate() {
 }
 
 bool SignatureTemplate::isConst(TypeSet types) const {
+	if (not target.isConstant(types)) return false;
 	for (const auto &param : params) {
 		if (not param.isConstant(types)) {
 			return false;
@@ -117,6 +123,7 @@ static Value checkConstant(Expression expr, const State &parameters, TypeSet typ
 }
 
 Signature SignatureTemplate::evaluate(const State &parameters, TypeSet types, CallerConstExpr caller) const {
+	const string name = target.top.isConst() ? target.top.cnst.sval : target.to_string();
 	std::vector<Value> params;
 	for (const auto &param : this->params) {
 		params.push_back(checkConstant(param, parameters, types, caller, "template argument for " + name));
@@ -125,7 +132,16 @@ Signature SignatureTemplate::evaluate(const State &parameters, TypeSet types, Ca
 		}
 	}
 
-	Signature result = resolveSignature(Value::typeOf(name), std::move(params), types);
+	// Unlike an argument, the target may still identify an unspecialized template.
+	Expression selected = target;
+	if (not selected.top.isConst() and checkTypes(selected, {}, types, caller, parameters).empty()) {
+		return Signature(Signature::UNKNOWN);
+	}
+	if (not selected.top.isConst() or selected.top.cnst.type != Value::TYPE) {
+		error("", "expected a type in declaration", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
+	}
+	Signature result = resolveSignature(selected.top.cnst, std::move(params), types);
 	if (result.empty()) {
 		return result;
 	}
@@ -163,8 +179,11 @@ Instance InstanceTemplate::evaluate(const State &parameters, TypeSet types, Call
 	}
 
 	// A type value carries the selected specialization's ID, not the ID of "type".
-	if (type.name == "type" or value.type == Value::TYPE) {
-		if (type.name != "type" or not result.type.isScalar() or value.type != Value::TYPE) {
+	const Operand &target = type.target.top;
+	bool typeParameter = target.isConst() and target.cnst.type == Value::TYPE
+		and target.cnst.signature.empty() and target.cnst.sval == "type";
+	if (typeParameter or value.type == Value::TYPE) {
+		if (not typeParameter or not result.type.isScalar() or value.type != Value::TYPE) {
 			error("", "incompatible default for " + name, __FILE__, __LINE__);
 			return result;
 		}

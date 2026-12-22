@@ -202,6 +202,21 @@ consumers because Signature and its containing structures changed size.
 Specializing declarations
 -------------------------
 
+* SignatureTemplate::target replaces the string field name. Rebuild callers.
+  Keep SignatureTemplate("Vector", {width}) for an unqualified declaration.
+  In interpret_chp/import_cog.cpp, replace the dotted result.name assignment
+  in import_typename with an unqualified type identifier or a member selection
+  on the module expression supplied by the host. For example,
+
+      if (syntax.mod.empty()) {
+          result.target = Expression(Value::typeOf(syntax.name));
+      } else {
+          Expression module(Value::typeOf(syntax.mod, moduleId));
+          result.target = member(module, syntax.name);
+      }
+
+  Continue storing the type arguments in result.params. A dotted string
+  is a single lookup key and does not perform member selection.
 * For SignatureTemplate, InstanceTemplate and TypeTemplate, replace
   declaration.evaluateConst() with declaration.evaluate({}, types, caller).
   For bound declarations use declaration.evaluate(parameters, types, caller).
@@ -214,7 +229,7 @@ Specializing declarations
   Typed data defaults must match exactly, including array bounds.
   A mismatch reports a compiler error and leaves the default UNDEF.
 * INVOKE specializes types and named structures only. SignatureTemplate
-  resolves a type by name. Both reject term-valued
+  accepts named and qualified type targets. Both reject term-valued
   template parameters. Represent f<W>(x) as call("f", {x}, {W}).
   Partial tidy leaves deferred invocations in place. Final checking
   and tidy with requireConcrete report unresolved invocations and replace

@@ -14,23 +14,8 @@ See docs/call-resolution.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
-[ ] TASK014  Preserve type template identity through module selection
-    1. Done. Signature::TYPE_TEMPLATE identifies a declaration.
-    2. Done. Folding MEMBER preserves the declaration ID in Value::TYPE.
-    3. Done. TypeSet::specializeType binds a template by declaration ID.
-    4. Done. INVOKE specializes selected templates by ID once arguments
-       are concrete. Partial cleanup preserves the selected declaration.
-    5a. Done. STRUCT accepts a type expression and validates fields
-        against the selected specialization.
-    5b. Done. Named and expression casts select constructors by concrete type ID.
-    5c. Support qualified declaration targets. Evaluate copies with
-        dependent defaults and bounds. Reuse the original template for
-        different enclosing specializations.
-    6. Compare graph and declaration IDs for same-named templates with
-       identical arguments in two modules. Test before and after cleanup.
-
 [ ] TASK017  Retire superseded call and registry paths
-    1. After TASK014, remove name-based resolveType and
+    1. Remove name-based resolveType and
        resolveTerm once all paths use named lookup and specialization.
        Check declarations, casts, intrinsic types, test registries and
        documentation examples. Record API and graph changes in MIGRATION.

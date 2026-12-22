@@ -18,7 +18,7 @@ to look up individual signature rules.
 
 | Question | Before evaluation | After evaluation |
 | --- | --- | --- |
-| What does this name and argument list refer to? | `SignatureTemplate` | `Signature` with a kind, ID, and bounds |
+| Which type do the target and arguments select? | `SignatureTemplate` | `Signature` with a kind, ID, and bounds |
 | What is this parameter or member called, and what is its default? | `InstanceTemplate` | `Instance` with a name, signature, and default value |
 | Which parameters and members make up this declaration? | `TypeTemplate` | `Type` with a name and two ordered lists of instances |
 
@@ -935,8 +935,26 @@ declarations with no dependencies. The optional `CallerConstExpr`
 executes only terms approved by the registry. Runtime simulation uses
 the separate [expression evaluator](evaluation.md).
 
-`SignatureTemplate::evaluate` checks and folds a copy of each parameter
-and bound expression. It uses the resulting value directly, including its inferred
+A `SignatureTemplate` stores its target as an expression. Use the string
+constructor for a name in the referring scope. For a qualified declaration,
+select the member on the module expression.
+
+```cpp
+Expression width = Expression::varOf(0);
+SignatureTemplate local("Vector", {width});
+Expression geometry(Value::typeOf("geometry", moduleId));
+SignatureTemplate qualified(member(geometry, "Vector"), {width});
+```
+
+After checking the arguments, `SignatureTemplate::evaluate` folds a copy
+of the target with the enclosing bindings. A selected template keeps its
+declaration ID until `specializeType` applies the arguments or defaults.
+A selected concrete type needs no further lookup. Both forms skip bounds
+if resolution fails. Reusing the declaration with different bindings
+leaves the original target, arguments and bounds intact.
+
+The evaluator checks and folds a copy of each parameter and bound
+expression. It uses the resulting value directly, including its inferred
 signature. Literal values and folded results must be concrete, including
 any elements of aggregates. An invalid parameter stops the enclosing type
 lookup. For example, neither `fixed<1 + 2.5>` nor `fixed<2.5 + 1>` reaches

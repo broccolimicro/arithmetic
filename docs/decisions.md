@@ -310,6 +310,9 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 ### Templates
 
 - Specialize hierarchical declarations one scope at a time.
+- `SignatureTemplate` stores its type target as an expression.
+- The string constructor represents an unqualified name as a type identifier.
+- Qualified declaration targets preserve the selected declaration ID through specialization.
 - Evaluate declaration expressions on fresh copies to keep the original template reusable.
 - Parameters and runtime variables share a UID namespace within each scope.
 - A bound parameter supplies a typed compile-time value.

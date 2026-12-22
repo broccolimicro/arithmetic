@@ -136,7 +136,7 @@ Each template produces a corresponding concrete description.
 
 For example, an array bound `n + 1` becomes `5` when the template is
 evaluated with `n = 4`. [`SignatureTemplate::evaluate()`](../arithmetic/template.cpp)
-evaluates parameters first, asks `TypeSet` to resolve the name as a type,
+evaluates parameters first, resolves the target expression through `TypeSet`,
 then evaluates the bounds on success. Each bound must
 be a valid nonnegative integer representable by C++ `int`. An invalid
 bound produces a compiler error and an empty signature.

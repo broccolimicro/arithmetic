@@ -12,9 +12,10 @@ namespace arithmetic {
 
 struct SignatureTemplate {
 	SignatureTemplate(std::string name="", std::vector<Expression> params=std::vector<Expression>(), std::vector<Expression> bounds=std::vector<Expression>());
+	SignatureTemplate(Expression target, std::vector<Expression> params={}, std::vector<Expression> bounds={});
 	~SignatureTemplate();
 
-	std::string name;
+	Expression target;
 	std::vector<Expression> params;
 	std::vector<Expression> bounds;
 

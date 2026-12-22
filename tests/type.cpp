@@ -157,13 +157,14 @@ TEST_F(ArithmeticType, BooleanAndWireLiteralsAreUnconstrained) {
 TEST_F(ArithmeticType, BooleanAndWireDeclarationsResolveIndependentlyOfLiterals) {
 	for (Value value : {Value::boolOf(true), Value::vdd()}) {
 		SignatureTemplate declaration = value.type == Value::BOOL ? boolSignature() : wireSignature();
+		const string expected = value.type == Value::BOOL ? "bool" : "wire";
 		Signature literal = scalarLiteral(value);
 		Signature scalar = declaration.evaluate({}, *this);
-		expectSignature(scalar, declaration.name);
+		expectSignature(scalar, expected);
 		EXPECT_TRUE(scalar != literal);
 		declaration.bounds.push_back(Expression::intOf(2));
 		Signature pair = declaration.evaluate({}, *this);
-		expectSignature(pair, declaration.name, {}, {2});
+		expectSignature(pair, expected, {}, {2});
 		EXPECT_TRUE(arithmetic::index(pair) != literal);
 	}
 	EXPECT_TRUE(is_clean());

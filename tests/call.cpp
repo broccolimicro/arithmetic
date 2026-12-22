@@ -674,6 +674,27 @@ struct CastRegistry : BooleanTyping {
 	int outputCount = 1;
 	int selections = 0;
 
+	enum { SmallSet = 200, LargeSet, WireSet };
+
+	int resolveConstructor(int typeId) const {
+		if (typeId == small.id) return SmallSet;
+		if (typeId == large.id) return LargeSet;
+		if (typeId == wireId) return WireSet;
+		error("", "type has no constructors", __FILE__, __LINE__);
+		return -1;
+	}
+
+	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
+		int id = -1;
+		if (not hasReceiver and params.empty()) {
+			if (set == SmallSet) id = resolveTerm(small, "Buffer", {Value::intOf(8)}, args);
+			if (set == LargeSet) id = resolveTerm(large, "Buffer", {Value::intOf(16)}, args);
+			if (set == WireSet) id = resolveTerm({Signature::WIRE, wireId}, "wire", {}, args);
+		}
+		if (id < 0) error("", "no matching constructor", __FILE__, __LINE__);
+		return id;
+	}
+
 	Signature resolveType(string name, vector<Value> params) {
 		if (params.empty() and name == "int") {
 			return Signature(Signature::INTEGER, 73);
@@ -684,6 +705,7 @@ struct CastRegistry : BooleanTyping {
 		if (name == "Byte" and params.empty()) {
 			return numeric(Signature::INTEGER, 8, 0, 2, false, 72);
 		}
+		if ((name == "Buffer" or name == "Buffer8") and params.empty()) return small;
 		if (name == "Buffer" and params.size() == 1) {
 			return params[0].ival == 8 ? small : params[0].ival == 16 ? large : Signature(Signature::UNKNOWN);
 		}
@@ -735,6 +757,34 @@ struct CastRegistry : BooleanTyping {
 
 	bool isConstExpr(int id) const { return id == 100; }
 };
+
+TEST_F(CastRegistry, ConstructorSetFollowsConcreteTarget) {
+	TypeSet types(*this);
+	int first = types.resolveConstructor(types.resolveType("Buffer", {Value::intOf(8)}).id);
+	int second = types.resolveConstructor(types.resolveType("Buffer", {Value::intOf(16)}).id);
+	ASSERT_GE(first, 0);
+	ASSERT_GE(second, 0);
+	EXPECT_NE(first, second);
+	EXPECT_EQ(types.resolveConstructor(types.resolveType("Buffer8", {}).id), first);
+	EXPECT_EQ(types.resolveConstructor(types.resolveType("Buffer", {}).id), first);
+
+	Signature literal(Signature::INTEGER);
+	EXPECT_EQ(types.specializeTerm(first, false, {}, {literal}), 100);
+	EXPECT_EQ(types.specializeTerm(second, false, {}, {literal}), 101);
+	int id = types.specializeTerm(first, false, {}, {large});
+	ASSERT_EQ(id, 102);
+	EXPECT_TRUE(types.termInputs(id) == vector<Signature>({large}));
+	EXPECT_TRUE(types.termOutputs(id) == vector<Signature>({small}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, MissingConstructorSetReportsOneError) {
+	TypeSet types(*this);
+	EXPECT_LT(types.resolveConstructor(boolId), 0);
+	EXPECT_FALSE(is_clean());
+	flag_errors(-1);
+	EXPECT_TRUE(is_clean());
+}
 
 TEST_F(CastRegistry, ConstructorInputsIncludeOnlySource) {
 	TypeSet types(*this);

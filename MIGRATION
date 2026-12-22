@@ -145,6 +145,10 @@ Registry and signature identity
   free and static calls. Exclude the object from args and include it
   first in termInputs(id). Report a missing or ambiguous match once and return
   a negative ID. See docs/integration.md for a complete adapter.
+* Add int resolveConstructor(int typeId) const to every TypeSet adapter.
+  Return the overload set for the concrete target with its bindings.
+  Diagnose a missing set once and return a negative ID. Rebuild adapters
+  against the updated interface. CAST still uses resolveTerm for now.
 * Registry adapters must implement resolveTerm(receiver, name, params, args),
   termInputs(id) const and termOutputs(id) const. Use resolveTerm for constructors
   only. Pass the target type as receiver and the source as the sole argument. Return a stable

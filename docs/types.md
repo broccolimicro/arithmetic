@@ -347,6 +347,10 @@ struct Registry {
         return Signature(Signature::UNKNOWN);
     }
 
+    int resolveConstructor(int) const {
+        error("", "type has no constructors", __FILE__, __LINE__);
+        return -1;
+    }
     int specializeTerm(int, bool, std::vector<Value>,
                        std::vector<Signature>) { return -1; }
     int resolveTerm(Signature, std::string, std::vector<Value>,
@@ -416,6 +420,7 @@ directly.
 | `resolveType(name, params)` | Resolve a named cast target until casts migrate to declaration lookup. |
 | `specializeType(templateId, params)` | Bind the selected declaration by ID, applying defaults. Diagnose failure once and return an empty signature. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
+| `resolveConstructor(typeId) const` | Return the constructor overload set ID for the concrete target, including defaulted bindings. Diagnose a missing set once and return a negative ID. |
 | `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. Diagnose a failed match once and return a negative ID. |
 | `resolveTerm(receiver, name, params, args)` (constructors) | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |

@@ -23,10 +23,8 @@ Keep TASK011 separate from callable lookup.
     5a. Done. STRUCT accepts a type expression and validates fields
         against the selected specialization.
     5b. Unify constructor lookup and CAST targets in three changes.
-        1. Add int TypeSet::resolveConstructor(int typeId). Verify that
-           aliases and defaulted bindings of the same concrete type
-           select the same overload set. Use specializeTerm to match
-           only the source signature.
+        1. Done. TypeSet::resolveConstructor returns an overload set
+           by concrete target ID, including aliases and defaults.
         2. Accept cast(typeExpression, source). Test MEMBER and INVOKE
            targets, identity conversions and failed conversions. Ensure
            a newly folded target cannot bypass constructor lookup as

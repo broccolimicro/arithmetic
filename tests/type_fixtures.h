@@ -53,6 +53,10 @@ struct ArithmeticType : testing::Test {
 	}
 	Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
 
+	int resolveConstructor(int) const {
+		ADD_FAILURE() << "unexpected constructor lookup";
+		return -1;
+	}
 	int specializeTerm(int, bool, vector<Value>, vector<Signature>) {
 		ADD_FAILURE() << "unexpected overload set specialization";
 		return -1;

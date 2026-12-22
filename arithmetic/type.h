@@ -31,6 +31,8 @@ _INTERFACE_ARG(TypeSet,
 	(Signature, resolveType, (std::string type, std::vector<Value> params), (type, params)),
 	(Signature, specializeType, (int templateId, std::vector<Value> params), (templateId, params)),
 	(Signature, resolveNumeric, (int typeId, Signature encoding) const, (typeId, encoding)),
+	// Recover target bindings from typeId. Diagnose a missing set and return a negative ID.
+	(int, resolveConstructor, (int typeId) const, (typeId)),
 	// The overload ID identifies the owner. args contains only explicit inputs.
 	(int, specializeTerm, (int overloadId, bool hasReceiver, std::vector<Value> params, std::vector<Signature> args),
 		(overloadId, hasReceiver, params, args)),

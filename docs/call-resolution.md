@@ -198,6 +198,19 @@ auto values = evaluate(ops, roots, state, types, caller);
 
 ## Conversions and operators
 
+The registry can select a constructor by concrete target ID. For example,
+an alias for `Buffer<8>` and a `Buffer` with a default width of eight
+share the same ID and constructor set.
+
+```cpp
+int set = types.resolveConstructor(target.id);
+if (set < 0) return -1;
+return types.specializeTerm(set, false, {}, {source});
+```
+
+The set already identifies the target specialization. Only the source
+is passed at runtime. The current `CAST` checker still uses `resolveTerm`.
+
 Arithmetic checks built-in operators intrinsically. Explicit conversions
 involving a user-defined type use a constructor on the target. The host
 must interpret aliases and defaults consistently for both type and

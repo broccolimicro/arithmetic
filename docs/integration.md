@@ -141,6 +141,10 @@ one host for both interfaces. Term 17 doubles a value of type 1.
 using namespace arithmetic;
 
 struct Functions {
+    int resolveConstructor(int) const {
+        error("", "type has no constructors", __FILE__, __LINE__);
+        return -1;
+    }
     int specializeTerm(int set, bool hasReceiver, std::vector<Value> params,
                        std::vector<Signature> args) {
         if (set == 0 && !hasReceiver && params.empty() &&

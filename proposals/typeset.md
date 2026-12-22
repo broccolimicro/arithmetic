@@ -1,7 +1,7 @@
 # Simplify TypeSet
 
 **Proposed interface.** The [current interface](../arithmetic/type.h) has
-nine methods. The [design decisions](../docs/decisions.md#term-selection)
+eight methods. The [design decisions](../docs/decisions.md#term-selection)
 describe the intended contract. See [call resolution](../docs/call-resolution.md#conversions-and-operators) for constructor lookup.
 
 Arithmetic asks Bok three questions. What does a name refer to? Which
@@ -12,13 +12,9 @@ without repeating name lookup or template binding.
 ## Six methods
 
 The following sketches the methods exposed through the existing
-`_INTERFACE_ARG` mechanism. Keep the existing `Member` result.
+`_INTERFACE_ARG` mechanism. Keep the existing `Member` and [`TypeSignature`](../docs/types.md) results.
 
 ```cpp
-struct TypeSignature {
-	std::vector<Signature> members;
-};
-
 struct TermSignature {
 	std::vector<Signature> inputs;
 	std::vector<Signature> outputs;
@@ -41,30 +37,15 @@ TermSignature termSignature(int termId) const;
 
 | Current request | Proposed request |
 | --- | --- |
-| `memberCount(id)` | `typeSignature(id).members.size()` |
-| `memberType(id, i)` | `typeSignature(id).members[i]` after checking bounds |
 | `termInputs(id)` | `termSignature(id).inputs` |
 | `termOutputs(id)` | `termSignature(id).outputs` |
 | `isConstExpr(id)` | `termSignature(id).isConstExpr` |
 
 `Signature` still describes a particular operand, including its type ID,
-encoding and array bounds. The two new records describe what a registry
+encoding and array bounds. The two records describe what a registry
 ID exposes. Neither record owns declarations, caches template parameters
 or supplies a second identity. Bok retains the definitions and executes
 selected terms through the existing caller interfaces.
-
-## Constructing a structure
-
-For a named structure, fetch `typeSignature(id)` once. Check the field
-count, then bind each operand against the corresponding member in
-declaration order. Include only data fields. Aliases, nested types and
-methods occupy no field positions. A zero-field structure has an empty
-layout. Query only known concrete IDs so an empty layout remains valid.
-
-Keep anonymous layouts in `Signature::members`. They have no registry ID.
-Named field access still uses `resolveMember(id, name)`, which returns the
-field signature and index together. Its index must agree with the layout.
-Avoid fetching a complete layout for each field in a loop.
 
 ## Checking and executing calls
 
@@ -87,15 +68,11 @@ growth. Eligibility-only queries may copy two vectors, and a layout may
 contain nested signatures. Measure these paths before introducing borrowed
 references or caches. Avoid retaining registry records on expression nodes.
 
-Make two independently reviewable changes. Update fixtures, interface
-examples and [MIGRATION](../MIGRATION) alongside each change.
+Update fixtures, examples and [MIGRATION](../MIGRATION) for `TermSignature`.
+Test receiver order, constructor results, zero and multiple outputs,
+constant eligibility, runtime execution and rechecking after registry growth.
+Compare the full suite to the baseline.
 
-1. Introduce `TypeSignature`. Test empty and multi-field layouts, field
-   positions, anonymous tuples and one layout query per named construction.
-2. Introduce `TermSignature`. Test receiver order, constructor results,
-   zero and multiple outputs, constant eligibility, runtime execution and
-   rechecking after registry growth. Compare the full suite to the baseline.
-
-Coordinate each interface change with Bok's resolver. Rebuild all adapters
+Coordinate the interface change with Bok's resolver. Rebuild all adapters
 after each change because the generated interface changes. Keep end-to-end
 registry verification in Bok under TASK017.

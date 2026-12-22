@@ -14,16 +14,9 @@ See docs/call-resolution.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
-Follow proposals/typeset.md for TASK019–020. For each change, migrate
+Follow proposals/typeset.md for TASK020. Migrate
 fixture registries, update the guides, examples and MIGRATION, rebuild
 all arithmetic adapters and compare the full suite with the baseline.
-
-[ ] TASK019  Return ordered data fields through TypeSignature
-    Replace TypeSet memberCount and memberType with typeSignature(id).
-    Fetch members once per named construction and bind in field order.
-    Verify empty and multi-field layouts, count and type errors, and
-    agreement with named field indices. Keep anonymous layouts local
-    and verify named selection needs no full layout lookup.
 
 [ ] TASK020  Return call metadata through TermSignature
     Replace termInputs, termOutputs and isConstExpr with termSignature(id).

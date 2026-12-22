@@ -237,7 +237,9 @@ pair.members = {word, flag};
 
 The ID stays −1. The pair is concrete when both members are concrete.
 `pair.memberCount(types)` returns 2 and `pair.memberType(1, types)` returns
-the flag signature. These queries use the registry only for named types.
+the flag signature. These queries use the registry only for named types. Each named query fetches
+a complete layout, so use `types.typeSignature(id)` once when iterating
+over all fields.
 Comparing layouts includes every member's bounds and nested signatures
 in order. Matching layouts say nothing about value equality.
 
@@ -345,13 +347,12 @@ struct Registry {
     std::vector<Signature> termInputs(int) const { return {}; }
     std::vector<Signature> termOutputs(int) const { return {}; }
     bool isConstExpr(int) const { return false; }
-    int memberCount(int) const { return 0; }
+    TypeSignature typeSignature(int) const { return {}; }
     Member resolveMember(int receiver, std::string name) const {
         if (receiver == -1 && name == "fixed") return {Signature(Signature::TYPE_TEMPLATE, 1)};
         error("", "unknown member '" + name + "'", __FILE__, __LINE__);
         return {};
     }
-    Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 };
 
 int main() {
@@ -411,9 +412,8 @@ directly.
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |
-| `memberCount(type) const` | Return the number of fields in a resolved structure, including zero for an empty structure. |
+| `typeSignature(typeId) const` | Return a `TypeSignature` by value. Its `members` vector contains only data field signatures in declaration order. |
 | `resolveMember(type, name) const` | Return `Member{signature, index}` for a field or `Member{signature}` for a declaration. Use `-1` for contextual lookup and `-2` for global lookup. Diagnose failure once and return `{}`. |
-| `memberType(type, member) const` | Return the field signature at a zero-based position in declaration order. |
 
 Return the same kind, ID and numeric fields for each specialization
 through type resolution, member queries, term outputs and variable
@@ -649,7 +649,8 @@ member signature, including array bounds. On failure the signature is empty
 and the label's index is cleared.
 
 The host supplies both fields of `Member` in one query. Named selection
-does not call `memberType` again. Positional construction still uses it.
+uses no layout query. The returned index must identify the same field
+in `typeSignature(receiver.id).members` for a data member.
 
 The host reports a missing member as a user-facing compiler error and
 returns `{}` (empty signature and index −1). Arithmetic propagates the
@@ -708,9 +709,11 @@ the fields against that specialization. A concrete type expression
 also works directly. For the string form, the host resolves `Point`
 with an empty parameter list.
 
-The checker requires a named scalar structure and exactly
-`memberCount(id)` fields. An empty structure takes no arguments.
-For each field, `memberType(id, i)` supplies the expected signature.
+For a named scalar structure, the checker fetches `types.typeSignature(id)`
+once. The argument count must match the size of its `members` vector.
+An empty structure takes no arguments. Aliases, nested types and methods
+occupy no positions. Each argument binds to the corresponding field
+signature in declaration order.
 Concrete inputs must match exactly, including array bounds. An
 unconstrained input [binds at that use](contextual-inference.md).
 

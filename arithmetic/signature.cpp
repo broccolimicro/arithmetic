@@ -40,14 +40,15 @@ bool Signature::isUnconstrained() const {
 
 int Signature::memberCount(TypeSet types) const {
 	if (kind == ANONYMOUS) return (int)members.size();
-	return kind == TYPE and not types.empty() ? types.memberCount(id) : 0;
+	return kind == TYPE and id >= 0 and not types.empty() ? (int)types.typeSignature(id).members.size() : 0;
 }
 
 Signature Signature::memberType(int index, TypeSet types) const {
 	if (kind == ANONYMOUS) {
 		if (index >= 0 and index < (int)members.size()) return members[index];
-	} else if (kind == TYPE and not types.empty()) {
-		return types.memberType(id, index);
+	} else if (kind == TYPE and id >= 0 and index >= 0 and not types.empty()) {
+		TypeSignature layout = types.typeSignature(id);
+		if (index < (int)layout.members.size()) return layout.members[index];
 	}
 	return Signature(UNKNOWN);
 }

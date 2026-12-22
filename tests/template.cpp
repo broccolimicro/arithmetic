@@ -142,7 +142,7 @@ TEST_F(TermRegistry, ChecksBoundDefaultsAgainstResolvedTypes) {
 	EXPECT_TRUE(is_clean());
 	EXPECT_TRUE(declaration.defaultValue.top.isVar());
 
-	InstanceTemplate target("T", typeSignature(), Expression::varOf(0));
+	InstanceTemplate target("T", arithmetic::typeSignature(), Expression::varOf(0));
 	Value selected = Value::typeOf("Word", word);
 	EXPECT_TRUE(areSame(target.evaluate(State(0, selected), *this).defaultValue, selected));
 	EXPECT_TRUE(is_clean());
@@ -1043,7 +1043,7 @@ TEST_F(BooleanTyping, RejectsIncompatibleDefaultKindsAndBounds) {
 	array.signature = Signature(Signature::BOOL, boolId, {1});
 	for (const auto &declaration : {
 			InstanceTemplate("flag", boolSignature(), Expression::intOf(1)),
-			InstanceTemplate("element", typeSignature(), Expression::intOf(1)),
+			InstanceTemplate("element", arithmetic::typeSignature(), Expression::intOf(1)),
 			InstanceTemplate("x", fixedSignature(8), fixedInvocation()),
 			InstanceTemplate("flags", SignatureTemplate("bool", {}, {Expression::intOf(2)}), Expression(array))}) {
 		Instance result = declaration.evaluate({}, *this);
@@ -1075,7 +1075,7 @@ TEST_F(TermRegistry, RequiresExactTypeForFoldedDefault) {
 }
 
 TEST_F(ArithmeticType, ResolvesConstantInstanceDefault) {
-	InstanceTemplate declaration("element", typeSignature(), fixedInvocation());
+	InstanceTemplate declaration("element", arithmetic::typeSignature(), fixedInvocation());
 	Instance instance = declaration.evaluate({}, *this);
 	ASSERT_EQ(instance.defaultValue.type, Value::TYPE);
 	expectSignature(instance.defaultValue.signature, "fixed", {Value::intOf(8)});
@@ -1205,7 +1205,7 @@ TEST_F(BooleanTyping, EvaluatesTypeParametersAndMembers) {
 }
 
 TEST_F(ArithmeticType, EvaluatesBuiltinSignatures) {
-	expectSignature(typeSignature().evaluate({}, *this), "type");
+	expectSignature(arithmetic::typeSignature().evaluate({}, *this), "type");
 	expectSignature(wireSignature().evaluate({}, *this), "wire");
 	expectSignature(boolSignature().evaluate({}, *this), "bool");
 

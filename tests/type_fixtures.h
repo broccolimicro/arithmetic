@@ -55,7 +55,7 @@ struct ArithmeticType : testing::Test {
 		ADD_FAILURE() << "unexpected overload set specialization";
 		return -1;
 	}
-	int memberCount(int) const { return 0; }
+	TypeSignature typeSignature(int) const { return {}; }
 	Member resolveMember(int type, string name) const {
 		if (type == -1 and not name.empty()) {
 			auto pos = std::find(declarations.begin(), declarations.end(), name);
@@ -70,7 +70,6 @@ struct ArithmeticType : testing::Test {
 		error("", "type " + std::to_string(type) + " has no member '" + name + "'", __FILE__, __LINE__);
 		return {};
 	}
-	Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 	enum { SignedInteger = 30, UnsignedInteger, Fixed, UFixed, Real };
 	Signature sample(int id) const {
 		switch (id) {

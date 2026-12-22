@@ -833,16 +833,18 @@ struct StructTyping : TernaryTyping {
 		}
 		if (type == 50 and (name == "left" or name == "right")) {
 			int index = name == "left" ? 0 : 1;
-			return {memberType(type, index), index};
+			return {sample(index == 0 ? SignedInteger : UnsignedInteger), index};
 		}
 		return TernaryTyping::resolveMember(type, name);
 	}
 
-	int memberCount(int type) const { return type == 50 ? 2 : 0; }
+	mutable int layoutQueries = 0;
 
-	Signature memberType(int type, int index) const {
-		EXPECT_EQ(type, 50);
-		return sample(index == 0 ? SignedInteger : UnsignedInteger);
+	TypeSignature typeSignature(int type) const {
+		++layoutQueries;
+		if (type == 50) return {{sample(SignedInteger), sample(UnsignedInteger)}};
+		EXPECT_EQ(type, 51);
+		return {};
 	}
 };
 
@@ -878,10 +880,20 @@ TEST_F(StructTyping, StopsBeforeConsumingAnUncheckedStructure) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST_F(StructTyping, AnonymousConstructionUsesOnlyLocalFields) {
+	Expression pair = construct({Expression::varOf(0), Expression::varOf(1)});
+	vector<Signature> fields = {sample(SignedInteger), sample(UnsignedInteger)};
+	Signature result = arithmetic::checkTypes(pair, fields, *this);
+	ASSERT_EQ(result.kind, Signature::ANONYMOUS);
+	EXPECT_TRUE(result.members == fields);
+	EXPECT_EQ(layoutQueries, 0);
+}
+
 TEST_F(StructTyping, FoldsFieldsInDeclarationOrder) {
 	Expression pair = construct("Pair", {Expression::intOf(1), Expression::intOf(2)});
 	Signature expected(Signature::TYPE, 50);
 	ASSERT_TRUE(arithmetic::checkTypes(pair, {}, *this) == expected);
+	EXPECT_EQ(layoutQueries, 1);
 	ASSERT_TRUE(pair.top.isConst());
 	const Value &value = pair.top.cnst;
 	ASSERT_EQ(value.type, Value::STRUCT);
@@ -896,6 +908,7 @@ TEST_F(StructTyping, FoldsFieldsInDeclarationOrder) {
 	EXPECT_TRUE(arithmetic::checkTypes(empty, {}, *this) == Signature(Signature::TYPE, 51));
 	ASSERT_TRUE(empty.top.isConst());
 	EXPECT_TRUE(empty.top.cnst.arr.empty());
+	EXPECT_EQ(layoutQueries, 2);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -1005,21 +1018,18 @@ struct ModuleSelection : ArithmeticType {
 		}
 		if (module == 10 and name == "Point") return {Signature(Signature::TYPE, 20)};
 		if (module == 10 and name == "distance") return {Signature(Signature::OVERLOAD, 0)};
-		if (module == 20 and name == "x") return {memberType(module, 0), 0};
+		if (module == 20 and name == "x") return {numeric(Signature::INTEGER, 8, 0, 2, false, 7), 0};
 		if (module == 20 and name == "Row") {
 			return {Signature(Signature::TYPE, 21, {4, 8})};
 		}
 		return ArithmeticType::resolveMember(module, name);
 	}
 
-	int memberCount(int type) const {
-		return type == 20 or type == 142 or type == 143 ? 1 : 0;
-	}
-
-	Signature memberType(int module, int index) const {
-		EXPECT_EQ(index, 0);
-		EXPECT_TRUE(module == 20 or module == 142 or module == 143);
-		return numeric(Signature::INTEGER, 8, 0, 2, false, 7);
+	TypeSignature typeSignature(int type) const {
+		if (type == 20 or type == 142 or type == 143) {
+			return {{numeric(Signature::INTEGER, 8, 0, 2, false, 7)}};
+		}
+		return {};
 	}
 };
 
@@ -1191,37 +1201,21 @@ TEST_F(ModuleSelection, RequiresSpecializationBeforeConstructingData) {
 }
 
 struct MemberResolution : ArithmeticType {
-	int memberCount(int type) const {
+	TypeSignature typeSignature(int type) const {
+		Signature field(Signature::TYPE, 20);
 		switch (type) {
-		case 10: return 1;
-		case 11: return 3;
-		case 12: return 2;
-		default: return 0;
+		case 10: return {{Signature(Signature::TYPE, 20, {4, 8})}};
+		case 11: return {{field, field, Signature(Signature::TYPE, 21)}};
+		case 12: return {{field, Signature(Signature::TYPE, 11)}};
+		default: return {};
 		}
 	}
 
 	Member resolveMember(int type, string name) const {
-		if (type == 12 and name == "inner") {
-			return {memberType(type, 1), 1};
-		}
-		if (name == "data" and (type == 10 or type == 11)) {
-			int index = type == 10 ? 0 : 2;
-			return {memberType(type, index), index};
-		}
+		if (type == 12 and name == "inner") return {Signature(Signature::TYPE, 11), 1};
+		if (type == 10 and name == "data") return {Signature(Signature::TYPE, 20, {4, 8}), 0};
+		if (type == 11 and name == "data") return {Signature(Signature::TYPE, 21), 2};
 		return ArithmeticType::resolveMember(type, name);
-	}
-
-	Signature memberType(int type, int index) const {
-		if (type == 12 and index == 1) {
-			return Signature(Signature::TYPE, 11);
-		}
-		if (type == 10 and index == 0) {
-			return Signature(Signature::TYPE, 20, {4, 8});
-		}
-		if (type == 11 and index == 2) {
-			return Signature(Signature::TYPE, 21);
-		}
-		return Signature(Signature::UNKNOWN);
 	}
 };
 
@@ -1232,9 +1226,9 @@ struct NamedSelection : ArithmeticType {
 		return {Signature(Signature::TYPE, 20, {4, 8}), 0};
 	}
 
-	Signature memberType(int, int) const {
-		ADD_FAILURE() << "named selection repeated the positional lookup";
-		return Signature(Signature::UNKNOWN);
+	TypeSignature typeSignature(int) const {
+		ADD_FAILURE() << "named selection queried the full layout";
+		return {};
 	}
 };
 
@@ -1250,10 +1244,15 @@ TEST_F(NamedSelection, UsesOnlyTheReturnedSignatureAndPosition) {
 
 TEST_F(MemberResolution, CountsMembersByResolvedType) {
 	const TypeSet types(*this);
-	EXPECT_EQ(types.memberCount(13), 0);
-	EXPECT_EQ(types.memberCount(10), 1);
-	EXPECT_EQ(types.memberCount(11), 3);
-	EXPECT_EQ(types.memberCount(12), 2);
+	EXPECT_EQ(types.typeSignature(13).members.size(), 0u);
+	EXPECT_EQ(types.typeSignature(10).members.size(), 1u);
+	EXPECT_EQ(types.typeSignature(11).members.size(), 3u);
+	EXPECT_EQ(types.typeSignature(12).members.size(), 2u);
+	Signature record(Signature::TYPE, 12);
+	EXPECT_EQ(record.memberCount(types), 2);
+	EXPECT_TRUE(record.memberType(1, types) == Signature(Signature::TYPE, 11));
+	EXPECT_TRUE(record.memberType(-1, types).empty());
+	EXPECT_TRUE(record.memberType(2, types).empty());
 	EXPECT_TRUE(is_clean());
 }
 
@@ -1357,7 +1356,7 @@ TEST_F(MemberResolution, ChecksMemberAgainWithChangedLayout) {
 		Signature result = arithmetic::checkTypes(field, {{Signature::TYPE, id}}, *this);
 		ASSERT_FALSE(result.empty());
 		int index = id == 10 ? 0 : 2;
-		EXPECT_TRUE(result == memberType(id, index));
+		EXPECT_TRUE(result == typeSignature(id).members.at(index));
 		ASSERT_TRUE(field.top.isExpr());
 		EXPECT_EQ(field.getExpr(field.top.index)->operands[1].cnst.memberIndex, index);
 	}

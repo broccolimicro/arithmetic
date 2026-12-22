@@ -10,6 +10,11 @@
 
 namespace arithmetic {
 
+// Data fields in declaration order. Member indices refer to this layout.
+struct TypeSignature {
+	std::vector<Signature> members;
+};
+
 // Named lookup returns the full signature and the field position in the
 // receiver's layout. The host diagnoses a failed lookup and returns {}.
 struct Member {
@@ -38,9 +43,8 @@ _INTERFACE_ARG(TypeSet,
 	(std::vector<Signature>, termInputs, (int termId) const, (termId)),
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
 	(bool, isConstExpr, (int termId) const, (termId)),
-	(int, memberCount, (int type) const, (type)),
-	(Member, resolveMember, (int receiver, string name) const, (receiver, name)),
-	(Signature, memberType, (int type, int member) const, (type, member))
+	(TypeSignature, typeSignature, (int typeId) const, (typeId)),
+	(Member, resolveMember, (int receiver, string name) const, (receiver, name))
 );
 
 // Infer an unconstrained scalar constant from its value tag alone.

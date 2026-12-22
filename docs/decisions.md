@@ -283,6 +283,8 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - A failed member lookup clears any cached position.
 - Selecting a missing member is a user-facing compiler error.
 - A structure target expression must resolve to a concrete named scalar structure.
+- Each named construction reads its registered layout once per check.
+- Named field selection uses the returned member position and signature without fetching the layout.
 - Structure construction checks field count and binds fields in declaration order.
 - Folding and runtime construction preserve the resolved structure signature.
 
@@ -380,7 +382,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - The selected term ID captures the template parameters.
 - Resolution removes template operands and resets `numParams` to zero.
 - The registry exposes parameter signatures in runtime argument order.
-- **Pending** `TypeSet::typeSignature(typeId)` returns a `TypeSignature` with data fields in declaration order.
+- `TypeSet::typeSignature(typeId)` returns a `TypeSignature` with data fields in declaration order.
 - **Pending** `TypeSet::termSignature(termId)` returns a `TermSignature` with inputs, outputs and constant-expression eligibility.
 - An instance method receives its receiver exactly once as its first runtime argument.
 - Bind compatible unconstrained arguments to the selected parameters at their uses.

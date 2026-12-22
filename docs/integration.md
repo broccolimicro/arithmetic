@@ -168,13 +168,12 @@ struct Functions {
         return Signature(Signature::UNKNOWN);
     }
     bool isConstExpr(int) const { return false; }
-    int memberCount(int) const { return 0; }
+    TypeSignature typeSignature(int) const { return {}; }
     Member resolveMember(int owner, std::string name) const {
         if (owner == -1 && name == "twice") return {Signature(Signature::OVERLOAD, 0)};
         error("", "unknown member '" + name + "'", __FILE__, __LINE__);
         return {};
     }
-    Signature memberType(int, int) const { return Signature(Signature::UNKNOWN); }
 
     ValRef evaluateCall(int id, std::vector<ValRef> args) {
         assert(id == 17 && args.size() == 1);

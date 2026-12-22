@@ -136,9 +136,21 @@ Registry and signature identity
   needs a new specialization, it passes the previous result ID. Resolving the same
   family and encoding must return a stable ID. Hosts without
   numeric specializations can return Signature(Signature::UNKNOWN).
-* Add int memberCount(int typeId) const to each TypeSet adapter. Return
-  the number of fields in declaration order. Hosts without structure
-  fields can implement int memberCount(int) const { return 0; }.
+* Replace TypeSet's memberCount and memberType with a single layout
+  query. Copy data field signatures in declaration order, excluding
+  aliases, nested types and methods. For example, in a Bok adapter:
+
+    arithmetic::TypeSignature typeSignature(int id) const {
+        arithmetic::TypeSignature layout;
+        for (const auto &field : types[id].members)
+            layout.members.push_back(field.type);
+        return layout;
+    }
+
+  Hosts without fields can return {}. Rebuild all adapters. The
+  Signature helpers memberCount and memberType remain available.
+  Inside an adapter, qualify the existing zero-argument template helper
+  as arithmetic::typeSignature() because the new method hides its name.
 * Consume instance method selections in CALL. For example, use
   call(member(point, "distance"), {other}) instead of passing the selected
   method as data. Bare instance selections now fail checkTypes.
@@ -188,11 +200,10 @@ Registry and signature identity
 
 Change TypeSet adapters from int resolveMember(int, string) const to
 arithmetic::Member resolveMember(int receiver, string name) const.
-For a field at position i, return {memberType(receiver, i), i} instead
+For a field at position i, return {field.type, i} instead
 of i. Report missing names in the adapter and return {} instead of -1.
 Arithmetic uses the returned signature directly and propagates failure
-without another diagnostic. Keep memberType for positional construction
-and isConstExpr(termId) for compile-time eligibility.
+without another diagnostic. Keep isConstExpr(termId) for compile-time eligibility.
 
 Provide the registered bool and wire
 types when a concrete operation needs those results. Numeric families

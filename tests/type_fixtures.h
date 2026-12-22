@@ -34,7 +34,8 @@ struct ArithmeticType : testing::Test {
 	mutable vector<Lookup> lookups;
 	mutable vector<string> declarations;
 
-	virtual Signature resolveType(string name, vector<Value> params) {
+	Signature specializeType(int declaration, vector<Value> params) {
+		const string &name = declarations.at(declaration);
 		if (name.empty()) {
 			return Signature(Signature::UNKNOWN);
 		}
@@ -48,9 +49,6 @@ struct ArithmeticType : testing::Test {
 		return Signature(name == "bool" ? Signature::BOOL : name == "wire" ? Signature::WIRE : Signature::TYPE, id);
 	}
 
-	Signature specializeType(int id, vector<Value> params) {
-		return resolveType(declarations.at(id), std::move(params));
-	}
 	Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
 
 	int resolveConstructor(int) const {
@@ -59,10 +57,6 @@ struct ArithmeticType : testing::Test {
 	}
 	int specializeTerm(int, bool, vector<Value>, vector<Signature>) {
 		ADD_FAILURE() << "unexpected overload set specialization";
-		return -1;
-	}
-	int resolveTerm(Signature, string, vector<Value>, vector<Signature>) {
-		ADD_FAILURE() << "type resolution must not look up terms";
 		return -1;
 	}
 	int memberCount(int) const { return 0; }
@@ -152,11 +146,12 @@ struct TermRegistry : ArithmeticType {
 		{33, port, "select", {Value::intOf(8)}, {word}, {word}},
 	};
 
-	Signature resolveType(string name, vector<Value> params) {
+	Signature specializeType(int id, vector<Value> params) {
+		const string &name = declarations.at(id);
 		if (name == "Word" and params.empty()) {
 			return word;
 		}
-		return ArithmeticType::resolveType(name, params);
+		return ArithmeticType::specializeType(id, params);
 	}
 
 	Member resolveMember(int owner, string name) const {
@@ -172,12 +167,12 @@ struct TermRegistry : ArithmeticType {
 	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
 		const Entry &entry = entries.at(set);
 		EXPECT_EQ(hasReceiver, not entry.receiver.empty());
-		int id = resolveTerm(entry.receiver, entry.name, params, args);
+		int id = matchOverload(entry.receiver, entry.name, params, args);
 		if (id < 0) error("", "no matching overload", __FILE__, __LINE__);
 		return id;
 	}
 
-	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
+	int matchOverload(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
 		++selections;
 		for (const Entry &entry : entries) {
 			if (receiver.empty() != entry.receiver.empty() or (not receiver.empty() and receiver != entry.receiver)) {
@@ -238,14 +233,15 @@ struct BooleanTyping : ArithmeticType {
 		return ArithmeticType::resolveMember(type, name);
 	}
 
-	Signature resolveType(string name, vector<Value> params) {
+	Signature specializeType(int id, vector<Value> params) {
+		const string &name = declarations.at(id);
 		if (name == "bool" and params.empty()) {
 			return Signature(Signature::BOOL, boolId);
 		}
 		if (name == "wire" and params.empty()) {
 			return Signature(Signature::WIRE, wireId);
 		}
-		return ArithmeticType::resolveType(name, params);
+		return ArithmeticType::specializeType(id, params);
 	}
 
 	void expectFailure(Signature result, bool compilerError) {

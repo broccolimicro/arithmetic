@@ -817,12 +817,13 @@ TEST_F(TernaryTyping, SharesRuntimeSelectionAcrossRootEncodings) {
 }
 
 struct StructTyping : TernaryTyping {
-	Signature resolveType(string name, vector<Value> params) {
+	Signature specializeType(int id, vector<Value> params) {
+		const string &name = declarations.at(id);
 		if (name == "Pair" or name == "Empty") {
 			lookups.push_back({name, params});
 			return Signature(Signature::TYPE, name == "Pair" ? 50 : 51);
 		}
-		return name == "Missing" ? Signature(Signature::UNKNOWN) : TernaryTyping::resolveType(name, params);
+		return TernaryTyping::specializeType(id, params);
 	}
 
 	Member resolveMember(int type, string name) const {

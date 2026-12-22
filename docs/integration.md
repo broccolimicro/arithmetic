@@ -155,8 +155,6 @@ struct Functions {
         return -1;
     }
 
-    int resolveTerm(Signature, std::string, std::vector<Value>,
-                    std::vector<Signature>) { return -1; }
 
     std::vector<Signature> termInputs(int id) const {
         assert(id == 17);
@@ -169,7 +167,6 @@ struct Functions {
     }
 
     Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
-    Signature resolveType(std::string, std::vector<Value>) { return Signature(Signature::UNKNOWN); }
     Signature specializeType(int, std::vector<Value>) {
         error("", "unknown type template", __FILE__, __LINE__);
         return Signature(Signature::UNKNOWN);

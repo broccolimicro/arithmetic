@@ -17,7 +17,7 @@ struct Member {
 	int index = -1;
 };
 
-// A free call has an empty receiver. For methods, args excludes the receiver.
+// A free call passes hasReceiver=false. For methods, args excludes the receiver.
 // The host validates inputs and returns a stable term ID or a negative ID on failure.
 // Query successful IDs only. Inputs follow execution order, receiver first
 // for methods and source only for constructors. Outputs follow declaration order.
@@ -28,7 +28,6 @@ struct Member {
 // resolveNumeric selects the family by typeId and the specialization by
 // encoding (kind, width, offset, radix, signedness). Return UNKNOWN on failure.
 _INTERFACE_ARG(TypeSet,
-	(Signature, resolveType, (std::string type, std::vector<Value> params), (type, params)),
 	(Signature, specializeType, (int templateId, std::vector<Value> params), (templateId, params)),
 	(Signature, resolveNumeric, (int typeId, Signature encoding) const, (typeId, encoding)),
 	// Recover target bindings from typeId. Diagnose a missing set and return a negative ID.
@@ -36,8 +35,6 @@ _INTERFACE_ARG(TypeSet,
 	// The overload ID identifies the owner. args contains only explicit inputs.
 	(int, specializeTerm, (int overloadId, bool hasReceiver, std::vector<Value> params, std::vector<Signature> args),
 		(overloadId, hasReceiver, params, args)),
-	(int, resolveTerm, (Signature receiver, std::string name, std::vector<Value> params, std::vector<Signature> args),
-		(receiver, name, params, args)),
 	(std::vector<Signature>, termInputs, (int termId) const, (termId)),
 	(std::vector<Signature>, termOutputs, (int termId) const, (termId)),
 	(bool, isConstExpr, (int termId) const, (termId)),

@@ -91,8 +91,8 @@ Registry and signature identity
   shares the Value::TERM tag with concrete terms. Check the signature kind
   before dispatch or use Operation::termId().
 * Handle Signature::TYPE_TEMPLATE in exhaustive kind switches. Its ID
-  identifies a declaration. Continue returning concrete specializations
-  from resolveType.
+  identifies a declaration. Return concrete specializations from
+  specializeType.
 * Store template identifiers as Value::TYPE with a TYPE_TEMPLATE signature.
   Use checkTypes to fold constant member selections. Calling tidy alone
   leaves the selection intact. INVOKE uses specializeType for a selected
@@ -111,7 +111,14 @@ Registry and signature identity
   assigns a distinct ID to each specialization. TypeSet in arithmetic/type.h
   replaces the old memberIndex(typeName, name) interface. See docs/types.md
   for the required methods and a registry example.
-* Implement resolveType(name, params) returning a complete Signature. For fixed<8,-2,2> with ID 42, return a
+* TypeSet no longer includes resolveType or resolveTerm. Rebuild all
+  adapters and consumers together. Replace resolveType(name, params)
+  with resolveSignature(Value::typeOf(name), params, types) for an
+  unqualified type. For a free call, replace resolveTerm with
+  resolveMember(-1, name), verify the signature kind is OVERLOAD,
+  then call specializeTerm(set.id, false, params, args).
+* Return a complete Signature from specializeType. For fixed<8,-2,2>
+  with ID 42, return a
   Signature s(Signature::REAL, 42) with s.width = 8, s.offset = -2,
   s.radix = 2 and s.isSigned = true. Return Signature(Signature::UNKNOWN)
   for lookup failure. Use Value::typeOf(name, s) to preserve classification.
@@ -151,8 +158,6 @@ Registry and signature identity
   against the updated interface. For cast("Buffer", source, {width}),
   bind width in specializeType. Use resolveConstructor(target.id) and
   specializeTerm(set, false, {}, {sourceSignature}) for the conversion.
-  Keep resolveType and resolveTerm in adapters until the interface drops
-  them. The checker no longer calls either method.
 * Implement termOutputs(id) const. A constructor returns exactly one
   output matching the concrete target.
 * Implement std::vector<Signature> termInputs(int termId) const in each

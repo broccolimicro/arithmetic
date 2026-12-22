@@ -1606,13 +1606,13 @@ TEST_F(NumericRegistry, NegationDiagnosesInvalidInputsAndLookupFailures) {
 
 TEST_F(ArithmeticType, ClassifiesFixedPointWithoutChangingTypeIdentity) {
 	TypeSet types(*this);
-	Signature binary = types.resolveType("fixed", {8, -2, 2});
+	Signature binary = types.specializeType(types.resolveMember(-1, "fixed").type.id, {8, -2, 2});
 	EXPECT_EQ(binary.kind, Signature::REAL);
 	EXPECT_EQ(binary.width, 8);
 	EXPECT_EQ(binary.offset, -2);
 	EXPECT_EQ(binary.radix, 2);
 	EXPECT_TRUE(binary.isSigned);
-	Signature decimal = types.resolveType("ufixed", {6, -1, 10});
+	Signature decimal = types.specializeType(types.resolveMember(-1, "ufixed").type.id, {6, -1, 10});
 	EXPECT_EQ(decimal.kind, Signature::REAL);
 	EXPECT_EQ(decimal.width, 6);
 	EXPECT_EQ(decimal.offset, -1);

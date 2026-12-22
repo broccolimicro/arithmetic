@@ -364,6 +364,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - Bare and explicitly empty template uses request the same default specialization.
 - An explicit invocation supplies its arguments before defaults fill omitted parameters.
 - The host rejects an independent concrete type competing with a defaultable template at registration.
+- `TypeSet` separates name lookup through `resolveMember` from specialization by declaration or overload set ID.
 - `TypeSet::specializeType` binds arguments to a declaration ID without repeating name lookup.
 - Equivalent bindings by name and by declaration ID share a specialization ID.
 - An invalid declaration ID or argument list returns an empty signature.

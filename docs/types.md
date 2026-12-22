@@ -325,16 +325,7 @@ using namespace arithmetic;
 
 struct Registry {
     Signature specializeType(int id, std::vector<Value> args) {
-        if (id == 1) {
-            Signature result = resolveType("fixed", args);
-            if (result.isConcrete()) return result;
-        }
-        error("", "invalid specialization", __FILE__, __LINE__);
-        return Signature(Signature::UNKNOWN);
-    }
-    Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
-    Signature resolveType(std::string name, std::vector<Value> args) {
-        if (name == "fixed" && args.size() == 3 &&
+        if (id == 1 && args.size() == 3 &&
             sameData(args[0], Value::intOf(12)) &&
             areSame(args[1], Value::intOf(-2)) &&
             areSame(args[2], Value::intOf(2))) {
@@ -344,8 +335,10 @@ struct Registry {
             result.isSigned = true;
             return result;
         }
+        error("", "invalid specialization", __FILE__, __LINE__);
         return Signature(Signature::UNKNOWN);
     }
+    Signature resolveNumeric(int, Signature) const { return Signature(Signature::UNKNOWN); }
 
     int resolveConstructor(int) const {
         error("", "type has no constructors", __FILE__, __LINE__);
@@ -353,8 +346,6 @@ struct Registry {
     }
     int specializeTerm(int, bool, std::vector<Value>,
                        std::vector<Signature>) { return -1; }
-    int resolveTerm(Signature, std::string, std::vector<Value>,
-                    std::vector<Signature>) { return -1; }
     std::vector<Signature> termInputs(int) const { return {}; }
     std::vector<Signature> termOutputs(int) const { return {}; }
     bool isConstExpr(int) const { return false; }
@@ -417,12 +408,10 @@ directly.
 
 | Method | Host responsibility |
 | --- | --- |
-| `resolveType(name, params)` | Legacy adapter method. The checker uses declaration lookup and specialization. |
 | `specializeType(templateId, params)` | Bind the selected declaration by ID, applying defaults. Diagnose failure once and return an empty signature. |
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveConstructor(typeId) const` | Return the constructor overload set ID for the concrete target, including defaulted bindings. Diagnose a missing set once and return a negative ID. |
 | `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. Diagnose a failed match once and return a negative ID. |
-| `resolveTerm(receiver, name, params, args)` | Legacy adapter method. Calls and constructors use `specializeTerm`. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |

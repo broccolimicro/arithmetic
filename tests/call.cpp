@@ -148,7 +148,7 @@ struct InstanceCalls : TermRegistry {
 
 	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
 		EXPECT_EQ(set, 0);
-		int id = resolveTerm(hasReceiver ? port : freeCall, "read", params, args);
+		int id = matchOverload(hasReceiver ? port : freeCall, "read", params, args);
 		if (id < 0) error("", "no matching overload", __FILE__, __LINE__);
 		return id;
 	}
@@ -361,12 +361,13 @@ TEST_F(TermRegistry, SelectsOverloadsFromBoundArgumentSignatures) {
 TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
 	TypeSet types(*this);
 	vector<Value> width = {Value::intOf(8)};
-	int first = types.resolveTerm(freeCall, "foo", width, {flag});
-	int second = types.resolveTerm(freeCall, "foo", width, {word});
+	int set = types.resolveMember(-1, "foo").type.id;
+	int first = types.specializeTerm(set, false, width, {flag});
+	int second = types.specializeTerm(set, false, width, {word});
 	EXPECT_EQ(first, 17);
 	EXPECT_EQ(second, 23);
-	EXPECT_EQ(types.resolveTerm(freeCall, "foo", {Value::intOf(16)}, {flag}), 24);
-	EXPECT_EQ(types.resolveTerm(freeCall, "foo", width, {flag}), first);
+	EXPECT_EQ(types.specializeTerm(set, false, {Value::intOf(16)}, {flag}), 24);
+	EXPECT_EQ(types.specializeTerm(set, false, width, {flag}), first);
 	EXPECT_TRUE(types.termOutputs(first) == vector<Signature>({flag}));
 	EXPECT_TRUE(types.termOutputs(second) == vector<Signature>({word, flag}));
 	EXPECT_TRUE(is_clean());
@@ -375,9 +376,10 @@ TEST_F(TermRegistry, SelectsStableSpecializationsAndOrderedOutputs) {
 TEST_F(TermRegistry, ReturnsInputsInExecutionOrder) {
 	TypeSet types(*this);
 	vector<Value> width = {Value::intOf(8)};
-	int ready = types.resolveTerm(freeCall, "ready", {}, {});
-	int foo = types.resolveTerm(freeCall, "foo", width, {word});
-	int send = types.resolveTerm(channel, "send", width, {word});
+	int ready = types.specializeTerm(types.resolveMember(-1, "ready").type.id, false, {}, {});
+	int foo = types.specializeTerm(types.resolveMember(-1, "foo").type.id, false, width, {word});
+	int set = types.resolveMember(channel.id, "send").type.id;
+	int send = types.specializeTerm(set, true, width, {word});
 	EXPECT_TRUE(types.termInputs(ready).empty());
 	EXPECT_TRUE(types.termInputs(foo) == vector<Signature>({word}));
 	EXPECT_TRUE(types.termInputs(send) == vector<Signature>({channel, word}));
@@ -388,16 +390,18 @@ TEST_F(TermRegistry, ReturnsInputsInExecutionOrder) {
 TEST_F(TermRegistry, SeparatesReceiverFromArguments) {
 	TypeSet types(*this);
 	vector<Value> width = {Value::intOf(8)};
-	int send = types.resolveTerm(channel, "send", width, {word});
+	int set = types.resolveMember(channel.id, "send").type.id;
+	int send = types.specializeTerm(set, true, width, {word});
 	EXPECT_EQ(send, 31);
 	EXPECT_TRUE(types.termOutputs(send).empty());
-	EXPECT_EQ(types.resolveTerm(port, "send", width, {word}), 32);
-	EXPECT_LT(types.resolveTerm(freeCall, "send", width, {word}), 0);
-	EXPECT_LT(types.resolveTerm(channel, "send", width, {channel, word}), 0);
-	EXPECT_LT(types.resolveTerm(channel, "send", width, {flag}), 0);
-	EXPECT_LT(types.resolveTerm(channel, "send", width, {{Signature::REAL, Fixed, {1}}}), 0);
-	EXPECT_LT(types.resolveTerm(channel, "send", {}, {word}), 0);
-	EXPECT_LT(types.resolveTerm(channel, "missing", width, {word}), 0);
+	EXPECT_EQ(types.specializeTerm(types.resolveMember(port.id, "send").type.id, true, width, {word}), 32);
+	EXPECT_NE(types.resolveMember(-1, "send").type.kind, Signature::OVERLOAD);
+	EXPECT_LT(types.specializeTerm(set, true, width, {channel, word}), 0);
+	EXPECT_LT(types.specializeTerm(set, true, width, {flag}), 0);
+	EXPECT_LT(types.specializeTerm(set, true, width, {{Signature::REAL, Fixed, {1}}}), 0);
+	EXPECT_LT(types.specializeTerm(set, true, {}, {word}), 0);
+	EXPECT_TRUE(types.resolveMember(channel.id, "missing").type.empty());
+	flag_errors(-5);
 	EXPECT_TRUE(is_clean());
 }
 
@@ -675,6 +679,8 @@ struct CastRegistry : BooleanTyping {
 	int selections = 0;
 
 	Member resolveMember(int owner, string name) const {
+		if (owner == -1 and name == "int") return {Signature(Signature::INTEGER, 73)};
+		if (owner == -1 and (name == "real" or name == "Decimal")) return {Signature(Signature::REAL, 74)};
 		if (owner == 90 or owner == -1) {
 			if (name == "Buffer") return {Signature(Signature::TYPE_TEMPLATE, 91)};
 			if (name == "Buffer8") return {small};
@@ -685,9 +691,10 @@ struct CastRegistry : BooleanTyping {
 
 	Signature specializeType(int id, vector<Value> params) {
 		if (id != 91) return BooleanTyping::specializeType(id, params);
-		Signature result = resolveType("Buffer", params);
-		if (result.empty()) error("", "invalid buffer width", __FILE__, __LINE__);
-		return result;
+		if (params.empty() or (params.size() == 1 and params[0].ival == 8)) return small;
+		if (params.size() == 1 and params[0].ival == 16) return large;
+		error("", "invalid buffer width", __FILE__, __LINE__);
+		return Signature(Signature::UNKNOWN);
 	}
 
 	enum { SmallSet = 200, LargeSet, WireSet };
@@ -712,23 +719,6 @@ struct CastRegistry : BooleanTyping {
 		}
 		error("", "no matching constructor", __FILE__, __LINE__);
 		return -1;
-	}
-
-	Signature resolveType(string name, vector<Value> params) {
-		if (params.empty() and name == "int") {
-			return Signature(Signature::INTEGER, 73);
-		}
-		if (params.empty() and (name == "real" or name == "Decimal")) {
-			return Signature(Signature::REAL, 74);
-		}
-		if (name == "Byte" and params.empty()) {
-			return numeric(Signature::INTEGER, 8, 0, 2, false, 72);
-		}
-		if ((name == "Buffer" or name == "Buffer8") and params.empty()) return small;
-		if (name == "Buffer" and params.size() == 1) {
-			return params[0].ival == 8 ? small : params[0].ival == 16 ? large : Signature(Signature::UNKNOWN);
-		}
-		return BooleanTyping::resolveType(name, params);
 	}
 
 	vector<Signature> termInputs(int id) const {
@@ -756,13 +746,13 @@ struct CastRegistry : BooleanTyping {
 
 TEST_F(CastRegistry, ConstructorSetFollowsConcreteTarget) {
 	TypeSet types(*this);
-	int first = types.resolveConstructor(types.resolveType("Buffer", {Value::intOf(8)}).id);
-	int second = types.resolveConstructor(types.resolveType("Buffer", {Value::intOf(16)}).id);
+	int first = types.resolveConstructor(resolveSignature(Value::typeOf("Buffer"), {Value::intOf(8)}, types).id);
+	int second = types.resolveConstructor(resolveSignature(Value::typeOf("Buffer"), {Value::intOf(16)}, types).id);
 	ASSERT_GE(first, 0);
 	ASSERT_GE(second, 0);
 	EXPECT_NE(first, second);
-	EXPECT_EQ(types.resolveConstructor(types.resolveType("Buffer8", {}).id), first);
-	EXPECT_EQ(types.resolveConstructor(types.resolveType("Buffer", {}).id), first);
+	EXPECT_EQ(types.resolveConstructor(resolveSignature(Value::typeOf("Buffer8"), {}, types).id), first);
+	EXPECT_EQ(types.resolveConstructor(resolveSignature(Value::typeOf("Buffer"), {}, types).id), first);
 
 	Signature literal(Signature::INTEGER);
 	EXPECT_EQ(types.specializeTerm(first, false, {}, {literal}), 100);
@@ -864,7 +854,7 @@ TEST_F(CastRegistry, QualifiedIdentityAndNumericCastsSkipConstructors) {
 	ASSERT_TRUE(same.top.isExpr());
 	EXPECT_TRUE(same.getExpr(same.top.index)->isIntrinsicCast());
 	Expression byte = cast(member(module, "Byte"), Expression::intOf(259));
-	ASSERT_TRUE(checkTypes(byte, {}, *this) == resolveType("Byte", {}));
+	ASSERT_TRUE(checkTypes(byte, {}, *this) == numeric(Signature::INTEGER, 8, 0, 2, false, 72));
 	ASSERT_TRUE(byte.top.isConst());
 	expectInteger(byte.top.cnst, 3);
 	EXPECT_EQ(selections, 0);
@@ -1060,7 +1050,7 @@ TEST_F(CastRegistry, UsesSpecializationEligibilityAndFoldsOnlyWithCaller) {
 	EXPECT_TRUE(expr.top.cnst.signature == small);
 	ASSERT_EQ(expr.top.cnst.arr.size(), 1u);
 	expectInteger(expr.top.cnst.arr.front(), 3);
-	EXPECT_TRUE(expr.top.cnst.arr.front().signature == resolveType("Byte", {}));
+	EXPECT_TRUE(expr.top.cnst.arr.front().signature == numeric(Signature::INTEGER, 8, 0, 2, false, 72));
 
 	Expression runtime = cast("Buffer", Expression::intOf(3), {Expression::intOf(16)});
 	ASSERT_TRUE(checkTypes(runtime, {}, *this, caller) == large);

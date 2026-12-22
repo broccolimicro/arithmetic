@@ -262,11 +262,6 @@ struct ContextLookup : ArithmeticType {
 		error("", "missing name " + name, __FILE__, __LINE__);
 		return {};
 	}
-
-	Signature resolveType(string, vector<Value>) {
-		ADD_FAILURE() << "unexpected legacy name lookup";
-		return Signature(Signature::UNKNOWN);
-	}
 };
 
 TEST_F(ContextLookup, DefersDefaultsUntilUseAndPreservesQualifiedIdentity) {
@@ -438,27 +433,6 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 		buffer.members.emplace_back("data", data);
 	}
 
-	Signature resolveType(string name, vector<Value> args) {
-		if (name == "Width") return widthType;
-		if (name == "Depth") return resolveNumeric(widthType.id, numeric(Signature::INTEGER, 10));
-		if (name == "fixed") {
-			// This host binds literal widths on a unit-spaced fixed-point grid.
-			Value width = args.at(0);
-			if (width.signature.empty() or width.signature.isUnconstrained()) {
-				bindConstant(width, numeric(Signature::REAL, 16, 0, 2, true, 2), *this);
-			} else if (width.signature != widthType) {
-				return Signature(Signature::UNKNOWN);
-			}
-			int w = width.type == Value::REAL ? int(width.rval) : width.ival;
-			int offset = args.size() > 1 ? args[1].ival : 0;
-			int radix = args.size() > 2 ? args[2].ival : 2;
-			return resolveNumeric(2, numeric(Signature::REAL, w, offset, radix, true));
-		}
-		if (name == "Device") return specializeType(DeviceTemplate, std::move(args));
-		if (name == "Buffer") return specializeType(BufferTemplate, std::move(args));
-		return BooleanTyping::resolveType(name, args);
-	}
-
 	Member resolveMember(int owner, string name) const {
 		if (owner == -1 and name == "Device") return {Signature(Signature::TYPE_TEMPLATE, DeviceTemplate)};
 		if (owner == -1 and name == "Buffer") return {Signature(Signature::TYPE_TEMPLATE, BufferTemplate)};
@@ -467,7 +441,23 @@ struct HierarchicalRegistry : ArithmeticRegistry {
 
 	Signature specializeType(int templateId, vector<Value> args) {
 		if (templateId >= 0 and (size_t)templateId < declarations.size()) {
-			return ArithmeticType::specializeType(templateId, std::move(args));
+			const string &name = declarations[templateId];
+			if (name == "Width") return widthType;
+			if (name == "Depth") return resolveNumeric(widthType.id, numeric(Signature::INTEGER, 10));
+			if (name == "fixed") {
+				// This host binds literal widths on a unit-spaced fixed-point grid.
+				Value width = args.at(0);
+				if (width.signature.empty() or width.signature.isUnconstrained()) {
+					bindConstant(width, numeric(Signature::REAL, 16, 0, 2, true, 2), *this);
+				} else if (width.signature != widthType) {
+					return Signature(Signature::UNKNOWN);
+				}
+				int w = width.type == Value::REAL ? int(width.rval) : width.ival;
+				int offset = args.size() > 1 ? args[1].ival : 0;
+				int radix = args.size() > 2 ? args[2].ival : 2;
+				return resolveNumeric(2, numeric(Signature::REAL, w, offset, radix, true));
+			}
+			return ArithmeticRegistry::specializeType(templateId, std::move(args));
 		}
 		if ((templateId != DeviceTemplate and templateId != BufferTemplate)
 				or args.empty() or args.size() > (templateId == DeviceTemplate ? 1u : 2u)) {
@@ -510,7 +500,7 @@ TEST_F(HierarchicalRegistry, SpecializesSelectedDeclarationWithDependentDefaults
 	Signature implicit = types.specializeType(BufferTemplate, {width});
 	ASSERT_TRUE(implicit.isConcrete());
 	EXPECT_TRUE(types.specializeType(BufferTemplate, {width, Value::intOf(16)}) == implicit);
-	EXPECT_TRUE(types.resolveType("Buffer", {width}) == implicit);
+	EXPECT_TRUE(resolveSignature(Value::typeOf("Buffer"), {width}, types) == implicit);
 	Signature overridden = types.specializeType(BufferTemplate, {width, Value::intOf(32)});
 	ASSERT_TRUE(overridden.isConcrete());
 	EXPECT_NE(overridden.id, implicit.id);
@@ -580,7 +570,7 @@ TEST_F(HierarchicalRegistry, GraphAndDeclarationShareFixedSpecializations) {
 TEST_F(HierarchicalRegistry, SpecializesNestedDeclarationsInLocalScopes) {
 	TypeSet types(*this);
 	for (int n : {8, 16, 8}) {
-		Signature outer = types.resolveType("Device", {Value::intOf(n)});
+		Signature outer = resolveSignature(Value::typeOf("Device"), {Value::intOf(n)}, types);
 		const Type &deviceLayout = layouts.at(outer.id);
 		ASSERT_EQ(deviceLayout.members.size(), 2u);
 		EXPECT_EQ(deviceLayout.members[1].type.bounds, vector<int>({n}));
@@ -593,18 +583,18 @@ TEST_F(HierarchicalRegistry, SpecializesNestedDeclarationsInLocalScopes) {
 		EXPECT_EQ(data.kind, Signature::REAL);
 		EXPECT_EQ(data.width, n);
 		EXPECT_EQ(data.bounds, vector<int>({n * 2}));
-		EXPECT_TRUE(types.resolveType("Buffer", {Value::intOf(n), Value::intOf(n * 2)}) == inner);
+		EXPECT_TRUE(resolveSignature(Value::typeOf("Buffer"), {Value::intOf(n), Value::intOf(n * 2)}, types) == inner);
 	}
 	EXPECT_EQ(layouts.size(), 4u);
 	EXPECT_NE(devices.at(8), devices.at(16));
 	EXPECT_NE(buffers.at({8, 16}), buffers.at({16, 32}));
 
-	Signature overridden = types.resolveType("Buffer", {Value::intOf(8), Value::intOf(17)});
+	Signature overridden = resolveSignature(Value::typeOf("Buffer"), {Value::intOf(8), Value::intOf(17)}, types);
 	EXPECT_NE(overridden.id, buffers.at({8, 16}));
 	const Type &layout = layouts.at(overridden.id);
 	EXPECT_EQ(layout.members.at(0).type.bounds, vector<int>({17}));
 	expectInteger(layout.params.at(1).defaultValue, 16);
-	EXPECT_EQ(types.resolveType("Buffer", {Value::intOf(8)}).id, buffers.at({8, 16}));
+	EXPECT_EQ(resolveSignature(Value::typeOf("Buffer"), {Value::intOf(8)}, types).id, buffers.at({8, 16}));
 	EXPECT_EQ(layouts.size(), 5u);
 
 	EXPECT_TRUE(device.members[0].type.params[0].top.isVar());
@@ -615,9 +605,10 @@ TEST_F(HierarchicalRegistry, SpecializesNestedDeclarationsInLocalScopes) {
 }
 
 struct NestedBindings : ArithmeticRegistry {
-	Signature resolveType(string name, vector<Value> params) {
+	Signature specializeType(int id, vector<Value> params) {
+		const string &name = declarations.at(id);
 		// Keep the lookup trace, but give repeated specializations stable IDs.
-		Signature result = ArithmeticType::resolveType(name, params);
+		Signature result = ArithmeticType::specializeType(id, params);
 		if (name == "fixed") {
 			result.id = 200 + result.width;
 		} else if (name == "chan") {

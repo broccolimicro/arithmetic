@@ -242,6 +242,64 @@ TEST(OperandCache, TidySharesUncheckedResults) {
 	EXPECT_TRUE(is_clean());
 }
 
+TEST(OperandCache, ReplacementUsesTheSamePositionsForLiteralsAndExpressions) {
+	RuleSet rules;
+	Operand one = Operand::intOf(1), two = Operand::intOf(2);
+	Operand addition = rules.sub.pushExpr(Operation(Operation::ADD, {one, two}));
+	Operand x = Operand::varOf(0), y = Operand::varOf(1), z = Operand::varOf(2);
+	for (Operand replacement : {one, addition}) {
+		for (auto positions : vector<vector<size_t>>{{}, {0, 1, 2}, {0, 2}}) {
+			SimpleOperationSet ops;
+			Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, y, z}));
+			replace(ops, rules, Match{replacement, sum.index, positions, {}});
+			bool partial = positions.size() == 2;
+			vector<Operand> expected = {one};
+			if (replacement.isExpr()) expected.push_back(two);
+			if (partial) expected.push_back(y);
+			auto result = ops.getExpr(sum.index);
+			EXPECT_EQ(result->func, partial or replacement.isExpr() ? Operation::ADD : Operation::IDENTITY);
+			EXPECT_EQ(result->operands, expected);
+			EXPECT_TRUE(is_clean());
+		}
+	}
+}
+
+TEST_F(ArithmeticRegistry, InvalidReplacementPositionsLeaveGraphUnchanged) {
+	RuleSet rules;
+	Operand one = Operand::intOf(1);
+	Operand negation = rules.sub.pushExpr(Operation(Operation::NEGATION, {one}));
+	Operand x = Operand::varOf(0);
+	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);
+	SimpleOperationSet ops;
+	Operand sum = ops.pushExpr(Operation(Operation::ADD, {x, x, x}));
+	Operand consumer = ops.pushExpr(Operation(Operation::NEGATION, {sum}));
+	vector<Operand> roots = {sum, consumer};
+	auto initial = checkTypes(ops, roots, {byte}, *this);
+	ASSERT_TRUE(is_clean());
+	for (Operand replacement : {one, negation}) {
+		for (auto positions : vector<vector<size_t>>{{0, 1, 2, 3}, {0, 0, 2}, {2, 1}, {3}}) {
+			for (bool checked : {false, true}) {
+				Match match{replacement, sum.index, positions, {}};
+				if (checked) {
+					replace(ops, rules, match, roots, {byte}, *this);
+				} else {
+					replace(ops, rules, match);
+				}
+				ASSERT_FALSE(is_clean());
+				flag_internal(-1);
+				ASSERT_TRUE(is_clean());
+				ASSERT_EQ(ops.size(), 2u);
+				EXPECT_EQ(roots, (vector<Operand>{sum, consumer}));
+				EXPECT_EQ(ops.getExpr(sum.index)->func, Operation::ADD);
+				EXPECT_EQ(ops.getExpr(sum.index)->operands, (vector<Operand>{x, x, x}));
+				EXPECT_EQ(ops.getExpr(consumer.index)->operands, (vector<Operand>{sum}));
+				EXPECT_TRUE(sum.signature(ops) == initial[0]);
+				EXPECT_TRUE(consumer.signature(ops) == initial[1]);
+			}
+		}
+	}
+}
+
 TEST_F(ArithmeticRegistry, VariableReplacementInvalidatesSharedConsumers) {
 	SimpleOperationSet ops;
 	Signature byte = numeric(Signature::INTEGER, 8, 0, 2, false, 1);

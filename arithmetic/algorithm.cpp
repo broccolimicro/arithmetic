@@ -442,6 +442,19 @@ string to_string(ConstOperationSet ops, Operand top, bool debug, ucs::ConstNetli
 	return result;
 }
 
+bool Match::validPositions(size_t arity) const {
+	for (size_t i = 0; i < top.size(); ++i) {
+		if (top[i] >= arity or (i > 0 and top[i-1] >= top[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool Match::coversAll(size_t arity) const {
+	return top.empty() or top.size() == arity;
+}
+
 ostream &operator<<(ostream &os, Match m) {
 	os << "e" << m.expr << ::to_string(m.top) << " -> " << "rules:" << m.replace << ".map(v" << ::to_string(m.vars) << ")";
 	return os;
@@ -1294,20 +1307,21 @@ static Operation expandReplacement(OperationSet expr, const RuleSet &rules, cons
 	return result;
 }
 
-void replace(OperationSet expr, const RuleSet &rules, Match match) {
+static bool applyReplacement(OperationSet expr, const RuleSet &rules, Match &match) {
+	auto slotPtr = expr.getExpr(match.expr);
+	if (slotPtr == nullptr or not match.validPositions(slotPtr->operands.size())) {
+		internal("", "invalid replacement target or operand positions", __FILE__, __LINE__);
+		return false;
+	}
+	bool whole = match.coversAll(slotPtr->operands.size());
 	if (not match.replace.isExpr()) {
-		auto slotPtr = expr.getExpr(match.expr);
-		if (slotPtr == nullptr) {
-			printf("internal:%s:%d: expression %lu not found\n", __FILE__, __LINE__, match.expr);
-			return;
-		}
 		Operation slot = *slotPtr;
 
-		if (match.top.empty() or match.top.size() == slot.operands.size()) {
+		if (whole) {
 			slot.operands.clear();
 			slot.func = Operation::OpType::IDENTITY;
 			slot.numParams = 0;
-			match.top.push_back(0);
+			match.top = {0};
 		} else {
 			// If this match doesn't cover all operands, we only want to replace
 			// the ones that are covered.
@@ -1341,8 +1355,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 		slot.signature = Signature(Signature::UNKNOWN);
 		expr.setExpr(slot);
 	} else {
-		bool partial = not match.top.empty() and match.top.size() < expr.getExpr(match.expr)->operands.size();
-		bool extracted = partial and rules.sub.getExpr(match.replace.index)->func != expr.getExpr(match.expr)->func;
+		bool extracted = not whole and rules.sub.getExpr(match.replace.index)->func != slotPtr->func;
 		if (extracted) {
 			// We matched to a commutative operation and we need to collapse the
 			// matched operands to the output of our expression.
@@ -1350,7 +1363,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 		}
 
 		Operation replacement = expandReplacement(expr, rules, match);
-		if (partial and not extracted) {
+		if (not whole and not extracted) {
 			Operation slot = *expr.getExpr(match.expr);
 			for (auto i = match.top.rbegin(); i != match.top.rend(); ++i) {
 				slot.operands.erase(slot.operands.begin() + *i);
@@ -1365,7 +1378,7 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 		}
 		// Extraction already invalidated the outer operation and its consumers.
 		if (extracted) {
-			return;
+			return true;
 		}
 	}
 
@@ -1386,6 +1399,11 @@ void replace(OperationSet expr, const RuleSet &rules, Match match) {
 			}
 		}
 	}
+	return true;
+}
+
+void replace(OperationSet expr, const RuleSet &rules, Match match) {
+	applyReplacement(expr, rules, match);
 }
 
 void replace(OperationSet expr, const RuleSet &rules, Match match, vector<Operand> &roots,
@@ -1410,7 +1428,9 @@ void replace(OperationSet expr, const RuleSet &rules, Match match, vector<Operan
 		return;
 	}
 
-	replace(expr, rules, match);
+	if (not applyReplacement(expr, rules, match)) {
+		return;
+	}
 	size_t live = roots.size();
 	for (const auto &entry : previous) {
 		roots.push_back(Operand::exprOf(entry.first));

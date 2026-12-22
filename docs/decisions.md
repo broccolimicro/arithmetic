@@ -671,6 +671,9 @@ See [evaluation](evaluation.md), [unpacking](actions.md#unpacking) and [unary cl
 - Non-associative matches require the full operand count.
 - Repeated pattern variables must agree with their earlier bindings.
 - Respect the allowed search direction of each rule.
+- An empty position list or a list covering every operand selects the whole operation.
+- Replacement positions must be strictly increasing and within the subject's operand list.
+- Invalid replacement positions trigger an internal error and leave the graph and roots unchanged.
 - A partial replacement preserves unmatched inputs.
 - An identity node can keep an operation index stable until cleanup.
 - Duplicate elimination preserves checked result identity.

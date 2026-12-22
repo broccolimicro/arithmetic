@@ -138,6 +138,10 @@ struct Match {
 
 	// map variable index in the replacement rule to Operation in searched expression
 	map<size_t, Operation> vars;
+
+	bool validPositions(size_t arity) const;
+	// Assumes valid positions in subject order.
+	bool coversAll(size_t arity) const;
 };
 
 ostream &operator<<(ostream &os, Match m);

@@ -366,8 +366,14 @@ that extra level and updates the root.
 For every replacement, `replace` clears the matched operation's result
 signature and those of all downstream consumers. New operations start
 unchecked. Existing producers reused as inputs retain their signatures.
-An empty `Match::top` selects the entire operation. The matched index stays
-the same. Recheck all live roots before reading the new types.
+The matched index stays the same. Recheck all live roots before reading
+the new types.
+
+Both replacement overloads validate `Match::top` before editing.
+Positions must be in range and strictly increasing. Invalid lists cause
+an internal error and leave the graph, signatures and roots unchanged.
+For valid lists, `Match::coversAll(arity)` selects the whole operation
+when the list is empty or includes every operand.
 
 `extract(ops, index, positions)` groups selected inputs under a new
 operation and returns a reference to that group. The original operation

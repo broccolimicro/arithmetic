@@ -721,6 +721,10 @@ Checked graph edits and simplification
 * After extract(ops, index, positions), recheck all live roots. The
   original index is unchanged, but the edited operation, the new group
   and all dependent results are now unchecked.
+* If constructing Match manually, supply operand positions in strictly
+  increasing subject order. Use {} for the whole operation. Both replace
+  overloads reject duplicate, unordered or out-of-range positions with
+  an internal error before changing the graph.
 * After replace, recheck all live roots even for partial matches. Variable,
   literal and expression replacements clear the matched operation's result
   signature and those of its downstream consumers. An empty Match::top

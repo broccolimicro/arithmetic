@@ -14,10 +14,6 @@ See proposals/code-organization.md. Keep each change independently
 reviewable. Preserve public entry points and diagnostics. Compare full
 test results by name with a fresh baseline, including known failures.
 
-[ ] TASK023  Centralize whole-match detection on Match
-    Characterize empty, full, partial and oversized position lists in both
-    replacement paths before introducing coversAll. Preserve unmatched
-    operands and keep graph edits and invalidation in replace.
 [ ] TASK024  Share initialization of X, U and neutral values
     Use a private Value factory behind X, U and gnd. Verify state, kind
     and active scalar payload for each factory. Leave valid and UNDEF

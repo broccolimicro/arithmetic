@@ -675,7 +675,7 @@ struct CastRegistry : BooleanTyping {
 	int selections = 0;
 
 	Member resolveMember(int owner, string name) const {
-		if (owner == 90) {
+		if (owner == 90 or owner == -1) {
 			if (name == "Buffer") return {Signature(Signature::TYPE_TEMPLATE, 91)};
 			if (name == "Buffer8") return {small};
 			if (name == "Byte") return {numeric(Signature::INTEGER, 8, 0, 2, false, 72)};
@@ -701,14 +701,17 @@ struct CastRegistry : BooleanTyping {
 	}
 
 	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
-		int id = -1;
-		if (not hasReceiver and params.empty()) {
-			if (set == SmallSet) id = resolveTerm(small, "Buffer", {Value::intOf(8)}, args);
-			if (set == LargeSet) id = resolveTerm(large, "Buffer", {Value::intOf(16)}, args);
-			if (set == WireSet) id = resolveTerm({Signature::WIRE, wireId}, "wire", {}, args);
+		++selections;
+		if (not hasReceiver and params.empty() and args.size() == 1) {
+			if (set == WireSet and args[0] == small) return 103;
+			if (set == SmallSet or set == LargeSet) {
+				if (args[0] == Signature(Signature::INTEGER)) return set == SmallSet ? 100 : 101;
+				if (args[0] == large) return 102;
+				if (args[0] == Signature(Signature::BOOL)) return 104;
+			}
 		}
-		if (id < 0) error("", "no matching constructor", __FILE__, __LINE__);
-		return id;
+		error("", "no matching constructor", __FILE__, __LINE__);
+		return -1;
 	}
 
 	Signature resolveType(string name, vector<Value> params) {
@@ -726,29 +729,6 @@ struct CastRegistry : BooleanTyping {
 			return params[0].ival == 8 ? small : params[0].ival == 16 ? large : Signature(Signature::UNKNOWN);
 		}
 		return BooleanTyping::resolveType(name, params);
-	}
-
-	int resolveTerm(Signature receiver, string name, vector<Value> params, vector<Signature> args) {
-		++selections;
-		if (args.size() != 1) {
-			return -1;
-		}
-		if (name == "wire" and receiver.id == wireId and params.empty() and args[0] == small) {
-			return 103;
-		}
-		if (name != "Buffer" or params.size() != 1 or resolveType(name, params).id != receiver.id) {
-			return -1;
-		}
-		if (args[0] == Signature(Signature::INTEGER)) {
-			return receiver == small ? 100 : 101;
-		}
-		if (args[0] == large) {
-			return 102;
-		}
-		if (args[0] == Signature(Signature::BOOL)) {
-			return 104;
-		}
-		return -1;
 	}
 
 	vector<Signature> termInputs(int id) const {
@@ -804,7 +784,7 @@ TEST_F(CastRegistry, MissingConstructorSetReportsOneError) {
 
 TEST_F(CastRegistry, ConstructorInputsIncludeOnlySource) {
 	TypeSet types(*this);
-	int id = types.resolveTerm(small, "Buffer", {Value::intOf(8)}, {large});
+	int id = types.specializeTerm(types.resolveConstructor(small.id), false, {}, {large});
 	ASSERT_EQ(id, 102);
 	EXPECT_TRUE(types.termInputs(id) == vector<Signature>({large}));
 	EXPECT_EQ(selections, 1);
@@ -830,15 +810,16 @@ struct ConstructorCaller {
 	}
 };
 
-TEST_F(CastRegistry, SelectsConstructorOnceForQualifiedTargets) {
+TEST_F(CastRegistry, NamedAndQualifiedCastsSelectTheSameConstructorOnce) {
 	Expression module(Value::typeOf("storage", 90));
 	Expression buffer = member(module, "Buffer");
 	Expression width = Expression::intOf(4) + Expression::intOf(4);
-	for (Expression target : {member(module, "Buffer8"), buffer, invoke(buffer, {width}),
-			Expression(Value::typeOf("Buffer", small))}) {
+	Expression source = Expression::varOf(0);
+	for (Expression expr : {cast("Buffer", source), cast("Buffer", source, {width}), cast("Buffer8", source),
+			cast(member(module, "Buffer8"), source), cast(buffer, source), cast(invoke(buffer, {width}), source),
+			cast(Expression(Value::typeOf("Buffer", small)), source)}) {
 		ConstructorCaller caller;
 		int before = selections;
-		Expression expr = cast(target, Expression::varOf(0));
 		ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
 		expr.tidy();
 		ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
@@ -856,7 +837,7 @@ TEST_F(CastRegistry, SelectsConstructorOnceForQualifiedTargets) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(CastRegistry, QualifiedCastUsesExplicitWidthAndFoldsEligibleConstructor) {
+TEST_F(CastRegistry, NamedAndQualifiedCastsFoldTheSameEligibleConstructor) {
 	Expression buffer = member(Expression(Value::typeOf("storage", 90)), "Buffer");
 	ConstructorCaller caller;
 	Expression expr = cast(invoke(buffer, {Expression::intOf(16)}), Expression::intOf(3));
@@ -867,8 +848,12 @@ TEST_F(CastRegistry, QualifiedCastUsesExplicitWidthAndFoldsEligibleConstructor) 
 	expr = cast(buffer, Expression::intOf(3));
 	ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == small);
 	ASSERT_TRUE(expr.top.isConst());
+	Expression named = cast("Buffer", Expression::intOf(3), {Expression::intOf(8)});
+	ASSERT_TRUE(checkTypes(named, {}, *this, caller) == small);
+	ASSERT_TRUE(named.top.isConst());
+	EXPECT_TRUE(areSame(named.top.cnst, expr.top.cnst));
 	EXPECT_TRUE(expr.top.cnst.signature == small);
-	EXPECT_EQ(caller.calls, vector<int>({100}));
+	EXPECT_EQ(caller.calls, vector<int>({100, 100}));
 	EXPECT_TRUE(is_clean());
 }
 

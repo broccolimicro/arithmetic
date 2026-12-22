@@ -378,7 +378,7 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		}
 		params.push_back(operands[i].cnst);
 	}
-	if (not checkTemplateParameters(params)) {
+	if (func == CALL and not checkTemplateParameters(params)) {
 		return failed;
 	}
 	Signature receiver(Signature::UNKNOWN);
@@ -408,17 +408,9 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		// The target specialization is the constructor's lookup receiver.
 		// The source remains its only runtime argument.
 		const string &name = target.sval;
-		if (pendingCast) {
-			receiver = resolveSignature(target, {}, types);
-			if (receiver.empty()) return failed;
-		} else {
-			receiver = types.resolveType(name, params);
-		}
+		receiver = resolveSignature(target, std::move(params), types);
+		if (receiver.empty()) return failed;
 		castType = Value::typeOf(name, receiver);
-		if (not receiver.isConcrete()) {
-			error("", "unable to resolve cast target '" + name + "'", __FILE__, __LINE__);
-			return failed;
-		}
 		Signature source = args.front();
 		bool exact = source == receiver;
 		if (exact or (receiver.kind != Signature::TYPE and source.kind != Signature::TYPE)) {
@@ -443,19 +435,12 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 			return failed;
 		}
 		id = types.specializeTerm(set.id, method != nullptr, params, args);
-		if (id < 0) return failed;
-	} else if (pendingCast) {
+	} else {
 		int set = types.resolveConstructor(receiver.id);
 		if (set < 0) return failed;
 		id = types.specializeTerm(set, false, {}, args);
-		if (id < 0) return failed;
-	} else {
-		id = types.resolveTerm(receiver, target.sval, params, args);
-		if (id < 0) {
-			error("", "unable to resolve call to '" + target.sval + "'", __FILE__, __LINE__);
-			return failed;
-		}
 	}
+	if (id < 0) return failed;
 	Signature result = callOutput(types, id, target.sval, castType.signature);
 	if (result.empty()) {
 		return failed;

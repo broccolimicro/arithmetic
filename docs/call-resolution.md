@@ -209,8 +209,10 @@ return types.specializeTerm(set, false, {}, {source});
 ```
 
 The set already identifies the target specialization. Only the source
-is passed at runtime. The checker uses this path for `cast(typeExpression, source)`.
-Named casts such as `cast("Buffer", source, {width})` still use `resolveTerm`.
+is passed at runtime. Both `cast(typeExpression, source)` and
+`cast("Buffer", source, {width})` use this path. The named form looks up
+`Buffer` with `resolveMember(-1, "Buffer")` and applies the width during
+type specialization. Rechecking uses the stored type and term IDs.
 
 Arithmetic checks built-in operators intrinsically. Explicit conversions
 involving a user-defined type use a constructor on the target. The host

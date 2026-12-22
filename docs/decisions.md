@@ -411,7 +411,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - The host recovers constructor bindings from the concrete target type ID.
 - `TypeSet::resolveConstructor(int typeId)` returns the constructor overload set ID for a concrete target type.
 - Casts to type expressions select constructors with `specializeTerm` using only the source signature.
-- **Pending** Named casts use the same constructor selection as casts to type expressions.
+- Named casts use the same constructor selection as casts to type expressions.
 - The constructor takes only the source value and returns exactly one value of the target type.
 - An identity conversion needs no constructor.
 - A same-type cast copies the value without forwarding its location.
@@ -428,7 +428,7 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - **Pending** Custom operators use the same registry and overload selection as other terms.
 - **Pending** A structure's custom equality term overrides intrinsic field comparison.
 
-See [templates](types.md), [calls](call-resolution.md), [operand layouts](implementation-details.md), [registry extensions](../proposals/registry.md) and [unified lookup](../proposals/unified-lookup.md).
+See [templates](types.md), [calls](call-resolution.md), [operand layouts](implementation-details.md) and [registry extensions](../proposals/registry.md).
 
 ## Context, encodings and numeric results
 

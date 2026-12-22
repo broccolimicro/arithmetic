@@ -145,12 +145,13 @@ are illustrative. The formatted expression omits the constructor operand.
 
 The [builder](../arithmetic/expression.cpp) places template arguments
 immediately after the label. The [checker](../arithmetic/check.cpp)
-folds those arguments and uses them twice before discarding them.
+folds those arguments and uses them to specialize the target.
 
-1. `resolveType("Buffer", {8})` selects the target specialization.
-2. `resolveTerm(target, "Buffer", {8}, {sourceSignature})` selects its
-   constructor. The target signature serves as the lookup receiver.
-3. `termOutputs(102)` must return exactly one signature matching the
+1. `resolveMember(-1, "Buffer")` finds the template declaration.
+2. `specializeType(declaration.id, {8})` selects type 70.
+3. `resolveConstructor(70)` returns the overload set for that specialization.
+4. `specializeTerm(set, false, {}, {sourceSignature})` selects constructor 102.
+5. `termOutputs(102)` must return exactly one signature matching the
    target, including its bounds.
 
 For `cast(typeExpression, source)`, the target expression can fold to

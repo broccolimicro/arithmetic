@@ -10,7 +10,7 @@ Active work
 Module declarations and calls
 -----------------------------
 
-See proposals/unified-lookup.md and docs/decisions.md. Use fixture
+See docs/call-resolution.md and docs/decisions.md. Use fixture
 registries for arithmetic tests. Bok T14 owns integration with Program.
 Keep TASK011 separate from callable lookup.
 
@@ -22,17 +22,10 @@ Keep TASK011 separate from callable lookup.
        are concrete. Partial cleanup preserves the selected declaration.
     5a. Done. STRUCT accepts a type expression and validates fields
         against the selected specialization.
-    5b. Unify constructor lookup and CAST targets in three changes.
-        1. Done. TypeSet::resolveConstructor returns an overload set
-           by concrete target ID, including aliases and defaults.
-        2. Done. cast(typeExpression, source) resolves qualified
-           targets and selects constructors by concrete type ID.
-        3. Route named casts through the same path. Compare checked
-           layouts, folding and runtime dispatch by term ID for both
-           forms. Verify rechecking reuses the selected term.
-    5c. Support qualified declaration targets independently
-        of 5b. Evaluate copies with dependent defaults and bounds. Reuse
-        the original template for different enclosing specializations.
+    5b. Done. Named and expression casts select constructors by concrete type ID.
+    5c. Support qualified declaration targets. Evaluate copies with
+        dependent defaults and bounds. Reuse the original template for
+        different enclosing specializations.
     6. Compare graph and declaration IDs for same-named templates with
        identical arguments in two modules. Test before and after cleanup.
 

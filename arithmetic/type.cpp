@@ -425,7 +425,9 @@ Signature resolveMember(Signature receiver, Value &label, TypeSet types) {
 
 	// A previous lookup may have used a different layout.
 	label.memberIndex = -1;
-	if (receiver.kind == Signature::ANONYMOUS) {
+	if (label.sval.empty()) {
+		error("", "expected a member name", __FILE__, __LINE__);
+	} else if (receiver.kind == Signature::ANONYMOUS) {
 		error("", "anonymous structures require positional selection", __FILE__, __LINE__);
 	} else if (receiver.empty() or types.empty()) {
 		internal("", "cannot resolve member '" + label.sval + "' without "

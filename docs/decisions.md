@@ -416,10 +416,10 @@ See [types](types.md), [value comparison](values.md) and [physical lowering](../
 - A cast through an alias uses the underlying concrete type's constructors.
 - The host recovers constructor bindings from the concrete target type ID.
 - Constructor lookup returns the overload set for the concrete target type.
-- **Pending** `TypeSet::resolveMember(typeId, "")` selects the constructor overload set without a field position.
-- **Pending** Only cast checking may request an empty member name on a concrete target type.
-- **Pending** Object and type member expressions reject empty names before registry lookup.
-- **Pending** The host rejects empty names for unqualified (`-1`) and global (`-2`) lookup.
+- `TypeSet::resolveMember(typeId, "")` selects the constructor overload set without a field position.
+- Only cast checking may request an empty member name on a concrete target type.
+- Object and type member expressions reject empty names before registry lookup.
+- The host rejects empty names for unqualified (`-1`) and global (`-2`) lookup.
 - Casts to type expressions select constructors with `specializeTerm` using only the source signature.
 - Named casts use the same constructor selection as casts to type expressions.
 - The constructor takes only the source value and returns exactly one value of the target type.

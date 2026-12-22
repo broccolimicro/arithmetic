@@ -46,7 +46,7 @@ A host often needs three independent numbering systems.
 | --- | --- | --- |
 | Variable UID | State slots, references, and variable operands | `renumberVars` on expressions and actions, `apply` on states and regions |
 | Operation index | One operation set | `appendExpr` returns an index mapping. `tidy` and `minimize` return operand mappings. |
-| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `specializeTerm` for all `CALL` targets. Constructor casts use `resolveConstructor` and `specializeTerm` for both named and expression targets. |
+| Type or term ID | A registry and signature kind | Use `resolveMember` and `specializeType` for types. Use `specializeTerm` for all `CALL` targets. Constructor casts use `resolveMember(target.id, "")` and `specializeTerm` for both named and expression targets. |
 
 For example, moving a variable from UID 0 to UID 4 requires moving its
 state slot and updating expressions that read it. A graph import alone
@@ -141,10 +141,6 @@ one host for both interfaces. Term 17 doubles a value of type 1.
 using namespace arithmetic;
 
 struct Functions {
-    int resolveConstructor(int) const {
-        error("", "type has no constructors", __FILE__, __LINE__);
-        return -1;
-    }
     int specializeTerm(int set, bool hasReceiver, std::vector<Value> params,
                        std::vector<Signature> args) {
         if (set == 0 && !hasReceiver && params.empty() &&

@@ -678,7 +678,20 @@ struct CastRegistry : BooleanTyping {
 	int outputCount = 1;
 	int selections = 0;
 
+	enum { SmallSet = 200, LargeSet, WireSet };
+	Member smallConstructors{Signature(Signature::OVERLOAD, SmallSet)};
+	mutable int constructorLookups = 0;
+	bool ambiguous = false;
+
 	Member resolveMember(int owner, string name) const {
+		if (name.empty()) {
+			++constructorLookups;
+			if (owner == small.id) return smallConstructors;
+			if (owner == large.id) return {Signature(Signature::OVERLOAD, LargeSet)};
+			if (owner == wireId) return {Signature(Signature::OVERLOAD, WireSet)};
+			error("", "no constructor set for this receiver", __FILE__, __LINE__);
+			return {};
+		}
 		if (owner == -1 and name == "int") return {Signature(Signature::INTEGER, 73)};
 		if (owner == -1 and (name == "real" or name == "Decimal")) return {Signature(Signature::REAL, 74)};
 		if (owner == 90 or owner == -1) {
@@ -697,18 +710,12 @@ struct CastRegistry : BooleanTyping {
 		return Signature(Signature::UNKNOWN);
 	}
 
-	enum { SmallSet = 200, LargeSet, WireSet };
-
-	int resolveConstructor(int typeId) const {
-		if (typeId == small.id) return SmallSet;
-		if (typeId == large.id) return LargeSet;
-		if (typeId == wireId) return WireSet;
-		error("", "type has no constructors", __FILE__, __LINE__);
-		return -1;
-	}
-
 	int specializeTerm(int set, bool hasReceiver, vector<Value> params, vector<Signature> args) {
 		++selections;
+		if (ambiguous) {
+			error("", "ambiguous constructor", __FILE__, __LINE__);
+			return -1;
+		}
 		if (not hasReceiver and params.empty() and args.size() == 1) {
 			if (set == WireSet and args[0] == small) return 103;
 			if (set == SmallSet or set == LargeSet) {
@@ -746,13 +753,18 @@ struct CastRegistry : BooleanTyping {
 
 TEST_F(CastRegistry, ConstructorSetFollowsConcreteTarget) {
 	TypeSet types(*this);
-	int first = types.resolveConstructor(resolveSignature(Value::typeOf("Buffer"), {Value::intOf(8)}, types).id);
-	int second = types.resolveConstructor(resolveSignature(Value::typeOf("Buffer"), {Value::intOf(16)}, types).id);
-	ASSERT_GE(first, 0);
-	ASSERT_GE(second, 0);
+	auto constructors = [&](string name, vector<Value> params) {
+		Signature target = resolveSignature(Value::typeOf(name), params, types);
+		Member set = types.resolveMember(target.id, "");
+		EXPECT_EQ(set.type.kind, Signature::OVERLOAD);
+		EXPECT_EQ(set.index, -1);
+		return set.type.id;
+	};
+	int first = constructors("Buffer", {Value::intOf(8)});
+	int second = constructors("Buffer", {Value::intOf(16)});
 	EXPECT_NE(first, second);
-	EXPECT_EQ(types.resolveConstructor(resolveSignature(Value::typeOf("Buffer8"), {}, types).id), first);
-	EXPECT_EQ(types.resolveConstructor(resolveSignature(Value::typeOf("Buffer"), {}, types).id), first);
+	EXPECT_EQ(constructors("Buffer8", {}), first);
+	EXPECT_EQ(constructors("Buffer", {}), first);
 
 	Signature literal(Signature::INTEGER);
 	EXPECT_EQ(types.specializeTerm(first, false, {}, {literal}), 100);
@@ -764,17 +776,46 @@ TEST_F(CastRegistry, ConstructorSetFollowsConcreteTarget) {
 	EXPECT_TRUE(is_clean());
 }
 
-TEST_F(CastRegistry, MissingConstructorSetReportsOneError) {
+TEST_F(CastRegistry, EmptyNamesAreReservedForCasts) {
+	Expression object = member(Expression::varOf(0), "");
+	Expression type = member(Expression(Value::typeOf("Buffer", small)), "");
+	expectFailure(checkTypes(object, {small}, *this), true);
+	expectFailure(checkTypes(type, {}, *this), true);
+	EXPECT_EQ(constructorLookups, 0);
 	TypeSet types(*this);
-	EXPECT_LT(types.resolveConstructor(boolId), 0);
-	EXPECT_FALSE(is_clean());
-	flag_errors(-1);
-	EXPECT_TRUE(is_clean());
+	for (int receiver : {-1, -2}) {
+		expectFailure(types.resolveMember(receiver, "").type, true);
+	}
+}
+
+TEST_F(CastRegistry, MissingConstructorSetReportsOneError) {
+	Expression missing = cast(member(Expression(Value::typeOf("storage", 90)), "Byte"), Expression::varOf(0));
+	expectFailure(checkTypes(missing, {small}, *this), true);
+	EXPECT_EQ(selections, 0);
+}
+
+TEST_F(CastRegistry, AmbiguousConstructorReportsOneError) {
+	ambiguous = true;
+	Expression expr = cast("Buffer8", Expression::varOf(0));
+	expectFailure(checkTypes(expr, {large}, *this), true);
+	EXPECT_EQ(selections, 1);
+}
+
+TEST_F(CastRegistry, MalformedConstructorSetsAreInternalErrors) {
+	// Constructing an overload with a negative ID would normalize it to UNKNOWN.
+	Member badId = smallConstructors;
+	badId.type.id = -1;
+	for (Member invalid : {Member{small}, Member{Signature(Signature::OVERLOAD, SmallSet), 0}, badId}) {
+		smallConstructors = invalid;
+		Expression expr = cast("Buffer8", Expression::varOf(0));
+		expectFailure(checkTypes(expr, {large}, *this), false);
+	}
+	EXPECT_EQ(selections, 0);
 }
 
 TEST_F(CastRegistry, ConstructorInputsIncludeOnlySource) {
 	TypeSet types(*this);
-	int id = types.specializeTerm(types.resolveConstructor(small.id), false, {}, {large});
+	int id = types.specializeTerm(types.resolveMember(small.id, "").type.id, false, {}, {large});
 	ASSERT_EQ(id, 102);
 	EXPECT_TRUE(types.termInputs(id) == vector<Signature>({large}));
 	EXPECT_EQ(selections, 1);
@@ -810,10 +851,12 @@ TEST_F(CastRegistry, NamedAndQualifiedCastsSelectTheSameConstructorOnce) {
 			cast(Expression(Value::typeOf("Buffer", small)), source)}) {
 		ConstructorCaller caller;
 		int before = selections;
+		int lookupsBefore = constructorLookups;
 		ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
 		expr.tidy();
 		ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
 		EXPECT_EQ(selections, before + 1);
+		EXPECT_EQ(constructorLookups, lookupsBefore + 1);
 		ASSERT_TRUE(expr.top.isExpr());
 		const Operation &op = *expr.getExpr(expr.top.index);
 		ASSERT_TRUE(op.isConstructor());
@@ -857,6 +900,7 @@ TEST_F(CastRegistry, QualifiedIdentityAndNumericCastsSkipConstructors) {
 	ASSERT_TRUE(checkTypes(byte, {}, *this) == numeric(Signature::INTEGER, 8, 0, 2, false, 72));
 	ASSERT_TRUE(byte.top.isConst());
 	expectInteger(byte.top.cnst, 3);
+	EXPECT_EQ(constructorLookups, 0);
 	EXPECT_EQ(selections, 0);
 	EXPECT_TRUE(is_clean());
 }

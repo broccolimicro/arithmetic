@@ -203,10 +203,20 @@ an alias for `Buffer<8>` and a `Buffer` with a default width of eight
 share the same ID and constructor set.
 
 ```cpp
-int set = types.resolveConstructor(target.id);
-if (set < 0) return -1;
-return types.specializeTerm(set, false, {}, {source});
+Member set = types.resolveMember(target.id, "");
+if (set.type.kind == Signature::UNKNOWN) return -1;
+if (set.type.kind != Signature::OVERLOAD || set.type.id < 0 || set.index != -1) {
+    internal("", "invalid constructor overload set", __FILE__, __LINE__);
+    return -1;
+}
+return types.specializeTerm(set.type.id, false, {}, {source});
 ```
+
+Only cast checking requests an empty name. Object and type member
+expressions reject it before lookup. The host rejects empty names on
+receivers `-1` and `-2`. It diagnoses a missing set once and returns
+`{}`. For a missing or ambiguous overload it diagnoses the failure in
+`specializeTerm` and returns a negative ID.
 
 The set already identifies the target specialization. Only the source
 is passed at runtime. Both `cast(typeExpression, source)` and

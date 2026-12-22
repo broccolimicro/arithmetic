@@ -25,13 +25,13 @@ struct Member {
 // The host diagnoses failed specializations and returns UNKNOWN.
 // resolveMember(-1, name) searches the referring module, then global on absence.
 // resolveMember(-2, name) searches only the global module.
+// Only casts request resolveMember(targetId, "") for a constructor OVERLOAD.
+// Reject empty names on negative receivers.
 // resolveNumeric selects the family by typeId and the specialization by
 // encoding (kind, width, offset, radix, signedness). Return UNKNOWN on failure.
 _INTERFACE_ARG(TypeSet,
 	(Signature, specializeType, (int templateId, std::vector<Value> params), (templateId, params)),
 	(Signature, resolveNumeric, (int typeId, Signature encoding) const, (typeId, encoding)),
-	// Recover target bindings from typeId. Diagnose a missing set and return a negative ID.
-	(int, resolveConstructor, (int typeId) const, (typeId)),
 	// The overload ID identifies the owner. args contains only explicit inputs.
 	(int, specializeTerm, (int overloadId, bool hasReceiver, std::vector<Value> params, std::vector<Signature> args),
 		(overloadId, hasReceiver, params, args)),

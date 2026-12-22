@@ -149,7 +149,7 @@ folds those arguments and uses them to specialize the target.
 
 1. `resolveMember(-1, "Buffer")` finds the template declaration.
 2. `specializeType(declaration.id, {8})` selects type 70.
-3. `resolveConstructor(70)` returns the overload set for that specialization.
+3. `resolveMember(70, "")` returns the overload set for that specialization.
 4. `specializeTerm(set, false, {}, {sourceSignature})` selects constructor 102.
 5. `termOutputs(102)` must return exactly one signature matching the
    target, including its bounds.

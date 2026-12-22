@@ -436,9 +436,13 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		}
 		id = types.specializeTerm(set.id, method != nullptr, params, args);
 	} else {
-		int set = types.resolveConstructor(receiver.id);
-		if (set < 0) return failed;
-		id = types.specializeTerm(set, false, {}, args);
+		Member set = types.resolveMember(receiver.id, "");
+		if (set.type.kind == Signature::UNKNOWN) return failed;
+		if (set.type.kind != Signature::OVERLOAD or set.type.id < 0 or set.index != -1) {
+			internal("", "invalid constructor overload set", __FILE__, __LINE__);
+			return failed;
+		}
+		id = types.specializeTerm(set.type.id, false, {}, args);
 	}
 	if (id < 0) return failed;
 	Signature result = callOutput(types, id, target.sval, castType.signature);
@@ -539,7 +543,7 @@ Signature Operation::checkOperands(ConstOperationSet operations, const Operation
 		if (operands[0].isConst() and operands[0].cnst.type == Value::TYPE) {
 			if (label.type == Value::LABEL) label.memberIndex = -1;
 			if (receiver.empty()) return failed;
-			if (label.type != Value::LABEL or not receiver.isConcrete() or not receiver.isScalar()
+			if (label.type != Value::LABEL or label.sval.empty() or not receiver.isConcrete() or not receiver.isScalar()
 					or receiver.kind == Signature::ANONYMOUS) {
 				error("", "declaration selection requires a named type and member name", __FILE__, __LINE__);
 				return failed;

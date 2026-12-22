@@ -152,12 +152,13 @@ Registry and signature identity
   free and static calls. Exclude the object from args and include it
   first in termInputs(id). Report a missing or ambiguous match once and return
   a negative ID. See docs/integration.md for a complete adapter.
-* Add int resolveConstructor(int typeId) const to every TypeSet adapter.
-  Return the overload set for the concrete target with its bindings.
-  Diagnose a missing set once and return a negative ID. Rebuild adapters
-  against the updated interface. For cast("Buffer", source, {width}),
-  bind width in specializeType. Use resolveConstructor(target.id) and
-  specializeTerm(set, false, {}, {sourceSignature}) for the conversion.
+* Replace resolveConstructor(typeId) with resolveMember(typeId, "").
+  Return Member{Signature(Signature::OVERLOAD, setId)} with index -1.
+  Reserve the empty name for casts to concrete types. Reject it on
+  receivers -1 and -2. Diagnose a missing set once and return {}.
+  Rebuild all TypeSet adapters. For cast("Buffer", source, {width}),
+  bind width in specializeType. Recover the bindings from the target ID
+  and select the overload with specializeTerm(setId, false, {}, {sourceSignature}).
 * Implement termOutputs(id) const. A constructor returns exactly one
   output matching the concrete target.
 * Implement std::vector<Signature> termInputs(int termId) const in each
@@ -367,8 +368,8 @@ Do not reconstruct a specialization from the printed name.
 
 Use cast(invoke(member(module, "Buffer"), {width}), source) for a
 qualified conversion. For aliases or default bindings, use
-cast(member(module, "Buffer"), source). Implement resolveConstructor
-for the concrete target ID. The checker then calls
+cast(member(module, "Buffer"), source). Return the constructor set from
+resolveMember(target.id, ""). The checker then calls
 specializeTerm(set, false, {}, {sourceSignature}).
 
 For a named conversion, write cast("Buffer", source, {width}).

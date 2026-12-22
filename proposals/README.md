@@ -10,6 +10,7 @@ plans after documenting verified behavior in the [guides](../docs/README.md).
 
 | Question | Proposal |
 | --- | --- |
+| Where should helpers, graph algorithms and call checking live? | [Code organization](code-organization.md) |
 | How should future floating-point types bind literals? | [Numeric operators](numeric-operators.md) |
 | How should the simulator distinguish transfers, vacuous writes and glitches? | [Guards](guards.md) |
 | When may cleanup and matching reorder or regroup operands? | [Operator properties](operator-properties.md) |

@@ -7,6 +7,82 @@ failures and docs/decisions.md for the design rules.
 Active work
 ===========
 
+Code organization
+-----------------
+
+See proposals/code-organization.md. Keep each change independently
+reviewable. Preserve public entry points and diagnostics. Compare full
+test results by name with a fresh baseline, including known failures.
+
+[ ] TASK021  Move unpack validation to Reference::canUnpack
+    Keep direct writes and diagnostics in State. Validate the complete
+    destination before accumulation. Test nested tuples, named structures,
+    undefined leaves and a wrong final slice length. Verify no partial write.
+[ ] TASK022  Put scalar numeric classification on Signature
+    Add isNumericScalar(), migrate internal callers and retain numericScalar
+    as a forwarding API. Test unconstrained and concrete numbers, arrays
+    and nonnumeric scalars. Rename local diagnostic checks to
+    checkValidityOperand and checkCastEncoding. Verify errors are unchanged.
+[ ] TASK023  Centralize whole-match detection on Match
+    Characterize empty, full, partial and oversized position lists in both
+    replacement paths before introducing coversAll. Preserve unmatched
+    operands and keep graph edits and invalidation in replace.
+[ ] TASK024  Share initialization of X, U and neutral values
+    Use a private Value factory behind X, U and gnd. Verify state, kind
+    and active scalar payload for each factory. Leave valid and UNDEF
+    construction unchanged.
+[ ] TASK025  Share direct destination handling in State
+    Use a private writableSlot for set, setUndef, setU and setX. Test
+    invalid references, growth, typed slots, slices and define flags.
+    Verify reads never grow storage.
+[ ] TASK026  Clarify public declarations and diagnostic boundaries
+    Group Operation declarations by task and point to implementation files.
+    Group guard queries and mark weakestGuard as a stub. Document the
+    Value::isConcreteParameter member and keep its free wrapper. Put the
+    verifyRuleFormat declaration and default in rewrite.h only. Compile
+    through both headers. Leave the plural API in BUGS A01 separate.
+
+File organization
+-----------------
+
+For each move in proposals/code-organization.md, keep existing include
+paths working, compile both headers independently, rebuild from scratch
+and update docs/architecture.md. Keep logic changes separate.
+
+[ ] TASK027  Move graph iterators to traversal.h and traversal.cpp
+    Characterize visit order and multiplicity for repeated roots, shared
+    producers, missing slots and graph edits before moving all five
+    iterators and comparisons. Preserve distinct root handling in
+    UpIterator and ConstUpIterator. Re-export through algorithm.h.
+[ ] TASK028  Move matching and replacement to match.h and match.cpp
+    After TASK027, move Match, search, replacement building, expansion
+    and both replace overloads. Retain algorithm.h access. Verify partial
+    matches, repeated captures, checked replacement and all live roots.
+[ ] TASK029  Separate Slice and Reference from Value
+    Check for include cycles before moving both to reference.h and
+    reference.cpp. Keep ValRef with Value and expose reference.h through
+    value.h. Verify nested selections, writable locations and unpacking.
+
+Call checking
+-------------
+
+See proposals/code-organization.md and docs/implementation-details.md.
+
+[ ] TASK030  Isolate call checking from general operand checking
+    Pin operand layouts before and after checking free, static and instance
+    calls, intrinsic casts and constructors. Move the call branch into a
+    private checkCall path. Keep checkOperands and TypeSet APIs stable.
+[ ] TASK031  Separate selected-ID rechecks from fresh call lookup
+    Build on TASK030. Distinguish newly folded targets from checked casts.
+    Verify retained IDs, failed-check retries, one term metadata read per
+    selected term per check and no repeated specialization on recheck.
+[ ] TASK032  Carry the receiver directly from selection to binding
+    Remove receiver detection by operand count. Bind original signatures
+    at final runtime positions using remapped values. Verify the receiver
+    appears once, parameters disappear, and a shared folded argument keeps
+    independent bindings. Check outputs and fold eligibility before graph
+    insertion and preserve failed-check behavior.
+
 Module declarations and calls
 -----------------------------
 
@@ -60,10 +136,15 @@ Evaluation refactoring
 
 See proposals/evaluation.md. Keep behavior and diagnostics stable.
 
+[ ] TASK033  Simplify unary arithmetic constant evaluation
+    Remove redundant single-input returns from ADD, SUBTRACT and MULTIPLY
+    after the empty-input checks. Compare typed unary results, invalid
+    arity diagnostics and left-to-right evaluation with the runtime path.
 [ ] TASK004  Share constant and runtime operator evaluation
     Share operator behavior in evaluate.cpp where constant and runtime
     semantics agree. Preserve writable references, constant eligibility
-    checks and separate caller dispatch.
+    checks and separate caller dispatch. Review one operator family at a
+    time. Compare payloads, signatures and locations across both paths.
 
 Documentation tests
 -------------------

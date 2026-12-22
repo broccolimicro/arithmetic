@@ -153,6 +153,13 @@ folds those arguments and uses them twice before discarding them.
 3. `termOutputs(102)` must return exactly one signature matching the
    target, including its bounds.
 
+For `cast(typeExpression, source)`, the target expression can fold to
+`TYPE` before the checker reaches the cast. At this point `[TYPE, source]`
+has the same layout as an intrinsic cast. An empty operation result
+signature tells the checker it still needs to select the conversion.
+This also covers a retry after a failed lookup. The concrete type ID
+selects the constructor set even when the target was an alias.
+
 The checked operation keeps both IDs because they answer different
 questions. Operand 0 tells a consumer which type the cast produces.
 Operand 1 tells the [evaluator](../arithmetic/evaluate.cpp) which
@@ -187,7 +194,7 @@ remaining ordinary arguments.
 | --- | --- | --- |
 | Free or static `CALL` | `[name or overload, P…, A…]` | `[TERM, A…]` |
 | Instance `CALL` | `[MEMBER(receiver, name), P…, A…]` | `[TERM, receiver, A…]` |
-| Constructor `CAST` | `[LABEL, P…, source]` | `[TYPE, TERM, source]` |
+| Constructor `CAST` | `[LABEL, P…, source]` or `[typeExpression, source]` | `[TYPE, TERM, source]` |
 
 `Operation::isCall()` recognizes `CALL`. A constructor stays a
 CAST. Use `isConstructor()` and `isIntrinsicCast()` to distinguish cast

@@ -422,7 +422,7 @@ directly.
 | `resolveNumeric(typeId, encoding) const` | Select a [numeric specialization](call-resolution.md#numeric-specialization) in the family of `typeId`. Return an empty signature on failure. |
 | `resolveConstructor(typeId) const` | Return the constructor overload set ID for the concrete target, including defaulted bindings. Diagnose a missing set once and return a negative ID. |
 | `specializeTerm(overloadId, hasReceiver, params, args)` | Select a stable term ID from an owner-specific overload set. Exclude the receiver from explicit arguments. Diagnose a failed match once and return a negative ID. |
-| `resolveTerm(receiver, name, params, args)` (constructors) | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
+| `resolveTerm(receiver, name, params, args)` (named casts) | Validate the inputs and select a stable overload and specialization ID. Return a negative ID on failure. |
 | `termInputs(termId) const` | Return the selected parameter signatures in [execution order](call-resolution.md#resolve-a-call-and-query-its-outputs). |
 | `termOutputs(termId) const` | Return the output signatures in declaration order for a successful lookup. |
 | `isConstExpr(termId) const` | Return true only when this specialization can execute at compile time without losing state or synchronization behavior. |

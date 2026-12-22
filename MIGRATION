@@ -148,7 +148,7 @@ Registry and signature identity
 * Add int resolveConstructor(int typeId) const to every TypeSet adapter.
   Return the overload set for the concrete target with its bindings.
   Diagnose a missing set once and return a negative ID. Rebuild adapters
-  against the updated interface. CAST still uses resolveTerm for now.
+  against the updated interface. Named casts still use resolveTerm.
 * Registry adapters must implement resolveTerm(receiver, name, params, args),
   termInputs(id) const and termOutputs(id) const. Use resolveTerm for constructors
   only. Pass the target type as receiver and the source as the sole argument. Return a stable
@@ -341,7 +341,13 @@ Do not reconstruct a specialization from the printed name.
   casts. Other remaining operations trigger an internal diagnostic and
   return UNDEF. Calls still require eligibility and a constant caller.
 
-Write cast("Buffer", source, {width}) for a parameterized conversion.
+Use cast(invoke(member(module, "Buffer"), {width}), source) for a
+qualified conversion. For aliases or default bindings, use
+cast(member(module, "Buffer"), source). Implement resolveConstructor
+for the concrete target ID. The checker then calls
+specializeTerm(set, false, {}, {sourceSignature}).
+
+For a named conversion, write cast("Buffer", source, {width}).
 The checker passes the folded arguments to both type and constructor
 lookup. Host registries must classify user types as TYPE and resolve the
 matching constructor as a member of the target specialization. Consumers

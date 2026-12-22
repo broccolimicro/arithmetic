@@ -209,7 +209,8 @@ return types.specializeTerm(set, false, {}, {source});
 ```
 
 The set already identifies the target specialization. Only the source
-is passed at runtime. The current `CAST` checker still uses `resolveTerm`.
+is passed at runtime. The checker uses this path for `cast(typeExpression, source)`.
+Named casts such as `cast("Buffer", source, {width})` still use `resolveTerm`.
 
 Arithmetic checks built-in operators intrinsically. Explicit conversions
 involving a user-defined type use a constructor on the target. The host

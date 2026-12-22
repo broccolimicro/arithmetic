@@ -230,6 +230,16 @@ This checks one operation independently of graph traversal.
 
 See [cast operand layouts](implementation-details.md#casts-before-and-after-checking) for a worked example with both registry IDs.
 
+Use `cast(member(module, "Buffer8"), source)` for a qualified alias.
+For a template, supply arguments through `INVOKE` or omit the invocation
+to use defaults. The checker resolves the target before selecting a
+[constructor by type ID](call-resolution.md#conversions-and-operators).
+
+```cpp
+Expression target = invoke(member(module, "Buffer"), {width});
+Expression expr = cast(target, source);
+```
+
 The [builder](../arithmetic/expression.cpp) stores
 `cast("Buffer", source, {width})` as `[Buffer, width, source]` with
 `numParams == 1`. The checker folds parameters before resolving the

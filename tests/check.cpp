@@ -1172,13 +1172,17 @@ TEST_F(ModuleSelection, ValidatesFieldsOfSelectedSpecialization) {
 TEST_F(ModuleSelection, RequiresSpecializationBeforeConstructingData) {
 	Value buffer = Value::typeOf("Buffer", Signature(Signature::TYPE_TEMPLATE, 42));
 	for (Expression expr : {Expression(Operation::STRUCT, vector<Operand>{buffer}),
-			arithmetic::array(Expression(buffer), {})}) {
+			arithmetic::array(Expression(buffer), {}),
+			cast(Expression(buffer), Expression::intOf(1))}) {
 		EXPECT_TRUE(checkTypes(expr, {}, *this).empty());
 		flag_errors(-1);
 		ASSERT_TRUE(is_clean());
 	}
 	// A pre-resolved cast must carry the specialization, even with no arguments to bind.
-	Expression castExpr(Operation::CAST, vector<Operand>{buffer, Value::intOf(1)});
+	Operation checked(Operation::CAST, {buffer, Value::intOf(1)});
+	checked.signature = Signature(Signature::TYPE, 142);
+	Expression castExpr;
+	castExpr.top = castExpr.pushExpr(checked);
 	EXPECT_TRUE(checkTypes(castExpr, {}, *this).empty());
 	flag_internal(-1);
 	EXPECT_TRUE(is_clean());

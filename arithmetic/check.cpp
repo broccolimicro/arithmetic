@@ -314,6 +314,11 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		internal("", "missing registry or malformed call " + to_string(), __FILE__, __LINE__);
 		return failed;
 	}
+	if (func == CAST and (not operands.front().isConst() or
+			(operands.front().cnst.type != Value::TYPE and operands.front().cnst.type != Value::LABEL))) {
+		error("", "expected a type as cast target", __FILE__, __LINE__);
+		return failed;
+	}
 	const Operation *method = nullptr;
 	if (func == CALL and operands.front().isExpr() and not operations.empty()) {
 		method = operations.getExpr(operands.front().index);
@@ -340,7 +345,9 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 	}
 
 	// A checked call already selected its overload and discarded its parameters.
-	if (target.type != Value::LABEL and not overload) {
+	// A freshly folded type has the intrinsic layout before conversion selection.
+	bool pendingCast = isIntrinsicCast() and original.signature.empty();
+	if (target.type != Value::LABEL and not overload and not pendingCast) {
 		int id = termId();
 		if (func == CAST and target.type == Value::TYPE) {
 			if (not target.signature.isConcrete() or (not isIntrinsicCast() and not isConstructor())) {
@@ -401,7 +408,12 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 		// The target specialization is the constructor's lookup receiver.
 		// The source remains its only runtime argument.
 		const string &name = target.sval;
-		receiver = types.resolveType(name, params);
+		if (pendingCast) {
+			receiver = resolveSignature(target, {}, types);
+			if (receiver.empty()) return failed;
+		} else {
+			receiver = types.resolveType(name, params);
+		}
 		castType = Value::typeOf(name, receiver);
 		if (not receiver.isConcrete()) {
 			error("", "unable to resolve cast target '" + name + "'", __FILE__, __LINE__);
@@ -431,6 +443,11 @@ Signature Operation::resolveCall(ConstOperationSet operations, const Operation &
 			return failed;
 		}
 		id = types.specializeTerm(set.id, method != nullptr, params, args);
+		if (id < 0) return failed;
+	} else if (pendingCast) {
+		int set = types.resolveConstructor(receiver.id);
+		if (set < 0) return failed;
+		id = types.specializeTerm(set, false, {}, args);
 		if (id < 0) return failed;
 	} else {
 		id = types.resolveTerm(receiver, target.sval, params, args);

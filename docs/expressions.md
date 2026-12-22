@@ -86,7 +86,7 @@ still applies, so parenthesize comparisons before combining them.
 | Signal tests | `isValid(a)`, `isTrue(a)` |
 | Named calls | `call("f", {a, b})`, `call(member(a, "f"), {b})` |
 | Parameterized calls | `call("f", {a, b}, {width})`, `call(member(a, "f"), {b}, {width})` |
-| Conversion | `cast("real", a)`, `cast("Buffer", a, {width})` |
+| Conversion | `cast("Buffer", a, {width})`, `cast(invoke(member(module, "Buffer"), {width}), a)` |
 
 Pass runtime arguments first. The optional final template parameter list
 defaults to `{}`. For `call(member(a, "f"), {b}, {width})`, the graph

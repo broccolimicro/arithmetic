@@ -182,6 +182,7 @@ Expression mult(vector<Expression> e0);
 Expression call(Expression target, vector<Expression> args, vector<Expression> params={});
 Expression call(string funcName, vector<Expression> args, vector<Expression> params={});
 Expression invoke(Expression target, vector<Expression> params);
+Expression cast(Expression target, Expression source);
 Expression cast(string typeName, Expression source, vector<Expression> params={});
 Expression construct(vector<Expression> args);
 Expression construct(string typeName, vector<Expression> args);

@@ -674,6 +674,22 @@ struct CastRegistry : BooleanTyping {
 	int outputCount = 1;
 	int selections = 0;
 
+	Member resolveMember(int owner, string name) const {
+		if (owner == 90) {
+			if (name == "Buffer") return {Signature(Signature::TYPE_TEMPLATE, 91)};
+			if (name == "Buffer8") return {small};
+			if (name == "Byte") return {numeric(Signature::INTEGER, 8, 0, 2, false, 72)};
+		}
+		return BooleanTyping::resolveMember(owner, name);
+	}
+
+	Signature specializeType(int id, vector<Value> params) {
+		if (id != 91) return BooleanTyping::specializeType(id, params);
+		Signature result = resolveType("Buffer", params);
+		if (result.empty()) error("", "invalid buffer width", __FILE__, __LINE__);
+		return result;
+	}
+
 	enum { SmallSet = 200, LargeSet, WireSet };
 
 	int resolveConstructor(int typeId) const {
@@ -813,6 +829,76 @@ struct ConstructorCaller {
 		return Value::structOf("Buffer", {args.at(0).val}, id == 101 ? 71 : 70);
 	}
 };
+
+TEST_F(CastRegistry, SelectsConstructorOnceForQualifiedTargets) {
+	Expression module(Value::typeOf("storage", 90));
+	Expression buffer = member(module, "Buffer");
+	Expression width = Expression::intOf(4) + Expression::intOf(4);
+	for (Expression target : {member(module, "Buffer8"), buffer, invoke(buffer, {width}),
+			Expression(Value::typeOf("Buffer", small))}) {
+		ConstructorCaller caller;
+		int before = selections;
+		Expression expr = cast(target, Expression::varOf(0));
+		ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+		expr.tidy();
+		ASSERT_TRUE(checkTypes(expr, {large}, *this) == small);
+		EXPECT_EQ(selections, before + 1);
+		ASSERT_TRUE(expr.top.isExpr());
+		const Operation &op = *expr.getExpr(expr.top.index);
+		ASSERT_TRUE(op.isConstructor());
+		EXPECT_TRUE(op.operands.front().cnst.signature == small);
+		EXPECT_EQ(op.termId(), 102);
+		State inputs(0, Value::structOf("Buffer", {}, large.id));
+		Value result = evaluate(expr, expr.top, inputs, TypeSet(), caller).val;
+		EXPECT_TRUE(result.signature == small);
+		EXPECT_EQ(caller.calls, vector<int>({102}));
+	}
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, QualifiedCastUsesExplicitWidthAndFoldsEligibleConstructor) {
+	Expression buffer = member(Expression(Value::typeOf("storage", 90)), "Buffer");
+	ConstructorCaller caller;
+	Expression expr = cast(invoke(buffer, {Expression::intOf(16)}), Expression::intOf(3));
+	ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == large);
+	ASSERT_TRUE(expr.top.isExpr());
+	EXPECT_EQ(expr.getExpr(expr.top.index)->termId(), 101);
+	EXPECT_TRUE(caller.calls.empty());
+	expr = cast(buffer, Expression::intOf(3));
+	ASSERT_TRUE(checkTypes(expr, {}, *this, caller) == small);
+	ASSERT_TRUE(expr.top.isConst());
+	EXPECT_TRUE(expr.top.cnst.signature == small);
+	EXPECT_EQ(caller.calls, vector<int>({100}));
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, QualifiedIdentityAndNumericCastsSkipConstructors) {
+	Expression module(Value::typeOf("storage", 90));
+	Expression same = cast(member(module, "Buffer8"), Expression::varOf(0));
+	ASSERT_TRUE(checkTypes(same, {small}, *this) == small);
+	ASSERT_TRUE(same.top.isExpr());
+	EXPECT_TRUE(same.getExpr(same.top.index)->isIntrinsicCast());
+	Expression byte = cast(member(module, "Byte"), Expression::intOf(259));
+	ASSERT_TRUE(checkTypes(byte, {}, *this) == resolveType("Byte", {}));
+	ASSERT_TRUE(byte.top.isConst());
+	expectInteger(byte.top.cnst, 3);
+	EXPECT_EQ(selections, 0);
+	EXPECT_TRUE(is_clean());
+}
+
+TEST_F(CastRegistry, FailedQualifiedCastCannotBecomeIntrinsicOnRetry) {
+	Expression module(Value::typeOf("storage", 90));
+	Expression expr = cast(member(module, "Buffer8"), Expression::realOf(1.5));
+	expectFailure(checkTypes(expr, {}, *this), true);
+	EXPECT_FALSE(expr.isConstant(*this));
+	expectFailure(checkTypes(expr, {}, *this), true);
+	EXPECT_EQ(selections, 2);
+	expr = cast(member(module, "Byte"), Expression::varOf(0));
+	expectFailure(checkTypes(expr, {small}, *this), true);
+	expr = cast(Expression::intOf(8), Expression::varOf(0));
+	expectFailure(checkTypes(expr, {small}, *this), true);
+	EXPECT_EQ(selections, 2);
+}
 
 TEST_F(CastRegistry, PreservesTemplateBoundaryDuringCleanup) {
 	Expression expr = cast("Buffer", Expression::intOf(3), {Expression::intOf(8), Expression::intOf(2)});

@@ -250,7 +250,7 @@ bool Expression::isConstant(TypeSet types) const {
 	vector<Operand> idx = exprIndex();
 	for (auto i = idx.begin(); i != idx.end(); i++) {
 		auto expr = getExpr(i->index);
-		if (expr->func == Operation::CAST and (expr->numParams or expr->operands.size() < 2
+		if (expr->func == Operation::CAST and (expr->signature.empty() or expr->numParams or expr->operands.size() < 2
 			or expr->operands.front().cnst.type != Value::TYPE)) {
 			return false;
 		}
@@ -600,6 +600,10 @@ Expression call(Expression target, vector<Expression> args, vector<Expression> p
 Expression invoke(Expression target, vector<Expression> params) {
 	params.insert(params.begin(), target);
 	return Expression(Operation::INVOKE, params);
+}
+
+Expression cast(Expression target, Expression source) {
+	return Expression(Operation::CAST, vector<Expression>{target, source});
 }
 
 Expression cast(string typeName, Expression source, vector<Expression> params) {

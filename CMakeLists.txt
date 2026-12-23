@@ -4,28 +4,16 @@ set(sources
     arithmetic/action.h
     arithmetic/algorithm.cpp
     arithmetic/algorithm.h
-    arithmetic/check.cpp
-    arithmetic/check.h
-    arithmetic/evaluate.cpp
-    arithmetic/evaluate.h
     arithmetic/expression.cpp
     arithmetic/expression.h
-    arithmetic/numeric.cpp
-    arithmetic/numeric.h
-    arithmetic/operand.cpp
-    arithmetic/operand.h
     arithmetic/operation.cpp
     arithmetic/operation.h
     arithmetic/operation_set.cpp
     arithmetic/operation_set.h
     arithmetic/rewrite.cpp
     arithmetic/rewrite.h
-    arithmetic/signature.cpp
-    arithmetic/signature.h
     arithmetic/state.cpp
     arithmetic/state.h
-    arithmetic/template.cpp
-    arithmetic/template.h
     arithmetic/type.cpp
     arithmetic/type.h
     arithmetic/value.cpp

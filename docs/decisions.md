@@ -261,6 +261,7 @@ See [expressions](expressions.md), [type checking](type-checker.md) and [impleme
 - Comparing unresolved types, terms or named structures is an internal failure.
 - `areSame` compares typed identity, including constant bindings.
 - `sameData` compares simulation data independently of signature metadata.
+- State comparisons ignore trailing UNDEF and U slots unless they contain elements.
 
 ### Structures
 

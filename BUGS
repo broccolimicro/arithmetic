@@ -54,10 +54,6 @@ S06  arithmetic/state.cpp, areInterfering and interfere
      index 0. Both patches have unknown containers. Intersection gives
      U[X] but areInterfering is false and interfere leaves U[1] intact.
 
-S07  arithmetic/state.cpp, state equality and ordering
-     [UNDEF] == [] and [] == [U], but [UNDEF] != [U]. Also [UNDEF]
-     compares less than []. Equality is nontransitive on sparse states.
-
 A01  Missing definition of verifyRulesFormat
      arithmetic/algorithm.h declares verifyRulesFormat but the library
      only defines verifyRuleFormat. Calling the plural form fails to link.

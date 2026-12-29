@@ -273,92 +273,75 @@ ostream &operator<<(ostream &os, const State &s) {
 	return os;
 }
 
-bool operator==(State s0, State s1) {
-	int m0 = (int)min(s0.values.size(), s1.values.size());
-	for (int i = 0; i < m0; i++) {
-		if (not sameData(s0.values[i], s1.values[i])) {
-			return false;
+// Missing slots compare as U. Drop only padding at the end: a hole
+// before another UID still occupies its own slot, and a partial write
+// can carry data inside an unknown array or structure.
+static size_t comparisonSize(const State &s) {
+	size_t n = s.size();
+	while (n > 0) {
+		const Value &v = s.values[n-1];
+		if (not v.isUndef() and not (v.isUnknown() and v.arr.empty())) {
+			break;
 		}
+		--n;
 	}
-	for (int i = m0; i < (int)s0.values.size(); i++) {
-		if (not s0.values[i].isUndef() and not s0.values[i].isUnknown()) {
-			return false;
-		}
+	return n;
+}
+
+static bool sameState(const State &s0, const State &s1) {
+	size_t n = comparisonSize(s0);
+	if (n != comparisonSize(s1)) {
+		return false;
 	}
-	for (int i = m0; i < (int)s1.values.size(); i++) {
-		if (not s1.values[i].isUndef() and not s1.values[i].isUnknown()) {
+	for (size_t i = 0; i < n; ++i) {
+		const Value &a = s0.values[i], &b = s1.values[i];
+		// sameData can ignore the type and elements of unknown values.
+		if (a.isUndef() or b.isUndef() or a.isUnknown() or b.isUnknown()) {
+			if (orderData(a, b) != 0) {
+				return false;
+			}
+		} else if (not sameData(a, b)) {
 			return false;
 		}
 	}
 	return true;
+}
+
+static int orderStates(const State &s0, const State &s1) {
+	size_t n0 = comparisonSize(s0), n1 = comparisonSize(s1);
+	const Value missing = Value::U();
+	for (size_t i = 0; i < max(n0, n1); ++i) {
+		int ord = orderData(i < n0 ? s0.values[i] : missing,
+		                   i < n1 ? s1.values[i] : missing);
+		if (ord != 0) {
+			return ord;
+		}
+	}
+	return 0;
+}
+
+bool operator==(State s0, State s1) {
+	return sameState(s0, s1);
 }
 
 bool operator!=(State s0, State s1) {
-	int m0 = (int)min(s0.values.size(), s1.values.size());
-	for (int i = 0; i < m0; i++) {
-		if (not sameData(s0.values[i], s1.values[i])) {
-			return true;
-		}
-	}
-	for (int i = m0; i < (int)s0.values.size(); i++) {
-		if (not s0.values[i].isUndef() and not s0.values[i].isUnknown()) {
-			return true;
-		}
-	}
-	for (int i = m0; i < (int)s1.values.size(); i++) {
-		if (not s1.values[i].isUndef() and not s1.values[i].isUnknown()) {
-			return true;
-		}
-	}
-	return false;
+	return not sameState(s0, s1);
 }
 
 bool operator<(State s0, State s1) {
-	size_t m0 = max(s0.values.size(), s1.values.size());
-	for (size_t i = 0; i < m0; i++) {
-		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
-		                i < s1.values.size() ? s1.values[i] : Value::U());
-		if (ord != 0) {
-			return ord < 0;
-		}
-	}
-	return false;
+	return orderStates(s0, s1) < 0;
 }
 
 bool operator>(State s0, State s1) {
-	size_t m0 = max(s0.values.size(), s1.values.size());
-	for (size_t i = 0; i < m0; i++) {
-		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
-		                i < s1.values.size() ? s1.values[i] : Value::U());
-		if (ord != 0) {
-			return ord > 0;
-		}
-	}
-	return false;
+	return orderStates(s0, s1) > 0;
 }
 
 bool operator<=(State s0, State s1) {
-	size_t m0 = max(s0.values.size(), s1.values.size());
-	for (size_t i = 0; i < m0; i++) {
-		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
-		                i < s1.values.size() ? s1.values[i] : Value::U());
-		if (ord != 0) {
-			return ord < 0;
-		}
-	}
-	return true;
+	return orderStates(s0, s1) <= 0;
 }
 
 bool operator>=(State s0, State s1) {
-	size_t m0 = max(s0.values.size(), s1.values.size());
-	for (size_t i = 0; i < m0; i++) {
-		int ord = orderData(i < s0.values.size() ? s0.values[i] : Value::U(),
-		                i < s1.values.size() ? s1.values[i] : Value::U());
-		if (ord != 0) {
-			return ord > 0;
-		}
-	}
-	return true;
+	return orderStates(s0, s1) >= 0;
 }
 
 State operator&(State s0, State s1) {

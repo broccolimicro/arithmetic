@@ -183,10 +183,13 @@ returns a copy of `a` with each conflicting slot replaced by an unstable wire.
 It checks whole slots, so a disagreement in a valid array can invalidate
 the entire slot. Intersection can preserve the other elements.
 
-State equality compares the shared slots with `sameData`. Extra slots
-in either state are ignored if each is U or UNDEF. A trailing concrete
-value makes the states unequal. For exact-length equality, check
-`size()` before comparing the states.
+Equality and ordering ignore trailing UNDEF and U slots without elements.
+For example, `[7]`, `[7, UNDEF]` and `[7, U]` compare equal. An interior
+hole still has a UID, and an unknown aggregate with a partial write still
+occupies a slot. Ordering uses `orderData`, reading past the shorter state
+as U. Equality uses the same comparison for retained UNDEF and U slots,
+so it distinguishes partial writes such as `U[7]` and `U[8]`. Other slots
+use `sameData`. To require the same stored length, compare `size()` first.
 
 ## Masks
 

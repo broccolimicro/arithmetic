@@ -99,6 +99,52 @@ TEST(State, EqualityWithTrailingSlots) {
 	}
 }
 
+TEST(State, SparseTailsCompareLikeTheSamePrefix) {
+	State prefix(0, 7);
+	State hole = prefix, unknown = prefix, concrete = prefix;
+	hole.push_back(Value::undef());
+	unknown.push_back(Value::U(Value::INT));
+	unknown.push_back(Value::undef());
+	concrete.push_back(Value::vdd());
+
+	for (const State &a : {prefix, hole, unknown}) {
+		for (const State &b : {prefix, hole, unknown}) {
+			EXPECT_EQ(a, b);
+			EXPECT_FALSE(a != b);
+			EXPECT_FALSE(a < b);
+			EXPECT_FALSE(a > b);
+			EXPECT_LE(a, b);
+			EXPECT_GE(a, b);
+		}
+		EXPECT_NE(a, concrete);
+		EXPECT_EQ(a < concrete, prefix < concrete);
+		EXPECT_EQ(concrete < a, concrete < prefix);
+	}
+}
+
+TEST(State, SparseComparisonsPreserveInteriorSlots) {
+	State hole(1, 7);
+	State unknown = hole;
+	unknown.set(0, Value::U());
+	EXPECT_NE(hole, unknown);
+	EXPECT_NE(hole < unknown, unknown < hole);
+	State typed = hole;
+	typed.set(0, Value::U(Value::INT));
+	EXPECT_NE(typed, unknown);
+	EXPECT_NE(typed < unknown, unknown < typed);
+
+	State write;
+	Reference first(0);
+	first.slice.index(0);
+	write.svIntersect(first, 7);
+	EXPECT_NE(State(), write);
+	EXPECT_NE(write < State(), State() < write);
+	State other;
+	other.svIntersect(first, 8);
+	EXPECT_NE(write, other);
+	EXPECT_NE(write < other, other < write);
+}
+
 TEST(State, UnstableLocalWritePreservesUnchangedSlots) {
 	State current(0, Value::vdd());
 	current.push_back(Value::gnd());

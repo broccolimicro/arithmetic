@@ -245,6 +245,52 @@ TEST(State, ConflictingPartialArrayWritesInterfere) {
 	EXPECT_TRUE(interfere(second, first).get(element).isUnstable());
 }
 
+TEST(State, PartialWritesOnlyInterfereAtSharedElements) {
+	Reference left(0), right(0);
+	ASSERT_TRUE(left.slice.slice(1, 3));
+	ASSERT_TRUE(right.slice.slice(2, 3));
+	State a, b;
+	a.svIntersect(left, Value::arrOf({1, 2, 3}));
+	b.svIntersect(right, Value::arrOf({2, 3, 4}));
+	EXPECT_FALSE(areInterfering(a, b));
+	EXPECT_FALSE(areInterfering(b, a));
+
+	State other;
+	other.svIntersect(right, Value::arrOf({8, 9, 4}));
+	EXPECT_TRUE(areInterfering(a, other));
+	Value result = interfere(a, other).get(0);
+	ASSERT_TRUE(result.isUnknown());
+	ASSERT_EQ(result.arr.size(), 4u);
+	EXPECT_TRUE(result.arr[0].isUndef());
+	EXPECT_TRUE(sameData(result.arr[1], Value::intOf(1)));
+	for (size_t index : {2u, 3u}) {
+		EXPECT_EQ(result.arr[index].type, Value::WIRE);
+		EXPECT_TRUE(result.arr[index].isUnstable());
+	}
+}
+
+TEST(State, PartialWriteInterferesWithMatchingMemberOfWholeWrite) {
+	Reference member(0);
+	ASSERT_TRUE(member.slice.member(0));
+	ASSERT_TRUE(member.slice.index(1));
+	State whole(0, Value::structOf("Pair", {Value::arrOf({1, 2}), 3}));
+	State patch;
+	patch.svIntersect(member, 7);
+
+	EXPECT_TRUE(areInterfering(whole, patch));
+	EXPECT_TRUE(areInterfering(patch, whole));
+	EXPECT_TRUE(interfere(patch, whole).get(member).isUnstable());
+	Value result = interfere(whole, patch).get(0);
+	ASSERT_EQ(result.type, Value::STRUCT);
+	ASSERT_EQ(result.arr.size(), 2u);
+	ASSERT_EQ(result.arr[0].arr.size(), 2u);
+	EXPECT_TRUE(sameData(result.arr[0].arr[0], Value::intOf(1)));
+	EXPECT_EQ(result.arr[0].arr[1].type, Value::WIRE);
+	EXPECT_TRUE(result.arr[0].arr[1].isUnstable());
+	EXPECT_TRUE(sameData(result.arr[1], Value::intOf(3)));
+	EXPECT_TRUE(sameData(whole.get(member), Value::intOf(2)));
+}
+
 // S07
 TEST(State, SparseEqualityIsTransitiveAndAgreesWithOrdering) {
 	State absent, hole, unknown;

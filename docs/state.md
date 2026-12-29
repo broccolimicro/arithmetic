@@ -177,11 +177,15 @@ For example, intersecting `[3, 8]` with `[4]` yields `[X, 8]`. Their union
 is `[U]`. The [value rules](values.md#combining-information) explain how
 aggregates and mixed encoding states combine.
 
-`areInterfering(a, b)` looks for a shared UID where both values are defined,
-neither is unknown, and `sameData` reports a difference. `interfere(a, b)`
-returns a copy of `a` with each conflicting slot replaced by an unstable wire.
-It checks whole slots, so a disagreement in a valid array can invalidate
-the entire slot. Intersection can preserve the other elements.
+`areInterfering(a, b)` checks for incompatible writes to a shared UID.
+`interfere(a, b)` returns a copy of `a` with conflicting writes replaced by X.
+Undefined slots and unknown scalar values supply no drive.
+
+When either write is a partial array or structure, the check follows the
+overlapping elements of matching containers. For example, `U[1, 2]` and
+`U[3, 2, 4]` interfere only at index 0, giving `U[X, 2]` for the first
+write. Two whole writes still compare with `sameData` at the slot level,
+so a difference between two valid arrays can invalidate the entire slot.
 
 State equality compares the shared slots with `sameData`. Extra slots
 in either state are ignored if each is U or UNDEF. A trailing concrete

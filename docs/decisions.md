@@ -142,6 +142,7 @@ See [architecture](architecture.md) and [integration](integration.md).
 - **Pending** Driving different valid data without an intervening spacer produces X.
 - Incompatible concurrent writes to the same net interfere within or across regions.
 - Compatible writes to the same net do not interfere.
+- Partial array and structure writes interfere only where both drive the same element incompatibly.
 - Detected interference drives all ends of the net to X in the same simulated update.
 - Instability and interference affect physical state as well as diagnostics.
 

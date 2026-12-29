@@ -422,27 +422,45 @@ bool vacuousAssign(const State &s0, const State &s1, bool stable) {
 	return true;
 }
 
-bool areInterfering(const State &s0, const State &s1) {
-	int m0 = min(s0.values.size(), s1.values.size());
-	for (int i = 0; i < m0; i++) {
-		if (not s0.values[i].isUndef() and not s1.values[i].isUndef()
-			and not s0.values[i].isUnknown() and not s1.values[i].isUnknown()
-			and not sameData(s0.values[i], s1.values[i])) {
+// When marking conflicts, result is the writable copy of the left side.
+// A read-only check can stop at the first conflict.
+static bool checkInterference(const vector<Value> &a, const vector<Value> &b, vector<Value> *result) {
+	bool conflict = false;
+	for (size_t i = 0; i < a.size() and i < b.size(); ++i) {
+		if (a[i].isUndef() or b[i].isUndef()) {
+			continue;
+		}
+		if (a[i].isUnknown() or b[i].isUnknown()) {
+			// Unknown scalars supply no drive. A partial array or structure
+			// can still drive individual elements of the matching container.
+			if (a[i].type != b[i].type or (a[i].type != Value::ARRAY and a[i].type != Value::STRUCT)) {
+				continue;
+			}
+			if (not checkInterference(a[i].arr, b[i].arr, result ? &(*result)[i].arr : nullptr)) {
+				continue;
+			}
+		} else {
+			if (sameData(a[i], b[i])) {
+				continue;
+			}
+			if (result) {
+				(*result)[i] = Value::X();
+			}
+		}
+		if (not result) {
 			return true;
 		}
+		conflict = true;
 	}
-	return false;
+	return conflict;
+}
+
+bool areInterfering(const State &s0, const State &s1) {
+	return checkInterference(s0.values, s1.values, nullptr);
 }
 
 State interfere(State s0, const State &s1) {
-	int m0 = min(s0.values.size(), s1.values.size());
-	for (int i = 0; i < m0; i++) {
-		if (not s0.values[i].isUndef() and not s1.values[i].isUndef()
-			and not s0.values[i].isUnknown() and not s1.values[i].isUnknown()
-			and not sameData(s0.values[i], s1.values[i])) {
-			s0.values[i] = Value::X();
-		}
-	}
+	checkInterference(s0.values, s1.values, &s0.values);
 	return s0;
 }
 

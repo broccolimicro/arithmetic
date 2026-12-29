@@ -49,11 +49,6 @@ G05  arithmetic/evaluate.cpp and expression.cpp, wire guard readiness
      arithmetic returns -1 versus Boolean 0. At NV, x returns -1 while
      isValid(x) returns 0. Boolean is the reference for wire guards.
 
-S06  arithmetic/state.cpp, areInterfering and interfere
-     Use svIntersect on two fresh states to write 1 and 2 to UID 0,
-     index 0. Both patches have unknown containers. Intersection gives
-     U[X] but areInterfering is false and interfere leaves U[1] intact.
-
 S07  arithmetic/state.cpp, state equality and ordering
      [UNDEF] == [] and [] == [U], but [UNDEF] != [U]. Also [UNDEF]
      compares less than []. Equality is nontransitive on sparse states.
